@@ -76,7 +76,7 @@ function life() {
       : "2 coins = 1 pt · Career & experience count double · Earlier choices unlock later events.";
 
     draw(
-      panel(
+      routeMap(chapter) + panel(
         "<div class=tag>CHAPTER " +
           (chapter + 1) +
           " / 6 · " +

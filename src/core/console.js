@@ -12,11 +12,11 @@ const minutes = ["5–10", "5–15", "10–20", "5–10", "10–25", "2–5", "5
 const pitches = [
   "Send a coded clue across the stars. Can your crew find the right words and avoid the dangers?",
   "Step into the spotlight. Outscore your rivals in a quick-fire battle of knowledge.",
-  "Bid for waterfront businesses and build the most valuable portfolio in the bay.",
+  "Buy the harbour, one deed at a time. Outbid your rivals, collect rent and build a coastal empire.",
   "Chart a life from your first big decision to retirement. What will you leave behind?",
   "Raise your banners, fortify the coast and take command of the archipelago.",
   "Sixteen suspects, one secret identity. Narrow the field with clever questions.",
-  "Read the echoes and hunt down three hidden vessels before you run out of shots.",
+  "Trade salvos with the Captain or hunt three ships together using sonar.",
 ];
 function readData(key, fallback) {
   try {
@@ -85,12 +85,13 @@ document.addEventListener(
   },
   true,
 );
-let selectedGame = 0;
+let selectedGame = 2;
 function spotlight(i) {
   selectedGame = i;
   const hero = $.querySelector(".hero");
   if (!hero) return;
-  hero.querySelector(".tag").textContent = "GAME NIGHT  /  0" + (i + 1);
+  hero.dataset.game = i;
+  hero.querySelector(".tag").innerHTML = symbol(["orbit","trophy","landmark","route","compass","drama","ship"][i])+" "+["SECRET CLUES","QUIZ NIGHT","PROPERTY TRADING","LIFE SIMULATION","TERRITORY CONTROL","FACE DEDUCTION","NAVAL STRATEGY"][i];
   hero.style.setProperty("--scene", "url(" + cover(i) + ")");
   hero.style.setProperty("--accent", games[i][2]);
   hero.querySelector("h1").textContent = games[i][0];
@@ -108,13 +109,14 @@ function home() {
   const favourites = readData("favourites", []),
     recent = readData("recents", []),
     saved = readData("last-match", null);
-  const tiles = games
-    .map(([name], i) =>
+  const order = [2,1,4,6,3,5,0];
+  const tiles = order
+    .map(i =>
       btn(
         '<img alt="" src="' +
           cover(i, true) +
           '"><b>' +
-          name +
+          games[i][0] +
           "</b>" +
           (favourites.includes(i) ? "<em>★</em>" : ""),
         () => intro(i),
@@ -141,17 +143,17 @@ function home() {
       '</div><div class="tools">' +
       (saved && games[saved.game]
         ? btn(
-            "Continue · " + games[saved.game][0],
+            symbol("play")+" Continue · " + games[saved.game][0],
             () => resumeMatchSnapshot(saved),
             "primary",
           )
         : "") +
-      btn("Shuffle", () => intro(rand(7))) +
-      (recent.length || favourites.length ? btn("My games", collection) : "") +
+      btn(symbol("shuffle")+" Shuffle", () => intro(rand(7))) +
+      (recent.length || favourites.length ? btn(symbol("library")+" My games", collection) : "") +
       "<span data-tv>" +
-      btn("Game night settings", openSettings) +
+      btn(symbol("settings")+" Game night settings", openSettings) +
       "</span></div>",
-    selectedGame,
+    order.indexOf(selectedGame),
   );
   spotlight(selectedGame);
 }
@@ -291,7 +293,11 @@ function validGameState(id, data, teams) {
     case 1:
       return data.step < teams*5 && question(data.currentLine) &&
         Array.isArray(data.quizDeck) && data.quizDeck.length >= teams*5-data.step-1 &&
-        data.quizDeck.every(question);
+        data.quizDeck.every(question) &&
+          (!data.reserve || (Array.isArray(data.reserve) && data.reserve.every(question))) &&
+          (!data.topics || (Array.isArray(data.reserve) && Array.isArray(data.topics) && data.topics.length >= 2 &&
+            data.topics.length <= 3 && data.topics.every(line=>question(line) &&
+              (line===data.currentLine || data.reserve.includes(line)))));
     case 2: {
       const {auction, properties, visitors} = data;
       return teams >= 2 && stats(auction?.balances) && stats(auction.incomes) &&
@@ -325,7 +331,9 @@ function validGameState(id, data, teams) {
       const {fleet,shots,seaShots} = data;
       return fleet?.width===7 && fleet.size===49 && list(fleet.ships,9,range(49)) &&
         unique(fleet.ships) && list(fleet.lengths,3,(n,i)=>n===4-i) &&
-        [16,22,30].includes(seaShots) && unique(shots) && shots.length<seaShots &&
+        [16,22,30].includes(seaShots) && unique(shots) &&
+        (data.solo ? list(data.homeFleet?.ships,9,range(49)) && unique(data.homeFleet.ships) &&
+          list(data.strikes,shots.length,range(49)) && unique(data.strikes) : shots.length<seaShots) &&
         shots.every(range(49)) && (fleet.abilities?.sonar===1 ||
           (fleet.abilities?.sonar===0 && list(data.pulse,1,range(7))));
     }

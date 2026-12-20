@@ -15,16 +15,16 @@ The launcher keeps the latest unfinished network match in ~/.gamesboard/match.js
 
 ## Choose a game
 
-- Word Orbit supports cooperative and competitive clue rounds. The active team's phone lists remaining targets and danger words. Hide clues before passing the phone around. This choice survives refresh. For offline play, briefly reveal targets on the TV.
-- Bright Sparks offers five rounds of turn-based trivia with a final wager, optional timer and category results. Import text packs with one category|question|answer|wrong1|wrong2|wrong3 per line.
-- Harbour Street combines auctions, district earnings, development, mortgages and trades. Check the projected income and net worth before bidding.
-- Crown Isles uses supplies, forts, capitals and regional control. Select an island to preview support and odds, then confirm or cancel. Both strategy games offer three lengths and four AI levels.
-- Scenic Route scores six chapters of career, experiences, happiness, wealth and legacy.
-- Odd One In rewards early identification. Choose 2-Team Duel for two alternating rounds with separate secret faces. A turban counts as a hat and a hairband does not.
-- Sonar Sweep is a shared fleet hunt. Scan one row for west and east signals. Misses show distance to the nearest remaining ship cell.
+- Codewords supports cooperative and competitive clue rounds. The active team's phone lists remaining targets and danger words. Hide clues before passing the phone around. This choice survives refresh. For offline play, briefly reveal targets on the TV.
+- Trivial Chase offers topic selection or Quick draw across five rounds of turn-based trivia with a final wager, optional timer and category results. Import text packs with one category|question|answer|wrong1|wrong2|wrong3 per line.
+- Oligopoly combines auctions, district earnings, development, mortgages and trades. Check the projected income and net worth before bidding.
+- Risky Isles uses supplies, forts, capitals and regional control. Select an island to preview support and odds, then confirm or cancel. Both strategy games offer three lengths and four AI levels.
+- The Road of Life scores six chapters of career, experiences, happiness, wealth and legacy.
+- Guess Which rewards early identification. Choose 2-Team Duel for two alternating rounds with separate secret faces. A turban counts as a hat and a hairband does not.
+- Battlefleet offers a duel against the Captain and a shared fleet hunt. In a duel, reposition your fleet before your first shot, then trade salvos until one fleet sinks. In the shared hunt, choose your shot budget. Scan one row for west and east signals. Misses show distance to the nearest remaining ship cell.
 
 Game night settings includes separate master, navigation, effects and finale volumes. Press Enter to cycle levels and Escape to return to the library.
 
 ## Development
 
-Run npm ci, npm test, npm run test:relay, npm run smoke and npm run controllers. Browser checks use Microsoft Edge. See DEVELOPMENT_STATUS.md for scope and remaining work.
+GitHub Actions is currently manual only. Earlier browser scripts use the previous game titles and flows. Browser checks use Microsoft Edge. See DEVELOPMENT_STATUS.md for scope and remaining work.

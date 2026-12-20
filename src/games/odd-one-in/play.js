@@ -66,7 +66,7 @@ function faces() {
     const cards = s.list
       .map((i, n) =>
         btn(
-          face(i) + "<small>Face " + (n + 1) + "</small>",
+          face(i) + "<small>" + portraitNames[i] + " · " + (n + 1) + "</small>",
           () => {
             if (duel) {
               const res = O.guessDuelCharacter(duel, i, gameRandom);
@@ -118,7 +118,7 @@ function faces() {
           },
           eliminated(i) ? "suspect out" : "suspect",
           eliminated(i),
-        ),
+        ).replace("<button", '<button aria-label="Face '+(n+1)+'"'),
       )
       .join("");
     const meta = duel

@@ -205,8 +205,8 @@
         privateInfo.append(warning);
       }
     } else setCluesHidden(false);
-    box.className = data.title === "Sonar Sweep" && data.controls.length >= 49 ? "sonar" :
-      data.title === "Bright Sparks" ? "quiz" : data.controls.length > 10 ? "words" : "";
+    box.className = data.title === "Battlefleet" && data.controls.length >= 49 ? "sonar" :
+      data.title === "Trivial Chase" ? "quiz" : data.controls.length > 10 ? "words" : "";
     for (const c of data.controls) {
       const b = document.createElement("button");
       b.textContent = c.label;

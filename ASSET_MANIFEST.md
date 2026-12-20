@@ -10,3 +10,10 @@ OpenAI image generation produced three original illustration sheets for GamesBoa
 No third-party game art or recorded music is included. src/vendor/qrcode.js is qrcode-generator 2.0.4 by Kazuhiko Arase under MIT. See src/vendor/LICENSE.txt.
 
 The gameplay generator in src/vendor/doot-random.js adapts the Mulberry32 portion of makeRng from [Doot Games at 3aa132a](https://raw.githubusercontent.com/virgilvox/doot-games/3aa132adbfdd808a9ff0510b5e5d49fee125f7b3/packages/games/src/games/quiz-or-die/logic.ts). It stores the cursor directly on the save payload. Copyright 2026 the Doot contributors, MIT. The full notice is in src/vendor/doot-LICENSE.txt.
+
+## Tabletop edition
+
+- The nine miniature island sprites in islands.webp were generated for the territory map and compressed into one transparent atlas. The chart, cosmos, studio and valley WebP illustrations are original OpenAI image generation outputs from a single four-part sheet, cropped and encoded with Sharp.
+- The interface uses 15 inline SVG symbols selected from lucide-static 1.94.0. The upstream notice is in src/vendor/lucide-LICENSE.txt.
+- Offline Latin font subsets from Fontsource include Archivo Black, Barlow Condensed, Fraunces and Lilita One. Their SIL Open Font License notices are bundled in src/fonts.
+- The chart overlays, ships, stage dial, van and road markers are local SVG drawings. Interactive geometry is separate from the painted scenes.

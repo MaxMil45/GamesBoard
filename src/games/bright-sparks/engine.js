@@ -231,7 +231,11 @@ function partyText(value) {
 }
 
 function quizSettings() {
-  return row(btn(localStorage.getItem('gamesboard:timer') ? 'Timer · 20 seconds' : 'Timer · Off', () => {
+  return row(btn(localStorage.getItem('gamesboard:quick-quiz') ? 'Quick draw' : 'Choose categories', () => {
+    if (localStorage.getItem('gamesboard:quick-quiz')) localStorage.removeItem('gamesboard:quick-quiz');
+    else localStorage.setItem('gamesboard:quick-quiz','yes');
+    intro(1);
+  }) + btn(localStorage.getItem('gamesboard:timer') ? 'Timer · 20 seconds' : 'Timer · Off', () => {
     if (localStorage.getItem('gamesboard:timer')) localStorage.removeItem('gamesboard:timer');
     else localStorage.setItem('gamesboard:timer','yes');
     intro(1);
@@ -277,18 +281,51 @@ function quiz() {
     const extra = rules.validate(stored('trivia-pack'), rules.bank);
     s.quizDeck = rules.rounds([...rules.bank,...extra], history, teams, shuffle);
     s.timed = !!localStorage.getItem('gamesboard:timer');
+    if (!localStorage.getItem('gamesboard:quick-quiz')) {
+      // Keep the scheduled difficulty, with alternate topics outside the main deck.
+      const reserve = [...rules.bank,...extra].filter(line => !s.quizDeck.includes(line));
+      s.reserve = rules.deck(reserve,history,60,shuffle).reverse();
+    }
   }
 
   function play() {
     actions = [];
     if (!s.currentLine) {
       s.currentLine = s.quizDeck.pop();
+      if (s.reserve) {
+        const level = rules.level(s.currentLine);
+        const topics = new Map([[s.currentLine.split('|')[0], s.currentLine]]);
+        for (const line of s.reserve) {
+          const topic = line.split('|')[0];
+          if (rules.level(line) === level && !topics.has(topic)) topics.set(topic,line);
+          if (topics.size === 3) break;
+        }
+        if (topics.size > 1) s.topics = [...topics.values()];
+      }
+    }
+    if (s.topics) {
+      const number = Math.floor(s.step / teams) + 1;
+      const options = s.topics.map(line => btn(partyText(line.split('|')[0]), () => {
+        if (line !== s.currentLine) {
+          s.reserve.splice(s.reserve.indexOf(line),1);
+          s.reserve.push(s.currentLine);
+          s.currentLine = line;
+        }
+        delete s.topics;
+        play();
+      })).join('');
+      draw('<div class="sparks">'+quizDial(number)+'<div class="panel"><b class="spark-label">Round '+number+
+        ' of 5</b><h2>Pick your category</h2><div class="topic-cards">'+options+'</div></div></div>');
+      return;
+    }
+    if (!s.recorded) {
+      s.recorded = true;
       history = [s.currentLine,...history.filter(line => line !== s.currentLine)].slice(0,500);
       try { localStorage.setItem('gamesboard:quiz-history',JSON.stringify(history)); } catch {}
     }
     const [category,question,right,...wrong] = s.currentLine.split('|');
     const round = Math.floor(s.step / teams) + 1;
-    const title = '<div class="sparks"><div class="panel"><b class="spark-label">' +
+    const title = '<div class="sparks">' + quizDial(round) + '<div class="panel"><b class="spark-label">' +
       partyText(category) + '　·　' + ['Warm-up','Standard','Challenge'][rules.level(s.currentLine)] +
       '　·　Round ' + round + '/5</b>';
     const close = '</div></div>';
@@ -312,7 +349,7 @@ function quiz() {
         (change ? '　' + (change > 0 ? '+' : '') + change + ' ★' : '') +
         '</h2><p>' + partyText(rules.hints.get(s.currentLine) || question) + '</p>' +
         btn('Continue', () => {
-          for (const key of ['currentLine','currentOptions','answered','risk','deadline']) delete s[key];
+          for (const key of ['currentLine','currentOptions','answered','risk','deadline','recorded']) delete s[key];
           next();
           if (++s.step === teams * 5) {
             const summary = rules.summarizeStats(s.stats || [], teams);

@@ -96,7 +96,7 @@ function openSettings() {
     list.textContent = history.length ? "" : "No matches played yet";
     for (const match of history) {
       const line = document.createElement("p");
-      line.textContent = new Date(match.at).toLocaleDateString()+" · "+match.title+" · "+match.result;
+      line.textContent = new Date(match.at).toLocaleDateString()+" · "+(games[match.game]?.[0] || match.title)+" · "+match.result;
       list.append(line);
     }
     list.tabIndex=0;

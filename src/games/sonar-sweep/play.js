@@ -6,6 +6,7 @@
     if (s.ships) fleet.ships = [...s.ships];
     else GamesBoardSonar.placeFleet(fleet, fleet.lengths, gameRandom);
   }
+  if (s.solo) return fleetDuel(fleet);
   const ships = fleet.ships;
   const rows = "ABCDEFG";
   const coordinate = (i) => rows[Math.floor(i / 7)] + ((i % 7) + 1);
@@ -33,6 +34,7 @@
             s.step++;
             sound(ship ? "hit" : "miss");
             play();
+            focusNextTarget(i);
           },
           fired
             ? sunk
@@ -82,7 +84,7 @@
         )
       : fleet.abilities.sonar
         ? btn(
-            "Sonar pulse",
+            symbol("radar")+" Sonar pulse",
             () => {
               s.scanning = true;
               play();
@@ -110,7 +112,7 @@
     const status = recon.roster
       .map(
         (ship) =>
-          "<p>" +
+          '<p class="vessel">' + vesselArt(ship.length) +
           ship.name +
           " &nbsp; " +
           (ship.sunk
@@ -146,7 +148,7 @@
     }
     draw(
       '<section class="naval">' +
-        board +
+        chartFrame(board) +
         panel(
           "<div class=tag>FLEET REPORT</div><h2>" +
             left +

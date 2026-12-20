@@ -1,5 +1,12 @@
 # Changelog
 
+## Tabletop edition
+
+- Renamed all seven games while keeping their save identifiers.
+- Added a perimeter auction board, an illustrated archipelago with live routes, a quiz wheel, a six-stop road, celestial cards, folding portraits and naval charts.
+- Added a Battlefleet duel with a computer captain and topic choices in Trivial Chase.
+- Bundled local display fonts and Lucide symbols. Changed the test workflow to manual dispatch.
+
 ## Family play update
 
 - Added team deduction, ship reports, combat previews, projected property returns and quiz summaries.
