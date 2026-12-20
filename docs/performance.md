@@ -1,30 +1,5 @@
-# Performance Measurements
+# Desktop measurements
 
-## Automated 720p result
+Two local file navigation samples in desktop Edge reported 54 and 66 ms to loadEventEnd. The 17 WebP assets total 1,707,486 bytes. Only the deduction game needs the portrait atlas. Small variants are 420 px wide. The 720p library footer ended at about 643 px.
 
-The Playwright smoke flow was measured in a 1280x720 browser:
-
-- Initial library/footer layout height: 636px body height
-- Footer bottom: approximately 664px
-- Each of the seven game start loops completed in the browser smoke run
-- The Odd One In 16-face view fit in 564px at 720p
-
-These are desktop-browser measurements, not smart-TV hardware benchmarks.
-
-## Efficiency notes
-
-- The TV interface uses direct DOM updates, SVG/CSS artwork and no continuous rendering loop.
-- Controller updates use state polling only on state changes in the relay.
-- The relay is a standard-library Python process with no cloud or database dependency.
-- All game assets and the primary interface are local.
-- Reduced-motion, low-power and text/contrast modes are persisted locally.
-
-## Required hardware measurements
-
-Before claiming television performance, measure first-content paint, interaction latency and frame stability on:
-
-- A 720p smart-TV browser
-- A 1080p HDMI laptop
-- A 4K display
-- A low-cost phone controller
-- A USB/offline launch
+The library and initial setup and gameplay states fitted 1280×720, 1920×1080, 2560×1440 and 3840×2160 in desktop Edge. These observations do not establish TV performance. Measure frame times, idle CPU, heap, LAN latency and sustained play under throttling and on hardware before setting budgets.

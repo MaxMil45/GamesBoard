@@ -1,6 +1,13 @@
 # Changelog
 
-## Development
+## Illustrated console
+
+- Added seven cover scenes, portrait deduction, local QR joining and seat-bound phone sessions.
+- Expanded both strategy games, party rules, Scenic Route and Sonar Sweep.
+- Fixed empty shuffles, duplicate settings overlays and stale imported save precedence.
+- Added independent controller tests and browser checks to Windows CI.
+
+## Earlier development
 
 - Created a dedicated development branch.
 - Added a shared game-engine utility module and central game configuration.

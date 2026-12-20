@@ -1,48 +1,7 @@
-# Testing and Compatibility
+# Verification
 
-## Automated tests
+Run the five commands in README.md on Windows with Edge and Python. The controller test creates an isolated loopback relay. Set GAMESBOARD_PHONES to 4, 6 or 12 to vary independent contexts. Set GAMESBOARD_CAPTURES to a local directory to save phone screenshots.
 
-Run:
+For active-room recovery and two-controller smoke testing run node smoke.cjs with the full private TV URL as its quoted argument in a disposable room. This replaces the active match.
 
-```sh
-npm test
-npm run smoke
-python -m compileall -q server.py
-```
-
-`npm test` checks shared and extracted game-rule engines with Node's built-in test runner.
-`npm run smoke` runs the Playwright offline TV smoke flow. It requires Playwright and Microsoft Edge.
-The smoke test checks the library, all seven game starts, footer fit at 1280x720, and that no page errors are emitted.
-
-## Relay integration
-
-Start `python server.py`, pass the printed phone URL to the smoke runner, and use a separate test browser session:
-
-```sh
-node smoke.cjs http://<laptop-ip>:8765/<room>/
-```
-
-The relay should be tested with:
-
-- Two or more phone controllers
-- An active-team seat
-- A spectator seat
-- Repeated state polling
-- Invalid move IDs
-- Invalid disabled buttons
-- Reconnection after a temporary browser disconnect
-
-## Manual verification
-
-No physical television, remote, portrait-phone, or 4K compatibility result is claimed until it is manually verified on the target device.
-
-Record manual results for:
-
-- 720p, 1080p, 1440p and 4K layouts
-- Overscan and safe-area behavior
-- TV remote Enter, Back and directional keys
-- Landscape and portrait phones
-- HDMI laptop fullscreen
-- Offline file launch
-- USB copy launch
-- Network guest isolation
+Manually verify HDMI overscan, physical remote focus, USB, phone camera scans, network loss, TV browser memory and touch orientation before release.

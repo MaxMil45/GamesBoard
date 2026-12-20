@@ -1,41 +1,26 @@
-﻿# GamesBoard
+# GamesBoard
 
-A small collection of original living-room games. One browser displays the board. Use the arrow keys and Enter, a compatible TV remote, or phones on your local network.
+Open index.html with the src folder beside it for offline play. Use the arrows and Enter, Escape for the library and F for full screen. For USB, extract the entire portable ZIP onto a computer that supports local HTML and scripts. Use HDMI if the TV browser blocks local files.
 
-## Play now
+## Connect phones
 
-Open **index.html** in a modern browser. Keep the `src` folder beside it because the offline-safe rule engines are separate local scripts. No account, internet, server or installation is needed for standalone play. Press F for full screen. HDMI works with a laptop. A USB copy works only if the TV browser can open local HTML and the full folder is copied.
+1. Connect the laptop, TV and phones to the same trusted Wi-Fi. Run Play.cmd on Windows with Python 3.10 or newer, or run python server.py --open.
+2. Use the laptop directly or open the complete private TV link printed by the launcher on one TV. Keep the part after the hash private.
+3. Choose Scan to join on the library screen. Scan the code or enter the phone URL. Pick an unoccupied team seat, set a name and tap Ready. A spectator can follow along. The host can start without waiting for all seats.
+4. Use Library to pause. Continue restores the most recent match. Export important saves in Game night settings before starting another match. Only import trusted saves and packs. Ctrl+C closes the room.
 
-## Play with phones or open the board directly in the TV browser
+The server uses HTTP on port 8765. Keep it on a private network without port forwarding. A returning phone must use the same browser storage. Release a seat by switching to spectator. If a phone is lost, restart the room. The TV keeps its local save.
 
-1. Connect the laptop, TV and phones to the same trusted home network. The laptop needs Python 3.10 or newer.
-2. Double-click **Play.cmd** on Windows or run `python3 server.py`. Keep the window open. If prompted, allow Python on your private network only.
-3. Open the printed **TV or laptop** URL ending in /tv in one browser. If several addresses appear, use the one on the same network as the phones. For HDMI, open the same URL on the laptop.
-4. Open the shorter **Phones** address shown on the board in each phone browser. Set a player name, choose a team, and tap Ready when prepared. The TV displays connected seats and readiness. During competitive turns only the active team's controls appear.
-5. Use Library on the shared screen to leave a match early. Refreshing the board preserves a local snapshot; use Game night settings → Resume snapshot to continue. In a live room, a fresh TV browser can also restore the newest relay snapshot. Stop the relay with Ctrl+C.
+## Choose a game
 
-The relay uses HTTP on port 8765 with a fresh room path per launch. Team selection is on the honour system. Anyone with the address can choose any seat. Keep it on a trusted network, with no port forwarding. Guest Wi-Fi may isolate devices. If the TV browser is incompatible, use HDMI.
-
-## Games
-
-| Title | How to play |
-| --- | --- |
-| Word Orbit | Team 1 sees five secret words on their phone. Give spoken clues and find all five before three misses; choosing a hidden danger word ends the round. |
-| Bright Sparks | Take turns answering five rounds of trivia from a starter bank of 30 questions. |
-| Harbour Street | Bid on waterfront businesses and collect income after each auction. |
-| Scenic Route | Make six branching choices across education, careers, housing, family, investing and retirement. |
-| Crown Isles | Claim islands and use adjacent allies or regional control to improve attack rolls. |
-| Odd One In | Ask four questions to identify one of 16 illustrated faces. |
-| Sonar Sweep | Find three hidden ships; select easy (30), standard (22) or expert (16) shots and use one sonar pulse. |
-
-## How it works
-
-The TV owns game state. The Python standard-library relay forwards button choices and a small controller view. No build step or cloud service is required. The interface uses inline SVG and updates on moves.
+- Word Orbit supports cooperative and competitive clue rounds. Give spoken clues from the active team's phone or reveal targets briefly on the TV.
+- Bright Sparks offers five rounds of turn-based trivia with a final wager and optional timer. Import text packs with one category|question|answer|wrong1|wrong2|wrong3 per line.
+- Harbour Street combines auctions, district earnings, development, mortgages and trades.
+- Crown Isles uses supplies, forts, capitals and regional control. Both strategy games offer three lengths and four AI levels.
+- Scenic Route scores six chapters of career, experiences, happiness, wealth and legacy.
+- Odd One In rewards early identification. A turban counts as a hat and a hairband does not.
+- Sonar Sweep is a shared fleet hunt. Use your scan to inspect one row.
 
 ## Development
 
-The development branch contains shared engine helpers, central game metadata and implementation handover documents. Run rule tests with `npm test`, relay integration tests with `npm run test:relay`, and the browser suite with `npm run smoke`. Run `python -m compileall -q server.py` to compile-check the relay. The relay exposes `/<room>/health` as a JSON status endpoint.
-
-See `HANDOVER.md` for the exact implementation status, `ROADMAP.md` for continuation priorities, `docs/architecture.md` for state and networking flow, and `CHANGELOG.md` for development changes.
-
-See `docs/testing.md` for automated and manual test coverage, and `docs/performance.md` for the current browser measurements and required TV hardware benchmarks.
+Run npm ci, npm test, npm run test:relay, npm run smoke and npm run controllers. Browser checks use Microsoft Edge. See DEVELOPMENT_STATUS.md for scope and remaining work.
