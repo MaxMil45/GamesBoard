@@ -15,6 +15,8 @@ state = {}
 move = None
 started = time.time()
 request_count = 0
+lobby = {}
+room_save = None
 
 
 class Relay(BaseHTTPRequestHandler):
@@ -49,6 +51,20 @@ class Relay(BaseHTTPRequestHandler):
             with lock:
                 result, move = move, None
             return self.reply(result, 200 if result else 204)
+        if url.path == ROOM + "lobby":
+            now = time.time()
+            active = {
+                str(seat): player
+                for seat, player in lobby.items()
+                if now - player["seen"] < 30
+            }
+            return self.reply({
+                "room": ROOM.strip("/"),
+                "players": active,
+                "ready": sum(1 for player in active.values() if player["ready"]),
+            })
+        if url.path == ROOM + "save":
+            return self.reply(room_save)
         if url.path == ROOM + "state":
             query = parse_qs(url.query)
             if not state or query.get("last") == [str(state["id"])]:
@@ -72,7 +88,7 @@ class Relay(BaseHTTPRequestHandler):
             return self.reply(status=400)
 
     def update(self, data):
-        global state, move
+        global state, move, lobby, room_save
         if self.path == ROOM + "state":
             if not isinstance(data, dict):
                 raise ValueError
@@ -92,6 +108,29 @@ class Relay(BaseHTTPRequestHandler):
                 if not isinstance(control.get("off"), bool) or len(control["label"]) > 200:
                     raise ValueError
             state, move = data, None
+        elif self.path == ROOM + "lobby":
+            seat = data.get("seat")
+            name = data.get("name")
+            token = data.get("token")
+            if (not isinstance(seat, int) or not 1 <= seat <= 12 or
+                    not isinstance(name, str) or not 0 < len(name.strip()) <= 24 or
+                    not isinstance(token, str) or len(token) != 32):
+                return self.reply(status=400)
+            lobby[str(seat)] = {
+                "name": name.strip(),
+                "token": token,
+                "ready": bool(data.get("ready")),
+                "seen": time.time(),
+            }
+        elif self.path == ROOM + "save":
+            if not isinstance(data, dict):
+                return self.reply(status=400)
+            if not isinstance(data.get("payload"), dict):
+                return self.reply(status=400)
+            room_save = {
+                "saved": time.time(),
+                "payload": data["payload"],
+            }
         elif self.path == ROOM + "moves":
             if not isinstance(data, dict):
                 return self.reply(status=400)

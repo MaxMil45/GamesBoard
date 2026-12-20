@@ -17,6 +17,10 @@ The repository has a working prototype and a development branch. The television 
 - Mobile reconnection state retained in local storage
 - Relay health endpoint
 - Basic state and move validation
+- Seat lobby presence, player names, ready-up and reconnect tokens
+- Browser and relay match snapshot storage
+- JSON snapshot export/import controls
+- Television join-page link and mobile lobby status
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test
@@ -32,9 +36,9 @@ The repository has a working prototype and a development branch. The television 
 - Crown Isles lacks full maps, diplomacy, alliances and private objectives.
 - Odd One In lacks large character collections and team/AI modes.
 - Sonar Sweep lacks per-phone fleet placement, fleet effects and team/AI modes.
-- No lobby presence, ready-up, reconnection tokens or persistent match resumes.
-- QR rendering is not implemented.
-- Save/export/import and game history are not complete.
+- Full match resume from closure-owned game variables is not implemented.
+- QR rendering is not implemented; the TV provides an openable local join link.
+- Cross-session game history is incomplete.
 - Sound, tournament, achievements and tutorial subsystems are not complete.
 - Physical TV compatibility requires manual verification.
 
@@ -48,7 +52,7 @@ The repository has a working prototype and a development branch. The television 
 
 ## Known bugs and limitations
 
-- Refreshing the TV page loses the in-progress match.
+- Refreshing the TV page loses closure-owned in-progress game state unless the snapshot work is extended to reconstruct each game.
 - The relay remains on a single ephemeral room and does not persist rooms.
 - Same-room controller seat selection is based on a team number and is suitable only for trusted networks.
 - The existing inline implementation makes isolated rule testing difficult.

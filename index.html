@@ -479,6 +479,7 @@
     function openSettings() {
       let favourites = JSON.parse(localStorage.getItem("gamesboard:favourites") || "[]");
       let recents = JSON.parse(localStorage.getItem("gamesboard:recents") || "[]");
+      let saved = JSON.parse(localStorage.getItem("gamesboard:last-match") || "null");
       let overlay = document.createElement("section");
       overlay.className = "panel settings-overlay";
       overlay.innerHTML =
@@ -489,15 +490,23 @@
         (favourites.length
           ? "<p>Favourites · " + favourites.map((i) => games[i]?.[0]).filter(Boolean).join(" · ") + "</p>"
           : "<p>Mark a game as a favourite from its instructions screen</p>") +
+        (saved
+          ? "<p>Last match · " + (games[saved.game]?.[0] || "Unknown game") + " · " + new Date(saved.savedAt).toLocaleString() + "</p>"
+          : "<p>No saved match snapshot</p>") +
         row(
           btn("Text size", toggleLargeText, "primary") +
           btn("High contrast", toggleContrast) +
           btn("Reduce motion", toggleMotion) +
           btn("Low-power mode", toggleLowPower),
         ) +
+        row(
+          btn("Export match snapshot", exportMatchSnapshot, "primary") +
+          '<label class="primary"><input id="match-import" type="file" accept="application/json" hidden />Import snapshot</label>',
+        ) +
         '<p><button class="primary" onclick="this.closest(\'.settings-overlay\').remove()">Close settings</button></p>';
       document.querySelector("main").append(overlay);
       overlay.querySelector("button").focus();
+      document.querySelector("#match-import").onchange = importMatchSnapshot;
     }
     function toggleLargeText() {
       toggleSetting("large-text", "large-text");
@@ -510,6 +519,35 @@
     }
     function toggleLowPower() {
       toggleSetting("low-power", "low-power");
+    }
+    function exportMatchSnapshot() {
+      let snapshot = JSON.parse(localStorage.getItem("gamesboard:last-match") || "null");
+      if (!snapshot) {
+        openSettings();
+        return;
+      }
+      let url = URL.createObjectURL(
+        new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" }),
+      );
+      let link = document.createElement("a");
+      link.href = url;
+      link.download = "gamesboard-match-" + snapshot.savedAt + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function importMatchSnapshot(event) {
+      let file = event.target.files[0];
+      if (!file) return;
+      file.text().then((text) => {
+        let snapshot = JSON.parse(text);
+        if (!snapshot || typeof snapshot.game !== "number" || !snapshot.payload)
+          throw new Error("Invalid GamesBoard match snapshot");
+        localStorage.setItem("gamesboard:imported-match", JSON.stringify(snapshot));
+        openSettings();
+      }).catch((error) => {
+        let overlay = document.querySelector(".settings-overlay");
+        if (overlay) overlay.querySelector("h2").textContent = error.message;
+      });
     }
     ["large-text", "high-contrast", "reduced-motion", "low-power"].forEach(
       (cls) => {
@@ -1026,8 +1064,29 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
         secret:
           game === 0 && s.targets && $.querySelector(".grid") ? s.targets : [],
       };
+      if (game >= 0) {
+        let snapshot = {
+          version: 1,
+          game,
+          teams,
+          turn,
+          score,
+          payload: s,
+          savedAt: new Date().toISOString(),
+        };
+        localStorage.setItem("gamesboard:last-match", JSON.stringify(snapshot));
+        pending = pending.then(async () => {
+          try {
+            await fetch("save", {
+              method: "POST",
+              body: JSON.stringify({ payload: snapshot }),
+            });
+          } catch {}
+        });
+      }
       let note = document.createElement("small");
-      note.textContent = "Phones · " + new URL("./", location.href).href;
+      let joinUrl = new URL("./", location.href).href;
+      note.innerHTML = 'Phones · <a href="' + joinUrl + '" style="color:inherit">Open join page</a>';
       $.querySelector("header").append(note);
       pending = pending.then(async () => {
         while (rev === id) {

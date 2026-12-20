@@ -21,6 +21,15 @@
   select {
     width: 100%;
   }
+  input {
+    width: 100%;
+    background: #383452;
+    color: white;
+    font: 600 17px system-ui;
+    border: 0;
+    border-radius: 12px;
+    padding: 14px 10px;
+  }
   button:active,
   .primary {
     background: #e1fa86;
@@ -47,6 +56,7 @@
     color: #c8bdf3;
   }
 </style>
+<input id="name" maxlength="24" aria-label="Player name" placeholder="Player name" />
 <select aria-label="Team">
   <option value="0">Spectator</option>
   <option value="1">Team 1 · Host / clue giver</option>
@@ -64,11 +74,29 @@
 </select>
 <h2>GamesBoard</h2>
 <p>Waiting for the TV…</p>
+<p id="lobby-status"></p>
+<button id="ready">Ready</button>
 <div></div>
 <script>
   const seat = document.querySelector("select"),
     box = document.querySelector("div"),
-    msg = document.querySelector("p");
+    msg = document.querySelector("p"),
+    nameInput = document.querySelector("#name"),
+    readyButton = document.querySelector("#ready");
+  let ready = false;
+  const token = localStorage.getItem("gamesboard-token") ||
+    [...crypto.getRandomValues(new Uint8Array(16))]
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("");
+  localStorage.setItem("gamesboard-token", token);
+  nameInput.value = localStorage.getItem("gamesboard-name") || "Player";
+  nameInput.oninput = () =>
+    localStorage.setItem("gamesboard-name", nameInput.value);
+  readyButton.onclick = () => {
+    ready = !ready;
+    readyButton.textContent = ready ? "Not ready" : "Ready";
+    readyButton.className = ready ? "primary" : "";
+  };
   try {
     seat.value = localStorage.getItem("gamesboard-seat") || "1";
   } catch {}
@@ -80,6 +108,31 @@
       localStorage.setItem("gamesboard-seat", seat.value);
     } catch {}
   };
+  async function heartbeat() {
+    const n = +seat.value;
+    if (n > 0) {
+      try {
+        await fetch("lobby", {
+          method: "POST",
+          body: JSON.stringify({
+            seat: n,
+            name: nameInput.value.trim() || "Player",
+            token,
+            ready,
+          }),
+        });
+        const response = await fetch("lobby", { cache: "no-store" });
+        if (response.ok) {
+          const lobby = await response.json();
+          const count = Object.keys(lobby.players).length;
+          document.querySelector("#lobby-status").textContent =
+            count + " players · " + lobby.ready + " ready";
+        }
+      } catch {}
+    }
+    setTimeout(heartbeat, 5000);
+  }
+  heartbeat();
   async function poll() {
     try {
       let n = +seat.value,
