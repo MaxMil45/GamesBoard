@@ -30,6 +30,7 @@ The repository has a working prototype and a development branch. The television 
 - Odd One In now includes 16 illustrated characters and four feature questions
 - Persistent match achievements and group-night progression
 - Sonar Sweep difficulty shot budgets
+- Local player profile editing
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test

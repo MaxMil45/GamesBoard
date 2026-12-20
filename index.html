@@ -453,9 +453,6 @@
         let history = JSON.parse(
           localStorage.getItem("gamesboard:history") || "[]",
         );
-        let achievements = JSON.parse(
-          localStorage.getItem("gamesboard:achievements") || "{}",
-        );
         history = [
           {
             game,
@@ -574,6 +571,7 @@
               entry.title + ": " + entry.result,
             ).join(" · ") + "</p>"
           : "<p>No match history yet</p>") +
+        "<p>Player profile · " + profile + "</p>" +
         "<p>Achievements · " +
           (achievements.matches || 0) + " matches · " +
           (achievements.soloWins || 0) + " wins" +
@@ -598,6 +596,12 @@
         row(
           '<label class="primary"><input id="question-import" type="file" accept=".json,.txt" hidden />Import trivia pack</label>' +
           btn("Clear trivia history", clearTriviaHistory),
+        ) +
+        row(
+          '<input id="profile-name" maxlength="24" aria-label="Player profile name" value="' +
+            profile.replace(/[&<>"']/g, "") +
+            '" />' +
+          btn("Save profile", savePlayerProfile, "primary"),
         ) +
         '<p><button class="primary" onclick="this.closest(\'.settings-overlay\').remove()">Close settings</button></p>';
       document.querySelector("main").append(overlay);
@@ -699,6 +703,13 @@
     }
     function clearTriviaHistory() {
       localStorage.removeItem("gamesboard:quiz-history");
+      openSettings();
+    }
+    function savePlayerProfile() {
+      let input = document.querySelector("#profile-name");
+      let profile = input ? input.value.trim().slice(0, 24) : "";
+      if (!profile) return;
+      localStorage.setItem("gamesboard-profile", profile);
       openSettings();
     }
     ["large-text", "high-contrast", "reduced-motion", "low-power"].forEach(
