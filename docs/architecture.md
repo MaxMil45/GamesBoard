@@ -10,7 +10,7 @@ The television or laptop is the authoritative game client. It owns the match sta
 - `phone.html`: mobile controller and seat selection.
 - `server.py`: standard-library HTTP relay for the TV and phone clients.
 - `src/core/`: shared configuration and framework-independent engine helpers.
-- `src/games/`: isolated rules engines; Harbour Street, Scenic Route, Crown Isles and Odd One In are loaded as classic local scripts for file:// compatibility, with test coverage. Sonar Sweep's placement helper is tested but is not yet connected to its TV loop.
+- `src/games/`: isolated rules engines loaded as classic local scripts for file:// compatibility, with test coverage. Harbour Street, Scenic Route, Crown Isles, Odd One In and Sonar Sweep are wired into their TV loops.
 - `tests/`: automated rule and integration tests.
 - `docs/`: implementation and operating documentation.
 

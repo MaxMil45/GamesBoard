@@ -207,6 +207,7 @@
   <script src="src/games/scenic-route/engine.js"></script>
   <script src="src/games/crown-isles/engine.js"></script>
   <script src="src/games/odd-one-in/engine.js"></script>
+  <script src="src/games/sonar-sweep/engine.js"></script>
   <script>
     const $ = document.querySelector("main"),
       rand = (n) => Math.floor(Math.random() * n),
@@ -1278,21 +1279,16 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
     function sea() {
       s.seaShots = s.seaShots || seaShots;
       seaShots = s.seaShots;
-      s.ships = s.ships || [];
       s.shots = s.shots || [];
-      s.sonar = s.sonar ?? 1;
       s.pulse = s.pulse || [];
-      if (!s.ships.length) {
-        for (let len of [4, 3, 2]) {
-          let cells;
-          do {
-            let v = rand(2),
-              p = rand(7) * (v ? 1 : 7) + rand(8 - len) * (v ? 7 : 1);
-            cells = Array.from({ length: len }, (_, i) => p + i * (v ? 7 : 1));
-          } while (cells.some((i) => s.ships.includes(i)));
-          s.ships.push(...cells);
-        }
+      s.fleet = s.fleet || GamesBoardSonar.createFleet([4, 3, 2], 49);
+      if (!s.fleet.ships.length) {
+        if (s.ships) s.fleet.ships = [...s.ships];
+        else GamesBoardSonar.placeFleet(s.fleet);
       }
+      s.ships = s.fleet.ships;
+      if (s.sonar !== undefined) s.fleet.abilities.sonar = s.sonar;
+      s.sonar = s.fleet.abilities.sonar;
       function play() {
         actions = [];
         let hits = s.shots.filter((i) => s.ships.includes(i)).length,
@@ -1310,11 +1306,22 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                 ? btn("Play again", () => start(1))
                 : s.sonar
                   ? btn("Sonar pulse", () => {
-                      s.sonar = 0;
-                      s.pulse = [rand(7)];
+                      let sonarRow = rand(7);
+                      s.sonarResult = GamesBoardSonar.useSonar(
+                        s.fleet,
+                        sonarRow,
+                      );
+                      s.sonar = s.fleet.abilities.sonar;
+                      s.pulse = [sonarRow];
                       play();
                     }, "primary")
-                  : "<b>Sonar used</b>"),
+                  : s.sonarResult === undefined
+                    ? "<b>Sonar used</b>"
+                    : "<b>Sonar · row " +
+                      "ABCDEFG"[s.pulse[0]] +
+                      " contains " +
+                      s.sonarResult +
+                      " ship cells</b>"),
           ) +
             grid(
               7,

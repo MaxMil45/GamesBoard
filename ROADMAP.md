@@ -13,7 +13,7 @@
 ## Current development priorities
 
 1. Extract the remaining inline TV renderers into per-game modules.
-2. Wire the Sonar Sweep rule helper into its TV loop and add mobile fleet placement.
+2. Add mobile fleet placement to Sonar Sweep and deepen its tactical rules.
 3. Implement player-specific private controller state and host permissions.
 4. Add a locally generated QR join code.
 5. Expand verified trivia/word content and deepen strategy rules.

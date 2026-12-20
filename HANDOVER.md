@@ -75,7 +75,7 @@ The repository has a working prototype and a development branch. The television 
 - Same-room TV browsers can restore local or relay snapshots; transfer across separate relay hosts is not supported.
 - The relay remains on a single ephemeral room and does not persist rooms.
 - Same-room controller seat selection is based on a team number and is suitable only for trusted networks.
-- Sonar Sweep has a tested placement helper that is not yet wired into a phone placement flow.
+- Sonar Sweep uses its tested fleet placement and sonar rules in the TV loop but lacks per-phone fleet placement.
 - Sonar Sweep generation prevents ship-cell overlap.
 - No copyrighted or external assets are included.
 - Browser compatibility for older smart TVs is not guaranteed.

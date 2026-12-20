@@ -79,7 +79,7 @@
     const secretPosition = await page.evaluate(
       () => s.list.indexOf(s.deduction.secret) + 1,
     );
-    await page.getByRole("button", { name: new RegExp("Face " + secretPosition) }).click();
+    await page.getByRole("button", { name: "Face " + secretPosition, exact: true }).click();
     assert.match(await page.locator("main").innerText(), /You found me!/);
     await page.evaluate(() => {
       intro(0);

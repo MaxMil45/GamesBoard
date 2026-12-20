@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { shuffle, nextPlayer, highestScoringPlayers } from "../src/core/game-engine.js";
-import { createFleet, placeShip } from "../src/games/sonar-sweep/engine.js";
 
 const lifeContext = {};
 const harbourContext = {};
@@ -32,6 +31,13 @@ vm.runInNewContext(
   oddContext,
 );
 const { createDeduction, askFeature, characterFeatures } = oddContext.GamesBoardOdd;
+const sonarContext = {};
+vm.runInNewContext(
+  readFileSync(new URL("../src/games/sonar-sweep/engine.js", import.meta.url), "utf8"),
+  sonarContext,
+);
+const { createFleet, placeShip, placeFleet, useSonar } =
+  sonarContext.GamesBoardSonar;
 
 test("shuffle is non-mutating", () => {
   const input = [1, 2, 3, 4];
@@ -128,4 +134,16 @@ test("Sonar Sweep rejects out-of-bounds fleet placement", () => {
 test("Sonar Sweep rejects a horizontal ship that wraps rows", () => {
   const fleet = createFleet();
   assert.throws(() => placeShip(fleet, 47, 4, true), /Invalid ship placement/);
+});
+
+test("Sonar Sweep randomly places all ships without overlap", () => {
+  const fleet = placeFleet(createFleet([4, 3, 2]), undefined, () => 0);
+  assert.equal(fleet.ships.length, 9);
+  assert.equal(new Set(fleet.ships).size, 9);
+});
+
+test("Sonar Sweep pulse is single-use and reports ship cells in a row", () => {
+  const fleet = placeFleet(createFleet([2]), undefined, () => 0);
+  assert.equal(useSonar(fleet, 0), 2);
+  assert.throws(() => useSonar(fleet, 0), /already used/);
 });
