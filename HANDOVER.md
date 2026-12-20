@@ -31,6 +31,7 @@ The repository has a working prototype and a development branch. The television 
 - Persistent match achievements and group-night progression
 - Sonar Sweep difficulty shot budgets
 - Local player profile editing
+- Exportable match history and achievement data
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test

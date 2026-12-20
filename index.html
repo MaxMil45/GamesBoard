@@ -598,6 +598,7 @@
           btn("Clear trivia history", clearTriviaHistory),
         ) +
         row(
+          btn("Export game history", exportGameHistory, "primary"),
           '<input id="profile-name" maxlength="24" aria-label="Player profile name" value="' +
             profile.replace(/[&<>"']/g, "") +
             '" />' +
@@ -711,6 +712,26 @@
       if (!profile) return;
       localStorage.setItem("gamesboard-profile", profile);
       openSettings();
+    }
+    function exportGameHistory() {
+      let exportData = {
+        version: 1,
+        profile: localStorage.getItem("gamesboard-profile") || "Player",
+        history: JSON.parse(localStorage.getItem("gamesboard:history") || "[]"),
+        achievements: JSON.parse(
+          localStorage.getItem("gamesboard:achievements") || "{}",
+        ),
+      };
+      let url = URL.createObjectURL(
+        new Blob([JSON.stringify(exportData, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      let link = document.createElement("a");
+      link.href = url;
+      link.download = "gamesboard-history.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     ["large-text", "high-contrast", "reduced-motion", "low-power"].forEach(
       (cls) => {
