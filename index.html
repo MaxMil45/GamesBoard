@@ -1067,18 +1067,19 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
         (i & 4 ? "64q16 16 32 0" : "72q16-16 32 0") +
         '"/></g>' +
         (i & 1 ? '<path fill="#8b61bc" d="M9 30h82v-8H75V2H25v20H9Z"/>' : "") +
+        (i & 8 ? '<path fill="#5f8261" d="M25 72q25 18 50 0l-8 13H33Z"/>' : "") +
         "</svg>"
       );
     }
     function faces() {
-      let secret = rand(8),
-        list = shuffle([0, 1, 2, 3, 4, 5, 6, 7]),
+      let secret = rand(16),
+        list = shuffle(Array.from({ length: 16 }, (_, i) => i)),
         asked = [];
       function play() {
         actions = [];
         draw(
           row(
-            ["Hat?", "Glasses?", "Smiling?"]
+            ["Hat?", "Glasses?", "Smiling?", "Beard?"]
               .map((q, j) =>
                 btn(
                   q +
@@ -1098,7 +1099,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
               .join(""),
           ) +
             grid(
-              4,
+              8,
               list
                 .map((i) =>
                   btn(
@@ -1113,7 +1114,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                           face(secret),
                       ),
                     "",
-                    asked.length < 3,
+                    asked.length < 4,
                   ),
                 )
                 .join(""),
