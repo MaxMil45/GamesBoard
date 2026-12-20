@@ -1,4 +1,4 @@
-"""One ephemeral room for a TV host and controllers on a trusted LAN."""
+"""One local room for a TV host and controllers on a trusted LAN."""
 import argparse
 import ipaddress
 import json
@@ -29,6 +29,39 @@ started = time.monotonic()
 request_count = 0
 lobby = {}
 room_save = None
+save_path = None
+released = set()
+
+
+def load_save(path):
+    try:
+        if path.stat().st_size <= 525000:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(record, dict) and isinstance(record.get("payload"), dict):
+                return record
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, RecursionError):
+        pass
+    print("Unable to recover the previous match. Browser saves still work.")
+    return None
+
+
+def store_save(record):
+    global room_save
+    room_save = record
+    if save_path is None:
+        return
+    try:
+        if record is None:
+            save_path.unlink(missing_ok=True)
+        else:
+            save_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            temp = save_path.with_suffix(".tmp")
+            temp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            temp.replace(save_path)
+    except (OSError, UnicodeError):
+        print("Unable to update the disk save. Check folder permissions and free space.")
 
 
 def active_players():
@@ -51,6 +84,11 @@ def valid_state(data):
         isinstance(c.get("label"), str) and len(c["label"]) <= 300 and
         type(c.get("off")) is bool for c in controls
     )
+
+
+class RoomServer(ThreadingHTTPServer):
+    # Each phone can open concurrent lobby, action and long-poll connections.
+    request_queue_size = 64
 
 
 class Relay(BaseHTTPRequestHandler):
@@ -102,7 +140,7 @@ class Relay(BaseHTTPRequestHandler):
             except (OSError, ValueError):
                 pass
             return self.reply(status=404)
-        if url.path in (ROOM + "moves", ROOM + "save") and not self.host():
+        if url.path in (ROOM + "moves", ROOM + "save", ROOM + "seats") and not self.host():
             return self.reply(status=403)
         query = parse_qs(url.query)
         wait = 10 if query.get("wait") == ["1"] else 0
@@ -112,6 +150,12 @@ class Relay(BaseHTTPRequestHandler):
                 result = move
             # Keep the move until the TV acknowledges it by publishing a new view.
             return self.reply(result, 200 if result else 204)
+        if url.path == ROOM + "seats":
+            with changed:
+                active = active_players()
+                seats = [{"seat": n, "name": p["name"], "claim": p["claim"],
+                          "online": str(n) in active} for n, p in sorted(lobby.items())]
+            return self.reply(seats)
         if url.path == ROOM + "lobby":
             with changed:
                 active = active_players()
@@ -128,8 +172,11 @@ class Relay(BaseHTTPRequestHandler):
                 return self.reply(status=400)
             with changed:
                 fresh = changed.wait_for(
-                    lambda: bool(state) and query.get("last") != [str(state["id"])], wait
+                    lambda: (seat, self.headers.get("X-Player")) in released or
+                    (bool(state) and query.get("last") != [str(state["id"])]), wait
                 )
+                if (seat, self.headers.get("X-Player")) in released:
+                    return self.reply(status=403)
                 view = None
                 if fresh:
                     owner = self.owns(seat)
@@ -145,7 +192,7 @@ class Relay(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers.get("Host", ""):
             return self.reply(status=403)
-        if self.path in (ROOM + "state", ROOM + "save") and not self.host():
+        if self.path in (ROOM + "state", ROOM + "save", ROOM + "release") and not self.host():
             return self.reply(status=403)
         try:
             length = int(self.headers["Content-Length"])
@@ -169,7 +216,15 @@ class Relay(BaseHTTPRequestHandler):
                 return 204 if state == data else 409
             state, move = data, None
             if state.get("completed") is True:
-                room_save = None
+                store_save(None)
+            changed.notify_all()
+        elif self.path == ROOM + "release":
+            seat = data.get("seat")
+            if type(seat) is not int or seat not in lobby or data.get("claim") != lobby[seat]["claim"]:
+                return 409
+            released.add((seat, lobby.pop(seat)["token"]))
+            if move and move["seat"] == seat:
+                move = None
             changed.notify_all()
         elif self.path == ROOM + "lobby":
             seat = data.get("seat")
@@ -181,7 +236,9 @@ class Relay(BaseHTTPRequestHandler):
                     type(badge) is not int or not 0 <= badge < 6 or
                     len(token) != 32 or not token.isalnum()):
                 return 400
-            # A disconnected player retains their seat until they explicitly leave.
+            # A heartbeat from the old phone must not reclaim a released seat.
+            if (seat, token) in released:
+                return 403
             if seat in lobby and not self.owns(seat):
                 return 409
             for previous in list(lobby):
@@ -189,13 +246,14 @@ class Relay(BaseHTTPRequestHandler):
                     del lobby[previous]
             if seat:
                 lobby[seat] = {
+                    "claim": lobby[seat]["claim"] if seat in lobby else secrets.token_hex(8),
                     "name": name.strip(), "token": token, "badge": badge,
                     "ready": data.get("ready") is True, "seen": time.monotonic(),
                 }
         elif self.path == ROOM + "save":
             if not isinstance(data.get("payload"), dict):
                 return 400
-            room_save = {"saved": time.time(), "payload": data["payload"]}
+            store_save({"saved": time.time(), "payload": data["payload"]})
         elif self.path == ROOM + "moves":
             seat = data.get("seat")
             index = data.get("i")
@@ -213,14 +271,17 @@ class Relay(BaseHTTPRequestHandler):
 
 
 def main():
+    global save_path, room_save
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--open", action="store_true", help="open the host display automatically")
     args = parser.parse_args()
     try:
-        server = ThreadingHTTPServer(("", 8765), Relay)
+        server = RoomServer(("", 8765), Relay)
     except OSError as error:
         parser.exit(1, f"Cannot open port 8765. Check for another GamesBoard window.\n{error}\n")
     with server:
+        save_path = Path.home() / ".gamesboard" / "match.json"
+        room_save = load_save(save_path)
         try:
             addresses = socket.gethostbyname_ex(socket.gethostname())[2]
         except OSError:

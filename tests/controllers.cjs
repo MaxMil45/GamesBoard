@@ -6,7 +6,7 @@ const capture = async (page, name) => {
     await page.screenshot({path:require('node:path').join(process.env.GAMESBOARD_CAPTURES,name+'.png')});
 };
 const server = spawn('python',['-u','-c',`import server
-http = server.ThreadingHTTPServer(('127.0.0.1',0),server.Relay)
+http = server.RoomServer(('127.0.0.1',0),server.Relay)
 print(f'http://127.0.0.1:{http.server_port}{server.ROOM}tv#{server.HOST_KEY}')
 http.serve_forever()`],{windowsHide:true});
 server.stderr.pipe(process.stderr);
@@ -22,14 +22,15 @@ server.stderr.pipe(process.stderr);
     await tv.getByRole('button',{name:'Scan to join'}).click();
     assert.equal(await tv.locator('dialog b').textContent(),base);
     assert.equal(await tv.locator('dialog svg').count(),1);
-    await tv.locator('dialog button').click();
+    await tv.getByRole('button',{name:'Back to board'}).click();
     const count=Number(process.env.GAMESBOARD_PHONES || 6);
     const phones=await Promise.all(Array.from({length:count},async(_,i)=>{
       const viewport=[{width:360,height:800},{width:390,height:844},{width:430,height:932}][i%3];
       const page=await browser.newPage({viewport});
-      page.setDefaultTimeout(6000);
+      page.setDefaultTimeout(20000);
       page.on('pageerror', console.error);
       await page.goto(base);
+      await page.waitForFunction(() => document.querySelector('#connection').textContent.includes('Connected'));
       await page.locator('select').selectOption(String(i+1));
       if(i===0) await capture(page,'lobby');
       await page.locator('#ready').click();
@@ -55,6 +56,15 @@ server.stderr.pipe(process.stderr);
     assert(await phones[0].evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await phones[0].getByText('A1',{exact:true}).click();
     await tv.waitForFunction(()=>s.shots.length===1,null,{timeout:5000});
+    await tv.evaluate(()=>home());
+    await tv.getByRole('button',{name:'Scan to join'}).click();
+    await tv.getByRole('button',{name:'Release',exact:true}).first().click();
+    await tv.getByRole('button',{name:'Confirm release'}).click();
+    await phones[0].waitForFunction(()=>document.querySelector('select').value==='0');
+    assert.equal(await phones[0].locator('#private').innerText(),'');
+    await phones[1].locator('summary').click();
+    await phones[1].locator('select').selectOption('1');
+    await phones[1].waitForFunction(()=>!document.querySelector('#ready').disabled);
     console.log(count,'controllers, private clue recovery and shared shot passed');
   } finally {
     await browser?.close();

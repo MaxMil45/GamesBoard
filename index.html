@@ -962,7 +962,7 @@
         if (!body) return;
         let record = JSON.parse(body);
         let snapshot = record && record.payload;
-        if (!snapshot || typeof snapshot.game !== "number") return;
+        if (!validSave(snapshot)) return;
         let local = JSON.parse(
           localStorage.getItem("gamesboard:last-match") || "null",
         );

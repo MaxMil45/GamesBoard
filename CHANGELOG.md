@@ -1,5 +1,11 @@
 # Changelog
 
+## Room recovery
+
+- Restore an unfinished match after restarting the launcher.
+- Release lost devices from the QR panel and verify saves for each game.
+- Retry failed phone registration sooner and wait for connections in browser tests.
+
 ## Illustrated console
 
 - Added seven cover scenes, portrait deduction, local QR joining and seat-bound phone sessions.

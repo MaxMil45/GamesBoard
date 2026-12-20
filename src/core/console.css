@@ -377,3 +377,10 @@ body.large-text {
     display: block;
   }
 }
+
+.seat-list { margin-top: 1em; }
+.seat-list div { display:flex; gap:1em; justify-content:space-between; align-items:center; margin:.6em 0; }
+.seat-list button { padding:.4em .8em; }
+.join:has(.seat-list div) { display:grid; grid-template-columns:1fr 1fr; column-gap:2em; }
+.join:has(.seat-list div) > * { grid-column:1; }
+.join:has(.seat-list div) .seat-list { grid-column:2; grid-row:1/8; max-height:70vh; overflow:auto; }

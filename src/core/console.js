@@ -191,6 +191,57 @@ function joinRoom() {
   dialog.onclose = () => dialog.remove();
   dialog.querySelector("button").onclick = () => dialog.close();
   dialog.showModal();
+  const roster = document.createElement("div");
+  roster.className = "seat-list";
+  dialog.append(roster);
+  const refresh = async () => {
+    try {
+      const res = await hostRequest("seats");
+      if (!res.ok) throw Error();
+      const seats = await res.json();
+      roster.replaceChildren();
+      for (const player of seats) {
+        const line = document.createElement("div");
+        const release = document.createElement("button");
+        line.textContent = "T" + player.seat + " · " + player.name +
+          (player.online ? "" : " (offline)");
+        release.textContent = "Release";
+        release.onclick = async () => {
+          if (release.textContent !== "Confirm release") {
+            release.textContent = "Confirm release";
+            return;
+          }
+          release.disabled = true;
+          try {
+            const response = await hostRequest("release", JSON.stringify(player));
+            if (!response.ok && response.status !== 409) throw Error();
+            await refresh();
+            dialog.querySelector("button").focus();
+          } catch {
+            release.disabled = false;
+            release.textContent = "Retry";
+          }
+        };
+        line.append(release);
+        roster.append(line);
+      }
+      const reload = document.createElement("button");
+      reload.textContent = "Refresh seats";
+      reload.onclick = refresh;
+      roster.append(reload);
+    } catch {
+      roster.textContent = "Could not load seats. Reopen this panel to retry.";
+    }
+  };
+  dialog.onkeydown = (event) => {
+    const keys = ["ArrowUp","ArrowLeft","ArrowDown","ArrowRight"];
+    const index = keys.indexOf(event.key);
+    if (index < 0) return;
+    event.preventDefault();
+    const buttons = [...dialog.querySelectorAll("button:enabled")];
+    buttons[(buttons.indexOf(document.activeElement)+(index<2?-1:1)+buttons.length)%buttons.length].focus();
+  };
+  refresh();
 }
 function displayControls() {
   const qualities = ["Automatic", "Low", "Standard", "High"];
@@ -235,6 +286,62 @@ function validSave(save) {
     Number.isInteger(payload?.step) &&
     payload.step >= 0 &&
     !payload.completed &&
+    validGameState(save.game, payload, teams) &&
     !/[<>]/.test(JSON.stringify(payload))
   );
+}
+
+function validGameState(id, data, teams) {
+  const list = (a, n, check) => Array.isArray(a) && a.length === n && a.every(check);
+  const range = n => x => Number.isInteger(x) && x >= 0 && x < n;
+  const unique = a => Array.isArray(a) && new Set(a).size === a.length;
+  const stats = a => list(a, teams, range(1000000));
+  const owner = n => n === -1 || range(teams)(n);
+  const question = line => typeof line === "string" && line.split("|").length >= 6;
+  switch (id) {
+    case 0: {
+      const {board, used, targets, danger} = data;
+      const onBoard = word => board.includes(word);
+      return unique(board) && [12,16,20].includes(board.length) &&
+        board.every(w => typeof w === "string" && w.length > 0) &&
+        list(targets,5,onBoard) && Array.isArray(danger) && [1,3,4].includes(danger.length) &&
+        danger.every(onBoard) && unique([...targets,...danger]) && unique(used) && used.every(onBoard);
+    }
+    case 1:
+      return data.step < teams*5 && question(data.currentLine) &&
+        Array.isArray(data.quizDeck) && data.quizDeck.length >= teams*5-data.step-1 &&
+        data.quizDeck.every(question);
+    case 2: {
+      const {auction, properties, visitors} = data;
+      return teams >= 2 && stats(auction?.balances) && stats(auction.incomes) &&
+        owner(auction.leader) && unique(auction.passed) && auction.passed.every(range(teams)) &&
+        Array.isArray(properties) && properties.length === data.settings?.rounds &&
+        data.step < properties.length && list(visitors,properties.length,range(3)) &&
+        properties.every(p => owner(p?.owner) && typeof p.name === "string" && range(3)(p.district));
+    }
+    case 3:
+      return data.step < teams*6 && ["cash","career","happiness","legacy","experience"].every(k=>stats(data.life?.[k])) &&
+        list(data.route,6,range(2)) && list(data.paths,teams,path=>Array.isArray(path) && path.every(x=>typeof x==="string"));
+    case 4: {
+      const c = data.campaign;
+      return c?.playerCount === teams && c.width === 5 && list(c.owners,20,owner) &&
+        list(c.armies,20,range(1000)) && stats(c.supply) &&
+        list(c.capitals,teams,range(20)) && data.step < teams*data.settings?.rounds;
+    }
+    case 5: {
+      const d = data.deduction;
+      return list(data.list,16,range(16)) && unique(data.list) && range(16)(d?.secret) &&
+        unique(d.asked) && d.asked.every(k => GamesBoardOdd.features.includes(k) &&
+          d.answers?.[k] === GamesBoardOdd.characterFeatures(d.secret)[k]);
+    }
+    case 6: {
+      const {fleet,shots,seaShots} = data;
+      return fleet?.width===7 && fleet.size===49 && list(fleet.ships,9,range(49)) &&
+        unique(fleet.ships) && list(fleet.lengths,3,(n,i)=>n===4-i) &&
+        [16,22,30].includes(seaShots) && unique(shots) && shots.length<seaShots &&
+        shots.every(range(49)) && (fleet.abilities?.sonar===1 ||
+          (fleet.abilities?.sonar===0 && list(data.pulse,1,range(7))));
+    }
+    default: return false;
+  }
 }

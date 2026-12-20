@@ -9,7 +9,9 @@ Open index.html with the src folder beside it for offline play. Use the arrows a
 3. Choose Scan to join on the library screen. Scan the code or enter the phone URL. Pick an unoccupied team seat, set a name and tap Ready. A spectator can follow along. The host can start without waiting for all seats.
 4. Use Library to pause. Continue restores the most recent match. Export important saves in Game night settings before starting another match. Only import trusted saves and packs. Ctrl+C closes the room.
 
-The server uses HTTP on port 8765. Keep it on a private network without port forwarding. A returning phone must use the same browser storage. Release a seat by switching to spectator. If a phone is lost, restart the room. The TV keeps its local save.
+The server uses HTTP on port 8765. Keep it on a private network without port forwarding. A returning phone must use the same browser storage. Release a seat by switching to spectator. If a phone is lost, open Scan to join on the TV, select Release beside the seat and confirm. The old phone cannot rejoin that seat until the room restarts.
+
+The launcher keeps the latest unfinished network match in ~/.gamesboard/match.json on the host computer. Restart the server, open the new private TV URL and choose Continue. Reconnect phones using the new QR code. Completing a match clears the relay save. Keep the file private because it includes hidden game information.
 
 ## Choose a game
 

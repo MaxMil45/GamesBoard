@@ -130,12 +130,22 @@
     el("notice").textContent = "";
     heartbeat();
   };
+  function leaveReleasedSeat(n) {
+    if (n !== +seat.value) return;
+    seat.value = "0";
+    profile.open = true;
+    seat.onchange();
+    el("notice").textContent = "Host released Team " + n + ". Choose a different seat.";
+  }
+  let retry;
   function heartbeat() {
+    clearTimeout(retry);
     identity();
     queue = queue.then(async () => {
       const n = +seat.value;
       const result = await request("lobby", {seat:n, name:nameInput.value.trim() || "Player", ready, badge});
       if (n !== +seat.value) return;
+      if (result.status === 403) return leaveReleasedSeat(n);
       if (result.status === 409) {
         el("notice").textContent = "Team " + n + " is taken. Choose another seat.";
         seat.value = "0";
@@ -155,7 +165,11 @@
       const lobby = await (await request("lobby")).json();
       el("lobby-status").textContent = Object.keys(lobby.players).length + " joined · " + lobby.ready + " ready";
       el("connection").textContent = "● Connected";
-    }).catch(() => el("connection").textContent = "Reconnecting…");
+    }).catch(() => {
+      el("connection").textContent = "Reconnecting…";
+      clearTimeout(retry);
+      retry = setTimeout(heartbeat, 1200);
+    });
   }
   function render(data, n) {
     if (last && data.seat === n && n && el("buzz").checked) navigator.vibrate?.(35);
@@ -191,6 +205,7 @@
     while (!signal.aborted) {
       try {
         const response = await request("state?wait=1&seat=" + n + "&last=" + last, null, signal);
+        if (response.status === 403 && !signal.aborted) return leaveReleasedSeat(n);
         if (!response.ok) throw Error();
         if (response.status === 204) continue;
         const data = await response.json();

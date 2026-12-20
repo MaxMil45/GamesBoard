@@ -23,6 +23,7 @@ class RelayTests(unittest.TestCase):
 
     def setUp(self):
         server.lobby.clear()
+        server.released.clear()
         server.state = {}
         server.move = None
         self.host = {"X-Host": server.HOST_KEY}
@@ -44,6 +45,30 @@ class RelayTests(unittest.TestCase):
         req = urllib.request.Request(self.base + path, headers=headers or {})
         with urllib.request.urlopen(req) as response:
             return response.status, json.loads(response.read() or b"null")
+
+    def test_release_and_replacement(self):
+        self.post("lobby", self.join, self.player)
+        self.rejected(403, self.get, "seats", self.player)
+        server.lobby[1]["seen"] -= 31
+        seat = self.get("seats", self.host)[1][0]
+        self.assertFalse(seat["online"])
+        self.rejected(403, self.post, "release", seat, self.player)
+        self.post("release", seat, self.host)
+        self.rejected(403, self.post, "lobby", self.join, self.player)
+        self.rejected(403, self.get, "state?seat=1", self.player)
+        self.post("lobby", self.join, self.other)
+        self.rejected(409, self.post, "release", seat, self.host)
+        self.assertEqual(self.get("lobby")[1]["ready"], 1)
+
+    def test_disk_recovery(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from pathlib import Path
+        with TemporaryDirectory() as folder, patch.object(server, "save_path", Path(folder)/"match.json"):
+            self.post("save", {"payload": {"game": 4}}, self.host)
+            self.assertEqual(server.load_save(server.save_path)["payload"], {"game": 4})
+            self.post("state", dict(id=1, title="Over", controls=[], seat=0, completed=True), self.host)
+            self.assertFalse(server.save_path.exists())
 
     def test_health(self):
         status, payload = self.get("health")

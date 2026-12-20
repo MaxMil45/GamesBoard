@@ -36,6 +36,8 @@
           .querySelector("footer")
           .getBoundingClientRect().bottom;
         for (let j = 0; j < 400; j++) {
+          if (!s.completed && !validSave(matchSnapshot())) throw Error("Rejected live save " + i + " move " + j);
+          if (!j && validSave({...matchSnapshot(),payload:{step:0}})) throw Error("Accepted empty game");
           let b = [...document.querySelectorAll("button:enabled")].slice(1);
           if (b.some((x) => x.innerText == "Play again")) return [i, j, height];
           if (!b.length) throw Error("No moves " + i);
