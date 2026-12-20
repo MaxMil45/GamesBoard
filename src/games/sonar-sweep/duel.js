@@ -95,6 +95,7 @@ function fleetDuel(fleet) {
   const strikes = (s.strikes ||= []);
   function play() {
     actions = [];
+    if (!s.step && s.placement) return arrangeShips(s.homeFleet, play);
     const report = rules.tacticalRecon(fleet, s.shots);
     const defence = rules.tacticalRecon(s.homeFleet, strikes);
     const victory = report.sunkCount === 3,
@@ -174,10 +175,18 @@ function fleetDuel(fleet) {
           defenceChart(s.homeFleet, strikes),
           s.step
             ? "Captain’s shot · " + outcome(defence)
-            : btn("Reposition fleet", () => {
-                deploy();
-                play();
-              }),
+            : btn(
+                "Place ships",
+                () => {
+                  s.placement = { cells: [], horizontal: true };
+                  play();
+                },
+                "primary",
+              ) +
+                btn("Shuffle", () => {
+                  deploy();
+                  play();
+                }),
         ) +
         "</div>",
     );
@@ -196,4 +205,99 @@ function focusNextTarget(last) {
     .filter((item) => !item.cell.disabled);
   available.sort((a, b) => distance(a.i) - distance(b.i));
   available[0]?.cell.focus({ preventScroll: true });
+}
+
+function arrangeShips(fleet, render) {
+  const draft = s.placement;
+  const ship = [0, 4, 7].indexOf(draft.cells.length);
+  const size = fleet.lengths[ship];
+  const occupied = new Set(draft.cells);
+  const footprints = Array.from({ length: 49 }, (_, i) => {
+    try {
+      return GamesBoardSonar.placeShip(
+        fleet,
+        i,
+        size,
+        draft.horizontal,
+        occupied,
+      );
+    } catch (e) {
+      if (e instanceof RangeError) return null;
+      throw e;
+    }
+  });
+  const spaces = grid(
+    7,
+    footprints
+      .map((cells, i) =>
+        btn(
+          occupied.has(i) ? "◆" : "ABCDEFG"[Math.floor(i / 7)] + ((i % 7) + 1),
+          () => {
+            draft.cells.push(...cells);
+            if (ship === 2) {
+              fleet.ships = draft.cells;
+              delete s.placement;
+            }
+            render();
+          },
+          occupied.has(i) ? "deployed" : "",
+          !cells,
+        ),
+      )
+      .join(""),
+    "compact ocean",
+  );
+  const tools =
+    btn(
+      draft.horizontal ? "Direction · Right" : "Direction · Down",
+      () => {
+        draft.horizontal = !draft.horizontal;
+        render();
+      },
+      "primary",
+    ) +
+    btn(
+      "Undo",
+      () => {
+        draft.cells.splice(-fleet.lengths[ship - 1]);
+        render();
+      },
+      "",
+      !ship,
+    ) +
+    btn("Cancel", () => {
+      delete s.placement;
+      render();
+    });
+  draw(
+    '<section class="naval">' +
+      chartFrame(spaces) +
+      panel(
+        '<div class="tag">DEPLOYMENT · ' +
+          (ship + 1) +
+          " / 3</div><h2>Place your " +
+          ["carrier", "cruiser", "patrol boat"][ship] +
+          "</h2>" +
+          '<p class="vessel">' +
+          vesselArt(size) +
+          size +
+          " squares</p><p>Choose the first square. The ship extends " +
+          (draft.horizontal ? "right" : "down") +
+          " from there.</p>" +
+          row(tools),
+      ) +
+      "</section>",
+  );
+  const buttons = [...$.querySelectorAll(".chart button")];
+  function highlight(i) {
+    buttons.forEach((b, j) =>
+      b.classList.toggle("footprint", !!footprints[i]?.includes(j)),
+    );
+  }
+  buttons.forEach((button, i) => {
+    button.onfocus = button.onmouseenter = () => highlight(i);
+    button.onblur = button.onmouseleave = () =>
+      highlight(buttons.indexOf(document.activeElement));
+  });
+  highlight(buttons.indexOf(document.activeElement));
 }

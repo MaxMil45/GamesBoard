@@ -823,3 +823,6 @@ header .logo {
     font-size: 1.02em;
   }
 }
+.fleet-action{gap:.8em}
+.chart .ocean button.footprint{background:#a9ffe789;color:white}
+.chart .ocean button.deployed{background:#bbd4d7;color:#092533;opacity:1;text-shadow:none}

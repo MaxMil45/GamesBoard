@@ -21,7 +21,7 @@ The launcher keeps the latest unfinished network match in ~/.gamesboard/match.js
 - Risky Isles uses supplies, forts, capitals and regional control. Select an island to preview support and odds, then confirm or cancel. Both strategy games offer three lengths and four AI levels.
 - The Road of Life scores six chapters of career, experiences, happiness, wealth and legacy.
 - Guess Which rewards early identification. Choose 2-Team Duel for two alternating rounds with separate secret faces. A turban counts as a hat and a hairband does not.
-- Battlefleet offers a duel against the Captain and a shared fleet hunt. In a duel, reposition your fleet before your first shot, then trade salvos until one fleet sinks. In the shared hunt, choose your shot budget. Scan one row for west and east signals. Misses show distance to the nearest remaining ship cell.
+- Battlefleet offers a duel against the Captain and a shared fleet hunt. In a duel, choose Place ships to deploy each vessel or Shuffle to randomise your fleet before your first shot, then trade salvos until one fleet sinks. In the shared hunt, choose your shot budget. Scan one row for west and east signals. Misses show distance to the nearest remaining ship cell.
 
 Game night settings includes separate master, navigation, effects and finale volumes. Press Enter to cycle levels and Escape to return to the library.
 

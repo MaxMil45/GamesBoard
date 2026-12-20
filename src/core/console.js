@@ -329,6 +329,9 @@ function validGameState(id, data, teams) {
     }
     case 6: {
       const {fleet,shots,seaShots} = data;
+      if (data.placement && (!data.solo || data.step !== 0 ||
+          typeof data.placement.horizontal !== "boolean" || !unique(data.placement.cells) ||
+          ![0,4,7].includes(data.placement.cells.length) || !data.placement.cells.every(range(49)))) return false;
       return fleet?.width===7 && fleet.size===49 && list(fleet.ships,9,range(49)) &&
         unique(fleet.ships) && list(fleet.lengths,3,(n,i)=>n===4-i) &&
         [16,22,30].includes(seaShots) && unique(shots) &&

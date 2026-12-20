@@ -1,115 +1,1509 @@
-﻿.team-1 { --banner: #efe6c4 }
-.team0 { --banner: #87dfcd }
-.team1 { --banner: #ffad94 }
-.team2 { --banner: #e3b1ff }
-.team3 { --banner: #ffde64 }
-.command,.harbour {
-  font-size: clamp(15px,1.42vw,50px);
-  margin-top: .6em;
+﻿/* Shared tabletop palette & team banners for Harbour Street and Crown Isles */
+.team-1 { --banner: #eadcb8; --banner-deep: #b9a473; --banner-ink: #1a242b; }
+.team0  { --banner: #6fdcc5; --banner-deep: #248a78; --banner-ink: #0c2623; }
+.team1  { --banner: #ffa285; --banner-deep: #c45437; --banner-ink: #2b120b; }
+.team2  { --banner: #dca8ff; --banner-deep: #824db5; --banner-ink: #1f0e30; }
+.team3  { --banner: #ffdc62; --banner-deep: #b8841c; --banner-ink: #291c04; }
+
+.district0 { --stripe: #1d8a9c; --stripe-deep: #115e6d; --stripe-tint: #dff4f7; }
+.district1 { --stripe: #cf5b34; --stripe-deep: #96391b; --stripe-tint: #fce9df; }
+.district2 { --stripe: #7d4ea6; --stripe-deep: #532e75; --stripe-tint: #f1e6fa; }
+
+/* Give tabletop screens generous breathing room while staying within 1280x720..4K */
+main:has(.harbour),
+main:has(.command) {
+  margin: 1.4vh auto 1.2vh;
+  width: 93%;
+  max-width: 168vh;
 }
-.command {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0,1fr);
-  gap: .75em;
+main:has(.harbour) > header,
+main:has(.command) > header {
+  margin-bottom: 0.7vh;
 }
-.archipelago {
-  display:grid;
-  grid-template-columns:repeat(5,1fr);
-  background: radial-gradient(ellipse at 60% 20%,#22828bba,#083046de);
-  padding: .55em .75em;
-  border-radius:1em;
-  box-shadow: inset 0 0 0 2px #b6e3e652;
-  gap:.55em .42em;
+main:has(.harbour) > .row:nth-of-type(1),
+main:has(.command) > .row:nth-of-type(1) {
+  margin: 0;
+  font-size: 0.86em;
 }
-.archipelago .outpost {
-  position:relative;
-  background:transparent;
-  padding:.55em 0 .35em;
-  line-height:1.22;
-  border: none;
-  box-shadow:none;
-  color:#102d37;
-  font-size:.91em;
-  min-height:4.7em;
-  min-width:0;
-  isolation:isolate;
-  border-radius:48%;
+main:has(.harbour) > .row:nth-of-type(1) h2,
+main:has(.command) > .row:nth-of-type(1) h2 {
+  margin: 0;
+  font-size: 1.32em;
 }
-.archipelago .outpost::before,.archipelago .outpost::after {
-  content:"";position:absolute;z-index:-2;
-  top:50%;left:-20%;width:40%;border-top:2px dashed #caf7edba;
+main:has(.harbour) > .row:nth-of-type(2),
+main:has(.command) > .row:nth-of-type(2) {
+  margin: 0.2vh 0 0.55vh;
+  font-size: 0.78em;
+  opacity: 0.92;
 }
-.archipelago .outpost::after {
-  top:-36%;left:50%;height:69%;width:0;border-top:none;border-left:2px dashed #caf7edba;
-}
-.archipelago .outpost:nth-child(5n+1)::before,.archipelago .outpost:nth-child(-n+5)::after {
-  display:none;
-}
-.archipelago .outpost svg {
-  position:absolute;
-  inset:0;
-  width:100%;height:100%;
-  z-index:-1;
-  color:var(--banner);
-}
-.archipelago .outpost:disabled {opacity:1;filter:saturate(.62) brightness(.77)}
-.archipelago .outpost.adjacent:not(:disabled) {filter:drop-shadow(0 0 .25em #9cf7df88)}
-.archipelago .outpost.landing:not(:disabled) {filter:drop-shadow(0 0 .22em #ffd97d88)}
-.archipelago .outpost.selected {outline:.16em solid #ffdf7a;outline-offset:.06em;transform:scale(1.04)}
-.archipelago .outpost.allyLink {outline:.12em dashed #9af5d4;outline-offset:.04em}
-.preview-card {background:#18374f;border:1px solid #8ce7dc55;border-radius:.65em;padding:.55em .65em;display:grid;gap:.3em;font-size:.9em}
-.preview-card .row {margin-top:.2em;gap:.35em}
-.preview-card button {padding:.35em .6em;font-size:.9em}
-.archipelago .outpost span {display:block;font-size:.86em;font-weight:700}
-.archipelago .outpost b {font-size:1.07em}
-.command aside,.harbour {
-  background:#102537ec;
-  border:1px solid #dff5fc40;
-  border-radius:1em;
-  padding:1em;
-}
-.command aside {display:grid;gap:.54em;align-content:center}
-.command aside button {padding:.5em .3em}
-.command aside small {color:#d7e6f4;line-height:1.23;font-size:.87em}
-.dispatch {color:#ffe5ad}
-.harbour {display:grid;gap:1.1em}
-.deeds,.ledgers,.sale {display:grid;gap:.52em;grid-template-columns:repeat(var(--count),minmax(0,1fr))}
-.deed {
-  background:#fbf1d9;
-  border-top:.55em solid var(--stripe);
-  box-shadow:inset 0 -4px 0 #d8c9ad;
-  border-radius:.4em;
-  padding:.48em .15em;
-  text-align:center;
-  color:#142434;
-  line-height:1.2;
-  font-size:.94em;
-}
-.deed span,.ledger span {display:block;font-size:.92em}
-.district0 {--stripe:#30bfd2}
-.district1 {--stripe:#f77f4b}
-.district2 {--stripe:#b075e1}
-.deed.onSale {outline: .15em solid #ffdd76; outline-offset:.1em; transform:translateY(-.22em)}
-.sale {grid-template-columns:1.75fr 1fr;align-items:center}
-.sale h2 {margin:.08em 0}
-.visitors {border-left:2px solid #ffe4a4;padding-left:.7em;color:#ffe4a4;font-size:.95em}
-.ledgers {grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
-.ledger {color:var(--banner);padding-left:.6em;border-left:.25em solid currentColor}
-@media (prefers-reduced-motion:no-preference) {
-  body:not(.low-power) .justMoved,body:not(.low-power) .onSale {animation:arrival .32s ease-out}
-}
-@keyframes arrival {from {transform:scale(.88);filter:brightness(1.6)}}
-@media(max-aspect-ratio:1/1){
-  .command,.sale {grid-template-columns:1fr}
-  .archipelago {gap:.2em;padding:.2em}
-  .archipelago .outpost {font-size:clamp(10px,2.35vw,16px)}
-  .archipelago .outpost b {font-size:.93em}
-  .deeds {grid-template-columns:repeat(4,1fr)}
-  .ledgers {grid-template-columns:repeat(2,1fr)}
+main:has(.harbour) > footer,
+main:has(.command) > footer {
+  margin-top: 0.8vh;
+  font-size: 0.74em;
 }
 
-.deed svg {height:2.65em;display:block;width:100%;margin-bottom:.22em}
-.harbour {gap:.9em}
-.ledgers {grid-template-columns:repeat(auto-fit,minmax(20%,1fr))}
-@media(max-aspect-ratio:1/1){.ledgers{grid-template-columns:repeat(2,1fr)}}
-@media(min-aspect-ratio:1/1){.deeds:has(.deed:nth-child(9)) .deed svg{height:1.85em;float:left;width:35%;margin:0}}
+.command,
+.harbour {
+  font-size: clamp(12px, min(1.06vw, 1.88vh), 44px);
+  margin-top: 0.25em;
+}
+
+/* =========================================================================
+   HARBOUR STREET · ILLUSTRATED COASTAL PERIMETER PROPERTY BOARD
+   ========================================================================= */
+
+.harbour {
+  position: relative;
+  display: grid;
+  gap: 0.55em;
+  padding: 0.62em;
+  border-radius: 0.95em;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 176, 0.03) 0,
+      rgba(255, 224, 176, 0.03) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    linear-gradient(155deg, #4b311e 0%, #2e1d12 52%, #1f130c 100%);
+  border: 2px solid #c99d55;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 232, 175, 0.2),
+    inset 0 0 24px rgba(0, 0, 0, 0.5),
+    0 18px 40px rgba(3, 8, 20, 0.65);
+}
+
+/* Perimeter Coastal Property Board */
+.hs-board {
+  display: grid;
+  grid-template-columns: repeat(var(--hs-cols, 5), minmax(0, 1fr));
+  grid-template-rows: auto minmax(17.1em, 1fr) auto;
+  gap: 0.34em;
+  padding: 0.4em;
+  border-radius: 0.62em;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 245, 220, 0.25), transparent 72%),
+    linear-gradient(180deg, #9c7a4c 0%, #7a5c37 100%);
+  border: 1.5px solid #e4c17a;
+  box-shadow: inset 0 0 0 1px rgba(45, 28, 14, 0.55);
+}
+
+/* Individual Property Deed Space */
+.deed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #fffbf0 0%, #f3e4c3 100%);
+  border: 1.5px solid #8a6d45;
+  border-radius: 0.42em;
+  overflow: hidden;
+  color: #162532;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.72),
+    inset 0 -3px 0 rgba(145, 118, 76, 0.35),
+    0 2px 5px rgba(20, 12, 6, 0.32);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.deed-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25em;
+  padding: 0.18em 0.45em;
+  background: linear-gradient(180deg, var(--stripe) 0%, var(--stripe-deep) 100%);
+  color: #fffaf0;
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1.5px solid rgba(18, 25, 34, 0.28);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.32);
+}
+
+.deed-num {
+  padding: 0.04em 0.36em;
+  border-radius: 99px;
+  background: rgba(14, 20, 30, 0.28);
+  font-size: 0.92em;
+  letter-spacing: 0.03em;
+}
+
+.deed.fest-lot .deed-num {
+  background: #ffe07e;
+  color: #2c1d07;
+  text-shadow: none;
+}
+
+.deed.onSale .deed-num {
+  background: #ffd966;
+  color: #241604;
+  text-shadow: none;
+}
+
+.deed-body {
+  display: grid;
+  grid-template-columns: 3.1em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.32em;
+  padding: 0.32em 0.4em 0.36em;
+  flex: 1;
+}
+
+/* Side perimeter deeds have vertical showcase deed-card proportion */
+.deed.edge-side .deed-body {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  align-content: space-between;
+  gap: 0.4em;
+  padding: 0.72em 0.55em 0.62em;
+}
+.deed.edge-side .deed-art {
+  width: 86%;
+  max-width: 8.4em;
+  padding: 0.34em 0.28em;
+}
+.deed.edge-side .deed-art svg {
+  height: 4.1em;
+}
+.deed.edge-side .deed-copy b {
+  font-size: 1.18em;
+}
+.deed.edge-side .deed-badge-col {
+  flex-direction: row;
+  gap: 0.4em;
+}
+.deed-rent-table {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.2em;
+  padding-top: 0.42em;
+  border-top: 1px dashed rgba(126, 98, 58, 0.42);
+  font-size: 0.68em;
+  color: #544736;
+}
+.deed-rent-table span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+.deed-rent-table b {
+  font-size: 1.12em;
+  color: #1a2d3a;
+}
+.deed-star {
+  font-style: normal;
+  color: #d4830b;
+  font-size: 0.92em;
+}
+
+.deed-art {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), var(--stripe-tint));
+  border: 1px solid rgba(124, 96, 56, 0.26);
+  border-radius: 0.3em;
+  padding: 0.14em 0.12em;
+}
+.deed-art svg {
+  display: block;
+  width: 100%;
+  height: 2.15em;
+}
+
+.deed-copy {
+  min-width: 0;
+  line-height: 1.15;
+}
+.deed-copy b {
+  display: block;
+  font-size: 0.96em;
+  color: #152533;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deed-meta,
+.deed-owner-name {
+  display: block;
+  font-size: 0.72em;
+  font-weight: 700;
+  margin-top: 0.12em;
+  color: #4f4638;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deed-owner-name {
+  color: #1b3140;
+}
+
+.deed-badge-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14em;
+}
+
+/* Embossed Ownership Wax/Enamel Token */
+.deed-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 2.15em;
+  height: 2.15em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ffffffb5 0%, var(--banner) 42%, var(--banner-deep) 100%);
+  color: var(--banner-ink);
+  font-size: 0.74em;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  border: 2px solid #fff7de;
+  box-shadow:
+    0 0 0 1.5px rgba(42, 26, 12, 0.55),
+    inset 0 2px 3px rgba(255, 255, 255, 0.5),
+    0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.deed-rent-coin {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.1em;
+  height: 2.1em;
+  padding: 0 0.25em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fff6d1 0%, #e9c161 55%, #b5832b 100%);
+  color: #2b1b05;
+  font-size: 0.78em;
+  font-weight: 900;
+  border: 1.5px solid #fff3c7;
+  box-shadow: 0 1px 3px rgba(34, 21, 5, 0.42);
+}
+
+.deed-yield {
+  font-style: normal;
+  font-size: 0.66em;
+  font-weight: 800;
+  color: #165e54;
+  background: rgba(111, 220, 197, 0.24);
+  padding: 0.04em 0.32em;
+  border-radius: 99px;
+}
+
+.deed-unsold {
+  font-size: 0.64em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7c6f5e;
+  border: 1px dashed #a8987e;
+  padding: 0.14em 0.32em;
+  border-radius: 0.25em;
+}
+
+.deed.owned {
+  box-shadow:
+    inset 0 0 0 1.5px var(--banner-deep),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.16),
+    0 2px 6px rgba(18, 12, 6, 0.36);
+}
+
+.deed.bonded {
+  filter: sepia(0.32) contrast(0.95);
+  background: linear-gradient(180deg, #ede0c6 0%, #dcc8a4 100%);
+}
+.deed-stamp {
+  position: absolute;
+  right: 0.3em;
+  bottom: 0.24em;
+  padding: 0.05em 0.38em;
+  font-size: 0.56em;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  color: #9e2620;
+  background: rgba(255, 245, 232, 0.88);
+  border: 1.5px solid #b43129;
+  border-radius: 0.22em;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+
+.deed-upgrade-pip {
+  position: absolute;
+  left: 0.32em;
+  bottom: 0.22em;
+  font-size: 0.72em;
+  line-height: 1;
+  color: #c87b0d;
+  text-shadow: 0 1px 0 #fff7d6;
+  pointer-events: none;
+}
+
+/* Active On-Sale Spotlight */
+.deed.onSale {
+  z-index: 3;
+  border-color: #ffd663;
+  transform: translateY(-0.14em) scale(1.025);
+  box-shadow:
+    0 0 0 2.5px #ffd663,
+    0 0 18px rgba(255, 214, 99, 0.68),
+    0 6px 14px rgba(10, 8, 5, 0.52);
+}
+
+/* Illustrated Corner Plaques (for 6- and 8-lot perimeter boards) */
+.hs-corner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.24em 0.38em;
+  border-radius: 0.42em;
+  background:
+    radial-gradient(circle at 50% 35%, #fff8e5 0%, #e7d4ab 100%);
+  border: 1.5px solid #9c7b46;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 249, 232, 0.65),
+    inset 0 0 0 4px rgba(156, 123, 70, 0.25),
+    0 2px 5px rgba(22, 14, 6, 0.32);
+  color: #232c35;
+  line-height: 1.12;
+}
+.hs-corner .corner-tag {
+  font-size: 0.58em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #7a582b;
+}
+.hs-corner svg {
+  width: 3.6em;
+  height: 2.15em;
+  margin: 0.08em 0;
+}
+.hs-corner b {
+  font-size: 0.84em;
+  color: #162634;
+}
+.hs-corner span {
+  font-size: 0.68em;
+  font-weight: 700;
+  color: #4f4434;
+}
+.hs-corner.corner-festival {
+  border-color: var(--stripe);
+  background: radial-gradient(circle at 50% 30%, #fffaf0 0%, var(--stripe-tint) 100%);
+}
+.hs-corner.corner-festival .corner-tag {
+  color: var(--stripe-deep);
+}
+
+/* Scenic Coastal Harbour Centerpiece (src/art/harbour.webp) */
+.hs-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5em;
+  padding: 0.52em 0.64em;
+  border-radius: 0.52em;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(9, 26, 40, 0.24) 0%, rgba(10, 26, 42, 0.04) 44%, rgba(10, 24, 38, 0.72) 66%, rgba(9, 21, 35, 0.92) 100%),
+    var(--harbour-art) center 56% / cover no-repeat;
+  border: 2px solid #e7c57c;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 222, 0.48),
+    inset 0 0 28px rgba(7, 20, 32, 0.46);
+  min-height: 17.1em;
+}
+
+.hs-center-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45em;
+  flex-wrap: wrap;
+}
+
+.hs-lot-pill,
+.hs-festival-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.22em 0.65em;
+  border-radius: 99px;
+  font-size: 0.78em;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 8px rgba(4, 12, 22, 0.45);
+}
+.hs-lot-pill {
+  background: linear-gradient(180deg, var(--stripe) 0%, var(--stripe-deep) 100%);
+  color: #fffbf2;
+  border: 1px solid rgba(255, 248, 225, 0.55);
+}
+.hs-festival-pill {
+  background: rgba(15, 29, 44, 0.86);
+  color: #ffe399;
+  border: 1.5px solid var(--stripe);
+}
+
+/* Central Auction Plinth floating over lower harbour */
+.hs-auction-plinth {
+  display: grid;
+  gap: 0.42em;
+  padding: 0.62em 0.78em 0.66em;
+  border-radius: 0.55em;
+  background: linear-gradient(180deg, rgba(16, 33, 50, 0.88) 0%, rgba(12, 24, 38, 0.95) 100%);
+  border: 1.5px solid rgba(236, 198, 122, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 212, 0.22),
+    0 6px 18px rgba(4, 10, 20, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+.hs-sale-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65em;
+  flex-wrap: wrap;
+}
+.hs-sale-title h2 {
+  margin: 0;
+  font-size: 1.52em;
+  line-height: 1.08;
+  color: #fff8e6;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.hs-lot-specs {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  margin-top: 0.22em;
+  flex-wrap: wrap;
+}
+.hs-spec {
+  padding: 0.08em 0.48em;
+  border-radius: 0.3em;
+  background: rgba(255, 222, 134, 0.16);
+  border: 1px solid rgba(255, 222, 134, 0.45);
+  color: #ffe39b;
+  font-size: 0.78em;
+  font-weight: 800;
+}
+.hs-spec-note {
+  font-size: 0.74em;
+  color: #cbe0ee;
+}
+
+.hs-gavel-box {
+  text-align: right;
+  padding: 0.28em 0.62em;
+  border-radius: 0.42em;
+  background: rgba(255, 248, 226, 0.08);
+  border: 1px solid rgba(255, 232, 178, 0.28);
+  line-height: 1.2;
+}
+.hs-gavel-box.has-leader {
+  border-color: var(--banner);
+  background: rgba(255, 248, 226, 0.12);
+}
+.hs-gavel-box b {
+  display: block;
+  font-size: 0.94em;
+  color: #ffdf84;
+}
+.hs-gavel-box.has-leader b {
+  color: var(--banner);
+}
+.hs-gavel-box span {
+  display: block;
+  font-size: 0.74em;
+  color: #d6e4f2;
+}
+
+.hs-forecast {
+  font-size: 0.77em;
+  color: #cfe4f5;
+  padding: 0.24em 0.52em;
+  border-radius: 0.32em;
+  background: rgba(7, 17, 28, 0.52);
+  border-left: 3px solid #e7c068;
+}
+
+/* Integrated Auction Paddles & Controls */
+.hs-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45em;
+  flex-wrap: wrap;
+  margin-top: 0.08em;
+}
+.hs-controls button {
+  padding: 0.42em 0.86em;
+  font-size: 0.92em;
+  border-radius: 0.5em;
+  border: 1.5px solid rgba(255, 236, 188, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 3px 6px rgba(0, 0, 0, 0.38);
+}
+.hs-controls .hs-bid-btn {
+  background: linear-gradient(180deg, #ffe799 0%, #eab952 100%);
+  color: #1d1607;
+  border-color: #fff2c2;
+  font-weight: 800;
+}
+.hs-controls .hs-pass-btn {
+  background: linear-gradient(180deg, #3c4d69 0%, #263348 100%);
+  color: #f4f7fc;
+}
+.hs-controls .hs-manage-btn {
+  margin-left: auto;
+  background: linear-gradient(180deg, #256878 0%, #174957 100%);
+  color: #f5fbfc;
+  border-color: #8adce6;
+}
+
+/* Bottom Embossed Player Estate Ledger Rail */
+.hs-ledgers {
+  display: grid;
+  gap: 0.48em;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+.ledger {
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  padding: 0.36em 0.58em;
+  border-radius: 0.48em;
+  background: linear-gradient(180deg, #1b2c3f 0%, #111d2c 100%);
+  border: 1.5px solid rgba(215, 180, 114, 0.34);
+  border-left: 0.32em solid var(--banner);
+  color: #f3f7fb;
+  min-width: 0;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.ledger.is-turn {
+  border-color: #ffdf82;
+  box-shadow: 0 0 0 1px #ffdf82, 0 0 14px rgba(255, 223, 130, 0.3);
+  background: linear-gradient(180deg, #233a52 0%, #162739 100%);
+}
+.ledger.is-passed {
+  opacity: 0.62;
+}
+.ledger-seal {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.05em;
+  height: 2.05em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ffffffa8 0%, var(--banner) 45%, var(--banner-deep) 100%);
+  color: var(--banner-ink);
+  font-size: 0.76em;
+  font-weight: 900;
+  border: 1.5px solid #fff7e0;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.ledger-info {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.18;
+}
+.ledger-info b {
+  display: block;
+  font-size: 0.88em;
+  color: var(--banner);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ledger-info span {
+  display: block;
+  font-size: 0.74em;
+  color: #d1e0ef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ledger-pips {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+  flex-wrap: wrap;
+  max-width: 4.5em;
+  justify-content: flex-end;
+}
+.hs-pip {
+  width: 0.64em;
+  height: 0.84em;
+  border-radius: 0.14em;
+  background: var(--stripe);
+  border: 1px solid rgba(255, 250, 236, 0.8);
+  display: inline-block;
+}
+.hs-pip.bonded {
+  background: transparent;
+  border: 1.5px dashed #ef7f75;
+}
+.hs-pip.upgraded {
+  box-shadow: 0 0 0 1px #ffdf7a;
+}
+
+/* Integrated Estate Management Desk & Trade Offer Contract */
+.harbour-desk {
+  gap: 0.65em;
+}
+.hs-desk-banner {
+  border-radius: 0.55em;
+  padding: 0.75em 0.95em;
+  border: 1.5px solid #e2be76;
+  background:
+    linear-gradient(95deg, rgba(13, 27, 42, 0.94) 0%, rgba(16, 33, 50, 0.86) 62%, rgba(16, 33, 50, 0.42) 100%),
+    var(--harbour-art) center 42% / cover no-repeat;
+}
+.hs-desk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  flex-wrap: wrap;
+}
+.hs-eyebrow {
+  display: inline-block;
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #ffde82;
+  text-transform: uppercase;
+}
+.hs-desk-head h2 {
+  margin: 0.08em 0 0.16em;
+  font-size: 1.38em;
+}
+.hs-desk-head small {
+  display: block;
+  color: #d9e7f4;
+  font-size: 0.8em;
+}
+.hs-desk-back button {
+  background: linear-gradient(180deg, #ffe594 0%, #e7b54d 100%);
+  color: #1c1406;
+  padding: 0.48em 0.95em;
+}
+.hs-estate-list {
+  display: grid;
+  gap: 0.55em;
+  min-height: 18em;
+  align-content: start;
+  max-height: 54vh;
+  overflow: auto;
+  padding-right: 0.2em;
+}
+.hs-estate-card {
+  display: grid;
+  grid-template-columns: minmax(13em, 17em) minmax(0, 1fr);
+  gap: 0.75em;
+  align-items: center;
+  padding: 0.55em 0.7em;
+  border-radius: 0.52em;
+  background: linear-gradient(180deg, rgba(22, 38, 56, 0.92), rgba(14, 26, 40, 0.96));
+  border: 1.5px solid rgba(224, 190, 122, 0.42);
+}
+.hs-estate-deed {
+  background: linear-gradient(180deg, #fffbf0 0%, #f1e2c0 100%);
+  color: #162533;
+  border-radius: 0.4em;
+  overflow: hidden;
+  border: 1.5px solid #8c6e46;
+}
+.hs-estate-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.35em 0.48em;
+}
+.hs-estate-art {
+  width: 3.6em;
+  flex: none;
+  background: var(--stripe-tint);
+  border-radius: 0.28em;
+  padding: 0.12em;
+}
+.hs-estate-art svg {
+  width: 100%;
+  height: 2.1em;
+  display: block;
+}
+.hs-estate-head b {
+  display: block;
+  font-size: 0.94em;
+}
+.hs-estate-head small {
+  display: block;
+  font-size: 0.74em;
+  color: #4f4638;
+}
+.hs-estate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42em;
+}
+.hs-estate-actions button {
+  padding: 0.42em 0.72em;
+  font-size: 0.82em;
+}
+
+/* Trade Offer Notarized Contract */
+.hs-offer-stage {
+  display: grid;
+  place-items: center;
+  padding: 1.3em;
+  border-radius: 0.6em;
+  min-height: 22em;
+  border: 1.5px solid #e4c17a;
+  background:
+    linear-gradient(180deg, rgba(10, 24, 38, 0.62), rgba(10, 22, 36, 0.88)),
+    var(--harbour-art) center / cover no-repeat;
+}
+.hs-contract {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.55em;
+  max-width: 32em;
+  padding: 1.1em 1.5em;
+  border-radius: 0.65em;
+  background: linear-gradient(180deg, rgba(18, 35, 54, 0.94), rgba(12, 23, 37, 0.97));
+  border: 2px solid #e7c57c;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+.hs-contract-deed {
+  width: 13em;
+  background: linear-gradient(180deg, #fffbf0 0%, #f1e2c0 100%);
+  color: #162533;
+  border-radius: 0.45em;
+  overflow: hidden;
+  border: 1.5px solid #96774a;
+  padding-bottom: 0.45em;
+}
+.hs-contract-art {
+  padding: 0.35em 0.8em 0.2em;
+}
+.hs-contract-art svg {
+  width: 100%;
+  height: 3.1em;
+  display: block;
+}
+.hs-contract-deed b {
+  display: block;
+  font-size: 1.08em;
+}
+.hs-contract-deed > span {
+  font-size: 0.76em;
+  color: #4f4638;
+}
+.hs-contract h2 {
+  margin: 0.1em 0 0;
+  font-size: 1.32em;
+}
+.hs-contract p {
+  margin: 0;
+  color: #d6e4f3;
+  font-size: 0.88em;
+}
+
+/* =========================================================================
+   CROWN ISLES · HANDCRAFTED CARTOGRAPHIC ARCHIPELAGO MAP & ADMIRALTY DESK
+   ========================================================================= */
+
+.command.ci-tabletop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16.8em, 20.5em);
+  gap: 0.72em;
+  align-items: stretch;
+}
+
+/* Mahogany & Brass Nautical Chart Table Frame */
+.archipelago-frame {
+  padding: 0.48em;
+  border-radius: 0.9em;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 176, 0.03) 0,
+      rgba(255, 224, 176, 0.03) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    linear-gradient(150deg, #4b311e 0%, #2a1a10 55%, #1c110a 100%);
+  border: 2px solid #c99d55;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 232, 178, 0.22),
+    0 16px 36px rgba(2, 8, 20, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.archipelago {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1000 / 600;
+  border-radius: 0.55em;
+  overflow: hidden;
+  background: #0a2d41;
+  box-shadow: inset 0 0 22px rgba(3, 14, 24, 0.72);
+}
+
+.crown-chart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Cartographic SVG Layers */
+.chart-lat-line {
+  stroke: #d9f3f5;
+  stroke-opacity: 0.16;
+  stroke-width: 1;
+  stroke-dasharray: 4 7;
+}
+.chart-reg-tint {
+  fill: var(--banner);
+  fill-opacity: 0.07;
+}
+.chart-reg-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  fill: #e8e0c2;
+  fill-opacity: 0.5;
+}
+.chart-reg-label.owned {
+  fill: var(--banner);
+  fill-opacity: 0.9;
+}
+
+/* Drawn Sea-Lane Adjacency Routes */
+.sea-lane {
+  fill: none;
+  stroke: #d6f6f2;
+  stroke-opacity: 0.42;
+  stroke-width: 1.85;
+  stroke-dasharray: 5 6;
+  stroke-linecap: round;
+}
+.sea-lane-live {
+  stroke: #f6e7b8;
+  stroke-opacity: 0.66;
+  stroke-width: 2.15;
+}
+.sea-lane-glow {
+  fill: none;
+  stroke-width: 8;
+  stroke-opacity: 0.28;
+  stroke-linecap: round;
+}
+.sea-lane-glow.is-attack { stroke: #ff6e54; }
+.sea-lane-glow.is-claim  { stroke: #ffe27a; }
+
+.sea-lane-active {
+  fill: none;
+  stroke-width: 3.1;
+  stroke-dasharray: 8 5;
+  stroke-linecap: round;
+}
+.sea-lane-active.is-attack { stroke: #ff8c73; }
+.sea-lane-active.is-claim  { stroke: #ffe685; }
+
+.sea-lane-landing-glow {
+  fill: none;
+  stroke: #ffd86e;
+  stroke-width: 7;
+  stroke-opacity: 0.22;
+  stroke-linecap: round;
+}
+.sea-lane-landing {
+  fill: none;
+  stroke: #ffe58a;
+  stroke-width: 2.6;
+  stroke-dasharray: 9 6;
+  stroke-linecap: round;
+}
+
+/* Island Silhouettes, Coastal Shoals & Topographic Relief */
+.svg-island {
+  color: var(--banner);
+  transition: opacity 0.18s ease, filter 0.18s ease;
+}
+.svg-island.is-calm {
+  opacity: 0.88;
+}
+.isle-shoal-outer {
+  fill: none;
+  stroke: #66d8de;
+  stroke-opacity: 0.17;
+  stroke-width: 14;
+  stroke-linejoin: round;
+}
+.isle-shoal-inner {
+  fill: none;
+  stroke: #c4f6f2;
+  stroke-opacity: 0.34;
+  stroke-width: 5.5;
+  stroke-linejoin: round;
+}
+.isle-cliff {
+  fill: #0b2432;
+  fill-opacity: 0.62;
+}
+.isle-land {
+  stroke: #fdf1c8;
+  stroke-width: 2.1;
+  stroke-linejoin: round;
+}
+.isle-texture {
+  pointer-events: none;
+}
+.isle-ridge {
+  fill: #ffffff;
+  fill-opacity: 0.16;
+  stroke: #223836;
+  stroke-opacity: 0.22;
+  stroke-width: 1;
+}
+.isle-islets {
+  fill: #e3d6ad;
+  fill-opacity: 0.78;
+  stroke: #0c2c3c;
+  stroke-width: 0.8;
+}
+.isle-terrain-ink {
+  fill: none;
+  stroke: #243b3b;
+  stroke-opacity: 0.36;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.isle-terrain-trees {
+  fill: #1b3d35;
+  fill-opacity: 0.32;
+}
+
+/* Cartographic State Highlights on SVG Islands */
+.isle-aura-claim {
+  fill: none;
+  stroke: #9bf7e2;
+  stroke-opacity: 0.72;
+  stroke-width: 5.5;
+}
+.isle-aura-attack {
+  fill: none;
+  stroke: #ff7e66;
+  stroke-opacity: 0.85;
+  stroke-width: 6.5;
+}
+.isle-aura-landing {
+  fill: none;
+  stroke: #ffd970;
+  stroke-opacity: 0.82;
+  stroke-width: 6;
+  stroke-dasharray: 8 5;
+}
+.isle-aura-ally {
+  fill: none;
+  stroke: #8ffae0;
+  stroke-opacity: 0.95;
+  stroke-width: 8;
+}
+.isle-aura-selected {
+  fill: none;
+  stroke: #ffe070;
+  stroke-opacity: 1;
+  stroke-width: 9.5;
+}
+.isle-aura-selected.is-attack {
+  stroke: #ff7c61;
+}
+.isle-latest-ring {
+  fill: none;
+  stroke: #fff6cf;
+  stroke-opacity: 0.75;
+  stroke-width: 2.5;
+  stroke-dasharray: 4 4;
+}
+
+/* Interactive Accessible Island Overlay Nodes */
+.island-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.archipelago .outpost {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 15.6%;
+  min-width: 0;
+  padding: 0.24em 0.26em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.16em;
+  background: transparent;
+  border: 0;
+  border-radius: 0.7em;
+  box-shadow: none;
+  color: #fffaf0;
+  line-height: 1.1;
+  text-align: center;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.archipelago .outpost:hover:not(:disabled),
+.archipelago .outpost:focus:not(:disabled) {
+  transform: translate(-50%, -54%) scale(1.06);
+  outline: none;
+  z-index: 6;
+}
+.archipelago .outpost:focus-visible:not(:disabled) .outpost-top,
+.archipelago .outpost:focus:not(:disabled) .outpost-top {
+  box-shadow:
+    0 0 0 2.5px #ffe27a,
+    0 0 14px rgba(255, 226, 122, 0.85),
+    0 3px 8px rgba(0, 0, 0, 0.55);
+}
+.archipelago .outpost:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.archipelago .outpost.selected {
+  z-index: 7;
+  transform: translate(-50%, -55%) scale(1.08);
+}
+
+.outpost-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
+  padding: 0.14em 0.44em;
+  border-radius: 0.36em;
+  background: rgba(12, 26, 39, 0.86);
+  border: 1.5px solid rgba(248, 227, 174, 0.62);
+  box-shadow: 0 2px 6px rgba(4, 12, 20, 0.58);
+  max-width: 100%;
+}
+.archipelago .outpost.is-locked .outpost-top {
+  background: rgba(12, 26, 39, 0.74);
+  border-color: rgba(210, 225, 232, 0.32);
+}
+.archipelago .outpost.selected .outpost-top {
+  background: #1a2d42;
+  border-color: #ffe070;
+  box-shadow: 0 0 0 2px #ffe070, 0 0 16px rgba(255, 224, 112, 0.75);
+}
+.archipelago .outpost.act-attack.selected .outpost-top {
+  border-color: #ff856b;
+  box-shadow: 0 0 0 2px #ff856b, 0 0 16px rgba(255, 120, 92, 0.8);
+}
+.archipelago .outpost.allyLink .outpost-top {
+  border-color: #88f7dd;
+  box-shadow: 0 0 0 1.5px #88f7dd, 0 0 12px rgba(136, 247, 221, 0.6);
+}
+
+/* Embossed Army Counter Token on Map */
+.army-counter {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.48em;
+  height: 1.48em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 28%, #ffffffc8 0%, var(--banner) 45%, var(--banner-deep) 100%);
+  color: var(--banner-ink);
+  border: 1.5px solid #fff8e2;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.army-counter em {
+  font-style: normal;
+  font-size: 0.78em;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.island-name {
+  font-size: 0.76em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff9ea;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.outpost-sub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22em;
+  flex-wrap: nowrap;
+}
+
+.island-owner {
+  padding: 0.08em 0.36em;
+  border-radius: 99px;
+  font-size: 0.62em;
+  font-weight: 800;
+  background: rgba(11, 25, 38, 0.86);
+  color: var(--banner);
+  border: 1px solid var(--banner-deep);
+  white-space: nowrap;
+}
+
+.island-hint {
+  padding: 0.1em 0.44em;
+  border-radius: 99px;
+  font-size: 0.64em;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+.hint-claim {
+  background: linear-gradient(180deg, #9af7dc 0%, #4dc3a7 100%);
+  color: #0b2621;
+  border: 1px solid #dffff5;
+}
+.hint-sail {
+  background: linear-gradient(180deg, #ffe796 0%, #dfb044 100%);
+  color: #261905;
+  border: 1px solid #fff6d0;
+}
+.hint-fortify {
+  background: linear-gradient(180deg, #ffe58c 0%, #d9a73c 100%);
+  color: #241804;
+  border: 1px solid #fff4c9;
+}
+.hint-attack {
+  background: linear-gradient(180deg, #ff8b70 0%, #d44432 100%);
+  color: #fff9f5;
+  border: 1px solid #ffd0c4;
+}
+.island-muted {
+  display: none;
+}
+
+/* Admiralty Command Ledger Sidebar */
+.ci-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 0.44em;
+  padding: 0.7em 0.8em;
+  border-radius: 0.85em;
+  background:
+    linear-gradient(175deg, #162c42 0%, #0e1e2f 58%, #0a1624 100%);
+  border: 2px solid #c99d55;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 236, 185, 0.18),
+    0 14px 32px rgba(2, 8, 20, 0.56);
+  color: #f3f7fc;
+}
+
+.ci-ledger-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45em;
+  padding-bottom: 0.42em;
+  border-bottom: 1px solid rgba(226, 193, 126, 0.28);
+}
+.ci-eyebrow {
+  display: block;
+  font-size: 0.62em;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  color: #e6c67e;
+  text-transform: uppercase;
+}
+.ci-ledger-head b {
+  font-size: 1.08em;
+  color: #fff8e8;
+}
+.ci-dir {
+  padding: 0.18em 0.52em;
+  border-radius: 99px;
+  font-size: 0.72em;
+  font-weight: 800;
+  color: #ffe399;
+  background: rgba(255, 224, 134, 0.12);
+  border: 1px solid rgba(255, 224, 134, 0.36);
+  white-space: nowrap;
+}
+
+.dispatch {
+  padding: 0.48em 0.6em;
+  border-radius: 0.46em;
+  background: linear-gradient(180deg, rgba(255, 240, 202, 0.12), rgba(255, 232, 180, 0.06));
+  border-left: 3px solid #e7c06a;
+  color: #ffe8b3;
+  font-size: 0.84em;
+  line-height: 1.28;
+}
+
+/* Selected Island Tactical Orders Card */
+.preview-card {
+  display: grid;
+  gap: 0.36em;
+  padding: 0.62em 0.7em;
+  border-radius: 0.56em;
+  background: linear-gradient(180deg, #1d3c56 0%, #13293d 100%);
+  border: 1.5px solid #e9c779;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.35);
+  font-size: 0.88em;
+}
+.preview-card.act-attack {
+  border-color: #ff8c73;
+  background: linear-gradient(180deg, #322436 0%, #1a1b2d 100%);
+}
+.preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4em;
+  flex-wrap: wrap;
+}
+.preview-head b {
+  font-size: 1.06em;
+  color: #fff8e6;
+}
+.preview-head span {
+  font-size: 0.76em;
+  color: #ffd982;
+  font-weight: 700;
+}
+.preview-route {
+  color: #cfe3f4;
+  font-size: 0.84em;
+}
+.odds-meter {
+  display: grid;
+  gap: 0.22em;
+  padding: 0.36em 0.48em;
+  border-radius: 0.38em;
+  background: rgba(8, 16, 28, 0.45);
+}
+.odds-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.86em;
+}
+.odds-head b {
+  color: #ffdf82;
+}
+.odds-track {
+  height: 0.46em;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.odds-track i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ff795e 0%, #ffcf64 55%, #7de5c7 100%);
+}
+.odds-parts,
+.escort-tip {
+  color: #d6e6f5;
+  font-size: 0.78em;
+}
+.escort-tip b {
+  color: #9bf7dc;
+}
+.odds-fortify {
+  font-size: 0.88em;
+  color: #ffe294;
+}
+.preview-card .row {
+  margin-top: 0.18em;
+  gap: 0.38em;
+  justify-content: stretch;
+}
+.preview-card button {
+  flex: 1;
+  padding: 0.42em 0.58em;
+  font-size: 0.86em;
+}
+
+/* Supply Depot & Escort */
+.ci-supply-box {
+  display: grid;
+  gap: 0.4em;
+  padding: 0.55em 0.62em;
+  border-radius: 0.52em;
+  background: rgba(8, 20, 32, 0.56);
+  border: 1px solid rgba(219, 189, 128, 0.28);
+}
+.ci-supply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+.ci-supply-head b {
+  font-size: 0.88em;
+  color: #f4efe0;
+}
+.sup-pips {
+  display: flex;
+  gap: 0.26em;
+}
+.sup-pip {
+  width: 0.92em;
+  height: 0.54em;
+  border-radius: 0.18em;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(235, 204, 136, 0.36);
+}
+.sup-pip.filled {
+  background: linear-gradient(180deg, #ffe58e 0%, #d49c34 100%);
+  border-color: #fff4cc;
+  box-shadow: 0 0 6px rgba(255, 217, 110, 0.5);
+}
+.ci-supply-box button {
+  padding: 0.45em 0.6em;
+  font-size: 0.86em;
+  width: 100%;
+}
+
+/* Regional Control Mini-Tracker */
+.ci-regions {
+  display: grid;
+  gap: 0.26em;
+  padding: 0.48em 0.58em;
+  border-radius: 0.5em;
+  background: rgba(8, 20, 32, 0.45);
+  border: 1px solid rgba(196, 224, 232, 0.16);
+}
+.reg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.5em;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.73em;
+  color: #cfe0ee;
+}
+.reg-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reg-dots {
+  display: flex;
+  gap: 0.2em;
+}
+.reg-dot {
+  width: 0.56em;
+  height: 0.56em;
+  border-radius: 50%;
+  background: rgba(234, 220, 184, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.reg-dot:not(.team-1) {
+  background: var(--banner);
+  border-color: #fff8e2;
+}
+.reg-tag {
+  text-align: right;
+  font-weight: 800;
+  color: #8ca5ba;
+  white-space: nowrap;
+}
+.reg-row.has-control .reg-tag {
+  color: var(--banner);
+}
+
+.ci-legend {
+  margin-top: auto;
+  padding-top: 0.25em;
+  border-top: 1px solid rgba(226, 193, 126, 0.2);
+}
+.ci-legend small {
+  display: block;
+  color: #bdd1e4;
+  font-size: 0.69em;
+  line-height: 1.24;
+}
+.ci-legend b {
+  color: #ffe399;
+}
+
+/* Subtle Arrival Animations */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.low-power) .justMoved,
+  body:not(.low-power) .deed.onSale {
+    animation: arrival 0.32s ease-out;
+  }
+}
+@keyframes arrival {
+  from { filter: brightness(1.45); }
+}
+
+/* High-Contrast Accessibility Overrides */
+body.high-contrast .harbour,
+body.high-contrast .hs-board,
+body.high-contrast .hs-auction-plinth,
+body.high-contrast .archipelago-frame,
+body.high-contrast .ci-ledger,
+body.high-contrast .preview-card {
+  background: #000 !important;
+  border-color: #fff !important;
+}
+body.high-contrast .deed,
+body.high-contrast .hs-corner {
+  background: #fff !important;
+  color: #000 !important;
+  border: 2px solid #000 !important;
+}
+
+/* Portrait / Narrow Screen Adaptation */
+@media (max-aspect-ratio: 1/1) {
+  .command.ci-tabletop {
+    grid-template-columns: 1fr;
+  }
+  .archipelago .outpost {
+    width: 19%;
+    font-size: clamp(9px, 2.1vw, 15px);
+  }
+  .hs-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: auto !important;
+  }
+  .hs-board > * {
+    grid-column: auto !important;
+    grid-row: auto !important;
+  }
+  .hs-center {
+    grid-column: 1 / -1 !important;
+    order: -1;
+    min-height: 14em;
+  }
+  .hs-corner {
+    display: none;
+  }
+  .hs-ledgers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hs-estate-card {
+    grid-template-columns: 1fr;
+  }
+}
