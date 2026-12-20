@@ -34,6 +34,7 @@ The repository has a working prototype and a development branch. The television 
 - Exportable match history and achievement data
 - Automated relay integration tests for health, lobby, ready-up and snapshots
 - Resume state is serialized for Life, Harbour, Crown Isles, Odd One In and Sonar
+- Sonar pulse and Crown Isles regional bonus
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test

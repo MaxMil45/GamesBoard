@@ -1101,12 +1101,21 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                       (Math.abs(i - j) == 5 ||
                         (Math.abs(i - j) == 1 &&
                           Math.floor(i / 5) == Math.floor(j / 5))),
-                  ).length;
+                  ).length,
+                    regionBonus =
+                      s.map.filter(
+                        (v, j) =>
+                          v == turn &&
+                          Math.floor(j / 5) == Math.floor(i / 5),
+                      ).length >= 3
+                        ? 1
+                        : 0,
+                    tacticalBonus = allies + regionBonus;
                   return btn(
                     owner < 0 ? "◇ " + (i + 1) : player(owner),
                     () => {
                       let roll = 1 + rand(6),
-                        won = owner < 0 || roll + allies >= 4;
+                        won = owner < 0 || roll + tacticalBonus >= 4;
                       s.log =
                         player() +
                         (owner < 0
@@ -1114,7 +1123,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                           : " rolled " +
                             roll +
                             " + " +
-                            allies +
+                            tacticalBonus +
                             (won ? " and captured " : " and missed ") +
                             (i + 1));
                       if (won) s.map[i] = turn;
@@ -1206,6 +1215,8 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
     function sea() {
       s.ships = s.ships || [];
       s.shots = s.shots || [];
+      s.sonar = s.sonar ?? 1;
+      s.pulse = s.pulse || [];
       if (!s.ships.length) {
         for (let len of [4, 3, 2]) {
           let cells;
@@ -1230,7 +1241,15 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                   : "Out of shots"
                 : "Hits " + hits + "/9 · Shots left " + (seaShots - s.shots.length)) +
               "</b>" +
-              (done ? btn("Play again", () => start(1)) : ""),
+              (done
+                ? btn("Play again", () => start(1))
+                : s.sonar
+                  ? btn("Sonar pulse", () => {
+                      s.sonar = 0;
+                      s.pulse = [rand(7)];
+                      play();
+                    }, "primary")
+                  : "<b>Sonar used</b>"),
           ) +
             grid(
               7,
@@ -1249,7 +1268,13 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                     s.shots.push(i);
                     play();
                   },
-                  used ? (yes ? "hit" : "miss") : done && yes ? "primary" : "",
+                  used
+                    ? (yes ? "hit" : "miss")
+                    : done && yes
+                      ? "primary"
+                      : s.pulse.includes(Math.floor(i / 7))
+                        ? "primary"
+                        : "",
                   used || done,
                 );
               }).join(""),
