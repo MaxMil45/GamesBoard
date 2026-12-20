@@ -21,18 +21,28 @@ class RelayTests(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
-    def post(self, path, payload):
+    def setUp(self):
+        server.lobby.clear()
+        server.state = {}
+        server.move = None
+        self.host = {"X-Host": server.HOST_KEY}
+        self.player = {"X-Player": "a" * 32}
+        self.other = {"X-Player": "b" * 32}
+        self.join = {"seat": 1, "name": "Test Player", "ready": True}
+
+    def post(self, path, payload, headers=None):
         request = urllib.request.Request(
             self.base + path,
             data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", **(headers or {})},
             method="POST",
         )
         with urllib.request.urlopen(request) as response:
             return response.status
 
-    def get(self, path):
-        with urllib.request.urlopen(self.base + path) as response:
+    def get(self, path, headers=None):
+        req = urllib.request.Request(self.base + path, headers=headers or {})
+        with urllib.request.urlopen(req) as response:
             return response.status, json.loads(response.read() or b"null")
 
     def test_health(self):
@@ -53,15 +63,7 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(response.exception.code, 404)
 
     def test_lobby_ready(self):
-        status = self.post(
-            "lobby",
-            {
-                "seat": 1,
-                "name": "Test Player",
-                "token": "0123456789abcdef0123456789abcdef",
-                "ready": True,
-            },
-        )
+        status = self.post("lobby", self.join, self.player)
         self.assertEqual(status, 204)
         status, payload = self.get("lobby")
         self.assertEqual(status, 200)
@@ -69,11 +71,62 @@ class RelayTests(unittest.TestCase):
         self.assertNotIn("token", payload["players"]["1"])
 
     def test_snapshot_save(self):
-        status = self.post("save", {"payload": {"version": 1, "game": 0}})
+        status = self.post("save", {"payload": {"version": 1, "game": 0}}, self.host)
         self.assertEqual(status, 204)
-        status, payload = self.get("save")
+        status, payload = self.get("save", self.host)
         self.assertEqual(status, 200)
         self.assertEqual(payload["payload"]["game"], 0)
+        self.post("state", dict(id=3, title="Game over", controls=[], seat=0,
+                                completed=True), self.host)
+        self.assertIsNone(self.get("save", self.host)[1])
+
+    def rejected(self, code, fn, *args):
+        with self.assertRaises(urllib.error.HTTPError) as response:
+            fn(*args)
+        self.assertEqual(response.exception.code, code)
+
+    def test_host_only_routes(self):
+        for route in ("save", "moves"):
+            self.rejected(403, self.get, route, self.player)
+        for route in ("save", "state"):
+            self.rejected(403, self.post, route, {}, self.player)
+
+    def test_ownership_and_reconnect(self):
+        self.post("lobby", self.join, self.player)
+        self.rejected(409, self.post, "lobby", self.join, self.other)
+        server.lobby[1]["seen"] -= 31
+        self.assertEqual(self.get("lobby")[1]["players"], {})
+        self.rejected(409, self.post, "lobby", self.join, self.other)
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=0), self.player)
+        self.assertEqual(self.post("lobby", self.join, self.other), 204)
+
+    def test_turn_privacy_and_duplicate_moves(self):
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=2), self.other)
+        view = dict(id=1, title="Game", seat=2, secretSeat=2, secret=["Key"],
+                    dashboards={"1": "cash"}, controls=[
+                        dict(i=0, label="Bid", off=False), dict(i=1, label="Pass", off=True)])
+        self.post("state", view, self.host)
+        for headers in (self.player, None):
+            public = self.get("state?seat=2", headers)[1]
+            self.assertEqual(public["secret"], [])
+            self.assertEqual(public["controls"], [])
+        self.assertEqual(self.get("state?seat=1", self.player)[1]["dashboard"], "cash")
+        private = self.get("state?seat=2", self.other)[1]
+        self.assertEqual(private["secret"], ["Key"])
+        self.assertIsNone(private["dashboard"])
+        action = dict(id=1, i=0, seat=2)
+        self.rejected(403, self.post, "moves", action, self.player)
+        self.rejected(409, self.post, "moves", dict(action, seat=1), self.player)
+        self.rejected(409, self.post, "moves", dict(action, i=1), self.other)
+        self.post("moves", action, self.other)
+        self.assertEqual(self.get("moves", self.host)[1], action)
+        self.rejected(409, self.post, "moves", action, self.other)
+        self.post("state", dict(view, id=2), self.host)
+        self.assertEqual(self.get("moves", self.host)[0], 204)
+        self.rejected(409, self.post, "moves", action, self.other)
+        self.rejected(409, self.post, "state", view, self.host)
 
 
 if __name__ == "__main__":

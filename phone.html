@@ -1,188 +1,209 @@
-﻿<!doctype html>
-<meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-  GamesBoard controller
-</title>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GamesBoard controller</title>
 <style>
-  body {
-    background: #19182c;
-    color: white;
-    font: 18px system-ui;
-    margin: 5vw;
-  }
-  select,
-  button {
-    background: #383452;
-    color: white;
-    font: 600 17px system-ui;
-    border: 0;
-    border-radius: 12px;
-    padding: 14px 8px;
-  }
-  select {
-    width: 100%;
-  }
-  input {
-    width: 100%;
-    background: #383452;
-    color: white;
-    font: 600 17px system-ui;
-    border: 0;
-    border-radius: 12px;
-    padding: 14px 10px;
-  }
-  button:active,
-  .primary {
-    background: #e1fa86;
-    color: #151523;
-  }
-  button:disabled {
-    opacity: 0.45;
-  }
-  .hit {
-    background: teal;
-  }
-  .miss {
-    background: #723656;
-  }
-  div {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-  h2 {
-    margin: 14px 0;
-  }
-  p {
-    color: #c8bdf3;
+  * {box-sizing:border-box}
+  body {margin:auto;max-width:660px;padding:20px 16px calc(22px + env(safe-area-inset-bottom));background:#10182c;color:#f6f7ff;font:16px system-ui;color-scheme:dark}
+  header,summary,.inline,footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
+  header {font-weight:800;letter-spacing:-.5px;margin-bottom:18px}
+  #connection {color:#95ecd3;font-size:13px;letter-spacing:0}
+  details {background:#1e2b46;padding:12px;border-radius:18px}
+  summary {list-style:none;min-height:42px;cursor:pointer}
+  summary::after {content:"Edit";font-size:14px;color:#8dffdc}
+  details[open] summary::after {content:"Close"}
+  #profile {display:grid;gap:10px;margin:12px 0 4px}
+  button,select,input {min-width:0;background:#304263;color:inherit;font:650 16px system-ui;border:1px solid #40577b;border-radius:12px;min-height:50px;padding:10px;touch-action:manipulation;overflow-wrap:anywhere}
+  select,input {width:100%;background:#10182c}
+  button:active,.primary,button[aria-pressed=true] {background:#9af5d4;color:#13243b}
+  button:disabled {opacity:.55}
+  button:focus-visible,summary:focus-visible {outline:3px solid #ffd780}
+  #ready {min-height:44px;font-size:14px;padding-inline:18px}
+  .hit {background:#146456}
+  .miss {background:#783452}
+  #pad {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+  #pad.sonar {grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  #pad.sonar button {padding:0;font-size:14px;min-height:44px}
+  #pad.sonar button:nth-child(n+50) {grid-column:1/-1}
+  #pad.words {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #pad.words button {font-size:15px;padding:6px}
+  #pad.quiz {grid-template-columns:1fr}
+  #pad.quiz button {min-height:62px;border-left:6px solid #75daca}
+  #pad.quiz button:nth-child(even) {border-left-color:#ffbc85}
+  h2 {margin:16px 0 4px;letter-spacing:-.75px}
+  p {margin:6px 0 12px;color:#c7d7f1}
+  #private:not(:empty) {padding:12px;border-radius:12px;color:#ffe4ab;background:#453746;font-weight:650}
+  #badges button {flex:1;padding:0;font-size:22px;min-height:44px}
+  footer {font-size:14px;color:#c7d7f1}
+  input[type=checkbox] {width:20px;min-height:20px;vertical-align:middle;accent-color:#93eacb}
+  @media (orientation:landscape) and (max-height:500px) {
+    body {max-width:none;display:grid;grid-template-columns:35% 1fr;gap:18px;padding:10px}
+    header {margin-bottom:8px}
+    #pad {margin-top:0}
   }
 </style>
-<input id="name" maxlength="24" aria-label="Player name" placeholder="Player name" />
-<select aria-label="Team">
-  <option value="0">Spectator</option>
-  <option value="1">Team 1 · Host / clue giver</option>
-  <option value="2">Team 2</option>
-  <option value="3">Team 3</option>
-  <option value="4">Team 4</option>
-  <option value="5">Team 5</option>
-  <option value="6">Team 6</option>
-  <option value="7">Team 7</option>
-  <option value="8">Team 8</option>
-  <option value="9">Team 9</option>
-  <option value="10">Team 10</option>
-  <option value="11">Team 11</option>
-  <option value="12">Team 12</option>
-</select>
-<h2>GamesBoard</h2>
-<p>Waiting for the TV…</p>
-<p id="lobby-status"></p>
-<button id="ready">Ready</button>
-<div></div>
+<section>
+  <header>GamesBoard <span id="connection" role="status">Connecting…</span></header>
+  <details open>
+    <summary><strong id="identity">Choose your seat</strong></summary>
+    <div id="profile">
+      <input id="name" maxlength="24" aria-label="Player name" placeholder="Player name">
+      <div class="inline" id="badges" aria-label="Choose a badge"></div>
+      <select aria-label="Team"><option value="0">Spectator</option></select>
+    </div>
+  </details>
+  <div class="inline" style="margin-top:10px">
+    <small id="lobby-status"></small>
+    <button id="ready" disabled>Ready</button>
+  </div>
+  <p id="notice" role="alert"></p>
+</section>
+<main>
+  <h2>GamesBoard</h2>
+  <p id="turn" aria-live="polite">Waiting for the TV…</p>
+  <p id="private"></p>
+  <div id="pad"></div>
+  <footer><label><input id="buzz" type="checkbox"> Turn vibration</label><span>Local room</span></footer>
+</main>
 <script>
-  const seat = document.querySelector("select"),
-    box = document.querySelector("div"),
-    msg = document.querySelector("p"),
-    nameInput = document.querySelector("#name"),
-    readyButton = document.querySelector("#ready");
-  let ready = false;
+  const el = id => document.getElementById(id);
+  const seat = document.querySelector("select"), box = el("pad"), msg = el("turn");
+  const nameInput = el("name"), readyButton = el("ready"), profile = document.querySelector("details");
   const token = localStorage.getItem("gamesboard-token") ||
-    [...crypto.getRandomValues(new Uint8Array(16))]
-      .map((v) => v.toString(16).padStart(2, "0"))
-      .join("");
+    [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2, "0")).join("");
   localStorage.setItem("gamesboard-token", token);
+  const room = "gamesboard-seat:" + location.pathname;
+  const request = (url, data, signal) => fetch(url, {
+    method: data ? "POST" : "GET", cache:"no-store", signal,
+    headers: {"X-Player": token}, body: data ? JSON.stringify(data) : undefined,
+  });
+  for (let i = 1; i <= 12; i++) seat.add(new Option("Team " + i, i));
+  seat.value = localStorage.getItem(room) || "0";
   nameInput.value = localStorage.getItem("gamesboard-name") || "Player";
-  nameInput.oninput = () =>
-    localStorage.setItem("gamesboard-name", nameInput.value);
-  readyButton.onclick = () => {
-    ready = !ready;
+  el("buzz").checked = localStorage.getItem("gamesboard-buzz") === "yes";
+  el("buzz").onchange = () => localStorage.setItem("gamesboard-buzz", el("buzz").checked ? "yes" : "no");
+  let badge = Number(localStorage.getItem("gamesboard-badge")) || 0;
+  let ready = sessionStorage.getItem(room) === seat.value && seat.value !== "0";
+  let joined = -1, last = "", busy = false, polling, queue = Promise.resolve();
+  if (ready) profile.open = false;
+  const badges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
+  function identity() {
+    el("identity").textContent = badges[badge] + " " + (seat.value === "0" ? "Choose your seat" : "Team " + seat.value);
+    [...el("badges").children].forEach((b, i) => b.setAttribute("aria-pressed", i === badge));
     readyButton.textContent = ready ? "Not ready" : "Ready";
     readyButton.className = ready ? "primary" : "";
+    readyButton.disabled = joined <= 0;
+  }
+  badges.forEach((icon, i) => {
+    const b = document.createElement("button");
+    b.textContent = icon;
+    b.onclick = () => {
+      badge = i;
+      localStorage.setItem("gamesboard-badge", i);
+      heartbeat();
+    };
+    el("badges").append(b);
+  });
+  nameInput.onchange = () => {
+    localStorage.setItem("gamesboard-name", nameInput.value);
     heartbeat();
   };
-  try {
-    seat.value = localStorage.getItem("gamesboard-seat") || "1";
-  } catch {}
-  let last = "",
-    busy = false;
-  seat.onchange = () => {
+  readyButton.onclick = () => {
+    ready = !ready;
+    sessionStorage.setItem(room, ready ? seat.value : "0");
+    if (ready) profile.open = false;
+    heartbeat();
+  };
+  function resetView() {
+    joined = -1;
+    polling?.abort();
     last = "";
-    try {
-      localStorage.setItem("gamesboard-seat", seat.value);
-    } catch {}
+    box.replaceChildren();
+    el("private").textContent = "";
+  }
+  seat.onchange = () => {
+    resetView();
+    ready = false;
+    sessionStorage.removeItem(room);
+    msg.textContent = "Joining…";
+    el("notice").textContent = "";
     heartbeat();
   };
-  async function heartbeat() {
-    const n = +seat.value;
-    if (n > 0) {
-      try {
-        await fetch("lobby", {
-          method: "POST",
-          body: JSON.stringify({
-            seat: n,
-            name: nameInput.value.trim() || "Player",
-            token,
-            ready,
-          }),
-        });
-        const response = await fetch("lobby", { cache: "no-store" });
-        if (response.ok) {
-          const lobby = await response.json();
-          const count = Object.keys(lobby.players).length;
-          document.querySelector("#lobby-status").textContent =
-            count + " players · " + lobby.ready + " ready";
+  function heartbeat() {
+    identity();
+    queue = queue.then(async () => {
+      const n = +seat.value;
+      const result = await request("lobby", {seat:n, name:nameInput.value.trim() || "Player", ready, badge});
+      if (n !== +seat.value) return;
+      if (result.status === 409) {
+        el("notice").textContent = "Team " + n + " is taken. Choose another seat.";
+        seat.value = "0";
+        ready = false;
+        resetView();
+        heartbeat();
+        return;
+      }
+      if (!result.ok) throw Error();
+      if (joined !== n) {
+        joined = n;
+        localStorage.setItem(room, n);
+        identity();
+        polling = new AbortController();
+        poll(n, polling.signal);
+      }
+      const lobby = await (await request("lobby")).json();
+      el("lobby-status").textContent = Object.keys(lobby.players).length + " joined · " + lobby.ready + " ready";
+      el("connection").textContent = "● Connected";
+    }).catch(() => el("connection").textContent = "Reconnecting…");
+  }
+  function render(data, n) {
+    if (last && data.seat === n && n && el("buzz").checked) navigator.vibrate?.(35);
+    last = data.id;
+    box.replaceChildren();
+    document.querySelector("h2").textContent = data.title;
+    msg.textContent = !n ? "Watching · choose a team to play" :
+      data.seat ? (data.seat === n ? "Your turn" : "Team " + data.seat + " to play") : "Follow the TV";
+    el("private").textContent = data.secret.length ? "Secret targets · " + data.secret.join(" · ") : data.dashboard || "";
+    box.className = data.title === "Sonar Sweep" && data.controls.length >= 49 ? "sonar" :
+      data.title === "Bright Sparks" ? "quiz" : data.controls.length > 10 ? "words" : "";
+    for (const c of data.controls) {
+      const b = document.createElement("button");
+      b.textContent = c.label;
+      b.disabled = c.off;
+      b.className = c.style;
+      b.onclick = async () => {
+        if (busy || joined !== n || data.id !== last) return;
+        busy = true;
+        try {
+          let res = await request("moves", {id:data.id, i:c.i, seat:n});
+          if (!res.ok && last === data.id) msg.textContent = "Move unavailable · check the TV";
+        } catch {
+          msg.textContent = "Connection interrupted · check the TV";
+        } finally {
+          busy = false;
         }
-      } catch {}
+      };
+      box.append(b);
     }
-    setTimeout(heartbeat, 5000);
+  }
+  async function poll(n, signal) {
+    while (!signal.aborted) {
+      try {
+        const response = await request("state?wait=1&seat=" + n + "&last=" + last, null, signal);
+        if (!response.ok) throw Error();
+        if (response.status === 204) continue;
+        const data = await response.json();
+        if (!signal.aborted) render(data, n);
+      } catch {
+        if (signal.aborted) return;
+        msg.textContent = "Reconnecting…";
+        last = "";
+        await new Promise(resolve => setTimeout(resolve, 1200));
+      }
+    }
   }
   heartbeat();
-  async function poll() {
-    try {
-      let n = +seat.value,
-        res = await fetch("state?seat=" + n + "&last=" + last, {
-          cache: "no-store",
-        });
-      if (res.status === 200 && n == seat.value) {
-        let data = await res.json();
-        if (last && last !== data.id && navigator.vibrate) navigator.vibrate(35);
-        last = data.id;
-        box.innerHTML = "";
-        document.querySelector("h2").textContent = data.title;
-        msg.textContent = data.seat
-          ? "Team " + data.seat + " to play"
-          : "Follow the TV";
-        if (data.secret.length)
-          msg.textContent = "Secret targets · " + data.secret.join(" · ");
-        if (data.seat && data.seat !== n) return;
-        box.style.gridTemplateColumns =
-          "repeat(" +
-          (data.controls.length > 30 ? 7 : data.controls.length > 10 ? 3 : 2) +
-          ",1fr)";
-        for (let c of data.controls) {
-          let b = document.createElement("button");
-          b.textContent = c.label;
-          b.disabled = c.off;
-          b.className = c.style;
-          b.onclick = async () => {
-            if (busy) return;
-            busy = true;
-            try {
-              await fetch("moves", {
-                method: "POST",
-                body: JSON.stringify({ id: data.id, i: c.i, seat: n }),
-              });
-            } finally {
-              busy = false;
-            }
-          };
-          box.append(b);
-        }
-      } else if (!res.ok) throw Error();
-    } catch {
-      msg.textContent = "Reconnecting…";
-      last = "";
-    } finally {
-      setTimeout(poll, 450);
-    }
-  }
-  poll();
+  setInterval(heartbeat, 8000);
 </script>
+</html>
