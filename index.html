@@ -220,7 +220,8 @@
       s = {},
       turn = 0,
       score = [],
-      teams = 2;
+      teams = 2,
+      wordMode = "standard";
     function btn(label, fn, cls = "", off = false) {
       return (
         '<button class="' +
@@ -382,7 +383,26 @@
               "</small><p>" +
               games[i][3] +
               "</p>" +
-              ([1, 2, 3, 4].includes(i)
+              (i === 0
+                ? row(
+                    ["easy", "standard", "expert"]
+                      .map((mode) =>
+                        btn(
+                          mode[0].toUpperCase() + mode.slice(1) + " teams",
+                          () => {
+                            wordMode = mode;
+                            start(2);
+                          },
+                          mode === "standard" ? "primary" : "",
+                        ),
+                      )
+                      .join("") +
+                      btn("Cooperative", () => {
+                        wordMode = "standard";
+                        start(1);
+                      }),
+                  )
+                : [1, 2, 3, 4].includes(i)
                 ? row(
                     [2, 3, 4]
                       .map((n) =>
@@ -664,12 +684,17 @@
     };
 
     function words() {
+      let source =
+        "Apple Bank Forest Bridge Moon Ring Plate Glass Cloud Watch Light Horse Torch Lake Button Castle Lion Piano Board Bell Snow Gate Pipe Spring Plant Star Wind Tower Window Fan Robot Dragon Doctor Orange Ice School Space Shell Crown Storm Diamond Mouse Key Rock Boat Pilot Train Match Heart Cake Knight Gold Wave Fire Palm River Book Bird King Hospital Queen Ball Bear Spider Anchor Coral Desert Echo Garden Island Jacket Kettle Lantern Market Meadow Needle Ocean Pocket Rocket Saddle Theatre Velvet Zebra".split(" ");
+      let boardSize =
+        wordMode === "easy" ? 12 : wordMode === "expert" ? 20 : 16;
       s.board = shuffle(
-        "Apple Bank Forest Bridge Moon Ring Plate Glass Cloud Watch Light Horse Torch Lake Button Castle Lion Piano Board Bell Snow Gate Pipe Spring Plant Star Wind Tower Window Fan Robot Dragon Doctor Orange Ice School Space Shell Crown Storm Diamond Mouse Key Rock Boat Pilot Train Match Heart Cake Knight Gold Wave Fire Palm River Book Bird King Hospital Queen Ball Bear Spider".split(
-          " ",
-        ),
-      ).slice(0, 16);
+        source,
+      ).slice(0, boardSize);
       s.targets = shuffle(s.board).slice(0, 5);
+      s.danger = shuffle(s.board.filter((word) => !s.targets.includes(word))).slice(
+        wordMode === "easy" ? 1 : wordMode === "expert" ? 4 : 3,
+      );
       s.used = [];
       function play(peek = false) {
         actions = [];
@@ -696,7 +721,8 @@
               s.board
                 .map((w) => {
                   let used = s.used.includes(w),
-                    yes = s.targets.includes(w);
+                    yes = s.targets.includes(w),
+                    danger = s.danger.includes(w);
                   return btn(
                     w,
                     () => {
@@ -709,7 +735,9 @@
                         : "miss"
                       : (peek || done) && yes
                         ? "primary"
-                        : "",
+                        : (peek || done) && danger
+                          ? "miss"
+                          : "",
                     used || peek || done,
                   );
                 })
