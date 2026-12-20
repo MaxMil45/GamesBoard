@@ -96,6 +96,7 @@
     ready = !ready;
     readyButton.textContent = ready ? "Not ready" : "Ready";
     readyButton.className = ready ? "primary" : "";
+    heartbeat();
   };
   try {
     seat.value = localStorage.getItem("gamesboard-seat") || "1";
@@ -107,6 +108,7 @@
     try {
       localStorage.setItem("gamesboard-seat", seat.value);
     } catch {}
+    heartbeat();
   };
   async function heartbeat() {
     const n = +seat.value;

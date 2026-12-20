@@ -1,15 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { shuffle, nextPlayer, highestScoringPlayers } from "../src/core/game-engine.js";
-import {
-  createAuction,
-  applyAuctionAction,
-  settleAuction,
-} from "../src/games/harbour-street/engine.js";
-import { createLifeState, chooseLifeAction } from "../src/games/scenic-route/engine.js";
-import { createCampaign, resolveIslandAction } from "../src/games/crown-isles/engine.js";
-import { createDeduction, askFeature } from "../src/games/odd-one-in/engine.js";
 import { createFleet, placeShip } from "../src/games/sonar-sweep/engine.js";
+
+const lifeContext = {};
+const harbourContext = {};
+vm.runInNewContext(
+  readFileSync(new URL("../src/games/harbour-street/engine.js", import.meta.url), "utf8"),
+  harbourContext,
+);
+const { createAuction, applyAuctionAction, settleAuction } =
+  harbourContext.GamesBoardHarbour;
+vm.runInNewContext(
+  readFileSync(new URL("../src/games/scenic-route/engine.js", import.meta.url), "utf8"),
+  lifeContext,
+);
+const { createLifeState, chooseLifeAction, lifeOptions, lifeScore } =
+  lifeContext.GamesBoardLife;
+const islesContext = {};
+vm.runInNewContext(
+  readFileSync(new URL("../src/games/crown-isles/engine.js", import.meta.url), "utf8"),
+  islesContext,
+);
+const { createCampaign, resolveIslandAction, attackBonus } =
+  islesContext.GamesBoardIsles;
+const oddContext = {};
+vm.runInNewContext(
+  readFileSync(new URL("../src/games/odd-one-in/engine.js", import.meta.url), "utf8"),
+  oddContext,
+);
+const { createDeduction, askFeature, characterFeatures } = oddContext.GamesBoardOdd;
 
 test("shuffle is non-mutating", () => {
   const input = [1, 2, 3, 4];
@@ -45,20 +67,57 @@ test("Harbour Street auction settles purchase and income", () => {
 
 test("Scenic Route choices update cash and happiness", () => {
   const life = createLifeState(2);
-  chooseLifeAction(life, 0, "experience");
-  assert.deepEqual([life.cash[0], life.happiness[0]], [3, 4]);
+  chooseLifeAction(life, 0, "study", 0);
+  assert.deepEqual(
+    [life.cash[0], life.experience[0], life.career[0]],
+    [3, 2, 2],
+  );
+  assert.throws(() => chooseLifeAction(life, 0, "unknown", 0), /Unknown/);
+  assert.throws(() => chooseLifeAction(life, 0, "home", 0), /chapter/);
+});
+
+test("Scenic Route offers chapter-specific options and rejects unaffordable housing", () => {
+  const life = createLifeState(1);
+  assert.equal(lifeOptions(0).length, 3);
+  assert.notDeepEqual(lifeOptions(0), lifeOptions(5));
+  life.cash[0] = 3;
+  assert.throws(() => chooseLifeAction(life, 0, "home", 2), /Not enough coins/);
+});
+
+test("Scenic Route weighs career, experience, happiness and legacy", () => {
+  const life = createLifeState(1);
+  chooseLifeAction(life, 0, "study", 0);
+  chooseLifeAction(life, 0, "travel", 1);
+  assert.equal(lifeScore(life, 0), 13);
 });
 
 test("Crown Isles captures an owned island on a successful roll", () => {
   const campaign = createCampaign(2);
-  assert.equal(resolveIslandAction(campaign, 1, 3, 5, 0), true);
+  assert.equal(resolveIslandAction(campaign, 1, 3, 5).won, true);
   assert.equal(campaign.owners[3], 1);
 });
 
+test("Crown Isles adds edge-safe allies and a region-control bonus", () => {
+  const campaign = createCampaign(2);
+  campaign.owners[0] = 0;
+  campaign.owners[1] = 0;
+  campaign.owners[2] = 0;
+  campaign.owners[4] = 0;
+  assert.equal(attackBonus(campaign, 0, 3), 3);
+  assert.equal(attackBonus(campaign, 0, 5), 1);
+});
+
 test("Odd One In records and answers a feature question once", () => {
-  const deduction = createDeduction(8);
-  assert.equal(askFeature(deduction, "hat", { hat: true }), true);
-  assert.throws(() => askFeature(deduction, "hat", { hat: true }), /already asked/);
+  const deduction = createDeduction(16, () => 0.5);
+  assert.equal(deduction.secret, 8);
+  assert.equal(
+    askFeature(deduction, "beard", characterFeatures(deduction.secret)),
+    true,
+  );
+  assert.throws(
+    () => askFeature(deduction, "beard", characterFeatures(deduction.secret)),
+    /already asked/,
+  );
 });
 
 test("Sonar Sweep rejects out-of-bounds fleet placement", () => {

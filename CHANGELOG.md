@@ -8,3 +8,8 @@
 - Added spectator seating and 12-seat controller support.
 - Added relay health reporting and stricter state/move validation.
 - Added architecture and continuation documentation.
+- Added offline-safe Scenic Route, Crown Isles and Harbour Street rule engines.
+- Added local and same-room relay snapshot recovery with refresh/resume smoke coverage.
+- Added live TV roster and ready indicators while stripping reconnect tokens from public lobby data.
+- Added Word Orbit danger-word loss behavior and Crown Isles regional bonuses.
+- Fixed the Windows GitHub Actions test command so Node receives an explicit test path.

@@ -6,7 +6,7 @@ import time
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = Path(__file__).parent
 ROOM = "/" + secrets.token_hex(3) + "/"
@@ -47,6 +47,17 @@ class Relay(BaseHTTPRequestHandler):
         if url.path in (ROOM, ROOM + "tv"):
             page = "phone.html" if url.path == ROOM else "index.html"
             return self.reply((ROOT / page).read_bytes(), mime="text/html; charset=utf-8")
+        if url.path.startswith(ROOM + "src/"):
+            relative = unquote(url.path[len(ROOM):])
+            target = (ROOT / relative).resolve()
+            try:
+                target.relative_to(ROOT.resolve())
+            except ValueError:
+                return self.reply(status=404)
+            if target.is_file() and target.suffix in (".js", ".json"):
+                mime = "application/javascript; charset=utf-8" if target.suffix == ".js" else "application/json"
+                return self.reply(target.read_bytes(), mime=mime)
+            return self.reply(status=404)
         if url.path == ROOM + "moves":
             with lock:
                 result, move = move, None
@@ -54,7 +65,10 @@ class Relay(BaseHTTPRequestHandler):
         if url.path == ROOM + "lobby":
             now = time.time()
             active = {
-                str(seat): player
+                str(seat): {
+                    "name": player["name"],
+                    "ready": player["ready"],
+                }
                 for seat, player in lobby.items()
                 if now - player["seen"] < 30
             }

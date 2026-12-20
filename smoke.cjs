@@ -44,13 +44,106 @@
       }, i);
       console.log(result);
     }
+    await page.evaluate(() => {
+      intro(3);
+      start(2);
+    });
+    await page.getByRole("button", { name: /Study/ }).click();
+    await page.reload();
+    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Resume snapshot/ }).click();
+    assert.match(await page.locator("main").innerText(), /Team 1 · 9/);
+    await page.getByRole("button", { name: /Study/ }).click();
+    assert.match(await page.locator("main").innerText(), /Career 2/);
+    await page.evaluate(() => {
+      intro(1);
+      start(2);
+    });
+    await page.locator(".panel button").first().click();
+    await page.reload();
+    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Resume snapshot/ }).click();
+    assert.match(await page.locator("main").innerText(), /Correct!|Answer ·/);
+    await page.evaluate(() => {
+      intro(5);
+      start(1);
+    });
+    await page.getByRole("button", { name: "Hat?" }).click();
+    await page.reload();
+    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Resume snapshot/ }).click();
+    assert.match(await page.locator("main").innerText(), /Hat\? (Yes|No)/);
+    await page.getByRole("button", { name: "Glasses?" }).click();
+    await page.getByRole("button", { name: "Smiling?" }).click();
+    await page.getByRole("button", { name: "Beard?" }).click();
+    const secretPosition = await page.evaluate(
+      () => s.list.indexOf(s.deduction.secret) + 1,
+    );
+    await page.getByRole("button", { name: new RegExp("Face " + secretPosition) }).click();
+    assert.match(await page.locator("main").innerText(), /You found me!/);
+    await page.evaluate(() => {
+      intro(0);
+      start(2);
+    });
+    await page.getByRole("button", { name: /Show targets on TV/ }).click();
+    await page.reload();
+    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Resume snapshot/ }).click();
+    assert.equal(
+      await page.getByRole("button", { name: /Hide targets/ }).count(),
+      1,
+    );
+    await page.getByRole("button", { name: /Hide targets/ }).click();
+    const dangerWord = await page.evaluate(() => s.danger[0]);
+    await page.getByRole("button", { name: dangerWord, exact: true }).click();
+    assert.match(await page.locator("main").innerText(), /Danger word!/);
     if (process.argv[2]) {
       let base = process.argv[2];
       await page.goto(base + "tv");
+      await page.evaluate(() => {
+        intro(3);
+        start(2);
+      });
+      const savedSnapshot = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/save") &&
+          response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: /Study/ }).click();
+      await savedSnapshot;
+      await page.evaluate(() =>
+        localStorage.removeItem("gamesboard:last-match"),
+      );
+      await page.reload();
+      await page.waitForFunction(() => {
+        let snapshot = JSON.parse(
+          localStorage.getItem("gamesboard:last-match") || "null",
+        );
+        return snapshot?.payload?.life?.career?.[0] === 2;
+      });
+      await page.getByRole("button", { name: /Game night settings/ }).click();
+      await page.getByRole("button", { name: /Resume snapshot/ }).click();
+      assert.match(await page.locator("main").innerText(), /Team 1 · 9/);
+      await page.evaluate(() => home());
       let a = await browser.newPage(),
         b = await browser.newPage();
       await Promise.all([a.goto(base), b.goto(base)]);
       await b.locator("select").selectOption("2");
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector(".lobby-status")
+            ?.textContent.includes("T2 Player"),
+        { timeout: 10000 },
+      );
+      await b.locator("#ready").click();
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector(".lobby-status")
+            ?.textContent.includes("T2 Player ✓"),
+        { timeout: 10000 },
+      );
       await a.getByText(/Harbour Street/).click({ timeout: 5000 });
       await a.getByText("Play with 2 teams").click({ timeout: 5000 });
       await a

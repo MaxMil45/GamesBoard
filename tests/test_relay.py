@@ -1,6 +1,7 @@
 import json
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
@@ -39,6 +40,18 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(payload["ok"])
 
+    def test_game_engine_asset_is_served(self):
+        request = urllib.request.urlopen(
+            self.base + "src/games/scenic-route/engine.js"
+        )
+        self.assertEqual(request.status, 200)
+        self.assertIn("GamesBoardLife", request.read().decode())
+
+    def test_static_asset_path_cannot_escape_source_tree(self):
+        with self.assertRaises(urllib.error.HTTPError) as response:
+            urllib.request.urlopen(self.base + "src/%2e%2e/%2e%2e/server.py")
+        self.assertEqual(response.exception.code, 404)
+
     def test_lobby_ready(self):
         status = self.post(
             "lobby",
@@ -53,6 +66,7 @@ class RelayTests(unittest.TestCase):
         status, payload = self.get("lobby")
         self.assertEqual(status, 200)
         self.assertEqual(payload["ready"], 1)
+        self.assertNotIn("token", payload["players"]["1"])
 
     def test_snapshot_save(self):
         status = self.post("save", {"payload": {"version": 1, "game": 0}})

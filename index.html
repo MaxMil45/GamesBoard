@@ -203,6 +203,10 @@
     }
   </style>
   <main></main>
+  <script src="src/games/harbour-street/engine.js"></script>
+  <script src="src/games/scenic-route/engine.js"></script>
+  <script src="src/games/crown-isles/engine.js"></script>
+  <script src="src/games/odd-one-in/engine.js"></script>
   <script>
     const $ = document.querySelector("main"),
       rand = (n) => Math.floor(Math.random() * n),
@@ -247,7 +251,7 @@
         "Word Orbit",
         "Word clues · 2+ players",
         "#bba5ff",
-        "One clue giver looks at the targets while everyone else looks away. Hide them, then give one spoken clue linking as many targets as possible. Give a fresh clue after each guess if needed. Find all five before three misses.",
+        "One clue giver sees five targets and hidden danger words. Give spoken clues while the team guesses. Find all five targets before three neutral misses—and never choose a danger word.",
       ],
       [
         "Bright Sparks",
@@ -265,19 +269,19 @@
         "Scenic Route",
         "Life choices · 2–4 teams",
         "#ff9b91",
-        "Plan six chapters of your life. Each team starts with 5 coins. Spend on experiences or save for later. Each pair of leftover coins earns one extra point.",
+        "Shape six chapters of your life through education, careers, travel, housing, family, investing and retirement. Balance cash, happiness, experience, career and legacy.",
       ],
       [
         "Crown Isles",
         "Territory · 2–4 teams",
         "#8dc6ff",
-        "Claim a free island or attack a neighbour of your land. Attacks succeed on a roll of 4–6. Each adjacent ally adds 1 to your roll. Most islands after six rounds wins. Only horizontal and vertical neighbours count.",
+        "Claim open islands and capture enemy territory. Adjacent allies and controlling a region improve attack rolls. Most islands after six rounds wins.",
       ],
       [
         "Odd One In",
         "Deduction · 1+ players",
         "#f1a6d4",
-        "The TV picks a secret face. Ask three yes or no questions together, then select the face. Look closely at the hats, glasses and mouths.",
+        "The TV picks a secret face from 16 illustrated characters. Ask four yes-or-no questions, then select the face. Look for hats, glasses, smiles and beards.",
       ],
     ];
     const art = [
@@ -315,6 +319,29 @@
         )
         .join(""),
     ];
+    function matchSnapshot() {
+      return {
+        version: 1,
+        game,
+        teams,
+        turn,
+        score,
+        payload: s,
+        seaShots,
+        savedAt: new Date().toISOString(),
+      };
+    }
+    function persistLocalSnapshot() {
+      if (game < 0 || !Number.isInteger(s.step) || s.completed) return;
+      try {
+        localStorage.setItem(
+          "gamesboard:last-match",
+          JSON.stringify(matchSnapshot()),
+        );
+      } catch (error) {
+        console.error("Could not save GamesBoard match locally", error);
+      }
+    }
     function show(html, index = 0) {
       $.innerHTML =
         "<header><strong><span class=logo>✣</span>GamesBoard</strong>" +
@@ -324,6 +351,7 @@
         "</header>" +
         html +
         "<footer><span>← ↑ ↓ → &nbsp; Move &nbsp; · &nbsp; OK / Enter &nbsp; Select</span><span>F &nbsp; Full screen</span></footer>";
+      persistLocalSnapshot();
       if (host) broadcast();
       let a = $.querySelectorAll("button:enabled");
       (a[index] || a[0]).focus();
@@ -364,7 +392,7 @@
       "Sonar Sweep",
       "Cooperative · 1+ players",
       "",
-      "The TV hides three straight ships of lengths 2, 3 and 4. They run across or down. Find all nine sections together in 22 shots.",
+      "Find all nine cells of three hidden ships. Choose easy (30 shots), standard (22) or expert (16); one sonar pulse highlights a row.",
     ]);
     function intro(i) {
       game = i;
@@ -449,6 +477,8 @@
     }
     function end(msg) {
       actions = [];
+      s.completed = true;
+      localStorage.removeItem("gamesboard:last-match");
       try {
         let history = JSON.parse(
           localStorage.getItem("gamesboard:history") || "[]",
@@ -556,6 +586,10 @@
       let history = JSON.parse(
         localStorage.getItem("gamesboard:history") || "[]",
       );
+      let achievements = JSON.parse(
+        localStorage.getItem("gamesboard:achievements") || "{}",
+      );
+      let profile = localStorage.getItem("gamesboard-profile") || "Player";
       let overlay = document.createElement("section");
       overlay.className = "panel settings-overlay";
       overlay.innerHTML =
@@ -599,6 +633,8 @@
         ) +
         row(
           btn("Export game history", exportGameHistory, "primary"),
+        ) +
+        row(
           '<input id="profile-name" maxlength="24" aria-label="Player profile name" value="' +
             profile.replace(/[&<>"']/g, "") +
             '" />' +
@@ -647,6 +683,7 @@
       game = snapshot.game;
       teams = snapshot.teams || 2;
       turn = snapshot.turn || 0;
+      seaShots = snapshot.seaShots || seaShots;
       score = Array.isArray(snapshot.score)
         ? snapshot.score
         : Array(teams).fill(0);
@@ -793,25 +830,30 @@
         wordMode === "easy" ? 1 : wordMode === "expert" ? 4 : 3,
       );
       s.used = [];
-      function play(peek = false) {
+      s.peek = s.peek || false;
+      s.dangerHit = s.dangerHit || false;
+      function play() {
         actions = [];
         let hits = s.used.filter((w) => s.targets.includes(w)).length,
           miss = s.used.length - hits;
-        let done = hits == 5 || miss == 3;
+        let done = hits == 5 || miss == 3 || s.dangerHit;
         draw(
           row(
             "<b>" +
               (done
-                ? hits == 5
-                  ? "All found!"
-                  : "Out of guesses"
+                ? s.dangerHit
+                  ? "Danger word!"
+                  : hits == 5
+                    ? "All found!"
+                    : "Out of guesses"
                 : "Found " + hits + "/5 · Misses " + miss + "/3") +
               "</b>" +
               (done
                 ? btn("Play again", () => start(1))
-                : btn(peek ? "Hide targets" : "Show targets on TV", () =>
-                    play(!peek),
-                  )),
+                : btn(s.peek ? "Hide targets" : "Show targets on TV", () => {
+                    s.peek = !s.peek;
+                    play();
+                })),
           ) +
             grid(
               4,
@@ -824,26 +866,27 @@
                     w,
                     () => {
                       s.used.push(w);
+                      if (danger) s.dangerHit = true;
                       play();
                     },
                     used
                       ? yes
                         ? "hit"
                         : "miss"
-                      : (peek || done) && yes
+                      : (s.peek || done) && yes
                         ? "primary"
-                        : (peek || done) && danger
+                        : (s.peek || done) && danger
                           ? "miss"
                           : "",
-                    used || peek || done,
+                    used || s.peek || done,
                   );
                 })
                 .join(""),
             ) +
             (done
               ? ""
-              : "<small>Clue giver only · Everyone else look away before showing targets on TV.</small>"),
-          peek || done ? 1 : 2,
+              : "<small>Clue giver only · Hide targets before guessing. Avoid danger words.</small>"),
+          s.peek || done ? 1 : 2,
         );
       }
       play();
@@ -890,13 +933,43 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
     function quiz() {
       let history = JSON.parse(localStorage.getItem("gamesboard:quiz-history") || "[]");
       let fresh = bank.filter((line) => !history.includes(line));
-      let deck = shuffle(fresh.length >= teams * 5 ? fresh : bank);
+      s.quizDeck = s.quizDeck ||
+        shuffle(fresh.length >= teams * 5 ? fresh : bank);
       function play() {
         actions = [];
-        let line = deck.pop();
+        if (!s.currentLine) {
+          s.currentLine = s.quizDeck.pop();
+          s.currentOptions = null;
+          history = [
+            s.currentLine,
+            ...history.filter((entry) => entry !== s.currentLine),
+          ].slice(0, 500);
+          localStorage.setItem("gamesboard:quiz-history", JSON.stringify(history));
+        }
+        let line = s.currentLine;
         let [cat, q, right, ...others] = line.split("|");
-        history = [line, ...history.filter((entry) => entry !== line)].slice(0, 500);
-        localStorage.setItem("gamesboard:quiz-history", JSON.stringify(history));
+        s.currentOptions = s.currentOptions || shuffle([right, ...others]);
+        if (s.answered !== undefined) {
+          draw(
+            panel(
+              "<h2>" +
+                (s.answered === right ? "Correct!" : "Answer · " + right) +
+                "</h2>" +
+                btn(
+                  "Continue",
+                  () => {
+                    s.currentLine = null;
+                    s.currentOptions = null;
+                    delete s.answered;
+                    next();
+                    ++s.step == teams * 5 ? finish() : play();
+                  },
+                  "primary",
+                ),
+            ),
+          );
+          return;
+        }
         draw(
           panel(
             "<small>" +
@@ -908,26 +981,12 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
               "</h2>" +
               grid(
                 2,
-                shuffle([right, ...others])
+                s.currentOptions
                   .map((a) =>
                     btn(a, () => {
-                      if (a == right) score[turn]++;
-                      actions = [];
-                      draw(
-                        panel(
-                          "<h2>" +
-                            (a == right ? "Correct!" : "Answer · " + right) +
-                            "</h2>" +
-                            btn(
-                              "Continue",
-                              () => {
-                                next();
-                                ++s.step == teams * 5 ? finish() : play();
-                              },
-                              "primary",
-                            ),
-                        ),
-                      );
+                      s.answered = a;
+                      if (a === right) score[turn]++;
+                      play();
                     }),
                   )
                   .join(""),
@@ -938,8 +997,8 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function auction() {
-      if (!s.income) score.fill(20);
-      s.income = s.income || score.map(() => 0);
+      s.auction = s.auction || GamesBoardHarbour.createAuction(teams);
+      score = s.auction.balances;
       s.holdings = s.holdings || score.map(() => []);
       s.lots = s.lots || shuffle([
           "Pier",
@@ -952,9 +1011,6 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
           "Gallery",
         ]);
       s.rate = s.rate || shuffle([1, 2, 3, 4, 2, 3, 1, 4]);
-      s.bid = s.bid || 0;
-      s.leader = s.leader ?? -1;
-      s.out = s.out || [];
       function play() {
         actions = [];
         draw(
@@ -968,27 +1024,29 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
               " · £" +
               s.rate[s.step] +
               " per sale</h2><p>" +
-              (s.bid ? player(s.leader) + " leads at £" + s.bid : "Opening bid £1") +
+              (s.auction.bid
+                ? player(s.auction.leader) + " leads at £" + s.auction.bid
+                : "Opening bid £1") +
               "</p>" +
               row(
                 [1, 3, 5]
                   .map((x) =>
                     btn(
-                      "Bid £" + (s.bid + x),
+                      "Bid £" + (s.auction.bid + x),
                       () => act(x),
                       "primary",
-                      score[turn] < s.bid + x,
+                      score[turn] < s.auction.bid + x,
                     ),
                   )
                   .join("") + btn("Pass", () => act(0)),
               ),
           ) +
             row(
-              s.income
-                .map((v, i) =>
+                s.auction.incomes
+                  .map((income, i) =>
                   player(i) +
                   " income £" +
-                  v +
+                    income +
                   (s.holdings[i].length ? " · " + s.holdings[i].join(", ") : ""),
                 )
                 .map((v) => "<small>" + v + "</small>")
@@ -997,27 +1055,34 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
         );
       }
       function act(x) {
-        if (x) {
-          s.bid += x;
-          s.leader = turn;
-        } else s.out.push(turn);
+        let result = GamesBoardHarbour.applyAuctionAction(
+          s.auction,
+          turn,
+          x,
+          teams,
+        );
         next();
-        while (s.out.length < teams && s.out.includes(turn)) next();
-        if (turn == s.leader || s.out.length == teams) {
+        while (
+          s.auction.passed.length < teams &&
+          s.auction.passed.includes(turn)
+        )
+          next();
+        if (result.complete) {
+          let winningBid = s.auction.bid;
+          let winner = GamesBoardHarbour.settleAuction(
+            s.auction,
+            s.rate[s.step],
+          );
+          score = s.auction.balances;
           s.log =
-            s.leader < 0
+            winner < 0
               ? "No sale"
-              : player(s.leader) + " bought " + s.lots[s.step] + " for £" + s.bid;
-          if (s.leader >= 0) {
-            score[s.leader] -= s.bid;
-            s.income[s.leader] += s.rate[s.step];
-            s.holdings[s.leader].push(s.lots[s.step]);
-          }
-          score = score.map((v, i) => v + s.income[i]);
+              : player(winner) + " bought " + s.lots[s.step] + " for £" +
+                winningBid +
+                " and earned £" +
+                s.rate[s.step];
+          if (winner >= 0) s.holdings[winner].push(s.lots[s.step]);
           turn = ++s.step % teams;
-          s.bid = 0;
-          s.leader = -1;
-          s.out = [];
           if (s.step == 8) return finish();
         }
         play();
@@ -1025,8 +1090,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function life() {
-      s.cash = s.cash || score.map(() => 5);
-      s.happiness = s.happiness || score.map(() => 0);
+      s.life = s.life || GamesBoardLife.createLifeState(teams);
       s.events = s.events || shuffle([
           "Adopt a pet",
           "See the northern lights",
@@ -1041,16 +1105,12 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       function play() {
         actions = [];
         let r = Math.floor(s.step / teams),
-          cost = 2 + (r % 3);
-        function choose(c, v) {
-          s.cash[turn] += c;
-          s.happiness[turn] += v > 2 ? 1 : 0;
-          score[turn] += v;
+          choices = GamesBoardLife.lifeOptions(r);
+        function choose(action) {
+          GamesBoardLife.chooseLifeAction(s.life, turn, action, r);
+          score = score.map((_, i) => GamesBoardLife.lifeScore(s.life, i));
           next();
           if (++s.step == 6 * teams) {
-            score = score.map((x, i) =>
-              x + Math.floor(s.cash[i] / 2) + s.happiness[i],
-            );
             finish();
           } else play();
         }
@@ -1059,22 +1119,26 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
             "<small>Chapter " +
               (r + 1) +
               "/6 · " +
-              s.cash[turn] +
+              s.life.cash[turn] +
               " coins · " +
-              s.happiness[turn] +
-              " happiness</small><h2>" +
+              s.life.happiness[turn] +
+              " happiness · Career " +
+              s.life.career[turn] +
+              "</small><h2>" +
               s.events[r] +
               "?</h2>" +
               grid(
                 3,
-                btn(
-                  "Go for it<br>−" + cost + " coins · +" + (cost + 2) + " pts",
-                  () => choose(-cost, cost + 2),
-                  "primary",
-                  s.cash[turn] < cost,
-                ) +
-                  btn("Stay local<br>+2 pts", () => choose(0, 2)) +
-                  btn("Work overtime<br>+3 coins", () => choose(3, 0)),
+                choices
+                  .map((choice, index) =>
+                    btn(
+                      choice.label,
+                      () => choose(choice.id),
+                      index === 0 ? "primary" : "",
+                      s.life.cash[turn] < choice.cost,
+                    ),
+                  )
+                  .join(""),
               ),
           ),
         );
@@ -1082,7 +1146,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function isles() {
-      s.map = s.map || Array(20).fill(-1);
+      s.campaign = s.campaign || GamesBoardIsles.createCampaign(teams);
       function play() {
         actions = [];
         draw(
@@ -1093,29 +1157,24 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
             "</p>" +
             grid(
               5,
-              s.map
+              s.campaign.owners
                 .map((owner, i) => {
-                  let allies = s.map.filter(
-                    (v, j) =>
-                      v == turn &&
-                      (Math.abs(i - j) == 5 ||
-                        (Math.abs(i - j) == 1 &&
-                          Math.floor(i / 5) == Math.floor(j / 5))),
-                  ).length,
-                    regionBonus =
-                      s.map.filter(
-                        (v, j) =>
-                          v == turn &&
-                          Math.floor(j / 5) == Math.floor(i / 5),
-                      ).length >= 3
-                        ? 1
-                        : 0,
-                    tacticalBonus = allies + regionBonus;
+                  let tacticalBonus = GamesBoardIsles.attackBonus(
+                    s.campaign,
+                    turn,
+                    i,
+                  );
                   return btn(
                     owner < 0 ? "◇ " + (i + 1) : player(owner),
                     () => {
                       let roll = 1 + rand(6),
-                        won = owner < 0 || roll + tacticalBonus >= 4;
+                        result = GamesBoardIsles.resolveIslandAction(
+                          s.campaign,
+                          turn,
+                          i,
+                          roll,
+                        ),
+                        won = result.won;
                       s.log =
                         player() +
                         (owner < 0
@@ -1123,19 +1182,19 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                           : " rolled " +
                             roll +
                             " + " +
-                            tacticalBonus +
+                            result.bonus +
                             (won ? " and captured " : " and missed ") +
                             (i + 1));
-                      if (won) s.map[i] = turn;
                       score = score.map(
-                        (_, j) => s.map.filter((v) => v == j).length,
+                        (_, j) =>
+                          s.campaign.owners.filter((v) => v == j).length,
                       );
                       next();
                       if (++s.step == teams * 6 || score.includes(20)) finish();
                       else play();
                     },
                     ["hit", "miss", "primary", ""][owner] || "",
-                    owner == turn || (owner >= 0 && !allies),
+                    owner == turn || (owner >= 0 && tacticalBonus === 0),
                   );
                 })
                 .join(""),
@@ -1160,30 +1219,34 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       );
     }
     function faces() {
-      s.secret = s.secret ?? rand(16);
+      s.deduction = s.deduction || GamesBoardOdd.createDeduction(16);
       s.list = s.list || shuffle(Array.from({ length: 16 }, (_, i) => i));
-      s.asked = s.asked || [];
       function play() {
         actions = [];
         draw(
           row(
             ["Hat?", "Glasses?", "Smiling?", "Beard?"]
-              .map((q, j) =>
-                btn(
+              .map((q, j) => {
+                let feature = GamesBoardOdd.features[j];
+                return btn(
                   q +
-                    (s.asked.includes(j)
-                      ? s.secret & (1 << j)
+                    (s.deduction.asked.includes(feature)
+                      ? s.deduction.answers[feature]
                         ? " Yes"
                         : " No"
                       : ""),
                   () => {
-                    s.asked.push(j);
+                    s.deduction.answers[feature] = GamesBoardOdd.askFeature(
+                      s.deduction,
+                      feature,
+                      GamesBoardOdd.characterFeatures(s.deduction.secret),
+                    );
                     play();
                   },
                   "",
-                  s.asked.includes(j),
-                ),
-              )
+                  s.deduction.asked.includes(feature),
+                );
+              })
               .join(""),
           ) +
             grid(
@@ -1197,12 +1260,12 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                       "</small>",
                     () =>
                       end(
-                        (i == s.secret ? "You found me!" : "It was this face") +
+                        (i == s.deduction.secret ? "You found me!" : "It was this face") +
                           "<br>" +
-                          face(s.secret),
+                          face(s.deduction.secret),
                       ),
                     "",
-                    s.asked.length < 4,
+                    s.deduction.asked.length < 4,
                   ),
                 )
                 .join(""),
@@ -1213,6 +1276,8 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function sea() {
+      s.seaShots = s.seaShots || seaShots;
+      seaShots = s.seaShots;
       s.ships = s.ships || [];
       s.shots = s.shots || [];
       s.sonar = s.sonar ?? 1;
@@ -1254,7 +1319,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
             grid(
               7,
               Array.from({ length: 49 }, (_, i) => {
-                let                 used = s.shots.includes(i),
+                let used = s.shots.includes(i),
                 yes = s.ships.includes(i);
                 return btn(
                   used
@@ -1308,17 +1373,8 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
         secret:
           game === 0 && s.targets && $.querySelector(".grid") ? s.targets : [],
       };
-      if (game >= 0) {
-        let snapshot = {
-          version: 1,
-          game,
-          teams,
-          turn,
-          score,
-          payload: s,
-          savedAt: new Date().toISOString(),
-        };
-        localStorage.setItem("gamesboard:last-match", JSON.stringify(snapshot));
+      if (game >= 0 && !s.completed) {
+        let snapshot = matchSnapshot();
         pending = pending.then(async () => {
           try {
             await fetch("save", {
@@ -1360,7 +1416,70 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
         await new Promise((r) => setTimeout(r, 200));
       }
     }
+    async function restoreServerSnapshot() {
+      try {
+        let response = await fetch("save", { cache: "no-store" });
+        if (!response.ok)
+          throw new Error("Snapshot restore failed with HTTP " + response.status);
+        let body = await response.text();
+        if (!body) return;
+        let record = JSON.parse(body);
+        let snapshot = record && record.payload;
+        if (!snapshot || typeof snapshot.game !== "number") return;
+        let local = JSON.parse(
+          localStorage.getItem("gamesboard:last-match") || "null",
+        );
+        if (
+          !local ||
+          new Date(snapshot.savedAt).getTime() > new Date(local.savedAt).getTime()
+        ) {
+          localStorage.setItem(
+            "gamesboard:last-match",
+            JSON.stringify(snapshot),
+          );
+        }
+      } catch (error) {
+        console.warn("Could not restore a room snapshot", error);
+      }
+    }
+    async function watchLobby() {
+      while (host) {
+        try {
+          let response = await fetch("lobby", { cache: "no-store" });
+          if (!response.ok)
+            throw new Error("Lobby refresh failed with HTTP " + response.status);
+          let lobby = await response.json();
+          let entries = Object.entries(lobby.players);
+          let status = document.createElement("small");
+          status.className = "lobby-status";
+          status.textContent = entries.length
+            ? entries
+                .map(([seat, participant]) =>
+                  "T" + seat + " " + participant.name +
+                  (participant.ready ? " ✓" : ""),
+                )
+                .join(" · ") +
+              " · " +
+              lobby.ready +
+              "/" +
+              entries.length +
+              " ready"
+            : "Lobby · waiting for players";
+          let header = $.querySelector("header");
+          let previous = header.querySelector(".lobby-status");
+          if (previous) previous.remove();
+          header.append(status);
+        } catch (error) {
+          console.warn("Could not refresh the room lobby", error);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+    }
     home();
-    if (host) listen();
+    if (host) {
+      listen();
+      restoreServerSnapshot();
+      watchLobby();
+    }
   </script>
 </html>

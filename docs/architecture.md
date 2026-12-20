@@ -10,6 +10,7 @@ The television or laptop is the authoritative game client. It owns the match sta
 - `phone.html`: mobile controller and seat selection.
 - `server.py`: standard-library HTTP relay for the TV and phone clients.
 - `src/core/`: shared configuration and framework-independent engine helpers.
+- `src/games/`: isolated rules engines; Harbour Street, Scenic Route, Crown Isles and Odd One In are loaded as classic local scripts for file:// compatibility, with test coverage. Sonar Sweep's placement helper is tested but is not yet connected to its TV loop.
 - `tests/`: automated rule and integration tests.
 - `docs/`: implementation and operating documentation.
 
@@ -22,6 +23,8 @@ The television or laptop is the authoritative game client. It owns the match sta
 5. Phones submit moves to `/moves`.
 6. The relay verifies the action against the latest active seat and enabled controls.
 7. The TV polls `/moves`, validates the move ID and button index, and activates the button.
+
+The relay serves only `.js` and `.json` files below the repository's `src/` directory. Resolved paths are checked to remain beneath the repository root before serving.
 
 ## Adding a game
 

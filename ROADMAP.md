@@ -12,11 +12,10 @@
 
 ## Current development priorities
 
-1. Split game implementations into independent modules.
-2. Complete full closure-state save/resume and game history.
-3. Expand verified question and word content (question import and history are implemented).
-4. Wire extracted game engines into every on-screen game loop.
-4. Add lobby presence, reconnection tokens and ready-up.
-5. Deepen the economy, life, territory, deduction and naval mechanics.
-6. Add comprehensive unit, integration and browser tests.
-7. Measure and document performance on representative hardware.
+1. Extract the remaining inline TV renderers into per-game modules.
+2. Wire the Sonar Sweep rule helper into its TV loop and add mobile fleet placement.
+3. Implement player-specific private controller state and host permissions.
+4. Add a locally generated QR join code.
+5. Expand verified trivia/word content and deepen strategy rules.
+6. Persist relay snapshots across process restarts.
+7. Test on representative TV hardware and measure interaction performance.
