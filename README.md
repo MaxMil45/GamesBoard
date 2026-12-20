@@ -39,3 +39,5 @@ For smoke tests, install Playwright for Node and Microsoft Edge. Run `node smoke
 The development branch contains shared engine helpers, central game metadata and implementation handover documents. Run dependency-free unit tests with `npm test`. Run `python -m compileall -q server.py` to compile-check the relay. The relay exposes `/<room>/health` as a JSON status endpoint.
 
 See `HANDOVER.md` for the exact implementation status, `ROADMAP.md` for continuation priorities, `docs/architecture.md` for state and networking flow, and `CHANGELOG.md` for development changes.
+
+See `docs/testing.md` for automated and manual test coverage, and `docs/performance.md` for the current browser measurements and required TV hardware benchmarks.

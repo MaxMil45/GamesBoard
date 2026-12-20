@@ -65,3 +65,8 @@ test("Sonar Sweep rejects out-of-bounds fleet placement", () => {
   const fleet = createFleet();
   assert.throws(() => placeShip(fleet, 48, 4, true), /Invalid ship placement/);
 });
+
+test("Sonar Sweep rejects a horizontal ship that wraps rows", () => {
+  const fleet = createFleet();
+  assert.throws(() => placeShip(fleet, 47, 4, true), /Invalid ship placement/);
+});
