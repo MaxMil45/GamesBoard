@@ -24,6 +24,7 @@
           innerHeight,
       ),
     );
+    assert.deepEqual(await page.evaluate(()=>shuffle([])), []);
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("h1").innerText(), "Bright Sparks");
@@ -34,7 +35,7 @@
         let height = document
           .querySelector("footer")
           .getBoundingClientRect().bottom;
-        for (let j = 0; j < 160; j++) {
+        for (let j = 0; j < 400; j++) {
           let b = [...document.querySelectorAll("button:enabled")].slice(1);
           if (b.some((x) => x.innerText == "Play again")) return [i, j, height];
           if (!b.length) throw Error("No moves " + i);
@@ -98,8 +99,8 @@
     await page.getByRole("button", { name: dangerWord, exact: true }).click();
     assert.match(await page.locator("main").innerText(), /Danger word!/);
     if (process.argv[2]) {
-      let base = process.argv[2];
-      await page.goto(base + "tv");
+      let base = new URL("./", process.argv[2]).href;
+      await page.goto(process.argv[2]);
       await page.evaluate(() => {
         intro(3);
         start(2);
@@ -128,6 +129,7 @@
       let a = await browser.newPage(),
         b = await browser.newPage();
       await Promise.all([a.goto(base), b.goto(base)]);
+      await a.locator("select").selectOption("1");
       await b.locator("select").selectOption("2");
       await page.waitForFunction(
         () =>
@@ -156,7 +158,7 @@
         start(1);
       });
       await a.getByText(/Secret targets/).waitFor({ timeout: 5000 });
-      await b.locator("button").first().waitFor({ timeout: 5000 });
+      await b.locator("h2").getByText("Word Orbit").waitFor({ timeout: 5000 });
       assert.equal(await b.getByText(/Secret targets/).count(), 0);
       console.log("Two controllers passed");
     }

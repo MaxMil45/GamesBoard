@@ -28,7 +28,7 @@ function isles() {
     if (++s.step >= teams * prefs.rounds || map.owners.every(x => x === map.owners[0]))
       return finish(score.map((_,team) => {
         const islands = map.owners.filter(owner => owner === team).length;
-        return "<small>" + teamName(team) + " ? " + islands + " islands + " +
+        return "<small>" + teamName(team) + " · " + islands + " islands + " +
           (score[team] - islands) + " bonus</small><br>";
       }).join(""));
     play(i);
@@ -58,7 +58,7 @@ function isles() {
     }).join("");
     draw(`<div class="command">
       <div class="archipelago">${islands}</div>
-      <aside><b>Round ${1 + Math.floor(s.step / teams)} / ${prefs.rounds} ? ${Math.floor(s.step/teams)%2 ? "?" : "?"}</b>
+      <aside><b>Round ${1 + Math.floor(s.step / teams)} / ${prefs.rounds} · ${Math.floor(s.step/teams)%2 ? "←" : "→"}</b>
       <div class="dispatch">${safeText(s.log) || "Claim a neighbour or sail to a distant island for 3 supplies."}</div>
       <b>Supplies · ${map.supply[turn]}/4</b>
       ${btn(s.boost ? "Cancel escort" : "Escort +2 · costs 2", () => {

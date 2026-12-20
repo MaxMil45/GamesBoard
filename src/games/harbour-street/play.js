@@ -45,7 +45,7 @@ function auction() {
       if (s.step === lots.length) {
         score = a.balances.map((_, i) => account(i).wealth);
         return finish(a.balances.map((cash,i) =>
-          "<small>" + name(i) + " ? ?" + cash + " cash + ?" + account(i).equity + " assets</small><br>").join(""));
+          "<small>" + name(i) + " · £" + cash + " cash + £" + account(i).equity + " assets</small><br>").join(""));
       }
     } else {
       do next(); while (a.passed.includes(turn));

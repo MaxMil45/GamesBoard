@@ -2,17 +2,17 @@ const CHAPTERS = [
   [
     { id: "study", cost: 2, label: "Study<br>−2 coins · +2 career · +2 experience" },
     { id: "work", cost: 0, label: "Start work<br>+3 coins · +1 career" },
-    { id: "travel", cost: 2, label: "See the world<br>−2 coins · +3 happiness" },
+    { id: "travel", cost: 2, label: "See the world<br>−2 coins · +3 happiness · +1 experience" },
   ],
   [
     { id: "promotion", cost: 0, label: "Seek promotion<br>+coins from career · +1 career" },
     { id: "save", cost: 0, label: "Save steadily<br>+2 coins" },
-    { id: "travel", cost: 2, label: "Take a trip<br>−2 coins · +3 happiness" },
+    { id: "travel", cost: 2, label: "Take a trip<br>−2 coins · +3 happiness · +1 experience" },
   ],
   [
-    { id: "home", cost: 4, label: "Buy a home<br>−4 coins · +3 legacy" },
+    { id: "home", cost: 4, label: "Buy a home<br>−4 coins · +3 legacy · +1 happiness" },
     { id: "invest", cost: 3, label: "Invest<br>−3 coins · +5 legacy" },
-    { id: "work", cost: 0, label: "Work overtime<br>+3 coins" },
+    { id: "work", cost: 0, label: "Work overtime<br>+3 coins · +1 career" },
   ],
   [
     { id: "family", cost: 2, label: "Grow your family<br>−2 coins · +3 happiness · +2 legacy" },
@@ -21,7 +21,7 @@ const CHAPTERS = [
   ],
   [
     { id: "invest", cost: 3, label: "Grow investments<br>−3 coins · +5 legacy" },
-    { id: "travel", cost: 2, label: "Make a memory<br>−2 coins · +3 happiness" },
+    { id: "travel", cost: 2, label: "Make a memory<br>−2 coins · +3 happiness · +1 experience" },
     { id: "save", cost: 0, label: "Prepare for later<br>+2 coins" },
   ],
   [

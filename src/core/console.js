@@ -1,0 +1,240 @@
+﻿const covers = [
+  "orbit",
+  "sparks",
+  "harbour",
+  "route",
+  "isles",
+  "odd",
+  "sonar",
+  "world",
+];
+const minutes = ["5–10", "5–15", "10–20", "5–10", "10–25", "2–5", "5–10"];
+const pitches = [
+  "Send a coded clue across the stars. Can your crew find the right words and avoid the dangers?",
+  "Step into the spotlight. Outscore your rivals in a quick-fire battle of knowledge.",
+  "Bid for waterfront businesses and build the most valuable portfolio in the bay.",
+  "Chart a life from your first big decision to retirement. What will you leave behind?",
+  "Raise your banners, fortify the coast and take command of the archipelago.",
+  "Sixteen suspects, one secret identity. Narrow the field with clever questions.",
+  "Read the echoes and hunt down three hidden vessels before you run out of shots.",
+];
+function readData(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem("gamesboard:" + key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function safeText(value) {
+  const node = document.createElement("span");
+  node.textContent = String(value);
+  return node.innerHTML;
+}
+function cover(i, small = false) {
+  const quality = localStorage.getItem("gamesboard:quality") || "Automatic";
+  const low =
+    document.body.classList.contains("low-power") ||
+    quality === "Low" ||
+    (quality === "Automatic" &&
+      (innerWidth <= 1280 || navigator.deviceMemory <= 2));
+  return new URL(
+    "src/art/" + covers[i] + (small || low ? "-sm" : "") + ".webp",
+    location.href,
+  ).href;
+}
+let audioContext;
+function sound(kind) {
+  if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
+  const volume = Number(localStorage.getItem("gamesboard:volume") ?? 40) / 100;
+  if (!volume) return;
+  const ctx = (audioContext ||= new AudioContext());
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  const root = [392, 523, 330, 440, 294, 494, 220][game] || 392;
+  const notes = {
+    focus: [0.75],
+    select: [1, 1.5],
+    result: [1, 1.25, 1.5, 2],
+    hit: [1, 2],
+    miss: [1, 0.67],
+  }[kind];
+  notes.forEach((ratio, i) => {
+    const t = ctx.currentTime + i * (kind === "result" ? 0.14 : 0.055);
+    const osc = ctx.createOscillator(),
+      gain = ctx.createGain();
+    osc.type = game === 6 ? "sine" : "triangle";
+    osc.frequency.value = root * ratio;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(
+      volume * (kind === "focus" ? 0.045 : 0.16),
+      t + 0.008,
+    );
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      t + (kind === "result" ? 0.55 : 0.14),
+    );
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.6);
+  });
+}
+document.addEventListener(
+  "click",
+  (e) => {
+    if (e.target.closest("button")) sound("select");
+  },
+  true,
+);
+let selectedGame = 0;
+function spotlight(i) {
+  selectedGame = i;
+  const hero = $.querySelector(".hero");
+  if (!hero) return;
+  hero.querySelector(".tag").textContent = "GAME NIGHT  /  0" + (i + 1);
+  hero.style.setProperty("--scene", "url(" + cover(i) + ")");
+  hero.style.setProperty("--accent", games[i][2]);
+  hero.querySelector("h1").textContent = games[i][0];
+  hero.querySelector("p").textContent = pitches[i];
+  hero.querySelector(".meta").textContent =
+    games[i][1] + "   /   " + minutes[i] + " min";
+  $.querySelectorAll(".tile").forEach((b) =>
+    b.classList.toggle("chosen", +b.dataset.game === i),
+  );
+}
+function home() {
+  game = -1;
+  s = {};
+  actions = [];
+  const favourites = readData("favourites", []),
+    recent = readData("recents", []),
+    saved = readData("last-match", null);
+  const tiles = games
+    .map(([name], i) =>
+      btn(
+        '<img alt="" src="' +
+          cover(i, true) +
+          '"><b>' +
+          name +
+          "</b>" +
+          (favourites.includes(i) ? "<em>★</em>" : ""),
+        () => intro(i),
+        "tile",
+      ).replace(
+        "<button",
+        '<button data-game="' +
+          i +
+          '" onfocus="spotlight(' +
+          i +
+          ')" onmouseenter="spotlight(' +
+          i +
+          ')"',
+      ),
+    )
+    .join("");
+  show(
+    '<section class="hero"><div class="tag">GAME NIGHT &nbsp; / &nbsp; 0' +
+      (selectedGame + 1) +
+      '</div><h1></h1><p></p><div class="meta"></div></section>' +
+      '<div class="shelf"><strong>Game library</strong><small>Choose a game for rules &amp; setup</small></div>' +
+      '<div class="library">' +
+      tiles +
+      '</div><div class="tools">' +
+      (saved && games[saved.game]
+        ? btn(
+            "Continue · " + games[saved.game][0],
+            () => resumeMatchSnapshot(saved),
+            "primary",
+          )
+        : "") +
+      btn("Shuffle", () => intro(rand(7))) +
+      (recent.length || favourites.length ? btn("My games", collection) : "") +
+      "<span data-tv>" +
+      btn("Game night settings", openSettings) +
+      "</span></div>",
+    selectedGame,
+  );
+  spotlight(selectedGame);
+}
+function collection() {
+  actions = [];
+  const group = (label, key) =>
+    "<h2>" +
+    label +
+    "</h2>" +
+    row(
+      readData(key, [])
+        .filter((i) => games[i])
+        .map((i) => btn(games[i][0], () => intro(i)))
+        .join("") || "None yet",
+    );
+  show(
+    "<h1>My games</h1>" +
+      panel(
+        group("Favourites", "favourites") + group("Recently played", "recents"),
+      ) +
+      btn("Library", home),
+  );
+}
+function joinRoom() {
+  const code = qrcode(0, "M"),
+    url = new URL("./", location.href).href;
+  code.addData(url);
+  code.make();
+  const dialog = document.createElement("dialog");
+  dialog.className = "join";
+  dialog.innerHTML =
+    "<h2>Join game night</h2>Connect to the same Wi-Fi and scan with your camera." +
+    code.createSvgTag({ scalable: true }) +
+    "<b>" +
+    safeText(url) +
+    '</b><p>Choose a seat, enter your name and tap Ready.</p><button class="primary">Back to board</button>';
+  document.body.append(dialog);
+  dialog.onclose = () => dialog.remove();
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.showModal();
+}
+function displayControls() {
+  const qualities = ["Automatic", "Low", "Standard", "High"];
+  let q = localStorage.getItem("gamesboard:quality") || qualities[0];
+  let v = Number(localStorage.getItem("gamesboard:volume") ?? 40);
+  return row(
+    btn("Graphics · " + q, () => {
+      localStorage.setItem(
+        "gamesboard:quality",
+        qualities[(qualities.indexOf(q) + 1) % 4],
+      );
+      home();
+      openSettings();
+    }) +
+      btn("Sound · " + v + "%", () => {
+        localStorage.setItem("gamesboard:volume", (v + 20) % 120);
+        sound("hit");
+        openSettings();
+      }),
+  );
+}
+
+function validSave(save) {
+  if (
+    !save ||
+    save.version !== 1 ||
+    !Number.isInteger(save.game) ||
+    !games[save.game]
+  )
+    return false;
+  const { teams, turn, score, payload } = save;
+  return (
+    Number.isInteger(teams) &&
+    teams >= 1 &&
+    teams <= 4 &&
+    Number.isInteger(turn) &&
+    turn >= 0 &&
+    turn < teams &&
+    Array.isArray(score) &&
+    score.length === teams &&
+    score.every(Number.isFinite) &&
+    Number.isInteger(payload?.step) &&
+    payload.step >= 0 &&
+    !payload.completed &&
+    !/[<>]/.test(JSON.stringify(payload))
+  );
+}

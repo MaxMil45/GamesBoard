@@ -19,6 +19,10 @@ server.stderr.pipe(process.stderr);
     const tv=await browser.newPage({viewport:{width:1280,height:720}});
     tv.on('pageerror',console.error);
     await tv.goto(url);
+    await tv.getByRole('button',{name:'Scan to join'}).click();
+    assert.equal(await tv.locator('dialog b').textContent(),base);
+    assert.equal(await tv.locator('dialog svg').count(),1);
+    await tv.locator('dialog button').click();
     const count=Number(process.env.GAMESBOARD_PHONES || 6);
     const phones=await Promise.all(Array.from({length:count},async(_,i)=>{
       const viewport=[{width:360,height:800},{width:390,height:844},{width:430,height:932}][i%3];
