@@ -938,10 +938,10 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function auction() {
-      score.fill(20);
-      let income = score.map(() => 0),
-        holdings = score.map(() => []),
-        lots = shuffle([
+      if (!s.income) score.fill(20);
+      s.income = s.income || score.map(() => 0);
+      s.holdings = s.holdings || score.map(() => []);
+      s.lots = s.lots || shuffle([
           "Pier",
           "Lido",
           "Arcade",
@@ -950,11 +950,11 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
           "Market",
           "Hotel",
           "Gallery",
-        ]),
-        rate = shuffle([1, 2, 3, 4, 2, 3, 1, 4]),
-        bid = 0,
-        leader = -1,
-        out = [];
+        ]);
+      s.rate = s.rate || shuffle([1, 2, 3, 4, 2, 3, 1, 4]);
+      s.bid = s.bid || 0;
+      s.leader = s.leader ?? -1;
+      s.out = s.out || [];
       function play() {
         actions = [];
         draw(
@@ -964,32 +964,32 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
               "/8 · " +
               s.log +
               "</small><h2>" +
-              lots[s.step] +
+              s.lots[s.step] +
               " · £" +
-              rate[s.step] +
+              s.rate[s.step] +
               " per sale</h2><p>" +
-              (bid ? player(leader) + " leads at £" + bid : "Opening bid £1") +
+              (s.bid ? player(s.leader) + " leads at £" + s.bid : "Opening bid £1") +
               "</p>" +
               row(
                 [1, 3, 5]
                   .map((x) =>
                     btn(
-                      "Bid £" + (bid + x),
+                      "Bid £" + (s.bid + x),
                       () => act(x),
                       "primary",
-                      score[turn] < bid + x,
+                      score[turn] < s.bid + x,
                     ),
                   )
                   .join("") + btn("Pass", () => act(0)),
               ),
           ) +
             row(
-              income
+              s.income
                 .map((v, i) =>
                   player(i) +
                   " income £" +
                   v +
-                  (holdings[i].length ? " · " + holdings[i].join(", ") : ""),
+                  (s.holdings[i].length ? " · " + s.holdings[i].join(", ") : ""),
                 )
                 .map((v) => "<small>" + v + "</small>")
                 .join(""),
@@ -998,26 +998,26 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       }
       function act(x) {
         if (x) {
-          bid += x;
-          leader = turn;
-        } else out.push(turn);
+          s.bid += x;
+          s.leader = turn;
+        } else s.out.push(turn);
         next();
-        while (out.length < teams && out.includes(turn)) next();
-        if (turn == leader || out.length == teams) {
+        while (s.out.length < teams && s.out.includes(turn)) next();
+        if (turn == s.leader || s.out.length == teams) {
           s.log =
-            leader < 0
+            s.leader < 0
               ? "No sale"
-              : player(leader) + " bought " + lots[s.step] + " for £" + bid;
-          if (leader >= 0) {
-            score[leader] -= bid;
-            income[leader] += rate[s.step];
-            holdings[leader].push(lots[s.step]);
+              : player(s.leader) + " bought " + s.lots[s.step] + " for £" + s.bid;
+          if (s.leader >= 0) {
+            score[s.leader] -= s.bid;
+            s.income[s.leader] += s.rate[s.step];
+            s.holdings[s.leader].push(s.lots[s.step]);
           }
-          score = score.map((v, i) => v + income[i]);
+          score = score.map((v, i) => v + s.income[i]);
           turn = ++s.step % teams;
-          bid = 0;
-          leader = -1;
-          out = [];
+          s.bid = 0;
+          s.leader = -1;
+          s.out = [];
           if (s.step == 8) return finish();
         }
         play();
@@ -1025,8 +1025,9 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function life() {
-      let cash = score.map(() => 5),
-        events = shuffle([
+      s.cash = s.cash || score.map(() => 5);
+      s.happiness = s.happiness || score.map(() => 0);
+      s.events = s.events || shuffle([
           "Adopt a pet",
           "See the northern lights",
           "Record an album",
@@ -1042,11 +1043,14 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
         let r = Math.floor(s.step / teams),
           cost = 2 + (r % 3);
         function choose(c, v) {
-          cash[turn] += c;
+          s.cash[turn] += c;
+          s.happiness[turn] += v > 2 ? 1 : 0;
           score[turn] += v;
           next();
           if (++s.step == 6 * teams) {
-            score = score.map((x, i) => x + Math.floor(cash[i] / 2));
+            score = score.map((x, i) =>
+              x + Math.floor(s.cash[i] / 2) + s.happiness[i],
+            );
             finish();
           } else play();
         }
@@ -1055,9 +1059,11 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
             "<small>Chapter " +
               (r + 1) +
               "/6 · " +
-              cash[turn] +
-              " coins</small><h2>" +
-              events[r] +
+              s.cash[turn] +
+              " coins · " +
+              s.happiness[turn] +
+              " happiness</small><h2>" +
+              s.events[r] +
               "?</h2>" +
               grid(
                 3,
@@ -1065,7 +1071,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                   "Go for it<br>−" + cost + " coins · +" + (cost + 2) + " pts",
                   () => choose(-cost, cost + 2),
                   "primary",
-                  cash[turn] < cost,
+                  s.cash[turn] < cost,
                 ) +
                   btn("Stay local<br>+2 pts", () => choose(0, 2)) +
                   btn("Work overtime<br>+3 coins", () => choose(3, 0)),
@@ -1076,7 +1082,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function isles() {
-      let map = Array(20).fill(-1);
+      s.map = s.map || Array(20).fill(-1);
       function play() {
         actions = [];
         draw(
@@ -1087,9 +1093,9 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
             "</p>" +
             grid(
               5,
-              map
+              s.map
                 .map((owner, i) => {
-                  let allies = map.filter(
+                  let allies = s.map.filter(
                     (v, j) =>
                       v == turn &&
                       (Math.abs(i - j) == 5 ||
@@ -1111,9 +1117,9 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                             allies +
                             (won ? " and captured " : " and missed ") +
                             (i + 1));
-                      if (won) map[i] = turn;
+                      if (won) s.map[i] = turn;
                       score = score.map(
-                        (_, j) => map.filter((v) => v == j).length,
+                        (_, j) => s.map.filter((v) => v == j).length,
                       );
                       next();
                       if (++s.step == teams * 6 || score.includes(20)) finish();
@@ -1145,9 +1151,9 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       );
     }
     function faces() {
-      let secret = rand(16),
-        list = shuffle(Array.from({ length: 16 }, (_, i) => i)),
-        asked = [];
+      s.secret = s.secret ?? rand(16);
+      s.list = s.list || shuffle(Array.from({ length: 16 }, (_, i) => i));
+      s.asked = s.asked || [];
       function play() {
         actions = [];
         draw(
@@ -1156,38 +1162,38 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
               .map((q, j) =>
                 btn(
                   q +
-                    (asked.includes(j)
-                      ? secret & (1 << j)
+                    (s.asked.includes(j)
+                      ? s.secret & (1 << j)
                         ? " Yes"
                         : " No"
                       : ""),
                   () => {
-                    asked.push(j);
+                    s.asked.push(j);
                     play();
                   },
                   "",
-                  asked.includes(j),
+                  s.asked.includes(j),
                 ),
               )
               .join(""),
           ) +
             grid(
               8,
-              list
+              s.list
                 .map((i) =>
                   btn(
                     face(i) +
                       "<br><small>Face " +
-                      (list.indexOf(i) + 1) +
+                      (s.list.indexOf(i) + 1) +
                       "</small>",
                     () =>
                       end(
-                        (i == secret ? "You found me!" : "It was this face") +
+                        (i == s.secret ? "You found me!" : "It was this face") +
                           "<br>" +
-                          face(secret),
+                          face(s.secret),
                       ),
                     "",
-                    asked.length < 4,
+                    s.asked.length < 4,
                   ),
                 )
                 .join(""),
@@ -1198,21 +1204,23 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       play();
     }
     function sea() {
-      let ships = [],
-        shots = [];
-      for (let len of [4, 3, 2]) {
-        let cells;
-        do {
-          let v = rand(2),
-            p = rand(7) * (v ? 1 : 7) + rand(8 - len) * (v ? 7 : 1);
-          cells = Array.from({ length: len }, (_, i) => p + i * (v ? 7 : 1));
-        } while (cells.some((i) => ships.includes(i)));
-        ships.push(...cells);
+      s.ships = s.ships || [];
+      s.shots = s.shots || [];
+      if (!s.ships.length) {
+        for (let len of [4, 3, 2]) {
+          let cells;
+          do {
+            let v = rand(2),
+              p = rand(7) * (v ? 1 : 7) + rand(8 - len) * (v ? 7 : 1);
+            cells = Array.from({ length: len }, (_, i) => p + i * (v ? 7 : 1));
+          } while (cells.some((i) => s.ships.includes(i)));
+          s.ships.push(...cells);
+        }
       }
       function play() {
         actions = [];
-        let hits = shots.filter((i) => ships.includes(i)).length,
-          done = hits == 9 || shots.length == seaShots;
+        let hits = s.shots.filter((i) => s.ships.includes(i)).length,
+          done = hits == 9 || s.shots.length == seaShots;
         draw(
           row(
             "<b>" +
@@ -1220,15 +1228,15 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                 ? hits == 9
                   ? "Fleet found!"
                   : "Out of shots"
-                : "Hits " + hits + "/9 · Shots left " + (seaShots - shots.length)) +
+                : "Hits " + hits + "/9 · Shots left " + (seaShots - s.shots.length)) +
               "</b>" +
               (done ? btn("Play again", () => start(1)) : ""),
           ) +
             grid(
               7,
               Array.from({ length: 49 }, (_, i) => {
-                let used = shots.includes(i),
-                  yes = ships.includes(i);
+                let                 used = s.shots.includes(i),
+                yes = s.ships.includes(i);
                 return btn(
                   used
                     ? yes
@@ -1238,7 +1246,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                       ? "◆"
                       : "ABCDEFG"[Math.floor(i / 7)] + ((i % 7) + 1),
                   () => {
-                    shots.push(i);
+                    s.shots.push(i);
                     play();
                   },
                   used ? (yes ? "hit" : "miss") : done && yes ? "primary" : "",
