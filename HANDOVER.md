@@ -32,6 +32,7 @@ The repository has a working prototype and a development branch. The television 
 - Sonar Sweep difficulty shot budgets
 - Local player profile editing
 - Exportable match history and achievement data
+- Automated relay integration tests for health, lobby, ready-up and snapshots
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test
