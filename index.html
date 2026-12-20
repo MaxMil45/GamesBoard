@@ -221,7 +221,8 @@
       turn = 0,
       score = [],
       teams = 2,
-      wordMode = "standard";
+      wordMode = "standard",
+      seaShots = 22;
     function btn(label, fn, cls = "", off = false) {
       return (
         '<button class="' +
@@ -402,6 +403,25 @@
                         wordMode = "standard";
                         start(1);
                       }),
+                  )
+                : i === 6
+                ? row(
+                    [
+                      ["Easy · 30 shots", 30],
+                      ["Standard · 22 shots", 22],
+                      ["Expert · 16 shots", 16],
+                    ]
+                      .map(([label, shots]) =>
+                        btn(
+                          label,
+                          () => {
+                            seaShots = shots;
+                            start(1);
+                          },
+                          shots === 22 ? "primary" : "",
+                        ),
+                      )
+                      .join(""),
                   )
                 : [1, 2, 3, 4].includes(i)
                 ? row(
@@ -1160,7 +1180,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
       function play() {
         actions = [];
         let hits = shots.filter((i) => ships.includes(i)).length,
-          done = hits == 9 || shots.length == 22;
+          done = hits == 9 || shots.length == seaShots;
         draw(
           row(
             "<b>" +
@@ -1168,7 +1188,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
                 ? hits == 9
                   ? "Fleet found!"
                   : "Out of shots"
-                : "Hits " + hits + "/9 · Shots left " + (22 - shots.length)) +
+                : "Hits " + hits + "/9 · Shots left " + (seaShots - shots.length)) +
               "</b>" +
               (done ? btn("Play again", () => start(1)) : ""),
           ) +

@@ -29,6 +29,7 @@ The repository has a working prototype and a development branch. The television 
 - Testable Harbour Street, Scenic Route, Crown Isles, Odd One In and Sonar Sweep rule engines
 - Odd One In now includes 16 illustrated characters and four feature questions
 - Persistent match achievements and group-night progression
+- Sonar Sweep difficulty shot budgets
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test
