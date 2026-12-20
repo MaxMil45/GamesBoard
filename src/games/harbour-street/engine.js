@@ -126,7 +126,72 @@ globalThis.GamesBoardHarbour = {
     return Math.floor((value(lot) + rent * (lots.length - index) + premium)
       * [0.48, 0.65, 0.81, 0.94][skill]);
   }
+  function projectWin(state, lots, index, team, bid, visitors) {
+    if (!Number.isInteger(index) || index < 0 || index >= lots.length ||
+        !Number.isInteger(team) || team < 0 || team >= state.balances.length ||
+        !Number.isSafeInteger(bid) || bid < 0)
+      throw new RangeError("Invalid projection");
+    const before = accounts(state, lots, team, visitors);
+    const simulated = lots.map((l, i) => i === index ? { ...l, owner: team, bond: false } : l);
+    const after = accounts(state, simulated, team, visitors);
+    const cashAfter = state.balances[team] - bid + after.income;
+    const wealth = cashAfter + after.equity;
+    const passCash = state.balances[team] + before.income;
+    const passWealth = passCash + before.equity;
+    return {
+      bid,
+      affordable: state.balances[team] >= bid,
+      income: after.income,
+      deltaIncome: after.income - before.income,
+      bonus: after.bonus,
+      equity: after.equity,
+      cashAfter,
+      wealth,
+      passCash,
+      passWealth,
+      deltaWealth: wealth - passWealth,
+    };
+  }
+  function previewManage(state, lots, team, lotIndex, action, visitors) {
+    if (!Number.isInteger(lotIndex) || lotIndex < 0 || lotIndex >= lots.length ||
+        !Number.isInteger(team) || team < 0 || team >= state.balances.length)
+      throw new RangeError("Invalid investment");
+    const lot = lots[lotIndex];
+    const option = options(lot).find(o => o.id === action);
+    const before = accounts(state, lots, team, visitors);
+    const allowed = Boolean(option) && lot.owner === team &&
+      state.balances[team] + option.cash >= 0 &&
+      !state.passed.includes(team) && state.leader !== team;
+    if (!option) {
+      return {
+        id: action, label: action, allowed: false, cashDelta: 0,
+        incomeDelta: 0, equityDelta: 0, wealthDelta: 0,
+        nextIncome: before.income, nextWealth: before.wealth,
+      };
+    }
+    const simBalances = state.balances.slice();
+    simBalances[team] += option.cash;
+    const simLots = lots.map((l, i) => i !== lotIndex ? l : {
+      ...l,
+      owner: action === "sell" ? -1 : l.owner,
+      upgraded: action === "build" ? true : l.upgraded,
+      bond: action === "borrow",
+    });
+    const after = accounts({ balances: simBalances }, simLots, team, visitors);
+    return {
+      id: option.id,
+      label: option.label,
+      allowed,
+      cashDelta: option.cash,
+      incomeDelta: after.income - before.income,
+      equityDelta: after.equity - before.equity,
+      wealthDelta: after.wealth - before.wealth,
+      nextIncome: after.income,
+      nextWealth: after.wealth,
+    };
+  }
   Object.assign(GamesBoardHarbour, {
     districts, properties, value, accounts, options, manage, trade, closeLot, bidLimit,
+    projectWin, previewManage,
   });
 })();

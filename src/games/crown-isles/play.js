@@ -20,6 +20,7 @@ function isles() {
     s.log = teamName(turn) + " " + verb + " " + C.names[i] + detail;
     s.latest = i;
     s.boost = false;
+    delete s.target;
     sound(p.won ? "hit" : "miss");
     // Reverse initiative each round to balance final attacks.
     const upcoming = s.step + 1;
@@ -41,32 +42,69 @@ function isles() {
       s.boost = plan.boost;
       return order(plan.i);
     }
+    if (s.target !== undefined && (!Number.isInteger(s.target) || s.target < 0 ||
+        s.target >= map.owners.length || !C.preview(map, turn, s.target, s.boost).allowed)) {
+      delete s.target;
+    }
+    const targetPlan = s.target !== undefined ? C.preview(map, turn, s.target, s.boost) : null;
+    const support = s.target !== undefined
+      ? new Set(C.lanes(map, s.target).filter(j => map.owners[j] === turn))
+      : new Set();
     let canBoost = false;
     let selected = 0;
     let enabled = 0;
+    const focusAt = s.target !== undefined ? s.target : focus;
     const islands = map.owners.map((owner, i) => {
       const p = C.preview(map, turn, i, s.boost);
       if (C.preview(map, turn, i, true).allowed) canBoost = true;
-      if (p.allowed && i <= focus) selected = enabled;
+      if (p.allowed && i <= focusAt) selected = enabled;
       if (p.allowed) enabled++;
       const status = owner < 0 ? "" : `T${owner+1} · ${map.armies[i]} ⚑`;
       const hint = !p.allowed ? "—" : p.action === "Attack" ? p.chance + "%" :
         p.action === "Fortify" ? "Fortify" : p.cost ? "Sail 3" : "Claim";
       const kind = map.capitals.includes(i) ? "♛ " : C.ports.includes(i) ? "⚓ " : "";
+      const routeCls = !p.allowed ? "" : p.route === "Landing" ? " landing" : p.linked ? " adjacent" : "";
+      const pickCls = s.target === i ? " selected" : support.has(i) ? " allyLink" : "";
       return btn(islandArt(i) + `<b>${kind}${C.names[i]}</b><span>${status} ${hint}</span>`,
-        () => order(i), "outpost team" + owner + (s.latest === i ? " justMoved" : ""), !p.allowed);
+        () => {
+          if (s.target === i) return order(i);
+          s.target = i;
+          play(i);
+        }, "outpost team" + owner + routeCls + pickCls + (s.latest === i ? " justMoved" : ""), !p.allowed);
     }).join("");
+    let planBox = "";
+    if (targetPlan) {
+      const routeText = targetPlan.route === "Adjacent"
+        ? `Adjacent sea lane (${targetPlan.allies} ${targetPlan.allies === 1 ? "ally" : "allies"})`
+        : targetPlan.route === "Landing" ? "Distant landing · 3 supplies"
+        : targetPlan.route === "Exile" ? "Exile landing · free" : "Owned outpost · 1 supply";
+      let oddsLine = "";
+      if (targetPlan.action === "Attack") {
+        const parts = [`+${targetPlan.allies} ally`];
+        if (targetPlan.regional) parts.push("+1 region");
+        if (s.boost) parts.push("+2 escort");
+        oddsLine = `<div>Roll ${targetPlan.needed ? targetPlan.needed + "+" : "none"} vs ${targetPlan.target} (${parts.join(", ")}) · <b>${targetPlan.chance}%</b></div>` +
+          (!s.boost && map.supply[turn] >= 2 && targetPlan.escortChance > targetPlan.chance
+            ? `<small>With Escort (+2): ${targetPlan.escortChance}%</small>` : "");
+      } else if (targetPlan.action === "Fortify") {
+        oddsLine = `<div>${map.armies[s.target]} → 3 flags</div>`;
+      }
+      planBox = `<div class="preview-card"><b>${targetPlan.action} ${C.names[s.target]}</b><small>${routeText}</small>${oddsLine}` +
+        row(btn("Confirm " + targetPlan.action, () => order(s.target), "primary") +
+          btn("Cancel", () => { delete s.target; play(focusAt); })) + `</div>`;
+    }
     draw(`<div class="command">
       <div class="archipelago">${islands}</div>
       <aside><b>Round ${1 + Math.floor(s.step / teams)} / ${prefs.rounds} · ${Math.floor(s.step/teams)%2 ? "←" : "→"}</b>
-      <div class="dispatch">${safeText(s.log) || "Claim a neighbour or sail to a distant island for 3 supplies."}</div>
+      <div class="dispatch">${safeText(s.log) || "Select an island to inspect its sea lane and odds, then confirm."}</div>
+      ${planBox}
       <b>Supplies · ${map.supply[turn]}/4</b>
       ${btn(s.boost ? "Cancel escort" : "Escort +2 · costs 2", () => {
         s.boost = !s.boost;
-        play();
+        play(focusAt);
       }, s.boost ? "primary" : "", !s.boost && !canBoost)}
-      <small>Fortify to 3 flags for 1 supply. Attack odds include allied neighbours. A failed attack weakens forts.</small>
-      <small>1 per island · ♛ capital or ⚓ port +1 · control 3 in a row +2. Ports double supply recovery.</small>
+      ${targetPlan ? "" : `<small>Fortify to 3 flags for 1 supply. Attack odds include allied neighbours. A failed attack weakens forts.</small>
+      <small>1 per island · ♛ capital or ⚓ port +1 · control 3 in a row +2. Ports double supply recovery.</small>`}
       </aside></div>`, 1 + selected);
   }
   play();

@@ -90,18 +90,38 @@ globalThis.GamesBoardIsles = {
       throw new RangeError("Unknown territory or player");
     const owner = map.owners[i];
     const supply = map.supply[player];
+    const adj = lanes(map, i);
+    const allies = adj.filter(j => map.owners[j] === player).length;
+    const linked = allies > 0;
+    const region = Math.floor(i / map.width);
+    const regional = map.owners.filter(
+      (o, pos) => o === player && Math.floor(pos / map.width) === region,
+    ).length >= 3 ? 1 : 0;
     if (owner === player)
-      return { action: "Fortify", allowed: !boost && map.armies[i] < 3 && supply > 0, cost: 1 };
-    const linked = lanes(map, i).some(j => map.owners[j] === player);
+      return {
+        action: "Fortify", allowed: !boost && map.armies[i] < 3 && supply > 0, cost: 1,
+        linked, allies, regional, route: "Own",
+      };
     const exile = !map.owners.includes(player);
     if (owner < 0)
-      return { action: "Claim", allowed: !boost && (linked || exile || supply >= 3), cost: linked || exile ? 0 : 3 };
+      return {
+        action: "Claim", allowed: !boost && (linked || exile || supply >= 3),
+        cost: linked || exile ? 0 : 3,
+        linked, allies, regional,
+        route: linked ? "Adjacent" : exile ? "Exile" : "Landing",
+      };
     const cost = boost ? 2 : 0;
-    const bonus = attackBonus(map, player, i) + cost;
+    const baseBonus = attackBonus(map, player, i);
+    const bonus = baseBonus + cost;
     const target = 3 + map.armies[i];
+    const rawNeeded = target - bonus;
+    const needed = rawNeeded > 6 ? null : Math.max(1, rawNeeded);
+    const escortChance = Math.round(Math.min(6, Math.max(0, 7 - target + baseBonus + 2)) * 100 / 6);
     return {
       action: "Attack", allowed: (linked || exile) && supply >= cost, bonus, target, cost,
       chance: Math.round(Math.min(6, Math.max(0, 7 - target + bonus)) * 100 / 6),
+      needed, escortChance, linked, allies, regional,
+      route: linked ? "Adjacent" : exile ? "Exile" : "Blocked",
     };
   }
   function command(map, player, i, boost, die) {

@@ -15,6 +15,12 @@
 .orbit .blank::before {content:"— "}
 .orbit .grid .used {text-decoration:line-through}
 .orbit .grid .reveal {animation:orbit-deal .3s ease-out}
+.orbit-banner {margin:.5em 0;padding:.5em .8em;border-radius:.55em;background:#242142;border:1px solid #9c8fe04d;font-size:.88em;display:grid;gap:.2em}
+.orbit-banner.clue-view {background:#231b3f;border-color:#ffdb8280}
+.orbit-banner.warn {background:#3d1f35;border-color:#ff9aaa99}
+.orbit-banner .danger-note {color:#ff9aaa;font-weight:700}
+.spark-stats {margin:.7em 0;font-size:.85em;display:grid;gap:.35em;text-align:left}
+.spark-stats small {display:block;color:#d6e3f8}
 @keyframes orbit-deal {from {transform:rotateX(80deg)}}
 .sparks .panel {
   text-align:center; padding:1.5em 2em;

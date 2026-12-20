@@ -53,6 +53,13 @@
   color:var(--banner);
 }
 .archipelago .outpost:disabled {opacity:1;filter:saturate(.62) brightness(.77)}
+.archipelago .outpost.adjacent:not(:disabled) {filter:drop-shadow(0 0 .25em #9cf7df88)}
+.archipelago .outpost.landing:not(:disabled) {filter:drop-shadow(0 0 .22em #ffd97d88)}
+.archipelago .outpost.selected {outline:.16em solid #ffdf7a;outline-offset:.06em;transform:scale(1.04)}
+.archipelago .outpost.allyLink {outline:.12em dashed #9af5d4;outline-offset:.04em}
+.preview-card {background:#18374f;border:1px solid #8ce7dc55;border-radius:.65em;padding:.55em .65em;display:grid;gap:.3em;font-size:.9em}
+.preview-card .row {margin-top:.2em;gap:.35em}
+.preview-card button {padding:.35em .6em;font-size:.9em}
 .archipelago .outpost span {display:block;font-size:.86em;font-weight:700}
 .archipelago .outpost b {font-size:1.07em}
 .command aside,.harbour {

@@ -45,7 +45,8 @@ function cover(i, small = false) {
 let audioContext;
 function sound(kind) {
   if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
-  const volume = Number(localStorage.getItem("gamesboard:volume") ?? 40) / 100;
+  const channel = kind === "result" ? "victory" : ["select","focus"].includes(kind) ? "navigation" : "effects";
+  const volume = getVolume("volume") * getVolume(channel) / 10000;
   if (!volume) return;
   const ctx = (audioContext ||= new AudioContext());
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
@@ -243,27 +244,6 @@ function joinRoom() {
   };
   refresh();
 }
-function displayControls() {
-  const qualities = ["Automatic", "Low", "Standard", "High"];
-  let q = localStorage.getItem("gamesboard:quality") || qualities[0];
-  let v = Number(localStorage.getItem("gamesboard:volume") ?? 40);
-  return row(
-    btn("Graphics · " + q, () => {
-      localStorage.setItem(
-        "gamesboard:quality",
-        qualities[(qualities.indexOf(q) + 1) % 4],
-      );
-      home();
-      openSettings();
-    }) +
-      btn("Sound · " + v + "%", () => {
-        localStorage.setItem("gamesboard:volume", (v + 20) % 120);
-        sound("hit");
-        openSettings();
-      }),
-  );
-}
-
 function validSave(save) {
   if (
     !save ||
@@ -330,10 +310,16 @@ function validGameState(id, data, teams) {
         list(c.capitals,teams,range(20)) && data.step < teams*data.settings?.rounds;
     }
     case 5: {
-      const d = data.deduction;
-      return list(data.list,16,range(16)) && unique(data.list) && range(16)(d?.secret) &&
-        unique(d.asked) && d.asked.every(k => GamesBoardOdd.features.includes(k) &&
+      const validPuzzle = d => range(16)(d?.secret) && unique(d.asked) &&
+        d.asked.every(k => GamesBoardOdd.features.includes(k) &&
           d.answers?.[k] === GamesBoardOdd.characterFeatures(d.secret)[k]);
+      if (!list(data.list,16,range(16)) || !unique(data.list) || !validPuzzle(data.deduction)) return false;
+      const duel = data.duel;
+      if (!duel) return teams === 1;
+      return teams === 2 && duel.count === 16 && duel.rounds === 2 &&
+        range(2)(duel.turn) && range(2)(duel.round) && list(duel.scores,2,range(11)) &&
+        list(duel.puzzles,2,validPuzzle) && !duel.puzzles[duel.turn].done &&
+        list(duel.history,duel.round,r=>list(r,2,e=>range(6)(e?.points) && range(5)(e.asked)));
     }
     case 6: {
       const {fleet,shots,seaShots} = data;

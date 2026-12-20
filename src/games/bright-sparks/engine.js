@@ -147,7 +147,82 @@ General|Which compass point is opposite south-east?|North-west|South-west|North-
     for (let i = 0; i < sorted.length; i += teams) out.push(...randomise(sorted.slice(i,i+teams)));
     return out;
   }
-  return {bank, hints, validate, deck, level, rounds, award};
+  function recordAnswer(stats, team, line, correct, risk = false, timedOut = false) {
+    const category = typeof line === 'string' && line.includes('|') ? line.split('|')[0] : 'General';
+    const entry = {
+      team,
+      category,
+      level: level(line),
+      correct: Boolean(correct),
+      risk: Boolean(risk),
+      timedOut: Boolean(timedOut),
+    };
+    if (Array.isArray(stats)) stats.push(entry);
+    return entry;
+  }
+  function summarizeStats(stats = [], teamCount = 1) {
+    const entries = Array.isArray(stats) ? stats : [];
+    const byTeam = Array.from({length: Math.max(1, teamCount)}, () => ({
+      asked: 0, correct: 0, riskWon: 0, riskLost: 0, timedOut: 0, byCat: new Map(),
+    }));
+    const byCategory = new Map();
+    for (const e of entries) {
+      const t = byTeam[e.team];
+      if (t) {
+        t.asked++;
+        if (e.correct) t.correct++;
+        if (e.risk) {
+          if (e.correct) t.riskWon++;
+          else t.riskLost++;
+        }
+        if (e.timedOut) t.timedOut++;
+        const tc = t.byCat.get(e.category) || {asked: 0, correct: 0};
+        tc.asked++;
+        if (e.correct) tc.correct++;
+        t.byCat.set(e.category, tc);
+      }
+      const c = byCategory.get(e.category) || {name: e.category, asked: 0, correct: 0};
+      c.asked++;
+      if (e.correct) c.correct++;
+      byCategory.set(e.category, c);
+    }
+    const teams = byTeam.map(t => {
+      let bestCategory = null;
+      for (const [name, c] of t.byCat) {
+        const pct = Math.round((c.correct * 100) / c.asked);
+        if (!bestCategory || pct > bestCategory.accuracy ||
+            (pct === bestCategory.accuracy && c.correct > bestCategory.correct)) {
+          bestCategory = {name, asked: c.asked, correct: c.correct, accuracy: pct};
+        }
+      }
+      return {
+        asked: t.asked,
+        correct: t.correct,
+        accuracy: t.asked ? Math.round((t.correct * 100) / t.asked) : 0,
+        riskWon: t.riskWon,
+        riskLost: t.riskLost,
+        timedOut: t.timedOut,
+        bestCategory,
+      };
+    });
+    const categories = [...byCategory.values()]
+      .map(c => ({...c, accuracy: c.asked ? Math.round((c.correct * 100) / c.asked) : 0}))
+      .sort((a, b) => b.accuracy - a.accuracy || b.asked - a.asked || a.name.localeCompare(b.name));
+    const total = entries.length;
+    const correct = entries.filter(e => e.correct).length;
+    const strongest = categories[0] || null;
+    const toughest = categories.length > 1 ? categories[categories.length - 1] : null;
+    return {
+      total,
+      correct,
+      accuracy: total ? Math.round((correct * 100) / total) : 0,
+      teams,
+      categories,
+      strongest,
+      toughest: toughest && strongest && toughest.name !== strongest.name ? toughest : null,
+    };
+  }
+  return {bank, hints, validate, deck, level, rounds, award, recordAnswer, summarizeStats};
 })();
 globalThis.GamesBoardQuiz = GamesBoardQuiz;
 
@@ -239,8 +314,24 @@ function quiz() {
         btn('Continue', () => {
           for (const key of ['currentLine','currentOptions','answered','risk','deadline']) delete s[key];
           next();
-          if (++s.step === teams * 5) finish();
-          else play();
+          if (++s.step === teams * 5) {
+            const summary = rules.summarizeStats(s.stats || [], teams);
+            const teamLines = summary.teams.map((t, i) =>
+              '<small>' + partyText(player(i)) + ' · ' + t.correct + '/' + t.asked + ' (' + t.accuracy + '%)' +
+              (t.riskWon ? ' · Risk +3' : t.riskLost ? ' · Risk -1' : '') +
+              (t.timedOut ? ' · ' + t.timedOut + ' timed out' : '') + '</small>'
+            ).join('');
+            const catLines = summary.categories.length
+              ? '<small><b>Categories (' + summary.correct + '/' + summary.total + ' · ' + summary.accuracy + '%)</b> · ' +
+                summary.categories.map(c => partyText(c.name) + ' ' + c.correct + '/' + c.asked + ' (' + c.accuracy + '%)').join(' · ') +
+                '</small>'
+              : '';
+            const highlight = summary.strongest && summary.toughest
+              ? '<small>Strongest: ' + partyText(summary.strongest.name) + ' (' + summary.strongest.accuracy + '%) · Toughest: ' +
+                partyText(summary.toughest.name) + ' (' + summary.toughest.accuracy + '%)</small>'
+              : '';
+            finish(summary.total ? '<div class="spark-stats">' + teamLines + catLines + highlight + '</div>' : '');
+          } else play();
         }, 'primary') + close);
       return;
     }
@@ -250,8 +341,11 @@ function quiz() {
       if (s.answered !== undefined) return;
       clearTimeout(timeout);
       s.answered = s.timed && Date.now() >= s.deadline ? null : value;
-      score[turn] += rules.award(s.answered === right,s.risk);
-      if (typeof sound === 'function') sound(s.answered === right ? 'hit' : 'miss');
+      const hit = s.answered === right;
+      score[turn] += rules.award(hit,s.risk);
+      s.stats ||= [];
+      rules.recordAnswer(s.stats, turn, s.currentLine, hit, Boolean(s.risk), s.answered === null);
+      if (typeof sound === 'function') sound(hit ? 'hit' : 'miss');
       play();
     }
     let clock = '';

@@ -196,26 +196,12 @@ footer {
   border: 0;
   background: none;
 }
-.intro .row,
-.settings-overlay .row {
+.intro .row {
   justify-content: flex-start;
   margin: 0.9em 0;
 }
 .intro button {
   font-size: 0.94em;
-}
-.settings-overlay {
-  background: #111d34;
-  inset: 4vh 10vw;
-  margin: 0;
-  padding: 1.6em;
-}
-.settings-overlay input,
-.settings-overlay label {
-  font: inherit;
-  padding: 0.6em;
-  border-radius: 0.6em;
-  cursor: pointer;
 }
 .join {
   color: white;
@@ -384,3 +370,16 @@ body.large-text {
 .join:has(.seat-list div) { display:grid; grid-template-columns:1fr 1fr; column-gap:2em; }
 .join:has(.seat-list div) > * { grid-column:1; }
 .join:has(.seat-list div) .seat-list { grid-column:2; grid-row:1/8; max-height:70vh; overflow:auto; }
+dialog.settings-overlay {
+  color:inherit; background:#111d34; margin:auto; padding:1.15em 1.6em;
+  width:min(82vw,64em); max-height:90vh; inset:0; border:1px solid #ffffff38
+}
+.settings-overlay::backdrop {background:#04091be0}
+.settings-overlay h2 {font-size:1.42em;margin:0}
+.settings-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.72em;margin:1.1em 0 .4em}
+.settings-grid button,.settings-overlay #back-settings,.settings-grid input {font:inherit;font-weight:650;font-size:.95em;padding:.58em .65em;min-width:0;border-radius:.55em}
+.settings-grid [aria-pressed=true] {background:#195659}
+.settings-summary {color:#ffdb82;margin:1.2em 0 .4em}
+#history-list {max-height:34vh;overflow:auto;padding:.3em 1em}
+#history-list:focus,.settings-grid input:focus {outline:.16em solid #ffdb82}
+@media(max-width:700px){dialog.settings-overlay{width:96vw;padding:1em}.settings-grid{grid-template-columns:1fr}}

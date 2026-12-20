@@ -16,12 +16,14 @@ The launcher keeps the latest unfinished network match in ~/.gamesboard/match.js
 ## Choose a game
 
 - Word Orbit supports cooperative and competitive clue rounds. The active team's phone lists remaining targets and danger words. Hide clues before passing the phone around. This choice survives refresh. For offline play, briefly reveal targets on the TV.
-- Bright Sparks offers five rounds of turn-based trivia with a final wager and optional timer. Import text packs with one category|question|answer|wrong1|wrong2|wrong3 per line.
-- Harbour Street combines auctions, district earnings, development, mortgages and trades.
-- Crown Isles uses supplies, forts, capitals and regional control. Both strategy games offer three lengths and four AI levels.
+- Bright Sparks offers five rounds of turn-based trivia with a final wager, optional timer and category results. Import text packs with one category|question|answer|wrong1|wrong2|wrong3 per line.
+- Harbour Street combines auctions, district earnings, development, mortgages and trades. Check the projected income and net worth before bidding.
+- Crown Isles uses supplies, forts, capitals and regional control. Select an island to preview support and odds, then confirm or cancel. Both strategy games offer three lengths and four AI levels.
 - Scenic Route scores six chapters of career, experiences, happiness, wealth and legacy.
-- Odd One In rewards early identification. A turban counts as a hat and a hairband does not.
-- Sonar Sweep is a shared fleet hunt. Use your scan to inspect one row.
+- Odd One In rewards early identification. Choose 2-Team Duel for two alternating rounds with separate secret faces. A turban counts as a hat and a hairband does not.
+- Sonar Sweep is a shared fleet hunt. Scan one row for west and east signals. Misses show distance to the nearest remaining ship cell.
+
+Game night settings includes separate master, navigation, effects and finale volumes. Press Enter to cycle levels and Escape to return to the library.
 
 ## Development
 

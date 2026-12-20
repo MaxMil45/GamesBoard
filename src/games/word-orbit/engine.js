@@ -31,7 +31,26 @@ Acorn Arrow Artist Atlas Bakery Barrel Bat Belt Bench Bolt Bottle Box Butterfly 
     state.roundOver = status(state).done;
     return true;
   }
-  return {source, parse, deal, status, guess};
+  function publicRisk(state) {
+    const st = status(state);
+    const unrevealed = Math.max(0, state.board.length - state.used.length);
+    const dangerCount = state.dangerHit ? Math.max(0, state.danger.length - 1) : state.danger.length;
+    const dangerPct = unrevealed > 0 ? Math.round((dangerCount * 100) / unrevealed) : 0;
+    return {
+      unrevealed,
+      dangerCount,
+      dangerPct,
+      missesLeft: Math.max(0, 3 - st.misses),
+      targetsLeft: Math.max(0, 5 - st.hits),
+    };
+  }
+  function clueSummary(state) {
+    return {
+      targetsLeft: state.targets.filter(w => !state.used.includes(w)),
+      dangerWords: state.danger.filter(w => !state.used.includes(w)),
+    };
+  }
+  return {source, parse, deal, status, guess, publicRisk, clueSummary};
 })();
 globalThis.GamesBoardOrbit = GamesBoardOrbit;
 
@@ -58,7 +77,7 @@ function words() {
   const orbit = GamesBoardOrbit;
   function newBoard() {
     const previous = (localStorage.getItem('gamesboard:last-words') || '').split(' ');
-    Object.assign(s, orbit.deal(s.mode || wordMode, s.pack || orbit.source, shuffle, previous));
+    Object.assign(s, orbit.deal(s.mode || wordMode, s.pack || orbit.source, shuffle, previous), {handoff: false});
     localStorage.setItem('gamesboard:last-words', s.board.join(' '));
   }
   if (!s.board) {
@@ -96,7 +115,34 @@ function words() {
         ? btn('Confirm ' + partyText(s.pendingWord), () => {
             reveal(s.pendingWord);
           }, 'primary') + btn('Cancel', () => { s.pendingWord = null; play(); })
-        : btn(s.peek ? 'Hide targets' : 'Show targets on TV', () => { s.peek = !s.peek; play(); }, 'tv-only');
+        : btn(s.peek ? 'Hide targets' : 'Show targets on TV', () => {
+            if (s.peek) s.handoff = true;
+            s.peek = !s.peek;
+            play();
+          }, 'tv-only');
+    const risk = orbit.publicRisk(s);
+    const clue = s.peek ? orbit.clueSummary(s) : null;
+    const banner = s.peek
+      ? '<div class="orbit-banner clue-view"><b>Clue-giver only (' + partyText(player()) +
+        ') · Guessers look away!</b><span>✦ Targets (' + clue.targetsLeft.length + '): ' +
+        clue.targetsLeft.map(partyText).join(', ') + '</span><span class="danger-note">× Avoid danger (' +
+        clue.dangerWords.length + '): ' + clue.dangerWords.map(partyText).join(', ') + '</span></div>'
+      : done
+        ? (turn + 1 < teams
+            ? '<div class="orbit-banner">Pass clue-giver role to <b>' + partyText(player((turn + 1) % teams)) +
+              '</b> for the next board.</div>'
+            : '')
+        : s.pendingWord
+          ? '<div class="orbit-banner warn">Confirm <b>' + partyText(s.pendingWord) + '</b>? · ' +
+            risk.missesLeft + ' ' + (risk.missesLeft === 1 ? 'miss' : 'misses') + ' left · ' +
+            risk.dangerCount + ' danger hidden (' + risk.dangerPct + '% blind risk)</div>'
+          : !s.handoff && s.used.length === 0
+            ? '<div class="orbit-banner">Clue-giver handoff (' + partyText(player()) +
+              ') · Check your phone or tap Show targets on TV while guessers look away · ' +
+              risk.dangerCount + ' danger hidden</div>'
+            : '<div class="orbit-banner">Guessing open · ' + risk.targetsLeft + ' targets left · ' +
+              risk.missesLeft + ' ' + (risk.missesLeft === 1 ? 'miss' : 'misses') + ' left · ' +
+              risk.dangerCount + ' danger hidden (' + risk.dangerPct + '% blind risk)</div>';
     const cards = s.board.map(w => {
       const used = s.used.includes(w);
       const visible = used || done || s.peek;
@@ -110,7 +156,7 @@ function words() {
     }).join('');
     draw('<div class="orbit">' + row('<b>' +
       (done ? result + ' · ' + points + ' points' : 'Found ' + hits + '/5 · Misses ' + misses + '/3') +
-      '</b>' + toolbar) + grid(s.board.length === 20 ? 5 : 4,cards) +
+      '</b>' + toolbar) + banner + grid(s.board.length === 20 ? 5 : 4,cards) +
       '<small>' + (s.peek || done ? '✦ Target　 × Danger　 — Neutral' :
       'Give a spoken clue. Find five targets and avoid danger words.') + '</small></div>',
       done || s.peek || s.pendingWord ? 1 : 2);

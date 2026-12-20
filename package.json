@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/game-engine.test.mjs tests/party.test.mjs tests/strategy.test.mjs tests/scenic-route.test.mjs",
+    "test": "node --test tests/game-engine.test.mjs tests/party.test.mjs tests/strategy.test.mjs tests/scenic-route.test.mjs tests/six-games.test.mjs",
     "test:relay": "python -m unittest tests/test_relay.py",
     "controllers": "node tests/controllers.cjs",
     "smoke": "node smoke.cjs"

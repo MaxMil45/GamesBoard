@@ -65,13 +65,23 @@ function auction() {
     delete s.offer;
     play();
   }
+  function signed(n) {
+    return n > 0 ? "+£" + n : n < 0 ? "-£" + Math.abs(n) : "±£0";
+  }
   function portfolio() {
+    const traffic = visitors[s.step];
+    const info = account(turn);
     return panel("<h2>One deal per lot · " + name(turn) + " · £" + a.balances[turn] +
-      "</h2>Build for +£1 rent and +£2 value. Mortgaged sites earn nothing until repaid." +
+      " cash · £" + info.wealth + " worth</h2>Build for +£1 rent and +£2 value. Mortgaging raises £5 now (-£1 worth) and suspends rent until repaid for £6 (±£0 worth)." +
       row(btn("Back to bidding", play)) +
       lots.map((l, index) => l.owner !== turn ? "" :
-        row("<b>" + safeText(l.name) + " · £" + H.value(l) + "</b>" +
-          H.options(l).map(o => btn(o.label, () => invest(l, o.id), "", a.balances[turn] < -o.cash)).join("") +
+        row("<b>" + safeText(l.name) + " · " + H.districts[l.district] + " · £" + H.value(l) +
+          (l.bond ? " (mortgaged)" : "") + "</b>" +
+          H.options(l).map(o => {
+            const pm = H.previewManage(a, lots, turn, index, o.id, traffic);
+            return btn(o.label + " (" + signed(pm.incomeDelta) + "/lot, " + signed(pm.wealthDelta) + " worth)",
+              () => invest(l, o.id), o.id === "repay" ? "primary" : "", !pm.allowed);
+          }).join("") +
           (l.bond ? "" : a.balances.map((cash, buyer) => {
             if (buyer === turn) return "";
             const price = H.value(l) + l.rent * 2;
@@ -94,6 +104,9 @@ function auction() {
     const raises = a.bid < 5 ? [1,3,5] : a.bid < 10 ? [2,4,6] : [3,5,8];
     if (s.solo && turn === 1) {
       if (s.offer) return respond(H.bidLimit(lots, s.offer.index, turn, traffic, prefs.skill) >= s.offer.price);
+      const mortgaged = owned.find(l => l.bond);
+      if (prefs.skill >= 1 && canManage && mortgaged && score[turn] >= 8 && lots.length - s.step >= 2)
+        return invest(mortgaged, "repay");
       const site = owned.find(l => !l.upgraded && !l.bond);
       if (prefs.skill >= 2 && canManage && site && score[turn] >= 12 && lots.length - s.step >= 4)
         return invest(site, "build");
@@ -109,14 +122,19 @@ function auction() {
         row(btn("Decline", () => respond(false)) +
           btn("Buy £" + s.offer.price, () => respond(true), "primary"))));
     }
+    const nextBid = a.bid + raises[0];
+    const proj = H.projectWin(a, lots, s.step, turn, nextBid, traffic);
+    const forecast = proj.affordable
+      ? `${name(turn)} at £${nextBid}: ${signed(proj.deltaIncome)}/lot → £${proj.income}/lot · £${proj.wealth} worth (${signed(proj.deltaWealth)} vs pass)`
+      : `${name(turn)} passes → £${proj.passCash} cash · £${proj.passWealth} worth`;
     const strip = lots.map((l, i) =>
       `<div class="deed district${l.district} ${s.step === i ? "onSale" : ""}">
         ${deedArt(l)}<b>${safeText(l.name)}</b><span>${l.owner < 0 ? (i < s.step ? "Sold off" : "£"+l.rent) :
           name(l.owner) + (l.bond ? " −" : l.upgraded ? " +" : "")}</span></div>`).join("");
     const ledger = score.map((cash, i) => {
       const info = account(i);
-      return `<div class="ledger team${i}"><b>${name(i)} · £${cash}</b>
-        <span>Rent £${info.income} · Assets £${info.equity}</span></div>`;
+      return `<div class="ledger team${i}"><b>${name(i)} · £${info.wealth} worth</b>
+        <span>£${cash} cash · £${info.income}/lot · £${info.equity} assets</span></div>`;
     }).join("");
     draw(`<section class="harbour">
       <div class="deeds" style="--count:${lots.length > 8 ? 6 : lots.length}">${strip}</div>
@@ -124,6 +142,7 @@ function auction() {
       Lot ${s.step + 1}/${lots.length} · ${H.districts[lot.district]}
       <h2>${safeText(lot.name)} · £${lot.rent} rent · £${H.value(lot)} value</h2>
       ${a.bid ? name(a.leader) + " leads at £" + a.bid : "Opening bid £1"} · ${safeText(s.log) || "Most cash + assets wins"}
+      <br><small>${forecast}</small>
       </div><div class="visitors"><b>${H.districts[traffic]} festival</b><br>+£1 rent per local site<br>+£1 per extra site in each district</div></div>
       ${row(raises.map(x => btn("Bid £" + (a.bid+x), () => act(x), "primary", score[turn] < a.bid+x)).join("") +
         btn("Pass", () => act(0)) +

@@ -214,6 +214,7 @@
   <script src="src/vendor/doot-random.js"></script>
   <script src="src/vendor/qrcode.js"></script>
   <script src="src/core/console.js"></script>
+  <script src="src/core/settings.js"></script>
   <script src="src/games/word-orbit/engine.js"></script>
   <script src="src/games/bright-sparks/engine.js"></script>
   <script src="src/games/harbour-street/play.js"></script>
@@ -296,7 +297,7 @@
         "Odd One In",
         "Deduction · 1+ players",
         "#f1a6d4",
-        "Ask about hats, glasses, smiles and beards. A turban counts as a hat, a hairband does not. Guess early for more points or use all four questions.",
+        "Ask about hats, glasses, smiles and beards. A turban counts as a hat, a hairband does not. Guess early for more points or use all four questions. In a duel, teams alternate turns over two rounds.",
       ],
     ];
     function matchSnapshot() {
@@ -434,7 +435,7 @@
                           )
                           .join(""),
                       )
-                    : btn("Start game", () => start(1), "primary")) +
+                    : row(btn("Start game", () => start(1), "primary") + btn("2-Team Duel", () => start(2)))) +
               ([2, 4].includes(i)
                 ? strategySetup(i)
                 : i === 1
@@ -557,117 +558,6 @@
         : [...favourites, i];
       localStorage.setItem("gamesboard:favourites", JSON.stringify(favourites));
       intro(i);
-    }
-    function toggleSetting(name, cls) {
-      let enabled = !document.body.classList.contains(cls);
-      document.body.classList.toggle(cls, enabled);
-      localStorage.setItem("gamesboard:" + name, enabled ? "1" : "0");
-    }
-    function openSettings() {
-      let favourites = readData("favourites", []);
-      let recents = JSON.parse(
-        localStorage.getItem("gamesboard:recents") || "[]",
-      );
-      let saved = readData("last-match", null);
-      let history = JSON.parse(
-        localStorage.getItem("gamesboard:history") || "[]",
-      );
-      let achievements = JSON.parse(
-        localStorage.getItem("gamesboard:achievements") || "{}",
-      );
-      let profile = localStorage.getItem("gamesboard-profile") || "Player";
-      $.querySelector(".settings-overlay")?.remove();
-      let overlay = document.createElement("section");
-      overlay.className = "panel settings-overlay";
-      overlay.innerHTML =
-        "<h2>Game night settings</h2>" +
-        displayControls() +
-        (recents.length
-          ? "<p>Recent · " +
-            recents
-              .map((i) => games[i]?.[0])
-              .filter(Boolean)
-              .join(" · ") +
-            "</p>"
-          : "<p>No recent games yet</p>") +
-        (favourites.length
-          ? "<p>Favourites · " +
-            favourites
-              .map((i) => games[i]?.[0])
-              .filter(Boolean)
-              .join(" · ") +
-            "</p>"
-          : "<p>Mark a game as a favourite from its instructions screen</p>") +
-        (history.length
-          ? "<p>Match history · " +
-            history
-              .slice(0, 5)
-              .map((entry) => safeText(entry.title + " · " + entry.result))
-              .join(" · ") +
-            "</p>"
-          : "<p>No match history yet</p>") +
-        "<p>Player profile · " +
-        safeText(profile) +
-        "</p>" +
-        "<p>Achievements · " +
-        (achievements.matches || 0) +
-        " matches · " +
-        (achievements.soloWins || 0) +
-        " solo wins" +
-        (achievements.groupNight ? " · Group Night" : "") +
-        "</p>" +
-        (saved
-          ? "<p>Last match · " +
-            (games[saved.game]?.[0] || "Unknown game") +
-            " · " +
-            new Date(saved.savedAt).toLocaleString() +
-            "</p>"
-          : "<p>No saved match snapshot</p>") +
-        row(
-          btn("Text size", toggleLargeText, "primary") +
-            btn("High contrast", toggleContrast) +
-            btn("Reduce motion", toggleMotion) +
-            btn("Low-power mode", toggleLowPower),
-        ) +
-        row(
-          btn("Export match snapshot", exportMatchSnapshot, "primary") +
-            '<label class="primary"><input id="match-import" type="file" accept="application/json" hidden />Import snapshot</label>' +
-            (saved
-              ? btn(
-                  "Resume snapshot",
-                  () => resumeMatchSnapshot(saved),
-                  "primary",
-                )
-              : ""),
-        ) +
-        row(
-          '<label class="primary"><input id="question-import" type="file" accept=".json,.txt" hidden />Import trivia pack</label>' +
-            btn("Clear trivia history", clearTriviaHistory),
-        ) +
-        row(btn("Export game history", exportGameHistory, "primary")) +
-        row(
-          '<input id="profile-name" maxlength="24" aria-label="Player profile name" value="' +
-            profile.replace(/[&<>"']/g, "") +
-            '" />' +
-            btn("Save profile", savePlayerProfile, "primary"),
-        ) +
-        '<p><button class="primary" onclick="this.closest(\'.settings-overlay\').remove()">Close settings</button></p>';
-      document.querySelector("main").append(overlay);
-      overlay.querySelector("button").focus();
-      document.querySelector("#match-import").onchange = importMatchSnapshot;
-      document.querySelector("#question-import").onchange = importQuestionPack;
-    }
-    function toggleLargeText() {
-      toggleSetting("large-text", "large-text");
-    }
-    function toggleContrast() {
-      toggleSetting("high-contrast", "high-contrast");
-    }
-    function toggleMotion() {
-      toggleSetting("reduced-motion", "reduced-motion");
-    }
-    function toggleLowPower() {
-      toggleSetting("low-power", "low-power");
     }
     function exportMatchSnapshot() {
       let snapshot = JSON.parse(

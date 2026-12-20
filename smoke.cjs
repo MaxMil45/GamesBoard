@@ -25,6 +25,30 @@
       ),
     );
     assert.deepEqual(await page.evaluate(()=>shuffle([])), []);
+    const settingsButton = page.getByRole("button", {name:"Game night settings"});
+    await settingsButton.click();
+    const focused = () => page.evaluate(() => document.activeElement.id);
+    assert.equal(await focused(), "quality");
+    assert.ok(await page.locator(".settings-overlay").evaluate(el =>
+      el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1));
+    for (const key of ["ArrowDown","ArrowDown","ArrowRight","Enter"])
+      await page.keyboard.press(key);
+    assert.equal(await focused(), "mix-effects");
+    assert.equal(await page.locator("#mix-effects").innerText(), "Effects · 0%");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await focused(), "load-save");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await focused(), "export-history");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await focused(), "clear-pack");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await focused(), "load-pack");
+    await page.keyboard.press("Escape");
+    await page.locator(".settings-overlay").waitFor({state:"detached"});
+    assert.ok(await settingsButton.evaluate(button=>document.activeElement===button));
+    await page.reload();
+    assert.equal(await page.evaluate(()=>getVolume("effects")),0);
+    await page.evaluate(()=>localStorage.removeItem("gamesboard:effects"));
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("h1").innerText(), "Bright Sparks");
@@ -113,6 +137,21 @@
     const dangerWord = await page.evaluate(() => s.danger[0]);
     await page.getByRole("button", { name: dangerWord, exact: true }).click();
     assert.match(await page.locator("main").innerText(), /Danger word!/);
+    await page.evaluate(() => intro(5));
+    await page.getByRole("button", { name: "2-Team Duel" }).click();
+    await page.getByRole("button", { name: "Hat?" }).click();
+    await page.reload();
+    await page.getByRole("button", { name: /Continue · Odd One In/ }).click();
+    assert.equal(await page.evaluate(() => turn), 1);
+    for (let round = 0; round < 4; round++) {
+      const position = await page.evaluate(() => {
+        if (!validSave(matchSnapshot())) throw Error("Invalid duel save");
+        return s.list.indexOf(s.deduction.secret) + 1;
+      });
+      await page.getByRole("button",{name:"Face " + position,exact:true}).click();
+    }
+    assert.deepEqual(await page.evaluate(() => score), [9,10]);
+    assert.equal(await page.getByText("Play again",{exact:true}).count(),1);
     if (process.argv[2]) {
       let base = new URL("./", process.argv[2]).href;
       await page.goto(process.argv[2]);

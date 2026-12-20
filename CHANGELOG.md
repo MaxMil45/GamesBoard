@@ -1,5 +1,11 @@
 # Changelog
 
+## Family play update
+
+- Added team deduction, ship reports, combat previews, projected property returns and quiz summaries.
+- Added private clue visibility controls, including remaining targets and danger words.
+- Added keyboard navigation for imports, separate audio levels and cross-game save checks.
+
 ## Room recovery
 
 - Restore an unfinished match after restarting the launcher.
