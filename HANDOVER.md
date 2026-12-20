@@ -24,6 +24,7 @@ The repository has a working prototype and a development branch. The television 
 - Television join-page link and mobile lobby status
 - Bright Sparks question-history persistence and local text/JSON pack import
 - Word Orbit difficulty selection, cooperative mode and dangerous-word board setup
+- Persistent cross-game match history
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test

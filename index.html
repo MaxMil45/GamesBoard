@@ -428,6 +428,21 @@
     }
     function end(msg) {
       actions = [];
+      try {
+        let history = JSON.parse(
+          localStorage.getItem("gamesboard:history") || "[]",
+        );
+        history = [
+          {
+            game,
+            title: games[game][0],
+            result: String(msg).replace(/<[^>]*>/g, " ").trim(),
+            at: new Date().toISOString(),
+          },
+          ...history,
+        ].slice(0, 50);
+        localStorage.setItem("gamesboard:history", JSON.stringify(history));
+      } catch {}
       show(
         "<h1>" +
           games[game][0] +
@@ -504,6 +519,9 @@
         localStorage.getItem("gamesboard:last-match") ||
         "null",
       );
+      let history = JSON.parse(
+        localStorage.getItem("gamesboard:history") || "[]",
+      );
       let overlay = document.createElement("section");
       overlay.className = "panel settings-overlay";
       overlay.innerHTML =
@@ -514,6 +532,11 @@
         (favourites.length
           ? "<p>Favourites · " + favourites.map((i) => games[i]?.[0]).filter(Boolean).join(" · ") + "</p>"
           : "<p>Mark a game as a favourite from its instructions screen</p>") +
+        (history.length
+          ? "<p>Match history · " + history.slice(0, 5).map((entry) =>
+              entry.title + ": " + entry.result,
+            ).join(" · ") + "</p>"
+          : "<p>No match history yet</p>") +
         (saved
           ? "<p>Last match · " + (games[saved.game]?.[0] || "Unknown game") + " · " + new Date(saved.savedAt).toLocaleString() + "</p>"
           : "<p>No saved match snapshot</p>") +
