@@ -2,6 +2,7 @@
 import json
 import secrets
 import socket
+import time
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,6 +13,8 @@ ROOM = "/" + secrets.token_hex(3) + "/"
 lock = Lock()
 state = {}
 move = None
+started = time.time()
+request_count = 0
 
 
 class Relay(BaseHTTPRequestHandler):
@@ -28,8 +31,17 @@ class Relay(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        global move
+        global move, request_count
+        request_count += 1
         url = urlsplit(self.path)
+        if url.path == ROOM + "health":
+            return self.reply({
+                "ok": True,
+                "room": ROOM.strip("/"),
+                "players": 12,
+                "uptime": round(time.time() - started),
+                "requests": request_count,
+            })
         if url.path in (ROOM, ROOM + "tv"):
             page = "phone.html" if url.path == ROOM else "index.html"
             return self.reply((ROOT / page).read_bytes(), mime="text/html; charset=utf-8")
@@ -46,7 +58,8 @@ class Relay(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global state, move
-        if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
+        origin = self.headers.get("Origin")
+        if origin and origin != "http://" + self.headers.get("Host", ""):
             return self.reply(status=403)
         try:
             length = int(self.headers["Content-Length"])
@@ -61,13 +74,34 @@ class Relay(BaseHTTPRequestHandler):
     def update(self, data):
         global state, move
         if self.path == ROOM + "state":
+            if not isinstance(data, dict):
+                raise ValueError
             if not isinstance(data["controls"], list) or not isinstance(data["id"], int):
                 raise ValueError
+            if len(data["controls"]) > 100:
+                raise ValueError
+            if not isinstance(data["title"], str) or len(data["title"]) > 80:
+                raise ValueError
+            if not isinstance(data["seat"], int) or not 0 <= data["seat"] <= 12:
+                raise ValueError
+            for control in data["controls"]:
+                if not isinstance(control, dict):
+                    raise ValueError
+                if not isinstance(control.get("i"), int) or not isinstance(control.get("label"), str):
+                    raise ValueError
+                if not isinstance(control.get("off"), bool) or len(control["label"]) > 200:
+                    raise ValueError
             state, move = data, None
         elif self.path == ROOM + "moves":
-            if (move or data["id"] != state.get("id") or
-                    state["seat"] not in (0, data["seat"]) or
-                    not any(c["i"] == data["i"] and not c["off"] for c in state["controls"])):
+            if not isinstance(data, dict):
+                return self.reply(status=400)
+            seat = data.get("seat")
+            index = data.get("i")
+            if (move or data.get("id") != state.get("id") or
+                    not isinstance(seat, int) or not 0 <= seat <= 12 or
+                    not isinstance(index, int) or
+                    state["seat"] not in (0, seat) or
+                    not any(c["i"] == index and not c["off"] for c in state["controls"])):
                 return self.reply(status=409)
             move = data
         else:

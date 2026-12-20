@@ -17,6 +17,22 @@
         500 clamp(17px, 1.5vw, 40px) / 1.35 "Segoe UI",
         sans-serif;
     }
+    body.high-contrast {
+      background: #000;
+      color: #fff;
+    }
+    body.large-text {
+      font-size: 22px;
+    }
+    body.reduced-motion *,
+    body.reduced-motion *::before,
+    body.reduced-motion *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+    body.low-power .tile {
+      box-shadow: none;
+    }
     main {
       width: 89%;
       max-width: 158vh;
@@ -159,6 +175,13 @@
       letter-spacing: 0.13em;
       font-weight: 700;
       color: #e1fa86;
+    }
+    .settings-overlay {
+      position: fixed;
+      inset: 8vh 12vw;
+      z-index: 20;
+      overflow: auto;
+      box-shadow: 0 1vh 4vh #080711;
     }
     @media (max-aspect-ratio: 1/1) {
       .library {
@@ -307,6 +330,8 @@
       game = -1;
       s = {};
       actions = [];
+      let favourites = JSON.parse(localStorage.getItem("gamesboard:favourites") || "[]");
+      let recents = JSON.parse(localStorage.getItem("gamesboard:recents") || "[]");
       show(
         '<h1>Pick a game</h1><div class="grid library">' +
           games
@@ -328,7 +353,8 @@
             )
             .join("") +
           "</div>" +
-          btn("⚓  Bonus game · Sonar Sweep", () => intro(6)),
+          btn("⚓  Bonus game · Sonar Sweep", () => intro(6)) +
+          btn("⚙  Game night settings", openSettings),
       );
     }
     games.push([
@@ -341,6 +367,11 @@
       game = i;
       s = {};
       actions = [];
+      let favourites = JSON.parse(localStorage.getItem("gamesboard:favourites") || "[]");
+      let recents = JSON.parse(localStorage.getItem("gamesboard:recents") || "[]");
+      recents = [i, ...recents.filter((n) => n !== i)].slice(0, 4);
+      localStorage.setItem("gamesboard:recents", JSON.stringify(recents));
+      let favourite = favourites.includes(i);
       show(
         "<h1>" +
           games[i][0] +
@@ -363,7 +394,14 @@
                       )
                       .join(""),
                   )
-                : btn("Start game", () => start(1), "primary")),
+                : btn("Start game", () => start(1), "primary")) +
+                row(
+                  btn(
+                    favourite ? "★ Favourite" : "☆ Add favourite",
+                    () => toggleFavourite(i),
+                    favourite ? "primary" : "",
+                  ),
+                ),
           ),
         1,
       );
@@ -425,6 +463,60 @@
         index,
       );
     }
+    function toggleFavourite(i) {
+      let favourites = JSON.parse(localStorage.getItem("gamesboard:favourites") || "[]");
+      favourites = favourites.includes(i)
+        ? favourites.filter((n) => n !== i)
+        : [...favourites, i];
+      localStorage.setItem("gamesboard:favourites", JSON.stringify(favourites));
+      intro(i);
+    }
+    function toggleSetting(name, cls) {
+      let enabled = !document.body.classList.contains(cls);
+      document.body.classList.toggle(cls, enabled);
+      localStorage.setItem("gamesboard:" + name, enabled ? "1" : "0");
+    }
+    function openSettings() {
+      let favourites = JSON.parse(localStorage.getItem("gamesboard:favourites") || "[]");
+      let recents = JSON.parse(localStorage.getItem("gamesboard:recents") || "[]");
+      let overlay = document.createElement("section");
+      overlay.className = "panel settings-overlay";
+      overlay.innerHTML =
+        "<h2>Game night settings</h2>" +
+        (recents.length
+          ? "<p>Recent · " + recents.map((i) => games[i]?.[0]).filter(Boolean).join(" · ") + "</p>"
+          : "<p>No recent games yet</p>") +
+        (favourites.length
+          ? "<p>Favourites · " + favourites.map((i) => games[i]?.[0]).filter(Boolean).join(" · ") + "</p>"
+          : "<p>Mark a game as a favourite from its instructions screen</p>") +
+        row(
+          btn("Text size", toggleLargeText, "primary") +
+          btn("High contrast", toggleContrast) +
+          btn("Reduce motion", toggleMotion) +
+          btn("Low-power mode", toggleLowPower),
+        ) +
+        '<p><button class="primary" onclick="this.closest(\'.settings-overlay\').remove()">Close settings</button></p>';
+      document.querySelector("main").append(overlay);
+      overlay.querySelector("button").focus();
+    }
+    function toggleLargeText() {
+      toggleSetting("large-text", "large-text");
+    }
+    function toggleContrast() {
+      toggleSetting("high-contrast", "high-contrast");
+    }
+    function toggleMotion() {
+      toggleSetting("reduced-motion", "reduced-motion");
+    }
+    function toggleLowPower() {
+      toggleSetting("low-power", "low-power");
+    }
+    ["large-text", "high-contrast", "reduced-motion", "low-power"].forEach(
+      (cls) => {
+        if (localStorage.getItem("gamesboard:" + cls) === "1")
+          document.body.classList.add(cls);
+      },
+    );
     function start(n) {
       teams = n;
       turn = 0;

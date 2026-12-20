@@ -33,3 +33,9 @@ The relay uses HTTP on port 8765 with a fresh room path per launch. Team selecti
 The TV owns game state. The Python standard-library relay forwards button choices and a small controller view. No build step or cloud service is required. The interface uses inline SVG and updates on moves.
 
 For smoke tests, install Playwright for Node and Microsoft Edge. Run `node smoke.cjs` for offline game checks. With a fresh relay running, pass the printed phone URL including its trailing slash as an argument to also test two controllers. Use a separate test session since the test takes over the display.
+
+## Development
+
+The development branch contains shared engine helpers, central game metadata and implementation handover documents. Run dependency-free unit tests with `npm test`. Run `python -m compileall -q server.py` to compile-check the relay. The relay exposes `/<room>/health` as a JSON status endpoint.
+
+See `HANDOVER.md` for the exact implementation status, `ROADMAP.md` for continuation priorities, `docs/architecture.md` for state and networking flow, and `CHANGELOG.md` for development changes.

@@ -48,10 +48,19 @@
   }
 </style>
 <select aria-label="Team">
+  <option value="0">Spectator</option>
   <option value="1">Team 1 · Host / clue giver</option>
   <option value="2">Team 2</option>
   <option value="3">Team 3</option>
   <option value="4">Team 4</option>
+  <option value="5">Team 5</option>
+  <option value="6">Team 6</option>
+  <option value="7">Team 7</option>
+  <option value="8">Team 8</option>
+  <option value="9">Team 9</option>
+  <option value="10">Team 10</option>
+  <option value="11">Team 11</option>
+  <option value="12">Team 12</option>
 </select>
 <h2>GamesBoard</h2>
 <p>Waiting for the TV…</p>
@@ -60,9 +69,17 @@
   const seat = document.querySelector("select"),
     box = document.querySelector("div"),
     msg = document.querySelector("p");
+  try {
+    seat.value = localStorage.getItem("gamesboard-seat") || "1";
+  } catch {}
   let last = "",
     busy = false;
-  seat.onchange = () => (last = "");
+  seat.onchange = () => {
+    last = "";
+    try {
+      localStorage.setItem("gamesboard-seat", seat.value);
+    } catch {}
+  };
   async function poll() {
     try {
       let n = +seat.value,
@@ -71,6 +88,7 @@
         });
       if (res.status === 200 && n == seat.value) {
         let data = await res.json();
+        if (last && last !== data.id && navigator.vibrate) navigator.vibrate(35);
         last = data.id;
         box.innerHTML = "";
         document.querySelector("h2").textContent = data.title;
