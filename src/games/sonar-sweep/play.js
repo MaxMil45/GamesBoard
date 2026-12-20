@@ -4,7 +4,7 @@
   const fleet = (s.fleet ||= GamesBoardSonar.createFleet());
   if (!fleet.ships.length) {
     if (s.ships) fleet.ships = [...s.ships];
-    else GamesBoardSonar.placeFleet(fleet);
+    else GamesBoardSonar.placeFleet(fleet, fleet.lengths, gameRandom);
   }
   const ships = fleet.ships;
   const rows = "ABCDEFG";

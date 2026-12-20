@@ -285,6 +285,7 @@ function validSave(save) {
     score.every(Number.isFinite) &&
     Number.isInteger(payload?.step) &&
     payload.step >= 0 &&
+    (payload.randomState === undefined || payload.randomState === (payload.randomState | 0)) &&
     !payload.completed &&
     validGameState(save.game, payload, teams) &&
     !/[<>]/.test(JSON.stringify(payload))

@@ -37,7 +37,7 @@ function isles() {
     actions = [];
     score = totals();
     if (s.solo && turn === 1) {
-      const plan = C.planTurn(map, turn, prefs.skill);
+      const plan = C.planTurn(map, turn, prefs.skill, gameRandom);
       s.boost = plan.boost;
       return order(plan.i);
     }

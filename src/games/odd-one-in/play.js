@@ -8,7 +8,7 @@
   );
 }
 function faces() {
-  const d = (s.deduction ||= GamesBoardOdd.createDeduction());
+  const d = (s.deduction ||= GamesBoardOdd.createDeduction(16, gameRandom));
   s.list ||= shuffle(Array.from({ length: 16 }, (_, i) => i));
   const features = GamesBoardOdd.characterFeatures;
   function play() {

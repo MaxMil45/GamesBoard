@@ -211,6 +211,7 @@
   <script src="src/games/crown-isles/engine.js"></script>
   <script src="src/games/odd-one-in/engine.js"></script>
   <script src="src/games/sonar-sweep/engine.js"></script>
+  <script src="src/vendor/doot-random.js"></script>
   <script src="src/vendor/qrcode.js"></script>
   <script src="src/core/console.js"></script>
   <script src="src/games/word-orbit/engine.js"></script>
@@ -222,7 +223,8 @@
   <script src="src/games/sonar-sweep/play.js"></script>
   <script>
     const $ = document.querySelector("main"),
-      rand = (n) => Math.floor(Math.random() * n),
+      gameRandom = () => Number.isInteger(s.step) ? nextGameRandom(s) : Math.random(),
+      rand = (n) => Math.floor(gameRandom() * n),
       pick = (a) => a[rand(a.length)],
       shuffle = (a) => {
         a = [...a];

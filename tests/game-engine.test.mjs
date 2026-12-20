@@ -147,3 +147,13 @@ test("Sonar Sweep pulse is single-use and reports ship cells in a row", () => {
   assert.equal(useSonar(fleet, 0), 2);
   assert.throws(() => useSonar(fleet, 0), /already used/);
 });
+
+test("match draws resume at the next roll without sharing a cursor", () => {
+  const context = {};
+  vm.runInNewContext(readFileSync(new URL("../src/vendor/doot-random.js", import.meta.url), "utf8"), context);
+  const match = { randomState: 1 };
+  assert.equal(context.nextGameRandom(match), 0.6270739405881613);
+  const restored = JSON.parse(JSON.stringify(match));
+  for (let i = 0; i < 100; i++)
+    assert.equal(context.nextGameRandom(match), context.nextGameRandom(restored));
+});
