@@ -479,7 +479,11 @@
     function openSettings() {
       let favourites = JSON.parse(localStorage.getItem("gamesboard:favourites") || "[]");
       let recents = JSON.parse(localStorage.getItem("gamesboard:recents") || "[]");
-      let saved = JSON.parse(localStorage.getItem("gamesboard:last-match") || "null");
+      let saved = JSON.parse(
+        localStorage.getItem("gamesboard:imported-match") ||
+        localStorage.getItem("gamesboard:last-match") ||
+        "null",
+      );
       let overlay = document.createElement("section");
       overlay.className = "panel settings-overlay";
       overlay.innerHTML =
@@ -501,7 +505,10 @@
         ) +
         row(
           btn("Export match snapshot", exportMatchSnapshot, "primary") +
-          '<label class="primary"><input id="match-import" type="file" accept="application/json" hidden />Import snapshot</label>',
+          '<label class="primary"><input id="match-import" type="file" accept="application/json" hidden />Import snapshot</label>' +
+          (saved
+            ? btn("Resume snapshot", () => resumeMatchSnapshot(saved), "primary")
+            : ""),
         ) +
         row(
           '<label class="primary"><input id="question-import" type="file" accept=".json,.txt" hidden />Import trivia pack</label>' +
@@ -526,7 +533,11 @@
       toggleSetting("low-power", "low-power");
     }
     function exportMatchSnapshot() {
-      let snapshot = JSON.parse(localStorage.getItem("gamesboard:last-match") || "null");
+      let snapshot = JSON.parse(
+        localStorage.getItem("gamesboard:imported-match") ||
+        localStorage.getItem("gamesboard:last-match") ||
+        "null",
+      );
       if (!snapshot) {
         openSettings();
         return;
@@ -539,6 +550,20 @@
       link.download = "gamesboard-match-" + snapshot.savedAt + ".json";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function resumeMatchSnapshot(snapshot) {
+      if (!snapshot || typeof snapshot.game !== "number" || snapshot.game < 0)
+        return;
+      game = snapshot.game;
+      teams = snapshot.teams || 2;
+      turn = snapshot.turn || 0;
+      score = Array.isArray(snapshot.score)
+        ? snapshot.score
+        : Array(teams).fill(0);
+      s = snapshot.payload && typeof snapshot.payload === "object"
+        ? snapshot.payload
+        : { step: 0, log: "" };
+      [words, quiz, auction, life, isles, faces, sea][game]();
     }
     function importMatchSnapshot(event) {
       let file = event.target.files[0];

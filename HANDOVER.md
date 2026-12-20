@@ -20,6 +20,7 @@ The repository has a working prototype and a development branch. The television 
 - Seat lobby presence, player names, ready-up and reconnect tokens
 - Browser and relay match snapshot storage
 - JSON snapshot export/import controls
+- Resume control for TV-owned snapshot state
 - Television join-page link and mobile lobby status
 - Bright Sparks question-history persistence and local text/JSON pack import
 - Shared engine utilities and game configuration
