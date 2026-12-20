@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>GamesBoard • Game night</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 20% 0, #30294e, transparent 60%), #131323;
+      color: #faf7ef;
+      font:
+        500 clamp(17px, 1.5vw, 40px) / 1.35 "Segoe UI",
+        sans-serif;
+    }
+    main {
+      width: 89%;
+      max-width: 158vh;
+      margin: 4vh auto;
+    }
+    header,
+    .row,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1vw;
+      flex-wrap: wrap;
+    }
+    header {
+      margin-bottom: 3vh;
+    }
+    strong,
+    h1,
+    h2,
+    b {
+      font-weight: 800;
+      letter-spacing: -0.035em;
+    }
+    strong {
+      font-size: 1.45em;
+    }
+    h1 {
+      font-size: 2.2em;
+      margin: 0;
+    }
+    h2 {
+      font-size: 1.6em;
+      margin: 0.4em 0;
+    }
+    p {
+      margin: 0.6em 0 1em;
+    }
+    small,
+    footer {
+      color: #c5bddb;
+      font-size: 0.82em;
+    }
+    button {
+      font: inherit;
+      font-weight: 650;
+      color: inherit;
+      background: #373451;
+      border: 0;
+      border-radius: 0.75em;
+      padding: 0.65em 1em;
+      cursor: pointer;
+      transition: transform 0.14s;
+    }
+    button:focus,
+    button:hover {
+      outline: 0.18em solid #fff7bd;
+      outline-offset: 0.18em;
+      transform: translateY(-2px);
+    }
+    button:disabled {
+      opacity: 0.55;
+      pointer-events: none;
+    }
+    .primary {
+      background: #e1fa86;
+      color: #171827;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(var(--n, 3), 1fr);
+      gap: 0.75em;
+      margin: 1em 0;
+    }
+    .tile {
+      padding: 0;
+      text-align: left;
+      overflow: hidden;
+      background: var(--c);
+      color: #171629;
+      border-radius: 1em;
+      position: relative;
+    }
+    .tile svg {
+      width: 100%;
+      height: 14vh;
+      display: block;
+    }
+    .tile div {
+      padding: 0.4em 1em 0.8em;
+    }
+    .tile b {
+      font-size: 1.42em;
+      display: block;
+    }
+    .tile span {
+      font-weight: 600;
+      font-size: 0.82em;
+    }
+    .panel {
+      padding: 1.25em;
+      background: #24233b;
+      border-radius: 1em;
+      margin: 1em 0;
+    }
+    .hit {
+      background: #91e6c7;
+      color: #142338;
+    }
+    .miss {
+      background: #663d57;
+    }
+    .active {
+      color: #e1fa86;
+    }
+    .logo {
+      display: inline-block;
+      background: #e1fa86;
+      color: #212039;
+      padding: 0 0.35em;
+      border-radius: 0.3em;
+      transform: rotate(-8deg);
+      margin-right: 0.35em;
+    }
+    footer {
+      margin-top: 3vh;
+    }
+    .face {
+      font-size: 2em;
+      display: block;
+    }
+    .compact button {
+      padding: 0.48em;
+    }
+    .compact {
+      gap: 0.55em;
+    }
+    .tag {
+      font-size: 0.78em;
+      letter-spacing: 0.13em;
+      font-weight: 700;
+      color: #e1fa86;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      .library {
+        --n: 2;
+      }
+      .tile svg {
+        height: 12vh;
+      }
+      .grid:not(.library) {
+        font-size: 0.8em;
+        gap: 0.45em;
+      }
+      .grid button {
+        padding: 0.45em 0.2em;
+      }
+      main {
+        width: 94%;
+      }
+    }
+  </style>
+  <main></main>
+  <script>
+    const $ = document.querySelector("main"),
+      rand = (n) => Math.floor(Math.random() * n),
+      pick = (a) => a[rand(a)],
+      shuffle = (a) => {
+        a = [...a];
+        for (let i = a.length - 1; i; i--) {
+          let j = rand(i + 1);
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+    let actions = [],
+      game = -1,
+      s = {},
+      turn = 0,
+      score = [],
+      teams = 2;
+    function btn(label, fn, cls = "", off = false) {
+      return (
+        '<button class="' +
+        cls +
+        '" ' +
+        (off ? "disabled" : "") +
+        ' onclick="actions[' +
+        (actions.push(fn) - 1) +
+        ']()">' +
+        label +
+        "</button>"
+      );
+    }
+    const grid = (n, html, cl = "") =>
+        '<div class="grid ' + cl + '" style="--n:' + n + '">' + html + "</div>",
+      row = (h) => "<div class=row>" + h + "</div>",
+      panel = (h) => "<div class=panel>" + h + "</div>",
+      player = (i = turn) => "Team " + (i + 1),
+      next = () => (turn = (turn + 1) % teams);
+    const games = [
+      [
+        "Word Orbit",
+        "Word clues · 2+ players",
+        "#bba5ff",
+        "One clue giver looks at the targets while everyone else looks away. Hide them, then give one spoken clue linking as many targets as possible. Give a fresh clue after each guess if needed. Find all five before three misses.",
+      ],
+      [
+        "Bright Sparks",
+        "Trivia · 2–4 teams",
+        "#ffbe63",
+        "Take turns answering a question. Each correct answer earns a star. After five rounds the highest score wins.",
+      ],
+      [
+        "Harbour Street",
+        "Property auctions · 2–4 teams",
+        "#77decc",
+        "Start with £20 each. Bid for eight waterfront properties. Passing takes you out of that auction. Earn the printed income from all your properties after each sale. Most cash at the end wins.",
+      ],
+      [
+        "Scenic Route",
+        "Life choices · 2–4 teams",
+        "#ff9b91",
+        "Plan six chapters of your life. Each team starts with 5 coins. Spend on experiences or save for later. Each pair of leftover coins earns one extra point.",
+      ],
+      [
+        "Crown Isles",
+        "Territory · 2–4 teams",
+        "#8dc6ff",
+        "Claim a free island or attack a neighbour of your land. Attacks succeed on a roll of 4–6. Each adjacent ally adds 1 to your roll. Most islands after six rounds wins. Only horizontal and vertical neighbours count.",
+      ],
+      [
+        "Odd One In",
+        "Deduction · 1+ players",
+        "#f1a6d4",
+        "The TV picks a secret face. Ask three yes or no questions together, then select the face. Look closely at the hats, glasses and mouths.",
+      ],
+    ];
+    const art = [
+      '<g transform="rotate(-16 155 70)"><rect x="85" y="18" width="112" height="96" rx="21" fill="#fff5de"/><path d="M110 109l-9 22 44-21" fill="#fff5de"/><text x="110" y="89">A</text></g><g transform="rotate(13 225 70)"><rect x="182" y="20" width="95" height="94" rx="16" fill="#5946ad"/><text x="210" y="92" fill="white">?</text></g>',
+      '<circle cx="180" cy="74" r="62" fill="#fd714e"/><path d="M180 4l19 42 48 6-35 34 9 46-41-23-42 23 9-46-34-34 48-6Z" fill="#fff3bb"/><text x="160" y="98">?</text>',
+      '<path fill="#22777f" d="M39 119h282l-37 12H76z"/>' +
+        [0, 1, 2]
+          .map(
+            (i) =>
+              '<g transform="translate(' +
+              [72, 142, 212][i] +
+              " " +
+              [45, 19, 38][i] +
+              ')"><rect width="68" height="80" fill="' +
+              ["#fff3c8", "#ff8966", "#ffd362"][i] +
+              '"/><path d="M-6 3L34 -18 74 3Z" fill="#203454"/><path stroke="#27425b" stroke-width="13" d="M17 18v17m32-17v17M34 50v30"/></g>',
+          )
+          .join(""),
+      '<circle cx="235" cy="54" r="39" fill="#ffe18b"/><path fill="#bf4f63" d="M0 140L104 43l86 72 90-53 80 78"/><path fill="#fcf4d8" d="M65 140Q311 84 139 73q192 8 64 67"/><g transform="rotate(-8 161 88)"><rect x="102" y="76" width="111" height="39" rx="14" fill="#484493"/><path fill="#faefdb" d="M118 76l21-26h41l17 26"/><circle cx="126" cy="112" r="13"/><circle cx="192" cy="112" r="13"/></g>',
+      '<ellipse cx="180" cy="111" rx="125" ry="24" fill="#4488c8"/><ellipse cx="180" cy="101" rx="99" ry="23" fill="#519b81"/><path fill="#fff1d0" d="M112 105V42h36v30h64V42h36v63Z"/><path fill="#494682" d="M104 45l26-40 26 40m48 0 26-40 26 40M165 106V88a15 15 0 0 1 30 0v18Z"/><path stroke="#29294d" stroke-width="4" d="M180 75V11"/><path fill="#f65063" d="M182 11l36 12-36 12"/>',
+      [0, 1, 2]
+        .map(
+          (i) =>
+            '<g transform="translate(' +
+            (85 + 95 * i) +
+            " " +
+            (i == 1 ? 61 : 84) +
+            ')"><circle r="47" fill="' +
+            ["#f78564", "#ffe290", "#8274d6"][i] +
+            '"/><circle cx="-17" r="6"/><circle cx="17" r="6"/><path fill="none" stroke="#202038" stroke-width="5" d="M-14 17q14 ' +
+            (i == 2 ? -11 : 15) +
+            ' 28 0"/>' +
+            (i == 1 ? '<path d="M-50-19h100v-9H32v-29h-64v29h-18Z"/>' : "") +
+            "</g>",
+        )
+        .join(""),
+    ];
+    function show(html, index = 0) {
+      $.innerHTML =
+        "<header><strong><span class=logo>✣</span>GamesBoard</strong>" +
+        (game < 0
+          ? "<span class=tag>GAME NIGHT</span>"
+          : btn("⌂  Library", home)) +
+        "</header>" +
+        html +
+        "<footer><span>← ↑ ↓ → &nbsp; Move &nbsp; · &nbsp; OK / Enter &nbsp; Select</span><span>F &nbsp; Full screen</span></footer>";
+      if (host) broadcast();
+      let a = $.querySelectorAll("button:enabled");
+      (a[index] || a[0]).focus();
+    }
+    function home() {
+      game = -1;
+      s = {};
+      actions = [];
+      show(
+        '<h1>Pick a game</h1><div class="grid library">' +
+          games
+            .slice(0, 6)
+            .map(([name, sub, c], i) =>
+              btn(
+                '<section style="background:' +
+                  c +
+                  '"><svg viewBox="0 0 360 140" fill="#222039" style="font:bold 70px Segoe UI"><g fill="#fff" opacity=".62"><path d="M40 19l4 12 12 4-12 4-4 12-4-12-12-4 12-4zm265 58 4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/><circle cx="293" cy="25" r="5"/><circle cx="59" cy="94" r="5"/></g>' +
+                  art[i] +
+                  "</svg><div><b>" +
+                  name +
+                  "</b><span>" +
+                  sub +
+                  "</span></div></section>",
+                () => intro(i),
+                "tile",
+              ),
+            )
+            .join("") +
+          "</div>" +
+          btn("⚓  Bonus game · Sonar Sweep", () => intro(6)),
+      );
+    }
+    games.push([
+      "Sonar Sweep",
+      "Cooperative · 1+ players",
+      "",
+      "The TV hides three straight ships of lengths 2, 3 and 4. They run across or down. Find all nine sections together in 22 shots.",
+    ]);
+    function intro(i) {
+      game = i;
+      s = {};
+      actions = [];
+      show(
+        "<h1>" +
+          games[i][0] +
+          "</h1>" +
+          panel(
+            "<small>" +
+              games[i][1] +
+              "</small><p>" +
+              games[i][3] +
+              "</p>" +
+              ([1, 2, 3, 4].includes(i)
+                ? row(
+                    [2, 3, 4]
+                      .map((n) =>
+                        btn(
+                          "Play with " + n + " teams",
+                          () => start(n),
+                          "primary",
+                        ),
+                      )
+                      .join(""),
+                  )
+                : btn("Start game", () => start(1), "primary")),
+          ),
+        1,
+      );
+    }
+    function end(msg) {
+      actions = [];
+      show(
+        "<h1>" +
+          games[game][0] +
+          "</h1>" +
+          panel(
+            "<h2>" +
+              msg +
+              "</h2>" +
+              btn("Play again", () => intro(game), "primary"),
+          ),
+        1,
+      );
+    }
+    function standings() {
+      return row(
+        score
+          .map(
+            (x, i) =>
+              '<b class="' +
+              (turn == i ? "active" : "") +
+              '">' +
+              player(i) +
+              " · " +
+              x +
+              "</b>",
+          )
+          .join(""),
+      );
+    }
+    function finish() {
+      let winners = score
+        .map((x, i) => (x == Math.max(...score) ? player(i) : ""))
+        .filter(Boolean);
+      end(
+        (winners.length > 1
+          ? "Draw · " + winners.join(" & ")
+          : winners[0] + " wins!") +
+          "</h2>" +
+          standings() +
+          "<h2>",
+      );
+    }
+    function draw(h, index = 1) {
+      show(
+        row(
+          "<h2>" +
+            games[game][0] +
+            "</h2>" +
+            (teams > 1 ? "<b class=active>" + player() + " to play</b>" : ""),
+        ) +
+          (teams > 1 ? standings() : "") +
+          h,
+        index,
+      );
+    }
+    function start(n) {
+      teams = n;
+      turn = 0;
+      score = Array(n).fill(0);
+      s = { step: 0, log: "" };
+      actions = [];
+      [words, quiz, auction, life, isles, faces, sea][game]();
+    }
+    document.onkeydown = (e) => {
+      if (e.repeat && e.key === "Enter") {
+        e.preventDefault();
+        return;
+      }
+      if (e.key.toLowerCase() == "f") {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.();
+        return;
+      }
+      let d = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(
+        e.key,
+      );
+      if (d < 0) return;
+      e.preventDefault();
+      let a = document.activeElement,
+        r = a.getBoundingClientRect(),
+        best = Infinity,
+        target;
+      for (let b of $.querySelectorAll("button:enabled")) {
+        let t = b.getBoundingClientRect(),
+          x = t.left + t.width / 2 - r.left - r.width / 2,
+          y = t.top + t.height / 2 - r.top - r.height / 2,
+          f = [-x, x, -y, y][d],
+          side = Math.abs(d < 2 ? y : x);
+        if (f > 4 && f + side * 2 < best) {
+          best = f + side * 2;
+          target = b;
+        }
+      }
+      if (target) target.focus();
+    };
+
+    function words() {
+      s.board = shuffle(
+        "Apple Bank Forest Bridge Moon Ring Plate Glass Cloud Watch Light Horse Torch Lake Button Castle Lion Piano Board Bell Snow Gate Pipe Spring Plant Star Wind Tower Window Fan Robot Dragon Doctor Orange Ice School Space Shell Crown Storm Diamond Mouse Key Rock Boat Pilot Train Match Heart Cake Knight Gold Wave Fire Palm River Book Bird King Hospital Queen Ball Bear Spider".split(
+          " ",
+        ),
+      ).slice(0, 16);
+      s.targets = shuffle(s.board).slice(0, 5);
+      s.used = [];
+      function play(peek = false) {
+        actions = [];
+        let hits = s.used.filter((w) => s.targets.includes(w)).length,
+          miss = s.used.length - hits;
+        let done = hits == 5 || miss == 3;
+        draw(
+          row(
+            "<b>" +
+              (done
+                ? hits == 5
+                  ? "All found!"
+                  : "Out of guesses"
+                : "Found " + hits + "/5 · Misses " + miss + "/3") +
+              "</b>" +
+              (done
+                ? btn("Play again", () => start(1))
+                : btn(peek ? "Hide targets" : "Show targets on TV", () =>
+                    play(!peek),
+                  )),
+          ) +
+            grid(
+              4,
+              s.board
+                .map((w) => {
+                  let used = s.used.includes(w),
+                    yes = s.targets.includes(w);
+                  return btn(
+                    w,
+                    () => {
+                      s.used.push(w);
+                      play();
+                    },
+                    used
+                      ? yes
+                        ? "hit"
+                        : "miss"
+                      : (peek || done) && yes
+                        ? "primary"
+                        : "",
+                    used || peek || done,
+                  );
+                })
+                .join(""),
+            ) +
+            (done
+              ? ""
+              : "<small>Clue giver only · Everyone else look away before showing targets on TV.</small>"),
+          peek || done ? 1 : 2,
+        );
+      }
+      play();
+    }
+    const bank =
+      `Geography|Which city sits on the River Liffey?|Dublin|York|Glasgow|Cardiff
+Nature|Which animal has three hearts?|Octopus|Tiger|Eagle|Whale
+Science|Which planet is closest to the Sun?|Mercury|Venus|Mars|Earth
+Music|How many keys are on a standard modern piano?|88|72|96|80
+Sport|Which sport uses a shuttlecock?|Badminton|Squash|Lacrosse|Tennis
+Words|What is a group of lions called?|Pride|Flock|Pack|School
+History|Which ancient people built the Colosseum?|Romans|Greeks|Vikings|Egyptians
+Science|What is the chemical symbol for gold?|Au|Ag|Fe|Go
+Food|Which nut is used in traditional marzipan?|Almond|Walnut|Hazelnut|Cashew
+Space|Which planet has the Great Red Spot?|Jupiter|Saturn|Mars|Neptune
+Geography|Which country is home to Kyoto?|Japan|Vietnam|China|Thailand
+Art|Who painted The Starry Night?|Van Gogh|Monet|Picasso|Turner
+Nature|Which of these mammals lays eggs?|Platypus|Dolphin|Bat|Koala
+Sport|How many points is a try in rugby union worth?|5|3|4|6
+Numbers|How many faces does a cube have?|6|8|12|4
+Books|Who wrote Pride and Prejudice?|Jane Austen|Emily Brontë|Mary Shelley|George Eliot
+Music|Which instrument has pedals and strings?|Harp|Flute|Tuba|Clarinet
+Science|Which gas makes up most of Earth’s atmosphere?|Nitrogen|Oxygen|Hydrogen|Carbon dioxide
+Geography|What is the capital of Canada?|Ottawa|Toronto|Montreal|Vancouver
+Food|Which spice comes from a crocus flower?|Saffron|Clove|Ginger|Cumin
+Words|What is the opposite of nocturnal?|Diurnal|Lunar|Seasonal|Solar
+Sport|How many rings are on the Olympic flag?|5|4|6|7
+Space|Which was the first human to walk on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|John Glenn
+Numbers|How many sides does a dodecagon have?|12|10|14|20
+Geography|Which ocean lies between Africa and Australia?|Indian|Pacific|Atlantic|Arctic
+Nature|Which tree produces acorns?|Oak|Birch|Elm|Ash
+Art|What colour comes from mixing blue and yellow paint?|Green|Purple|Orange|Red
+History|In which year did the Berlin Wall fall?|1989|1985|1991|1993
+Food|What is the main ingredient in hummus?|Chickpeas|Lentils|Potatoes|Peas
+Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainfall`.split(
+        "\n",
+      );
+    function quiz() {
+      let deck = shuffle(bank);
+      function play() {
+        actions = [];
+        let [cat, q, right, ...others] = deck.pop().split("|");
+        draw(
+          panel(
+            "<small>" +
+              cat +
+              " · Round " +
+              (1 + Math.floor(s.step / teams)) +
+              "/5</small><h2>" +
+              q +
+              "</h2>" +
+              grid(
+                2,
+                shuffle([right, ...others])
+                  .map((a) =>
+                    btn(a, () => {
+                      if (a == right) score[turn]++;
+                      actions = [];
+                      draw(
+                        panel(
+                          "<h2>" +
+                            (a == right ? "Correct!" : "Answer · " + right) +
+                            "</h2>" +
+                            btn(
+                              "Continue",
+                              () => {
+                                next();
+                                ++s.step == teams * 5 ? finish() : play();
+                              },
+                              "primary",
+                            ),
+                        ),
+                      );
+                    }),
+                  )
+                  .join(""),
+              ),
+          ),
+        );
+      }
+      play();
+    }
+    function auction() {
+      score.fill(20);
+      let income = score.map(() => 0),
+        lots = shuffle([
+          "Pier",
+          "Lido",
+          "Arcade",
+          "Café",
+          "Marina",
+          "Market",
+          "Hotel",
+          "Gallery",
+        ]),
+        rate = shuffle([1, 2, 3, 4, 2, 3, 1, 4]),
+        bid = 0,
+        leader = -1,
+        out = [];
+      function play() {
+        actions = [];
+        draw(
+          panel(
+            "<small>Lot " +
+              (s.step + 1) +
+              "/8 · " +
+              s.log +
+              "</small><h2>" +
+              lots[s.step] +
+              " · £" +
+              rate[s.step] +
+              " per sale</h2><p>" +
+              (bid ? player(leader) + " leads at £" + bid : "Opening bid £1") +
+              "</p>" +
+              row(
+                [1, 3, 5]
+                  .map((x) =>
+                    btn(
+                      "Bid £" + (bid + x),
+                      () => act(x),
+                      "primary",
+                      score[turn] < bid + x,
+                    ),
+                  )
+                  .join("") + btn("Pass", () => act(0)),
+              ),
+          ) +
+            row(
+              income
+                .map((v, i) => player(i) + " income £" + v)
+                .map((v) => "<small>" + v + "</small>")
+                .join(""),
+            ),
+        );
+      }
+      function act(x) {
+        if (x) {
+          bid += x;
+          leader = turn;
+        } else out.push(turn);
+        next();
+        while (out.length < teams && out.includes(turn)) next();
+        if (turn == leader || out.length == teams) {
+          s.log =
+            leader < 0
+              ? "No sale"
+              : player(leader) + " bought " + lots[s.step] + " for £" + bid;
+          if (leader >= 0) {
+            score[leader] -= bid;
+            income[leader] += rate[s.step];
+          }
+          score = score.map((v, i) => v + income[i]);
+          turn = ++s.step % teams;
+          bid = 0;
+          leader = -1;
+          out = [];
+          if (s.step == 8) return finish();
+        }
+        play();
+      }
+      play();
+    }
+    function life() {
+      let cash = score.map(() => 5),
+        events = shuffle([
+          "Adopt a pet",
+          "See the northern lights",
+          "Record an album",
+          "Build a garden",
+          "Learn to sail",
+          "Host a festival",
+          "Take a road trip",
+          "Open a bakery",
+          "Study abroad",
+        ]);
+      function play() {
+        actions = [];
+        let r = Math.floor(s.step / teams),
+          cost = 2 + (r % 3);
+        function choose(c, v) {
+          cash[turn] += c;
+          score[turn] += v;
+          next();
+          if (++s.step == 6 * teams) {
+            score = score.map((x, i) => x + Math.floor(cash[i] / 2));
+            finish();
+          } else play();
+        }
+        draw(
+          panel(
+            "<small>Chapter " +
+              (r + 1) +
+              "/6 · " +
+              cash[turn] +
+              " coins</small><h2>" +
+              events[r] +
+              "?</h2>" +
+              grid(
+                3,
+                btn(
+                  "Go for it<br>−" + cost + " coins · +" + (cost + 2) + " pts",
+                  () => choose(-cost, cost + 2),
+                  "primary",
+                  cash[turn] < cost,
+                ) +
+                  btn("Stay local<br>+2 pts", () => choose(0, 2)) +
+                  btn("Work overtime<br>+3 coins", () => choose(3, 0)),
+              ),
+          ),
+        );
+      }
+      play();
+    }
+    function isles() {
+      let map = Array(20).fill(-1);
+      function play() {
+        actions = [];
+        draw(
+          "<p>Round " +
+            (1 + Math.floor(s.step / teams)) +
+            "/6 · " +
+            (s.log || "Choose an island") +
+            "</p>" +
+            grid(
+              5,
+              map
+                .map((owner, i) => {
+                  let allies = map.filter(
+                    (v, j) =>
+                      v == turn &&
+                      (Math.abs(i - j) == 5 ||
+                        (Math.abs(i - j) == 1 &&
+                          Math.floor(i / 5) == Math.floor(j / 5))),
+                  ).length;
+                  return btn(
+                    owner < 0 ? "◇ " + (i + 1) : player(owner),
+                    () => {
+                      let roll = 1 + rand(6),
+                        won = owner < 0 || roll + allies >= 4;
+                      s.log =
+                        player() +
+                        (owner < 0
+                          ? " claimed island " + (i + 1)
+                          : " rolled " +
+                            roll +
+                            " + " +
+                            allies +
+                            (won ? " and captured " : " and missed ") +
+                            (i + 1));
+                      if (won) map[i] = turn;
+                      score = score.map(
+                        (_, j) => map.filter((v) => v == j).length,
+                      );
+                      next();
+                      if (++s.step == teams * 6 || score.includes(20)) finish();
+                      else play();
+                    },
+                    ["hit", "miss", "primary", ""][owner] || "",
+                    owner == turn || (owner >= 0 && !allies),
+                  );
+                })
+                .join(""),
+              "compact",
+            ),
+        );
+      }
+      play();
+    }
+    function face(i) {
+      return (
+        '<svg width="88" height="78" viewBox="0 0 100 90"><circle cx="50" cy="50" r="37" fill="#ffc577"/><g stroke="#21192e" stroke-width="4" fill="none"><circle cx="35" cy="46" r="' +
+        (i & 2 ? 11 : 2) +
+        '"/><circle cx="65" cy="46" r="' +
+        (i & 2 ? 11 : 2) +
+        '"/><path d="M34 ' +
+        (i & 4 ? "64q16 16 32 0" : "72q16-16 32 0") +
+        '"/></g>' +
+        (i & 1 ? '<path fill="#8b61bc" d="M9 30h82v-8H75V2H25v20H9Z"/>' : "") +
+        "</svg>"
+      );
+    }
+    function faces() {
+      let secret = rand(8),
+        list = shuffle([0, 1, 2, 3, 4, 5, 6, 7]),
+        asked = [];
+      function play() {
+        actions = [];
+        draw(
+          row(
+            ["Hat?", "Glasses?", "Smiling?"]
+              .map((q, j) =>
+                btn(
+                  q +
+                    (asked.includes(j)
+                      ? secret & (1 << j)
+                        ? " Yes"
+                        : " No"
+                      : ""),
+                  () => {
+                    asked.push(j);
+                    play();
+                  },
+                  "",
+                  asked.includes(j),
+                ),
+              )
+              .join(""),
+          ) +
+            grid(
+              4,
+              list
+                .map((i) =>
+                  btn(
+                    face(i) +
+                      "<br><small>Face " +
+                      (list.indexOf(i) + 1) +
+                      "</small>",
+                    () =>
+                      end(
+                        (i == secret ? "You found me!" : "It was this face") +
+                          "<br>" +
+                          face(secret),
+                      ),
+                    "",
+                    asked.length < 3,
+                  ),
+                )
+                .join(""),
+            ),
+          1,
+        );
+      }
+      play();
+    }
+    function sea() {
+      let ships = [],
+        shots = [];
+      for (let len of [4, 3, 2]) {
+        let cells;
+        do {
+          let v = rand(2),
+            p = rand(7) * (v ? 1 : 7) + rand(8 - len) * (v ? 7 : 1);
+          cells = Array.from({ length: len }, (_, i) => p + i * (v ? 7 : 1));
+        } while (cells.some((i) => ships.includes(i)));
+        ships.push(...cells);
+      }
+      function play() {
+        actions = [];
+        let hits = shots.filter((i) => ships.includes(i)).length,
+          done = hits == 9 || shots.length == 22;
+        draw(
+          row(
+            "<b>" +
+              (done
+                ? hits == 9
+                  ? "Fleet found!"
+                  : "Out of shots"
+                : "Hits " + hits + "/9 · Shots left " + (22 - shots.length)) +
+              "</b>" +
+              (done ? btn("Play again", () => start(1)) : ""),
+          ) +
+            grid(
+              7,
+              Array.from({ length: 49 }, (_, i) => {
+                let used = shots.includes(i),
+                  yes = ships.includes(i);
+                return btn(
+                  used
+                    ? yes
+                      ? "✹"
+                      : "·"
+                    : done && yes
+                      ? "◆"
+                      : "ABCDEFG"[Math.floor(i / 7)] + ((i % 7) + 1),
+                  () => {
+                    shots.push(i);
+                    play();
+                  },
+                  used ? (yes ? "hit" : "miss") : done && yes ? "primary" : "",
+                  used || done,
+                );
+              }).join(""),
+              "compact",
+            ),
+        );
+      }
+      play();
+    }
+
+    let rev = Date.now(),
+      pending = Promise.resolve(),
+      host = location.pathname.endsWith("/tv");
+    function broadcast() {
+      let id = ++rev;
+      let controls = Array.from($.querySelectorAll("button")).map((b, i) => ({
+        i,
+        label: b.innerText || "Face " + (i - 3),
+        off: b.disabled,
+        style: b.className,
+      }));
+      if (game >= 0 && !controls.some((c) => c.label === "Play again"))
+        controls.shift();
+      if (game === 0)
+        controls = controls.filter((b) => !b.label.includes("targets"));
+      let state = {
+        id,
+        title: game < 0 ? "GamesBoard" : games[game][0],
+        seat: teams > 1 && $.querySelector("h2+.active") ? turn + 1 : 0,
+        controls,
+        secret:
+          game === 0 && s.targets && $.querySelector(".grid") ? s.targets : [],
+      };
+      let note = document.createElement("small");
+      note.textContent = "Phones · " + new URL("./", location.href).href;
+      $.querySelector("header").append(note);
+      pending = pending.then(async () => {
+        while (rev === id) {
+          try {
+            let res = await fetch("state", {
+              method: "POST",
+              body: JSON.stringify(state),
+            });
+            if (res.ok) return;
+          } catch {}
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      });
+    }
+    async function listen() {
+      while (true) {
+        try {
+          let res = await fetch("moves", { cache: "no-store" });
+          if (res.status === 200) {
+            let m = await res.json();
+            if (m.id === rev) {
+              let b = $.querySelectorAll("button")[m.i];
+              if (b && !b.disabled) b.click();
+            }
+          }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
+    home();
+    if (host) listen();
+  </script>
+</html>

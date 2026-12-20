@@ -1,0 +1,87 @@
+"""Local GamesBoard relay for one shared display on a trusted home network."""
+import json
+import secrets
+import socket
+from threading import Lock
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+ROOT = Path(__file__).parent
+ROOM = "/" + secrets.token_hex(3) + "/"
+lock = Lock()
+state = {}
+move = None
+
+
+class Relay(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, value=None, status=200, mime="application/json"):
+        body = b"" if value is None else value if isinstance(value, bytes) else json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        global move
+        url = urlsplit(self.path)
+        if url.path in (ROOM, ROOM + "tv"):
+            page = "phone.html" if url.path == ROOM else "index.html"
+            return self.reply((ROOT / page).read_bytes(), mime="text/html; charset=utf-8")
+        if url.path == ROOM + "moves":
+            with lock:
+                result, move = move, None
+            return self.reply(result, 200 if result else 204)
+        if url.path == ROOM + "state":
+            query = parse_qs(url.query)
+            if not state or query.get("last") == [str(state["id"])]:
+                return self.reply(status=204)
+            return self.reply(state if query.get("seat") == ["1"] else dict(state, secret=[]))
+        self.reply(status=404)
+
+    def do_POST(self):
+        global state, move
+        if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
+            return self.reply(status=403)
+        try:
+            length = int(self.headers["Content-Length"])
+            if not 0 < length < 65536:
+                raise ValueError
+            data = json.loads(self.rfile.read(length))
+            with lock:
+                return self.update(data)
+        except (ValueError, TypeError, KeyError):
+            return self.reply(status=400)
+
+    def update(self, data):
+        global state, move
+        if self.path == ROOM + "state":
+            if not isinstance(data["controls"], list) or not isinstance(data["id"], int):
+                raise ValueError
+            state, move = data, None
+        elif self.path == ROOM + "moves":
+            if (move or data["id"] != state.get("id") or
+                    state["seat"] not in (0, data["seat"]) or
+                    not any(c["i"] == data["i"] and not c["off"] for c in state["controls"])):
+                return self.reply(status=409)
+            move = data
+        else:
+            return self.reply(status=404)
+        self.reply(status=204)
+
+
+if __name__ == "__main__":
+    server = ThreadingHTTPServer(("", 8765), Relay)
+    addresses = socket.gethostbyname_ex(socket.gethostname())[2] or ["127.0.0.1"]
+    for address in sorted(addresses, key=lambda ip: not ip.startswith("192.168.")):
+        base = f"http://{address}:8765{ROOM}"
+        print(f"TV or laptop: {base}tv\nPhones:       {base}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.server_close()

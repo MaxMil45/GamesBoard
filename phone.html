@@ -1,0 +1,115 @@
+﻿<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+  GamesBoard controller
+</title>
+<style>
+  body {
+    background: #19182c;
+    color: white;
+    font: 18px system-ui;
+    margin: 5vw;
+  }
+  select,
+  button {
+    background: #383452;
+    color: white;
+    font: 600 17px system-ui;
+    border: 0;
+    border-radius: 12px;
+    padding: 14px 8px;
+  }
+  select {
+    width: 100%;
+  }
+  button:active,
+  .primary {
+    background: #e1fa86;
+    color: #151523;
+  }
+  button:disabled {
+    opacity: 0.45;
+  }
+  .hit {
+    background: teal;
+  }
+  .miss {
+    background: #723656;
+  }
+  div {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  h2 {
+    margin: 14px 0;
+  }
+  p {
+    color: #c8bdf3;
+  }
+</style>
+<select aria-label="Team">
+  <option value="1">Team 1 · Host / clue giver</option>
+  <option value="2">Team 2</option>
+  <option value="3">Team 3</option>
+  <option value="4">Team 4</option>
+</select>
+<h2>GamesBoard</h2>
+<p>Waiting for the TV…</p>
+<div></div>
+<script>
+  const seat = document.querySelector("select"),
+    box = document.querySelector("div"),
+    msg = document.querySelector("p");
+  let last = "",
+    busy = false;
+  seat.onchange = () => (last = "");
+  async function poll() {
+    try {
+      let n = +seat.value,
+        res = await fetch("state?seat=" + n + "&last=" + last, {
+          cache: "no-store",
+        });
+      if (res.status === 200 && n == seat.value) {
+        let data = await res.json();
+        last = data.id;
+        box.innerHTML = "";
+        document.querySelector("h2").textContent = data.title;
+        msg.textContent = data.seat
+          ? "Team " + data.seat + " to play"
+          : "Follow the TV";
+        if (data.secret.length)
+          msg.textContent = "Secret targets · " + data.secret.join(" · ");
+        if (data.seat && data.seat !== n) return;
+        box.style.gridTemplateColumns =
+          "repeat(" +
+          (data.controls.length > 30 ? 7 : data.controls.length > 10 ? 3 : 2) +
+          ",1fr)";
+        for (let c of data.controls) {
+          let b = document.createElement("button");
+          b.textContent = c.label;
+          b.disabled = c.off;
+          b.className = c.style;
+          b.onclick = async () => {
+            if (busy) return;
+            busy = true;
+            try {
+              await fetch("moves", {
+                method: "POST",
+                body: JSON.stringify({ id: data.id, i: c.i, seat: n }),
+              });
+            } finally {
+              busy = false;
+            }
+          };
+          box.append(b);
+        }
+      } else if (!res.ok) throw Error();
+    } catch {
+      msg.textContent = "Reconnecting…";
+      last = "";
+    } finally {
+      setTimeout(poll, 450);
+    }
+  }
+  poll();
+</script>
