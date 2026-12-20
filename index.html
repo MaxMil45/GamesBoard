@@ -503,10 +503,15 @@
           btn("Export match snapshot", exportMatchSnapshot, "primary") +
           '<label class="primary"><input id="match-import" type="file" accept="application/json" hidden />Import snapshot</label>',
         ) +
+        row(
+          '<label class="primary"><input id="question-import" type="file" accept=".json,.txt" hidden />Import trivia pack</label>' +
+          btn("Clear trivia history", clearTriviaHistory),
+        ) +
         '<p><button class="primary" onclick="this.closest(\'.settings-overlay\').remove()">Close settings</button></p>';
       document.querySelector("main").append(overlay);
       overlay.querySelector("button").focus();
       document.querySelector("#match-import").onchange = importMatchSnapshot;
+      document.querySelector("#question-import").onchange = importQuestionPack;
     }
     function toggleLargeText() {
       toggleSetting("large-text", "large-text");
@@ -548,6 +553,43 @@
         let overlay = document.querySelector(".settings-overlay");
         if (overlay) overlay.querySelector("h2").textContent = error.message;
       });
+    }
+    function importQuestionPack(event) {
+      let file = event.target.files[0];
+      if (!file) return;
+      file.text().then((text) => {
+        let lines;
+        if (file.name.toLowerCase().endsWith(".json")) {
+          let parsed = JSON.parse(text);
+          lines = (Array.isArray(parsed) ? parsed : parsed.questions || [])
+            .map((item) =>
+              typeof item === "string"
+                ? item
+                : [
+                    item.category,
+                    item.question,
+                    item.answer,
+                    ...(item.options || item.choices || []),
+                  ].filter(Boolean).join("|"),
+            );
+        } else {
+          lines = text.split(/\r?\n/);
+        }
+        let valid = lines
+          .map((line) => line.trim())
+          .filter((line) => line.split("|").length >= 5);
+        if (!valid.length) throw new Error("No valid trivia questions found");
+        bank = [...bank, ...valid];
+        localStorage.setItem("gamesboard:trivia-pack", JSON.stringify(valid));
+        openSettings();
+      }).catch((error) => {
+        let overlay = document.querySelector(".settings-overlay");
+        if (overlay) overlay.querySelector("h2").textContent = error.message;
+      });
+    }
+    function clearTriviaHistory() {
+      localStorage.removeItem("gamesboard:quiz-history");
+      openSettings();
     }
     ["large-text", "high-contrast", "reduced-motion", "low-power"].forEach(
       (cls) => {
@@ -656,7 +698,7 @@
       }
       play();
     }
-    const bank =
+    let bank =
       `Geography|Which city sits on the River Liffey?|Dublin|York|Glasgow|Cardiff
 Nature|Which animal has three hearts?|Octopus|Tiger|Eagle|Whale
 Science|Which planet is closest to the Sun?|Mercury|Venus|Mars|Earth
@@ -689,11 +731,22 @@ Food|What is the main ingredient in hummus?|Chickpeas|Lentils|Potatoes|Peas
 Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainfall`.split(
         "\n",
       );
+    try {
+      let imported = JSON.parse(
+        localStorage.getItem("gamesboard:trivia-pack") || "[]",
+      );
+      if (Array.isArray(imported)) bank = [...bank, ...imported];
+    } catch {}
     function quiz() {
-      let deck = shuffle(bank);
+      let history = JSON.parse(localStorage.getItem("gamesboard:quiz-history") || "[]");
+      let fresh = bank.filter((line) => !history.includes(line));
+      let deck = shuffle(fresh.length >= teams * 5 ? fresh : bank);
       function play() {
         actions = [];
-        let [cat, q, right, ...others] = deck.pop().split("|");
+        let line = deck.pop();
+        let [cat, q, right, ...others] = line.split("|");
+        history = [line, ...history.filter((entry) => entry !== line)].slice(0, 500);
+        localStorage.setItem("gamesboard:quiz-history", JSON.stringify(history));
         draw(
           panel(
             "<small>" +

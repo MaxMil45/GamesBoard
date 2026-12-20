@@ -13,8 +13,8 @@
 ## Current development priorities
 
 1. Split game implementations into independent modules.
-2. Add save/resume, game history and favourites persistence.
-3. Expand verified question and word content.
+2. Complete full closure-state save/resume and game history.
+3. Expand verified question and word content (question import and history are implemented).
 4. Add lobby presence, reconnection tokens and ready-up.
 5. Deepen the economy, life, territory, deduction and naval mechanics.
 6. Add comprehensive unit, integration and browser tests.

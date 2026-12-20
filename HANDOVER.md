@@ -21,6 +21,7 @@ The repository has a working prototype and a development branch. The television 
 - Browser and relay match snapshot storage
 - JSON snapshot export/import controls
 - Television join-page link and mobile lobby status
+- Bright Sparks question-history persistence and local text/JSON pack import
 - Shared engine utilities and game configuration
 - Node engine tests
 - Browser smoke test
