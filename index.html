@@ -867,6 +867,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
     function auction() {
       score.fill(20);
       let income = score.map(() => 0),
+        holdings = score.map(() => []),
         lots = shuffle([
           "Pier",
           "Lido",
@@ -911,7 +912,12 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
           ) +
             row(
               income
-                .map((v, i) => player(i) + " income £" + v)
+                .map((v, i) =>
+                  player(i) +
+                  " income £" +
+                  v +
+                  (holdings[i].length ? " · " + holdings[i].join(", ") : ""),
+                )
                 .map((v) => "<small>" + v + "</small>")
                 .join(""),
             ),
@@ -932,6 +938,7 @@ Science|What does a barometer measure?|Air pressure|Wind speed|Temperature|Rainf
           if (leader >= 0) {
             score[leader] -= bid;
             income[leader] += rate[s.step];
+            holdings[leader].push(lots[s.step]);
           }
           score = score.map((v, i) => v + income[i]);
           turn = ++s.step % teams;
