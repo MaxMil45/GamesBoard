@@ -1,0 +1,108 @@
+﻿.team-1 { --banner: #efe6c4 }
+.team0 { --banner: #87dfcd }
+.team1 { --banner: #ffad94 }
+.team2 { --banner: #e3b1ff }
+.team3 { --banner: #ffde64 }
+.command,.harbour {
+  font-size: clamp(15px,1.42vw,50px);
+  margin-top: .6em;
+}
+.command {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0,1fr);
+  gap: .75em;
+}
+.archipelago {
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  background: radial-gradient(ellipse at 60% 20%,#22828bba,#083046de);
+  padding: .55em .75em;
+  border-radius:1em;
+  box-shadow: inset 0 0 0 2px #b6e3e652;
+  gap:.55em .42em;
+}
+.archipelago .outpost {
+  position:relative;
+  background:transparent;
+  padding:.55em 0 .35em;
+  line-height:1.22;
+  border: none;
+  box-shadow:none;
+  color:#102d37;
+  font-size:.91em;
+  min-height:4.7em;
+  min-width:0;
+  isolation:isolate;
+  border-radius:48%;
+}
+.archipelago .outpost::before,.archipelago .outpost::after {
+  content:"";position:absolute;z-index:-2;
+  top:50%;left:-20%;width:40%;border-top:2px dashed #caf7edba;
+}
+.archipelago .outpost::after {
+  top:-36%;left:50%;height:69%;width:0;border-top:none;border-left:2px dashed #caf7edba;
+}
+.archipelago .outpost:nth-child(5n+1)::before,.archipelago .outpost:nth-child(-n+5)::after {
+  display:none;
+}
+.archipelago .outpost svg {
+  position:absolute;
+  inset:0;
+  width:100%;height:100%;
+  z-index:-1;
+  color:var(--banner);
+}
+.archipelago .outpost:disabled {opacity:1;filter:saturate(.62) brightness(.77)}
+.archipelago .outpost span {display:block;font-size:.86em;font-weight:700}
+.archipelago .outpost b {font-size:1.07em}
+.command aside,.harbour {
+  background:#102537ec;
+  border:1px solid #dff5fc40;
+  border-radius:1em;
+  padding:1em;
+}
+.command aside {display:grid;gap:.54em;align-content:center}
+.command aside button {padding:.5em .3em}
+.command aside small {color:#d7e6f4;line-height:1.23;font-size:.87em}
+.dispatch {color:#ffe5ad}
+.harbour {display:grid;gap:1.1em}
+.deeds,.ledgers,.sale {display:grid;gap:.52em;grid-template-columns:repeat(var(--count),minmax(0,1fr))}
+.deed {
+  background:#fbf1d9;
+  border-top:.55em solid var(--stripe);
+  box-shadow:inset 0 -4px 0 #d8c9ad;
+  border-radius:.4em;
+  padding:.48em .15em;
+  text-align:center;
+  color:#142434;
+  line-height:1.2;
+  font-size:.94em;
+}
+.deed span,.ledger span {display:block;font-size:.92em}
+.district0 {--stripe:#30bfd2}
+.district1 {--stripe:#f77f4b}
+.district2 {--stripe:#b075e1}
+.deed.onSale {outline: .15em solid #ffdd76; outline-offset:.1em; transform:translateY(-.22em)}
+.sale {grid-template-columns:1.75fr 1fr;align-items:center}
+.sale h2 {margin:.08em 0}
+.visitors {border-left:2px solid #ffe4a4;padding-left:.7em;color:#ffe4a4;font-size:.95em}
+.ledgers {grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.ledger {color:var(--banner);padding-left:.6em;border-left:.25em solid currentColor}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.low-power) .justMoved,body:not(.low-power) .onSale {animation:arrival .32s ease-out}
+}
+@keyframes arrival {from {transform:scale(.88);filter:brightness(1.6)}}
+@media(max-aspect-ratio:1/1){
+  .command,.sale {grid-template-columns:1fr}
+  .archipelago {gap:.2em;padding:.2em}
+  .archipelago .outpost {font-size:clamp(10px,2.35vw,16px)}
+  .archipelago .outpost b {font-size:.93em}
+  .deeds {grid-template-columns:repeat(4,1fr)}
+  .ledgers {grid-template-columns:repeat(2,1fr)}
+}
+
+.deed svg {height:2.65em;display:block;width:100%;margin-bottom:.22em}
+.harbour {gap:.9em}
+.ledgers {grid-template-columns:repeat(auto-fit,minmax(20%,1fr))}
+@media(max-aspect-ratio:1/1){.ledgers{grid-template-columns:repeat(2,1fr)}}
+@media(min-aspect-ratio:1/1){.deeds:has(.deed:nth-child(9)) .deed svg{height:1.85em;float:left;width:35%;margin:0}}

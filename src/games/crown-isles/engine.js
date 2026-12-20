@@ -51,3 +51,96 @@ globalThis.GamesBoardIsles = {
   attackBonus,
   resolveIslandAction,
 };
+
+(() => {
+  const names = ["Northwatch", "Haven", "Pine", "Skerry", "Frost",
+    "Salt", "Orchid", "Cairn", "Mist", "Dawn",
+    "Shell", "Gale", "Oak", "Coral", "Tide",
+    "Westgate", "Pearl", "Reed", "Beacon", "Sunfall"];
+  const ports = [2, 6, 13, 17];
+  function launch(count) {
+    if (![2, 3, 4].includes(count)) throw new RangeError("Invalid fleet count");
+    const map = createCampaign(count);
+    map.capitals = [0, 19, 4, 15].slice(0, count);
+    map.supply = Array(count).fill(2);
+    map.capitals.forEach((island, player) => {
+      map.owners[island] = player;
+      map.armies[island] = 2;
+    });
+    return map;
+  }
+  function lanes(map, i) {
+    return [i - 1, i + 1, i - map.width, i + map.width].filter(j =>
+      j >= 0 && j < map.owners.length &&
+      (Math.abs(j - i) === map.width || Math.floor(i / map.width) === Math.floor(j / map.width)));
+  }
+  function points(map, player) {
+    let total = 0;
+    for (let i = 0; i < map.owners.length; i += map.width) {
+      const region = map.owners.slice(i, i + map.width).filter(owner => owner === player);
+      total += region.length + (region.length >= 3 ? 2 : 0);
+    }
+    for (const i of [...map.capitals, ...ports])
+      if (map.owners[i] === player) total++;
+    return total;
+  }
+  function preview(map, player, i, boost = false) {
+    if (!Number.isInteger(i) || i < 0 || i >= map.owners.length ||
+        !Number.isInteger(player) || player < 0 || player >= map.playerCount)
+      throw new RangeError("Unknown territory or player");
+    const owner = map.owners[i];
+    const supply = map.supply[player];
+    if (owner === player)
+      return { action: "Fortify", allowed: !boost && map.armies[i] < 3 && supply > 0, cost: 1 };
+    const linked = lanes(map, i).some(j => map.owners[j] === player);
+    const exile = !map.owners.includes(player);
+    if (owner < 0)
+      return { action: "Claim", allowed: !boost && (linked || exile || supply >= 3), cost: linked || exile ? 0 : 3 };
+    const cost = boost ? 2 : 0;
+    const bonus = attackBonus(map, player, i) + cost;
+    const target = 3 + map.armies[i];
+    return {
+      action: "Attack", allowed: (linked || exile) && supply >= cost, bonus, target, cost,
+      chance: Math.round(Math.min(6, Math.max(0, 7 - target + bonus)) * 100 / 6),
+    };
+  }
+  function command(map, player, i, boost, die) {
+    const plan = preview(map, player, i, boost);
+    if (!plan.allowed || !Number.isInteger(die) || die < 1 || die > 6)
+      throw new RangeError("Invalid command");
+    map.supply[player] -= plan.cost;
+    const won = plan.action !== "Attack" || die + plan.bonus >= plan.target;
+    if (plan.action === "Fortify") map.armies[i] = 3;
+    else if (won) {
+      map.owners[i] = player;
+      map.armies[i] = 1;
+    } else map.armies[i] = Math.max(1, map.armies[i] - 1);
+    map.supply[player] = Math.min(4, map.supply[player] + 1 +
+      Number(ports.some(j => map.owners[j] === player)));
+    return { ...plan, won };
+  }
+  function planTurn(map, player, skill, random = Math.random) {
+    let best = -Infinity;
+    let move;
+    for (const i of map.owners.keys()) {
+      for (const boost of [false, true]) {
+        const p = preview(map, player, i, boost);
+        if (!p.allowed) continue;
+        // Value gains and denied points including region swings.
+        const owner = map.owners[i];
+        const gain = m => points(m, player) - (owner < 0 ? 0 : points(m, owner));
+        const future = { ...map, owners: map.owners.slice() };
+        future.owners[i] = player;
+        const benefit = p.action === "Fortify" ? 0.4 : gain(future) - gain(map);
+        const utility = benefit * (p.chance ?? 100) / 100 - p.cost * 0.09 +
+          (ports.includes(i) ? 0.22 : 0) + random() * [20, 3, 1, 0.2][skill];
+        if (utility > best) {
+          best = utility;
+          move = { i, boost };
+        }
+      }
+    }
+    return move;
+  }
+  Object.assign(GamesBoardIsles, { launch, lanes, points, preview, command, planTurn, names, ports });
+})();

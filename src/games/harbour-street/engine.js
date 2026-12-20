@@ -1,4 +1,4 @@
-function createAuction(playerCount) {
+﻿function createAuction(playerCount) {
   if (!Number.isInteger(playerCount) || playerCount < 2)
     throw new RangeError("Harbour Street requires at least 2 players");
   return {
@@ -13,6 +13,9 @@ function createAuction(playerCount) {
 function applyAuctionAction(state, player, increment, playerCount) {
   if (!Number.isInteger(player) || player < 0 || player >= playerCount)
     throw new RangeError("Invalid player");
+  if (playerCount !== state.balances.length || !Number.isSafeInteger(increment) || increment < 0)
+    throw new RangeError("Invalid bid");
+  if (state.leader === player) throw new RangeError("Already leading");
   if (state.passed.includes(player))
     throw new RangeError("Player has already passed");
 
@@ -52,3 +55,78 @@ globalThis.GamesBoardHarbour = {
   applyAuctionAction,
   settleAuction,
 };
+
+
+// Each licence belongs to a district. An outstanding bond suspends both
+// rent and district membership, but leaves the underlying resale value.
+(() => {
+  const names = ["Pier", "Café", "Gallery", "Marina", "Market", "Lido",
+    "Ferry", "Hotel", "Arcade", "Wharf", "Bakery", "Theatre"];
+  const districts = ["Quay", "Old Town", "Riviera"];
+  function properties(order) {
+    return order.map(id => ({
+      name: names[id], district: id % 3, rent: 1 + Math.floor(id / 3) % 3,
+      owner: -1, upgraded: false, bond: false,
+    }));
+  }
+  function value(lot) {
+    return 3 + lot.rent * 2 + (lot.upgraded ? 2 : 0);
+  }
+  function accounts(state, lots, team, visitors) {
+    const owned = lots.filter(l => l.owner === team);
+    const active = owned.filter(l => !l.bond);
+    const distinct = new Set(active.map(l => l.district)).size;
+    const bonus = active.length - distinct;
+    const income = bonus + active.reduce((total, l) =>
+      total + l.rent + Number(l.upgraded) + Number(l.district === visitors), 0);
+    const equity = owned.reduce((total, l) => total + value(l) - (l.bond ? 6 : 0), 0);
+    return { income, bonus, equity, wealth: equity + state.balances[team] };
+  }
+  function options(lot) {
+    if (lot.bond) return [{ id: "repay", cash: -6, label: "Repay £6" }];
+    return [
+      ...(!lot.upgraded ? [{ id: "build", cash: -5, label: "Build £5" }] : []),
+      { id: "borrow", cash: 5, label: "Mortgage +£5" },
+      { id: "sell", cash: value(lot) - 2, label: "Sell +£" + (value(lot) - 2) },
+    ];
+  }
+  function manage(state, team, lot, action) {
+    const option = options(lot).find(o => o.id === action);
+    if (!option || lot.owner !== team || !Number.isInteger(team) || team < 0 ||
+        team >= state.balances.length || state.balances[team] + option.cash < 0 ||
+        state.passed.includes(team) || state.leader === team)
+      throw new RangeError("Invalid investment");
+    state.balances[team] += option.cash;
+    if (action === "sell") lot.owner = -1;
+    if (action === "build") lot.upgraded = true;
+    lot.bond = action === "borrow";
+  }
+  function trade(state, lot, seller, buyer, price) {
+    if (lot.owner !== seller || lot.bond || seller === buyer ||
+        ![seller, buyer].every(i => Number.isInteger(i) && i >= 0 && i < state.balances.length) ||
+        !Number.isSafeInteger(price) || price <= 0 ||
+        state.balances[buyer] - price < (buyer === state.leader ? state.bid : 0))
+      throw new RangeError("Invalid trade");
+    state.balances[buyer] -= price;
+    state.balances[seller] += price;
+    lot.owner = buyer;
+  }
+  function closeLot(state, lots, index, visitors) {
+    const winner = state.leader;
+    lots[index].owner = winner;
+    state.incomes = state.balances.map((_, team) =>
+      accounts(state, lots, team, visitors).income);
+    return settleAuction(state, 0);
+  }
+  function bidLimit(lots, index, team, visitors, skill) {
+    const lot = lots[index];
+    const pair = lots.some(l => l.owner === team && !l.bond && l.district === lot.district);
+    const rent = lot.rent + Number(pair);
+    const premium = Number(visitors === lot.district);
+    return Math.floor((value(lot) + rent * (lots.length - index) + premium)
+      * [0.48, 0.65, 0.81, 0.94][skill]);
+  }
+  Object.assign(GamesBoardHarbour, {
+    districts, properties, value, accounts, options, manage, trade, closeLot, bidLimit,
+  });
+})();
