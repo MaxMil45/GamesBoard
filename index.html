@@ -433,6 +433,9 @@
         let history = JSON.parse(
           localStorage.getItem("gamesboard:history") || "[]",
         );
+        let achievements = JSON.parse(
+          localStorage.getItem("gamesboard:achievements") || "{}",
+        );
         history = [
           {
             game,
@@ -477,6 +480,19 @@
       let winners = score
         .map((x, i) => (x == Math.max(...score) ? player(i) : ""))
         .filter(Boolean);
+      try {
+        let achievements = JSON.parse(
+          localStorage.getItem("gamesboard:achievements") || "{}",
+        );
+        achievements.matches = (achievements.matches || 0) + 1;
+        achievements.games = {
+          ...(achievements.games || {}),
+          [game]: ((achievements.games || {})[game] || 0) + 1,
+        };
+        if (teams >= 4) achievements.groupNight = true;
+        if (winners.length === 1) achievements.soloWins = (achievements.soloWins || 0) + 1;
+        localStorage.setItem("gamesboard:achievements", JSON.stringify(achievements));
+      } catch {}
       end(
         (winners.length > 1
           ? "Draw · " + winners.join(" & ")
@@ -538,6 +554,11 @@
               entry.title + ": " + entry.result,
             ).join(" · ") + "</p>"
           : "<p>No match history yet</p>") +
+        "<p>Achievements · " +
+          (achievements.matches || 0) + " matches · " +
+          (achievements.soloWins || 0) + " wins" +
+          (achievements.groupNight ? " · Group Night" : "") +
+        "</p>" +
         (saved
           ? "<p>Last match · " + (games[saved.game]?.[0] || "Unknown game") + " · " + new Date(saved.savedAt).toLocaleString() + "</p>"
           : "<p>No saved match snapshot</p>") +
