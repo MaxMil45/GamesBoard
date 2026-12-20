@@ -33,6 +33,9 @@
   #pad.quiz button:nth-child(even) {border-left-color:#ffbc85}
   h2 {margin:16px 0 4px;letter-spacing:-.75px}
   p {margin:6px 0 12px;color:#c7d7f1}
+  #privacy {font-size:.9rem;padding:.4rem .8rem}
+  #private {overflow-wrap:anywhere}
+  #private strong {display:block;color:#ffb8ae;margin-top:.45rem}
   #private:not(:empty) {padding:12px;border-radius:12px;color:#ffe4ab;background:#453746;font-weight:650}
   #badges button {flex:1;padding:0;font-size:22px;min-height:44px}
   footer {font-size:14px;color:#c7d7f1}
@@ -62,6 +65,7 @@
 <main>
   <h2>GamesBoard</h2>
   <p id="turn" aria-live="polite">Waiting for the TV…</p>
+  <button id="privacy" hidden aria-controls="private">Hide clues</button>
   <p id="private"></p>
   <div id="pad"></div>
   <footer><label><input id="buzz" type="checkbox"> Turn vibration</label><span>Local room</span></footer>
@@ -115,7 +119,19 @@
     if (ready) profile.open = false;
     heartbeat();
   };
+  const privacy = el("privacy"), privateInfo = el("private");
+  function setCluesHidden(hidden) {
+    privateInfo.hidden = hidden;
+    privacy.textContent = hidden ? "Show clues" : "Hide clues";
+    privacy.setAttribute("aria-expanded", String(!hidden));
+  }
+  privacy.onclick = () => {
+    setCluesHidden(!privateInfo.hidden);
+    sessionStorage.setItem(room + ":privacy", privateInfo.hidden ? "hide" : "show");
+  };
   function resetView() {
+    privacy.hidden = true;
+    setCluesHidden(false);
     joined = -1;
     polling?.abort();
     last = "";
@@ -178,7 +194,17 @@
     document.querySelector("h2").textContent = data.title;
     msg.textContent = !n ? "Watching · choose a team to play" :
       data.seat ? (data.seat === n ? "Your turn" : "Team " + data.seat + " to play") : "Follow the TV";
-    el("private").textContent = data.secret.length ? "Secret targets · " + data.secret.join(" · ") : data.dashboard || "";
+    privacy.hidden = !data.secret.length;
+    privateInfo.textContent = data.dashboard || "";
+    if (data.secret.length) {
+      setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
+      privateInfo.textContent = "Secret targets · " + data.secret.join(" · ");
+      if (data.danger?.length) {
+        const warning = document.createElement("strong");
+        warning.textContent = "Avoid · " + data.danger.join(" · ");
+        privateInfo.append(warning);
+      }
+    } else setCluesHidden(false);
     box.className = data.title === "Sonar Sweep" && data.controls.length >= 49 ? "sonar" :
       data.title === "Bright Sparks" ? "quiz" : data.controls.length > 10 ? "words" : "";
     for (const c of data.controls) {

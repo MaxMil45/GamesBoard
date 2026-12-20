@@ -881,6 +881,10 @@
             : [],
         dashboards: {},
       };
+      if (state.secret.length) {
+        state.danger = s.danger;
+        state.secret = s.targets.filter((word) => !s.used.includes(word));
+      }
       if (game === 2 && s.auction) {
         s.auction.balances.forEach((balance, i) => {
           const portfolio =

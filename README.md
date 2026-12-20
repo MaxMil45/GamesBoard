@@ -15,7 +15,7 @@ The launcher keeps the latest unfinished network match in ~/.gamesboard/match.js
 
 ## Choose a game
 
-- Word Orbit supports cooperative and competitive clue rounds. Give spoken clues from the active team's phone or reveal targets briefly on the TV.
+- Word Orbit supports cooperative and competitive clue rounds. The active team's phone lists remaining targets and danger words. Hide clues before passing the phone around. This choice survives refresh. For offline play, briefly reveal targets on the TV.
 - Bright Sparks offers five rounds of turn-based trivia with a final wager and optional timer. Import text packs with one category|question|answer|wrong1|wrong2|wrong3 per line.
 - Harbour Street combines auctions, district earnings, development, mortgages and trades.
 - Crown Isles uses supplies, forts, capitals and regional control. Both strategy games offer three lengths and four AI levels.

@@ -183,7 +183,9 @@ class Relay(BaseHTTPRequestHandler):
                     view = {k: state[k] for k in ("title", "seat", "id")}
                     view["controls"] = state["controls"] if owner and state["seat"] in (0, seat) else []
                     clue_seat = state.get("secretSeat", 1)
-                    view["secret"] = state.get("secret", []) if owner and seat == clue_seat else []
+                    can_see_clues = owner and seat == clue_seat
+                    view["secret"] = state.get("secret", []) if can_see_clues else []
+                    view["danger"] = state.get("danger", []) if can_see_clues else []
                     view["dashboard"] = state.get("dashboards", {}).get(str(seat)) if owner else None
             return self.reply(view, 200 if view else 204)
         self.reply(status=404)

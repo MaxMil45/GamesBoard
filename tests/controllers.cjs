@@ -43,13 +43,26 @@ server.stderr.pipe(process.stderr);
     assert.equal((await getLobby()).ready,count);
     await tv.evaluate(()=>{intro(0);start(1)});
     await phones[0].locator('#private').getByText(/Secret targets/).waitFor();
+    const avoid = await tv.evaluate(()=>'Avoid · '+s.danger.join(' · '));
+    assert.equal(await phones[0].locator('#private strong').innerText(),avoid);
     await capture(phones[0],'clues');
+    await phones[0].getByRole('button',{name:'Hide clues'}).click();
+    assert(await phones[0].locator('#private').isHidden());
+    const firstTarget = await tv.evaluate(()=>s.targets[0]);
+    await tv.getByRole('button',{name:firstTarget, exact:true}).click();
+    const remaining = await tv.evaluate(()=>s.targets.filter(w=>!s.used.includes(w)));
+    assert.equal(remaining.length,4);
+    await phones[0].waitForFunction(words=>
+      document.querySelector('#private').firstChild?.textContent === 'Secret targets · '+words.join(' · '), remaining);
+    assert(await phones[0].locator('#private').isHidden());
+    await phones[0].reload();
+    await phones[0].getByRole('button',{name:'Show clues'}).click();
     await Promise.all(phones.slice(1).map(async p=>{
       await p.getByText('Word Orbit',{exact:true}).first().waitFor();
       assert.equal(await p.locator('#private').innerText(),'');
     }));
-    await phones[0].reload();
     await phones[0].getByText(/Secret targets/).waitFor();
+    assert.equal(await phones[0].locator('#private strong').innerText(),avoid);
     await tv.evaluate(()=>{intro(6);start(1)});
     await phones[0].getByText('A1',{exact:true}).waitFor();
     await capture(phones[0],'sonar');

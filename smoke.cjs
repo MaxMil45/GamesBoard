@@ -38,10 +38,23 @@
         for (let j = 0; j < 400; j++) {
           if (!s.completed && !validSave(matchSnapshot())) throw Error("Rejected live save " + i + " move " + j);
           if (!j && validSave({...matchSnapshot(),payload:{step:0}})) throw Error("Accepted empty game");
+          if (j === 1 && !s.completed) {
+            const controls = () => [...document.querySelectorAll("button")].map(
+              button => [button.innerText, button.disabled]
+            );
+            const before = JSON.stringify(controls());
+            const saved = JSON.parse(localStorage.getItem("gamesboard:last-match"));
+            home();
+            resumeMatchSnapshot(saved);
+            if (game !== i || JSON.stringify(controls()) !== before)
+              throw Error("Controls changed after resume for game " + i);
+          }
           let b = [...document.querySelectorAll("button:enabled")].slice(1);
           if (b.some((x) => x.innerText == "Play again")) return [i, j, height];
           if (!b.length) throw Error("No moves " + i);
-          b[i === 0 ? 1 : 0].click();
+          // A random first guess could end the round before the resume check.
+          if (i === 0 && j === 0) b.find(x => x.innerText === s.targets[0]).click();
+          else b[i === 0 ? 1 : 0].click();
         }
         throw Error("Stuck " + i);
       }, i);

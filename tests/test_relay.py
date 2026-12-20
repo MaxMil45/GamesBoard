@@ -129,17 +129,19 @@ class RelayTests(unittest.TestCase):
     def test_turn_privacy_and_duplicate_moves(self):
         self.post("lobby", self.join, self.player)
         self.post("lobby", dict(self.join, seat=2), self.other)
-        view = dict(id=1, title="Game", seat=2, secretSeat=2, secret=["Key"],
+        view = dict(id=1, title="Game", seat=2, secretSeat=2, secret=["Key"], danger=["Star"],
                     dashboards={"1": "cash"}, controls=[
                         dict(i=0, label="Bid", off=False), dict(i=1, label="Pass", off=True)])
         self.post("state", view, self.host)
         for headers in (self.player, None):
             public = self.get("state?seat=2", headers)[1]
             self.assertEqual(public["secret"], [])
+            self.assertEqual(public["danger"], [])
             self.assertEqual(public["controls"], [])
         self.assertEqual(self.get("state?seat=1", self.player)[1]["dashboard"], "cash")
         private = self.get("state?seat=2", self.other)[1]
         self.assertEqual(private["secret"], ["Key"])
+        self.assertEqual(private["danger"], ["Star"])
         self.assertIsNone(private["dashboard"])
         action = dict(id=1, i=0, seat=2)
         self.rejected(403, self.post, "moves", action, self.player)
