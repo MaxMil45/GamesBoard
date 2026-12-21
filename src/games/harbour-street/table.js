@@ -121,9 +121,9 @@ function harbourTable(colors, onPick, onLost, onDice) {
   const H = GamesBoardHarbour;
   const landmarks = new Map();
   const board = GamesBoardTable.createBoard({
-    colors, onLost, onDice, tile, tokenPoint, decorate,
+    colors, onLost, onDice, tile, tokenPoint, decorate, close:true,
     points:GamesBoardTable.squareLoop(40),
-    framing:{ yaw:-.036, elevation:1.08, zoom:1, height:11.1, width:12.2 },
+    framing:{ yaw:-.036, elevation:1.08, zoom:1, height:11.1, width:12.2, bounds:5.5, margin:.22 },
     surface:({print}) => print(1536,1536,oligopolyPlan),
   });
   return board && { ...board, landmarks };

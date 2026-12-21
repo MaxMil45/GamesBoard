@@ -55,10 +55,12 @@ GamesBoardTable.createBoard = function (options) {
     });
     const dice = makeDice(kit);
     const props = options.decorate(kit);
-    let close = false, focus;
+    // Close-up roughly doubles the spaces on screen; the dice framing shows the roll and the piece together.
+    const CLOSE = 2.1, DICE = 1.35;
+    let close = !!options.close, focus;
     function preset(zoom) {
       close = zoom;
-      view(close ? focus : null);
+      view(close ? focus : null, CLOSE);
     }
     function update({ spaces, positions, active, highlight, values }) {
       tiles.forEach((render, i) => render(spaces[i], highlight === i));
@@ -81,10 +83,12 @@ GamesBoardTable.createBoard = function (options) {
     function play(events, active, done) {
       const piece = tokens[active].piece;
       const path = [];
-      let start = 0, from = piece.position.clone();
+      let start = 0, from = piece.position.clone(), landed = null;
       for (const event of events) {
         if (event.dice) {
           dice(event.dice, 620);
+          const origin = from;
+          path.push({ start, run:() => view({ x:origin.x / 2, z:(origin.z + 2.36) / 2 }, DICE) });
           start += 620;
         } else if (event.deck) {
           const flip = props.flip(event);
@@ -92,6 +96,9 @@ GamesBoardTable.createBoard = function (options) {
           start += 1250;
         } else {
           const to = options.tokenPoint(points[event.hop]), origin = from;
+          // The camera rides along with the piece so the spaces it crosses read large on a TV.
+          path.push({ start, run:() => view(to, CLOSE) });
+          landed = to;
           path.push({ start, duration:115, tick:t => piece.position.set(
             origin.x + (to.x - origin.x) * t, .04 + .33 * Math.sin(Math.PI * t),
             origin.z + (to.z - origin.z) * t) });
@@ -99,16 +106,26 @@ GamesBoardTable.createBoard = function (options) {
           start += 115;
         }
       }
-      if (close) preset(false);
+      const fired = new Set();
       animate(piece, start, t => {
         for (const part of path) {
           if (t * start < part.start) break;
-          part.tick(Math.min(1, (t * start - part.start) / part.duration));
+          if (part.run) {
+            if (!fired.has(part)) {
+              fired.add(part);
+              part.run();
+            }
+          } else part.tick(Math.min(1, (t * start - part.start) / part.duration));
         }
-        if (t === 1) done();
+        if (t === 1) {
+          // Settle on the viewer's choice: close up where the piece stopped, or the whole board.
+          if (landed || path.some(part => part.run)) view(close ? landed || from : null, CLOSE);
+          done();
+        }
       });
     }
-    return { canvas:kit.canvas, dispose:kit.dispose, preset, update, play };
+    if (close) view(points[0], CLOSE);
+    return { canvas:kit.canvas, dispose:kit.dispose, cameraState:kit.cameraState, preset, update, play };
   }
 
   function makeDice({ scene, group, box, print, animate, pickable }) {

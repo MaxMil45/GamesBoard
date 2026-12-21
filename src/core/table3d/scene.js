@@ -98,6 +98,8 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
 
   const overview = { yaw: -.115, elevation: .89, zoom: .91, ...framing };
   let { yaw, elevation, zoom } = overview;
+  const fit = (width, height) =>
+    Math.min(height / (framing.height || 10.5), width / (framing.width || (width / height < 1.24 ? 12 : 21.8)));
   const target = new T.Vector3();
   function position() {
     const r = 25 * Math.cos(elevation);
@@ -111,21 +113,36 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
-    const scale = Math.min(height / (framing.height || 10.5), width / (framing.width || (width / height < 1.24 ? 12 : 21.8)));
+    const scale = fit(width, height);
     camera.right = width / (2 * scale);
     camera.left = -camera.right;
     camera.top = height / (2 * scale);
     camera.bottom = -camera.top;
     position();
   }
-  function view(point) {
-    const from = target.clone(), to = new T.Vector3(point?.x || 0, 0, point?.z || 0);
+  // Ease to a point at `zoomTo`, or back to the overview framing when no point is given.
+  // With framing.bounds (the board's half-size) a close view stays over the board, and with
+  // framing.margin (the share of the width each side panel covers) its edge meets the panels.
+  function clampToBoard(value, visibleHalf, edgeGap) {
+    const limit = framing.bounds - visibleHalf + edgeGap;
+    return limit > 0 ? Math.max(-limit, Math.min(limit, value)) : 0;
+  }
+  let aim = { x:0, z:0 };
+  function view(point, zoomTo = 2) {
+    const to = new T.Vector3(point?.x || 0, 0, point?.z || 0), from = target.clone();
+    aim = { x:to.x, z:to.z };
+    if (point && framing.bounds && canvas.clientWidth) {
+      const width = canvas.clientWidth, height = canvas.clientHeight, perUnit = fit(width, height) * zoomTo;
+      const panel = (framing.margin || 0) * width / perUnit;
+      to.x = clampToBoard(to.x, width / 2 / perUnit, panel);
+      to.z = clampToBoard(to.z, height / 2 / perUnit / Math.sin(.8), 0);
+    }
     const angle = yaw, height = elevation, size = zoom;
     animate(camera, 420, t => {
       const k = t * t * (3 - 2 * t);
       yaw = angle + ((point ? 0 : overview.yaw) - angle) * k;
       elevation = height + ((point ? .8 : overview.elevation) - height) * k;
-      zoom = size + ((point ? 2 : overview.zoom) - size) * k;
+      zoom = size + ((point ? zoomTo : overview.zoom) - size) * k;
       target.lerpVectors(from, to, k);
       position();
     });
@@ -196,6 +213,8 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     renderer.dispose();
     if (!context.isContextLost()) renderer.forceContextLoss();
   }
+  // Where the camera settled, and the point it was asked to frame before staying over the board.
+  const cameraState = () => ({ zoom, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
   return { scene, canvas, animate, invalidate, group, box, disc, decal, mesh, print, paint,
-    pickable, view, dispose };
+    pickable, view, cameraState, dispose };
 };

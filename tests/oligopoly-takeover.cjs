@@ -35,8 +35,37 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
   try {
     const page = await browser.newPage({viewport:{width:1920, height:1080}});
     page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => localStorage.setItem("gamesboard:debug", "1"));
     await page.goto(URL);
     const roll = () => page.getByRole("button", {name:"Roll dice", exact:true}).click();
+
+    // Camera: close up on the active piece by default, follow the move, and keep an Overview choice.
+    const camera = () => page.evaluate(() => __oligopolyTable.cameraState());
+    const near = (cam, i) => {
+      return page.evaluate(([cam, i]) => {
+        const p = GamesBoardTable.squareLoop(40)[i];
+        return Math.hypot(cam.aimX - p.x, cam.aimZ - p.z) < .5 && Math.abs(cam.x) <= 5.5 && Math.abs(cam.z) <= 5.5;
+      }, [cam, i]);
+    };
+    await setup(page, "", [2, 4]);
+    await page.waitForTimeout(600);
+    let cam = await camera();
+    assert.ok(Math.abs(cam.zoom - 2.1) < .05, "close-up zoom " + cam.zoom);
+    assert.ok(await near(cam, 0), "starts on Start");
+    await roll();
+    await page.getByRole("button", {name:"End turn", exact:true}).waitFor({timeout:8000});
+    await page.waitForTimeout(600);
+    assert.ok(await near(await camera(), 6), "follows the piece to Civic Tax");
+    await page.getByRole("button", {name:"Overview", exact:true}).click();
+    await page.waitForTimeout(600);
+    assert.ok(Math.abs((await camera()).zoom - 1) < .05, "overview zoom");
+    await page.evaluate(() => { const q = [.01, .68]; globalThis.nextGameRandom = () => q.length ? q.shift() : Math.random(); });
+    await page.getByRole("button", {name:"End turn", exact:true}).click();
+    await page.getByRole("button", {name:"Roll dice", exact:true}).click();
+    await page.getByRole("button", {name:"End turn", exact:true}).waitFor({timeout:8000});
+    await page.waitForTimeout(600);
+    assert.ok(Math.abs((await camera()).zoom - 1) < .05, "overview kept after a roll");
+    console.log("Camera passed");
 
     // Buy: an unowned Paris opens the takeover with Buy and Auction inside it, and nowhere else.
     await setup(page, "g.players[0].pos = 36;", [1, 2]);
