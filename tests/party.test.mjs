@@ -1,49 +1,9 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../src/games/word-orbit/engine.js';
 import '../src/games/bright-sparks/engine.js';
 
-const {GamesBoardQuiz: quiz, GamesBoardOrbit: orbit} = globalThis;
+const {GamesBoardQuiz: quiz} = globalThis;
 const copy = array => [...array];
-
-test('Orbit roles never overlap, boards rotate and custom packs are case-insensitive', () => {
-  assert.deepEqual(orbit.parse('Sun sun,MOON moon <script> 4'), ['sun','moon']);
-  let last = [];
-  for (const [mode,size,count] of [['easy',12,1],['standard',16,3],['expert',20,4]]) {
-    const state = orbit.deal(mode,orbit.source,copy,last);
-    assert.equal(state.board.length,size);
-    assert.equal(state.danger.length,count);
-    assert.equal(new Set([...state.targets,...state.danger]).size,5+count);
-    assert.ok(!state.board.some(word => last.includes(word)));
-    last = state.board;
-  }
-});
-
-test('Orbit rejects unknown, repeated, peek and post-game guesses', () => {
-  const s = orbit.deal('easy',orbit.source,copy);
-  assert.equal(orbit.guess(s,'not a card'),false);
-  s.peek = true;
-  assert.equal(orbit.guess(s,s.targets[0]),false);
-  s.peek = false;
-  for (const target of s.targets) {
-    assert.ok(orbit.guess(s,target));
-    assert.equal(orbit.guess(s,target),false);
-  }
-  assert.deepEqual(orbit.status(s),{hits:5,misses:0,done:true,points:13});
-  assert.equal(orbit.guess(s,s.danger[0]),false);
-});
-
-test('Orbit records danger separately from neutral misses', () => {
-  const s = orbit.deal('easy',orbit.source,copy);
-  orbit.guess(s,s.targets[0]);
-  orbit.guess(s,s.board[6]);
-  const resumed = JSON.parse(JSON.stringify(s));
-  orbit.guess(resumed,s.danger[0]);
-  assert.deepEqual(orbit.status(resumed),{hits:1,misses:1,done:true,points:2});
-  orbit.guess(s,s.board[7]);
-  orbit.guess(s,s.board[8]);
-  assert.equal(s.roundOver,true);
-});
 
 test('Every included quiz question has four distinct choices and an explanation', () => {
   assert.ok(quiz.bank.length >= 66);

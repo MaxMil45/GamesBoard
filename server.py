@@ -186,6 +186,10 @@ class Relay(BaseHTTPRequestHandler):
                     can_see_clues = owner and seat == clue_seat
                     view["secret"] = state.get("secret", []) if can_see_clues else []
                     view["danger"] = state.get("danger", []) if can_see_clues else []
+                    if can_see_clues and state.get("rivals"):
+                        view["rivals"] = state.get("rivals", [])
+                    if owner and state["seat"] in (0, seat) and state.get("clueInput"):
+                        view["clueInput"] = state.get("clueInput")
                     view["dashboard"] = state.get("dashboards", {}).get(str(seat)) if owner else None
             return self.reply(view, 200 if view else 204)
         self.reply(status=404)
@@ -265,7 +269,12 @@ class Relay(BaseHTTPRequestHandler):
                     or type(index) is not int or state["seat"] not in (0, seat)
                     or not any(c["i"] == index and not c["off"] for c in state["controls"])):
                 return 409
+            text = data.get("text")
+            if text is not None and (not isinstance(text, str) or len(text) > 40):
+                return 400
             move = {"i": index, "seat": seat, "id": data["id"]}
+            if text is not None:
+                move["text"] = text
             changed.notify_all()
         else:
             return 404

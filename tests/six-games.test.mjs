@@ -2,12 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "../src/games/sonar-sweep/engine.js";
 import "../src/games/odd-one-in/engine.js";
-import "../src/games/word-orbit/engine.js";
 import "../src/games/bright-sparks/engine.js";
 
 const S = globalThis.GamesBoardSonar;
 const O = globalThis.GamesBoardOdd;
-const W = globalThis.GamesBoardOrbit;
 const Q = globalThis.GamesBoardQuiz;
 
 const copy = (arr) => [...arr];
@@ -104,32 +102,6 @@ test("Odd One In two-team duel runs fair independent puzzles, alternates turns a
   assert.equal(g3.matchComplete, true);
   assert.deepEqual(restored.scores, [9, 5]);
   assert.equal(restored.history.length, 2);
-});
-
-test("Word Orbit publicRisk exposes safe odds only while clueSummary lists remaining targets and danger", () => {
-  const state = W.deal("standard", W.source, copy);
-  const risk0 = W.publicRisk(state);
-  assert.deepEqual(risk0, {
-    unrevealed: 16,
-    dangerCount: 3,
-    dangerPct: 19,
-    missesLeft: 3,
-    targetsLeft: 5,
-  });
-  // Public risk never contains any secret word strings
-  const serializedRisk = JSON.stringify(risk0);
-  for (const secret of [...state.targets, ...state.danger]) {
-    assert.ok(!serializedRisk.includes(secret));
-  }
-
-  // Clue summary reflects unfound targets & danger words
-  W.guess(state, state.targets[0]);
-  const summary = W.clueSummary(state);
-  assert.equal(summary.targetsLeft.length, 4);
-  assert.ok(!summary.targetsLeft.includes(state.targets[0]));
-  assert.deepEqual(summary.dangerWords, state.danger);
-  assert.equal(W.publicRisk(state).unrevealed, 15);
-  assert.equal(W.publicRisk(state).targetsLeft, 4);
 });
 
 test("Bright Sparks records and summarizes category and team accuracy stats including older saves", () => {

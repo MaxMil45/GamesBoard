@@ -10,7 +10,7 @@
 ];
 const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "5–10"];
 const pitches = [
-  "Send a coded clue across the stars. Can your crew find the right words and avoid the dangers?",
+  "Give a one-word clue and a number across a 5×5 grid. Uncover all your team's agents first and dodge the Blackout card.",
   "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
   "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
   "Chart a life from your first big decision to retirement. What will you leave behind?",
@@ -247,7 +247,7 @@ function joinRoom() {
   refresh();
 }
 function saveVersion(id) {
-  return [1,2,4].includes(id) ? 2 : 1;
+  return [0,1,2,4].includes(id) ? 2 : 1;
 }
 function previousVersion(save) {
   return save?.version === 1 && saveVersion(save.game) === 2;
@@ -292,14 +292,8 @@ function validGameState(id, data, teams) {
   const stats = a => list(a, teams, range(1000000));
   const question = line => typeof line === "string" && line.split("|").length >= 6;
   switch (id) {
-    case 0: {
-      const {board, used, targets, danger} = data;
-      const onBoard = word => board.includes(word);
-      return unique(board) && [12,16,20].includes(board.length) &&
-        board.every(w => typeof w === "string" && w.length > 0) &&
-        list(targets,5,onBoard) && Array.isArray(danger) && [1,3,4].includes(danger.length) &&
-        danger.every(onBoard) && unique([...targets,...danger]) && unique(used) && used.every(onBoard);
-    }
+    case 0:
+      return GamesBoardOrbit.valid(data.match, teams);
     case 1:
       return GamesBoardTrivial.valid(data.match, teams);
     case 2:
