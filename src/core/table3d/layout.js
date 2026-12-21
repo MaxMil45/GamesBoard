@@ -28,3 +28,49 @@ GamesBoardTable.squareLoop = function (count) {
     return { x:coord(col), z:coord(row), w:span(col), d:span(row), side, col, row };
   });
 };
+
+// Wheel layout: central hub (0), clockwise outer ring (1..sectors*(between+1)),
+// then spokes radiating outward from hub to each headquarters.
+GamesBoardTable.wheelLayout = function (sectors = 6, between = 5, spokeLen = 4) {
+  if (!Number.isInteger(sectors) || sectors < 3 || !Number.isInteger(between) || between < 1 ||
+      !Number.isInteger(spokeLen) || spokeLen < 1) throw new RangeError("Invalid wheel");
+  const ringCount = sectors * (between + 1);
+  const ringR = 4.34, innerR = 1.45, outerR = 3.4;
+  const spokeStep = spokeLen > 1 ? (outerR - innerR) / (spokeLen - 1) : 0;
+  const points = [{ x:0, z:0, r:0, angle:0, rotY:0, w:1.88, d:1.88, kind:"hub", sector:-1, step:0 }];
+  for (let k = 0; k < ringCount; k++) {
+    const angle = -Math.PI / 2 + (k / ringCount) * Math.PI * 2;
+    const hq = k % (between + 1) === 0;
+    points.push({
+      x: ringR * Math.cos(angle),
+      z: ringR * Math.sin(angle),
+      r: ringR,
+      angle,
+      rotY: -angle - Math.PI / 2,
+      w: hq ? .72 : .61,
+      d: hq ? .9 : .8,
+      kind: hq ? "hq" : "ring",
+      sector: Math.floor(k / (between + 1)),
+      step: k % (between + 1),
+    });
+  }
+  for (let s = 0; s < sectors; s++) {
+    const angle = -Math.PI / 2 + (s / sectors) * Math.PI * 2;
+    for (let step = 0; step < spokeLen; step++) {
+      const r = spokeLen === 1 ? (innerR + outerR) / 2 : innerR + step * spokeStep;
+      points.push({
+        x: r * Math.cos(angle),
+        z: r * Math.sin(angle),
+        r,
+        angle,
+        rotY: -angle - Math.PI / 2,
+        w: .64,
+        d: .56,
+        kind: "spoke",
+        sector: s,
+        step: step + 1,
+      });
+    }
+  }
+  return points;
+};

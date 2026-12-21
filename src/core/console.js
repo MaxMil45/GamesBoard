@@ -11,7 +11,7 @@
 const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "5–10"];
 const pitches = [
   "Send a coded clue across the stars. Can your crew find the right words and avoid the dangers?",
-  "Step into the spotlight. Outscore your rivals in a quick-fire battle of knowledge.",
+  "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
   "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
   "Chart a life from your first big decision to retirement. What will you leave behind?",
   "Raise your banners, fortify the coast and take command of the archipelago.",
@@ -249,7 +249,12 @@ function joinRoom() {
 function previousOligopoly(save) {
   return save?.game === 2 && save.version === 1;
 }
+function previousSave(save) {
+  return (save?.game === 1 || save?.game === 2) && save.version === 1;
+}
 function saveError(save) {
+  if (save?.game === 1 && save.version === 1)
+    return "This save is from the previous version of Trivial Chase. Start a new match to play.";
   return previousOligopoly(save)
     ? "This save is from the previous version of Oligopoly. Start a new match to play."
     : "This save is incompatible.";
@@ -257,7 +262,7 @@ function saveError(save) {
 function validSave(save) {
   if (
     !save ||
-    save.version !== (save.game === 2 ? 2 : 1) ||
+    save.version !== (save.game === 1 || save.game === 2 ? 2 : 1) ||
     !Number.isInteger(save.game) ||
     !games[save.game]
   )
@@ -266,7 +271,7 @@ function validSave(save) {
   return (
     Number.isInteger(teams) &&
     teams >= 1 &&
-    teams <= 4 &&
+    teams <= (save.game === 1 ? 6 : 4) &&
     Number.isInteger(turn) &&
     turn >= 0 &&
     turn < teams &&
@@ -299,13 +304,7 @@ function validGameState(id, data, teams) {
         danger.every(onBoard) && unique([...targets,...danger]) && unique(used) && used.every(onBoard);
     }
     case 1:
-      return data.step < teams*5 && question(data.currentLine) &&
-        Array.isArray(data.quizDeck) && data.quizDeck.length >= teams*5-data.step-1 &&
-        data.quizDeck.every(question) &&
-          (!data.reserve || (Array.isArray(data.reserve) && data.reserve.every(question))) &&
-          (!data.topics || (Array.isArray(data.reserve) && Array.isArray(data.topics) && data.topics.length >= 2 &&
-            data.topics.length <= 3 && data.topics.every(line=>question(line) &&
-              (line===data.currentLine || data.reserve.includes(line)))));
+      return GamesBoardTrivial.valid(data.match, teams);
     case 2:
       return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams);
     case 3:

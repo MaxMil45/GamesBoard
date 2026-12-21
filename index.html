@@ -207,6 +207,7 @@
   <link rel="stylesheet" href="src/games/word-orbit/party.css" />
   <link rel="stylesheet" href="src/core/tabletop.css" />
   <link rel="stylesheet" href="src/games/harbour-street/table.css" />
+  <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
   <main></main>
   <script src="src/vendor/lucide.js"></script>
   <script src="src/core/tabletop.js"></script>
@@ -221,6 +222,7 @@
   <script src="src/core/console.js"></script>
   <script src="src/core/settings.js"></script>
   <script src="src/games/word-orbit/engine.js"></script>
+  <script src="src/games/bright-sparks/board-data.js"></script>
   <script src="src/games/bright-sparks/engine.js"></script>
   <script src="src/vendor/three/table-three.min.js"></script>
   <script src="src/core/table3d/layout.js"></script>
@@ -228,6 +230,8 @@
   <script src="src/core/table3d/board.js"></script>
   <script src="src/games/harbour-street/table.js"></script>
   <script src="src/games/harbour-street/play.js"></script>
+  <script src="src/games/bright-sparks/table.js"></script>
+  <script src="src/games/bright-sparks/play.js"></script>
   <script src="src/games/crown-isles/play.js"></script>
   <script src="src/games/scenic-route/play.js"></script>
   <script src="src/games/odd-one-in/play.js"></script>
@@ -282,9 +286,9 @@
       ],
       [
         "Trivial Chase",
-        "Trivia · 2–4 teams",
+        "Trivia wheel · 1–6 teams",
         "#ffbe63",
-        "Pick a category when offered, or use Quick draw for five straight rounds. Earn a star for each correct answer. In the final, play safe or risk one star to win three. Highest score wins.",
+        "Roll the die and move across the hub, spokes and outer ring. Answer correctly to keep your turn, and earn a category gem on each headquarters space. With all six gems, reach the central hub and answer the opponents' final category to win.",
       ],
       [
         "Oligopoly",
@@ -313,7 +317,7 @@
     ];
     function matchSnapshot() {
       return {
-        version: game === 2 ? 2 : 1,
+        version: game === 1 || game === 2 ? 2 : 1,
         game,
         teams,
         turn,
@@ -437,7 +441,20 @@
                         )
                         .join(""),
                     )
-                  : [1, 2, 3, 4].includes(i)
+                  : i === 1
+                    ? row(
+                        btn("Solo", () => start(1), "primary") +
+                          [2, 3, 4, 5, 6]
+                            .map((n) =>
+                              btn(
+                                n + " teams",
+                                () => start(n),
+                                n === 2 ? "primary" : "",
+                              ),
+                            )
+                            .join(""),
+                      )
+                  : [2, 3, 4].includes(i)
                     ? row(
                         [2, 3, 4]
                           .map((n) =>
@@ -515,7 +532,7 @@
               '">' +
               player(i) +
               " · " +
-              (game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : x) +
+              (game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > 6 ? "Champion · 6/6 gems" : x + "/6 gems") : x) +
               "</b>",
           )
           .join(""),
@@ -789,6 +806,17 @@
         state.danger = s.danger;
         state.secret = s.targets.filter((word) => !s.used.includes(word));
       }
+      if (game === 1 && s.match) {
+        const T = GamesBoardTrivial;
+        s.match.players.forEach((p, i) => {
+          const gems = p.tokens.map(id => T.categories[id].short).join(", ") || "No gems yet";
+          const active = i === turn;
+          const heading = active ? $.querySelector(".tc-action h2")?.innerText || "" : "";
+          state.dashboards[i + 1] =
+            p.tokens.length + "/6 gems (" + gems + ") · " + T.board[p.pos].name +
+            (heading ? " · " + heading : "");
+        });
+      }
       if (game === 2 && s.match) {
         const H = GamesBoardHarbour;
         s.match.players.forEach((p, i) => {
@@ -861,7 +889,7 @@
         if (!body) return;
         let record = JSON.parse(body);
         let snapshot = record && record.payload;
-        if (!validSave(snapshot) && !previousOligopoly(snapshot)) return;
+        if (!validSave(snapshot) && !previousSave(snapshot)) return;
         let local = JSON.parse(
           localStorage.getItem("gamesboard:last-match") || "null",
         );

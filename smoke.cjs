@@ -55,6 +55,7 @@
     for (let i = 0; i < 7; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
+        if (i === 1) document.body.classList.add("reduced-motion");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         start(i > 0 && i < 5 ? 4 : 1);
         let height = document
@@ -79,6 +80,19 @@
           if (!b.length) throw Error("No moves " + i);
           // A random first guess could end the round before the resume check.
           if (i === 0 && j === 0) b.find(x => x.innerText === s.targets[0]).click();
+          else if (i === 1 && j === 6) {
+            s.match.players[s.match.current].tokens = [0,1,2,3,4,5];
+            s.match.players[s.match.current].pos = 37;
+            s.match.phase = "choose";
+            s.match.die = 1;
+            s.match.question = null;
+            s.match.result = null;
+            resumeMatchSnapshot(matchSnapshot());
+          }
+          else if (i === 1 && s.match.phase === "question") {
+            const right = s.match.question.line.split("|")[2];
+            (b.find(x => x.innerText.includes(right)) || b[0]).click();
+          }
           else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
           else b[i === 0 ? 1 : 0].click();
         }
@@ -98,15 +112,17 @@
     await page.getByRole("button", { name: /Study/ }).click();
     assert.match(await page.locator("main").innerText(), /Career 2/);
     await page.evaluate(() => {
+      document.body.classList.add("reduced-motion");
       intro(1);
       start(2);
     });
-    if (await page.locator(".topic-cards").count()) await page.locator(".topic-cards button").first().click();
-    await page.locator(".panel button").first().click();
+    await page.getByRole("button", { name: "Roll die", exact: true }).click();
+    await page.locator(".tc-dest").first().click();
+    if (await page.locator(".tc-choice").count()) await page.locator(".tc-choice").first().click();
     await page.reload();
     await page.getByRole("button", { name: /Game night settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
-    assert.match(await page.locator("main").innerText(), /Correct!|Answer ·/);
+    assert.match(await page.locator("main").innerText(), /Correct!|Not quite!|Gem earned!|Roll the die/);
     await page.evaluate(() => {
       intro(5);
       start(1);
