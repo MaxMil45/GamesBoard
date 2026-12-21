@@ -27,7 +27,9 @@ function oligopoly() {
     for (const [key, cards] of Object.entries(H.decks)) order[key] = shuffle(cards.map((_,i) => i));
     s.match = H.create(teams, prefs.rounds, order);
   }
-  let g = s.match, table, timeout, menu, draft, busy = false;
+  let g = s.match, table, cityStage, timeout, menu, draft, busy = false;
+  // The city takeover is screen-only state: it is never saved, so a resumed match shows the normal panel.
+  let takeover = null;
   const current = () => g.players[g.current];
   const target = () => g.auction?.lots[0] ?? current().pos;
   const automated = () => s.solo && H.actor(g) === 1;
@@ -38,12 +40,14 @@ function oligopoly() {
       lifetime.disconnect();
       clearTimeout(timeout);
       table.dispose();
+      cityStage?.dispose();
     }
   });
   function fallback() {
     lifetime.disconnect();
     table?.dispose();
-    table = null;
+    cityStage?.dispose();
+    table = cityStage = null;
     busy = false;
     if (s === session) render();
   }
@@ -53,6 +57,7 @@ function oligopoly() {
     });
     if (table) lifetime.observe($, {childList:true});
     if (localStorage.getItem("gamesboard:debug") === "1") globalThis.__oligopolyTable = table;
+    if (table) cityStage = oligopolyLandmarkStage(() => { cityStage?.dispose(); cityStage = null; });
   } catch (error) {
     console.warn("Oligopoly is using the flat board", error);
   }
@@ -60,8 +65,9 @@ function oligopoly() {
   function act(action) {
     if (busy || s !== session) return;
     if (action.type === "roll") action.dice = [rand(6)+1, rand(6)+1];
-    const mover = g.current, result = H.apply(g,action);
+    const mover = g.current, from = g.players[mover].pos, auto = automated(), result = H.apply(g,action);
     menu = draft = null;
+    takeover = null;
     g = s.match = result.state;
     s.step++;
     if (table && result.events.length) {
@@ -69,9 +75,44 @@ function oligopoly() {
       render();
       table.play(result.events,mover,() => {
         busy = false;
+        takeover = landing(action,mover,from,auto);
         if (s === session) render();
       });
-    } else render();
+    } else {
+      takeover = landing(action,mover,from,auto);
+      render();
+    }
+  }
+  // A roll that ends on a landmark city, or a house built on one, takes over the screen.
+  function landing(action, mover, from, auto) {
+    if (action.type === "build") return GamesBoardLandmarks.has(action.index) ? { index:action.index, kind:"grow" } : null;
+    const index = g.players[mover].pos;
+    if (action.type !== "roll" || index === from || !GamesBoardLandmarks.has(index)) return null;
+    const owner = g.deeds[index].owner;
+    const kind = auto ? "ai" : g.phase === "buy" && g.current === mover ? "buy" : owner === mover ? "own" : "rent";
+    return { index, kind };
+  }
+  function closeTakeover() {
+    takeover = null;
+    render();
+  }
+  function takeoverView() {
+    const {index,kind} = takeover, b = H.board[index], d = g.deeds[index];
+    const total = H.board.filter(c => c.set === b.set).length;
+    const held = d.owner >= 0 ? H.board.filter(c => c.set === b.set && g.deeds[c.index].owner === d.owner).length : 0;
+    const status = d.owner < 0 ? "Available" : held + " of " + total + " owned by " + player(d.owner);
+    const paid = kind === "rent" && g.log.slice(-3).reverse().find(entry => /rent/i.test(entry));
+    const prompt = paid ? safeText(paid) : describe(b);
+    const controls = kind === "buy" ?
+      command("Buy " + money(b.price),"buy",{},true,current().cash < b.price) + command("Auction","auction") :
+      btn("Continue",closeTakeover,"primary");
+    return `<section class="op-takeover op-take-${kind}" style="--band:${color(b)}">
+      <img src="src/art/oligopoly/${index}.webp" alt="" onerror="this.remove()">
+      <div class="op-take-stage"></div>
+      <div class="op-take-title"><small>${H.sets[b.set][0]} set · ${status}</small>
+        <h2>${b.name.toUpperCase().split("").join(" ")}</h2></div>
+      <div class="op-take-deal"><p>${prompt}</p><div class="op-controls">${controls}</div></div>
+    </section>`;
   }
   function navigate(page) {
     menu = page;
@@ -151,6 +192,7 @@ function oligopoly() {
     const moves = assets.flatMap(site => H.options(g,site.index).map(type => ({site,type})));
     const labels = {build:"Build",redeem:"Redeem",mortgage:"Mortgage",sell:"Sell",clear:"Sell set buildings"};
     if (busy) return ["In motion","Following " + player(g.current)," "];
+    if (takeover) return [H.board[takeover.index].name,"In the city"," "];
     if (automated()) return ["AI turn","Choosing a move…"," "];
     if (g.offer) return ["Trade offer",terms(g.offer),command("Accept","accept",{},true)+command("Decline","decline")];
     if (a) return [b.name, "Auction · " + (a.bid ? player(a.leader) + " leads at " + money(a.bid) : "All teams may bid"),
@@ -216,6 +258,7 @@ function oligopoly() {
     const log = g.log.slice(-3).reverse().map(entry => `<div>${safeText(entry)}</div>`).join("");
     draw(`<section class="op-scene">
       <div class="op-stage"></div>
+      ${takeover ? takeoverView() : ""}
       <aside class="op-right">
         <section class="op-panel op-action" style="--band:${color(b)}">
           <div class="op-label">${player(turn)} · ${money(g.players[turn].cash)} cash</div>
@@ -246,6 +289,19 @@ function oligopoly() {
       if (!busy) table.update({ spaces:g.deeds, positions:g.players.map(p => p.out ? -1 : p.pos),
         active:g.current, highlight:target(), values:g.dice });
     } else stage.append(oligopolyFlat(g,colors,inspect,target()));
+    if (takeover) {
+      const view = $.querySelector(".op-takeover"), d = g.deeds[takeover.index];
+      if (cityStage) {
+        view.querySelector(".op-take-stage").append(cityStage.canvas);
+        if (!takeover.shown) cityStage.show(takeover.index, d.level, d.mortgaged,
+          { outline:takeover.kind === "buy", grow:takeover.kind === "grow" });
+      }
+      takeover.shown = true;
+      view.querySelector("button.primary:enabled, button:enabled")?.focus();
+      const wait = { rent:3000, own:1500, grow:1500, ai:2500 }[takeover.kind];
+      if (wait) timeout = setTimeout(() => { if (s === session && takeover) closeTakeover(); }, wait);
+      return;
+    }
     if (!busy && automated()) timeout = setTimeout(() => {
       if (s === session) act(H.ai(g,prefs.skill));
     }, 650);

@@ -2,9 +2,11 @@
 GamesBoardTable.createScene = function (onLost, framing = {}) {
   const T = TableThree;
   const canvas = document.createElement("canvas");
-  const context = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: !!framing.alpha });
   if (!context) return null;
   const renderer = new T.WebGLRenderer({ canvas, context });
+  // A transparent scene lets the page behind show through, e.g. a painted sky.
+  if (framing.alpha) renderer.setClearColor(0x000000, 0);
   const low = document.body.classList.contains("low-power");
   renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.6));
   renderer.shadowMap.enabled = true;

@@ -50,3 +50,10 @@ test("parts are well formed", () => {
     }
   }
 });
+
+test("bounds frame a landmark at a house level", () => {
+  const low = L.bounds(39, 0), high = L.bounds(39, 5);
+  assert.ok(high.top > 2 * low.top);
+  assert.ok(low.half > 0.3 && low.half <= 0.56);
+  assert.deepEqual(L.bounds(1, 3), { top:0, half:0 });
+});

@@ -1,0 +1,141 @@
+// Run with node tests/oligopoly-takeover.cjs. Checks the full-screen city takeover on landmark cities.
+// Set GAMESBOARD_CAPTURES to a directory to save one takeover per pilot landmark at 0, 2 and 5 houses.
+const {chromium} = require("playwright");
+const {pathToFileURL} = require("node:url");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+
+const URL = pathToFileURL(process.cwd() + "/index.html").href;
+const PILOT = [11, 33, 37, 39];
+
+// Start a two-team match with `mutate(g)` applied, and queue dice for the next roll.
+async function setup(page, mutate, dice) {
+  await page.evaluate(([mutate, dice]) => {
+    const H = GamesBoardHarbour, g = H.create(2, 0);
+    new Function("g", "H", mutate)(g, H);
+    resumeMatchSnapshot({version:2, game:2, turn:H.actor(g), teams:2, score:g.players.map(p => p.cash),
+      payload:{step:1, match:g, settings:{skill:1, rounds:0}, solo:false}});
+    // Each die is floor(value × 6) + 1, so 1 → 0.01 and 2 → 0.2.
+    const queue = dice.map(d => (d - 1) / 6 + .01);
+    globalThis.nextGameRandom = () => queue.length ? queue.shift() : Math.random();
+  }, [mutate, dice]);
+}
+// Give `owner` every city in `index`'s colour set at `level`, so the build-evenly rule holds.
+const ownSet = (index, owner, level) =>
+  `for (const c of H.board) if (c.set === H.board[${index}].set) Object.assign(g.deeds[c.index], {owner:${owner}, level:${level}});`;
+const takeover = page => page.locator(".op-takeover");
+const inTakeover = (page, name) => takeover(page).getByRole("button", {name, exact:true});
+// The same filter the TV uses when it publishes controls to phones.
+const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")]
+  .filter(b => !b.closest("[data-tv], .tv-only, header") && !b.hidden).map(b => b.innerText.trim()));
+
+(async () => {
+  const browser = await chromium.launch({channel:"msedge", args:["--enable-unsafe-swiftshader"]});
+  const errors = [];
+  try {
+    const page = await browser.newPage({viewport:{width:1920, height:1080}});
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(URL);
+    const roll = () => page.getByRole("button", {name:"Roll dice", exact:true}).click();
+
+    // Buy: an unowned Paris opens the takeover with Buy and Auction inside it, and nowhere else.
+    await setup(page, "g.players[0].pos = 36;", [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    assert.match(await takeover(page).locator("h2").innerText(), /P\s*A\s*R\s*I\s*S/i);
+    await inTakeover(page, "Auction").waitFor();
+    assert.equal(await page.locator(".op-action .op-controls button").count(), 0);
+    const labels = await phoneLabels(page);
+    assert.equal(labels.filter(l => l === "Buy £420").length, 1, "phones get Buy exactly once");
+    await inTakeover(page, "Buy £420").click();
+    await takeover(page).waitFor({state:"detached", timeout:3000});
+    assert.equal(await page.evaluate(() => s.match.deeds[39].owner), 0);
+    console.log("Buy passed");
+
+    // Resume: reloading mid-takeover returns to the normal panel with the decision still available.
+    await setup(page, "g.players[0].pos = 36;", [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    await page.reload();
+    await page.getByRole("button", {name:"Continue · Oligopoly", exact:true}).click();
+    assert.equal(await takeover(page).count(), 0);
+    await page.locator(".op-action").getByRole("button", {name:"Buy £420", exact:true}).waitFor();
+    console.log("Resume passed");
+
+    // Rent: another team's Paris shows the rent and continues by itself.
+    await setup(page, "g.players[0].pos = 36;" + ownSet(39, 1, 1), [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    assert.match(await takeover(page).innerText(), /rent/i);
+    await takeover(page).waitFor({state:"detached", timeout:4500});
+    console.log("Rent passed");
+
+    // Card: Fortune card 2 sends the piece on to Paris, which opens the takeover too.
+    await setup(page, "g.players[0].pos = 32; g.decks.Fortune = [2, ...g.decks.Fortune.filter(i => i !== 2)];", [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:12000});
+    assert.match(await takeover(page).locator("h2").innerText(), /P\s*A\s*R\s*I\s*S/i);
+    assert.equal(await page.evaluate(() => s.match.players[0].pos), 39);
+    console.log("Card passed");
+
+    // Doubles: after deciding, the next roll is offered and the takeover does not come back.
+    await setup(page, "g.players[0].pos = 37;", [1, 1]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    await inTakeover(page, "Buy £420").click();
+    await page.getByRole("button", {name:"Next roll", exact:true}).waitFor({timeout:3000});
+    await page.waitForTimeout(500);
+    assert.equal(await takeover(page).count(), 0);
+    console.log("Doubles passed");
+
+    // Grow: building a house on Paris opens a short takeover that closes by itself.
+    await setup(page, "g.players[0].pos = 20;" + ownSet(39, 0, 0), []);
+    await page.getByRole("button", {name:"Build", exact:true}).click();
+    await page.getByRole("button", {name:"Paris · House 1 £200", exact:true}).click();
+    await takeover(page).waitFor({timeout:3000});
+    await takeover(page).waitFor({state:"detached", timeout:2500});
+    assert.equal(await page.evaluate(() => s.match.deeds[39].level), 1);
+    console.log("Grow passed");
+
+    // Review captures: each pilot landmark at 0, 2 and 5 houses, owned by the other team.
+    if (process.env.GAMESBOARD_CAPTURES) {
+      await page.evaluate(() => document.body.classList.add("reduced-motion"));
+      for (const index of PILOT) for (const level of [0, 2, 5]) {
+        await setup(page, `g.players[0].pos = ${index - 3};` + ownSet(index, 1, level), [1, 2]);
+        await roll();
+        await takeover(page).waitFor({timeout:8000});
+        await page.waitForTimeout(400);
+        await page.screenshot({path:path.join(process.env.GAMESBOARD_CAPTURES, `takeover-${index}-${level}.png`)});
+        await inTakeover(page, "Continue").click();
+      }
+      await page.evaluate(() => document.body.classList.remove("reduced-motion"));
+      console.log("Captures saved");
+    }
+
+    // No WebGL 2: the takeover still names the city and offers the decision, with no canvas.
+    const flat = await browser.newPage({viewport:{width:1920, height:1080}});
+    flat.on("pageerror", error => errors.push(error.message));
+    await flat.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return kind === "webgl2" ? null : original.call(this, kind, ...rest);
+      };
+    });
+    await flat.goto(URL);
+    await setup(flat, "g.players[0].pos = 36;", [1, 2]);
+    await flat.getByRole("button", {name:"Roll dice", exact:true}).click();
+    await takeover(flat).waitFor({timeout:8000});
+    assert.match(await takeover(flat).locator("h2").innerText(), /P\s*A\s*R\s*I\s*S/i);
+    assert.equal(await takeover(flat).locator("canvas").count(), 0);
+    await inTakeover(flat, "Buy £420").waitFor();
+    console.log("No WebGL passed");
+
+    assert.deepEqual(errors, []);
+    console.log("Oligopoly takeover passed");
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

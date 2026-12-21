@@ -141,6 +141,14 @@ globalThis.GamesBoardLandmarks = (() => {
   const has = index => !!landmarks[index];
   const parts = index => landmarks[index] || [];
   const stage = level => Math.max(0, Math.min(5, level | 0));
+  // Height and widest half-extent of the parts shown at a house level, for framing a landmark.
+  function bounds(index, level) {
+    const shown = parts(index).filter(p => p.stage <= stage(level));
+    const top = Math.max(0, ...shown.map(p => p.at[1] + p.size[1] / 2));
+    const half = Math.max(0, ...shown.map(p => Math.max(Math.abs(p.at[0]), Math.abs(p.at[2])) +
+      (p.shape === "box" ? Math.max(p.size[0], p.size[2]) / 2 : p.size[0])));
+    return { top, half };
+  }
 
   function build(kit, parent, index) {
     const T = TableThree, root = kit.group(parent), meshes = [];
@@ -168,5 +176,5 @@ globalThis.GamesBoardLandmarks = (() => {
       kit.invalidate?.();
     } };
   }
-  return { has, parts, stage, build };
+  return { has, parts, stage, bounds, build };
 })();
