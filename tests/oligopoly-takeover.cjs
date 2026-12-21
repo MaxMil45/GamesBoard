@@ -48,7 +48,8 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
       }, [cam, i]);
     };
     await setup(page, "", [2, 4]);
-    await page.waitForTimeout(600);
+    // With every city built the first frame can take a while on the software renderer; wait for the close-up.
+    await page.waitForFunction(() => Math.abs(__oligopolyTable.cameraState().zoom - 4) < .05, null, {timeout:5000}).catch(() => {});
     let cam = await camera();
     assert.ok(Math.abs(cam.zoom - 4) < .05, "close-up zoom " + cam.zoom);
     assert.ok(await near(cam, 0), "starts on Start");

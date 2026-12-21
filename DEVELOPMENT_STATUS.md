@@ -22,9 +22,9 @@ At the time of the main-branch merge, 102 rule tests and 10 relay tests passed. 
 
 Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 
-## Oligopoly landmarks pilot
+## Oligopoly landmarks
 
-Branch oligopoly-landmarks. Cairo, Rome, Tokyo and Paris have 3D landmarks that grow in six stages (bare, 1–4 houses, hotel). They stand beside their board tiles with house pips. Landing on one, by dice or card, takes over the screen with the landmark, the set, the price or rent, and the decision. Building on one shows the growth step. The board is larger with deep spaces: name and price outside, the colour band, then each landmark city's own scene (Rome's pizza table and Vespa, Paris's café, Tokyo's blossom and torii, Cairo's camel and stall). A 4× camera follows the active piece and stays over the board; Overview shows the whole board. The other 18 cities and the painted Colab backdrops are next. Design: docs/superpowers/specs/2026-12-21-oligopoly-landmarks-design.md.
+Branch oligopoly-landmarks. All 22 cities have 3D landmarks that grow in six stages (bare, 1–4 houses, hotel). They stand beside their board tiles with house pips. Landing on one, by dice or card, takes over the screen with the landmark, the set, the price or rent, and the decision. Building on one shows the growth step. The board is larger with deep spaces: name and price outside, the colour band, then each city's own ground and scene (Rome's pizza table and Vespa, Paris's café, Riga's amber stall, Quito's volcano and llamas, Bangkok's tuk-tuk and long-tail boat, Vienna's carriage, Canberra's kangaroos and more). Scenes get busier as houses go up. A 4× camera follows the active piece and stays over the board; Overview shows the whole board. Next: hub, utility and special-space scenes, a livelier board centre and the painted Colab backdrops. Design: docs/superpowers/specs/2026-12-21-oligopoly-landmarks-design.md.
 
 ## Known limitations
 

@@ -4,15 +4,16 @@ import "../src/games/harbour-street/board-data.js";
 import "../src/games/harbour-street/landmarks.js";
 
 const L = GamesBoardLandmarks;
-const PILOT = [11, 33, 37, 39];
+const PILOT = OligopolyData.board.flatMap((b, i) => b.kind === "street" ? [i] : []);
 const SHAPES = ["box", "disc", "glow"];
 const top = (parts, n) => Math.max(...parts.filter(p => p.stage <= n).map(p => p.at[1] + p.size[1] / 2));
 
-test("pilot landmarks exist only for the pilot cities", () => {
+test("every city has a landmark and no other space does", () => {
+  assert.equal(PILOT.length, 22);
   assert.ok(PILOT.every(L.has));
   assert.equal(L.has(0), false);
-  assert.equal(L.has(1), false);
-  assert.deepEqual(L.parts(1), []);
+  assert.equal(L.has(4), false);
+  assert.deepEqual(L.parts(4), []);
 });
 
 test("stage maps house levels", () => {
@@ -55,7 +56,7 @@ test("bounds frame a landmark at a house level", () => {
   const low = L.bounds(39, 0), high = L.bounds(39, 5);
   assert.ok(high.top > 2 * low.top);
   assert.ok(low.half > 0.3 && low.half <= 0.56);
-  assert.deepEqual(L.bounds(1, 3), { top:0, half:0 });
+  assert.deepEqual(L.bounds(4, 3), { top:0, half:0 });
 });
 
 test("a larger square loop keeps nine spaces per side with deeper corners", async () => {
@@ -70,7 +71,7 @@ test("a larger square loop keeps nine spaces per side with deeper corners", asyn
   assert.deepEqual(GamesBoardTable.squareLoop(40)[1], GamesBoardTable.squareLoop(40, 10.8, 1.48)[1]);
 });
 
-test("each pilot city has its own scenery around the landmark", () => {
+test("each city has its own scenery around the landmark", () => {
   const seen = new Set();
   for (const index of PILOT) {
     const props = L.scenery(index);
@@ -85,5 +86,6 @@ test("each pilot city has its own scenery around the landmark", () => {
     seen.add(JSON.stringify(props.map(p => p.color).sort()));
   }
   assert.equal(seen.size, PILOT.length, "every city's scenery is different");
-  assert.deepEqual(L.scenery(1), []);
+  assert.deepEqual(L.scenery(4), []);
+  for (const index of PILOT) assert.match(L.ground(index) || "", /^#[0-9a-f]{6}$/i, `city ${index} has a ground`);
 });

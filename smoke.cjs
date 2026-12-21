@@ -70,6 +70,9 @@
             const controls = () => [...document.querySelectorAll("button")].map(
               button => [button.innerText, button.disabled]
             );
+            // The Oligopoly city takeover is screen-only and never saved, so close it before comparing controls.
+            [...document.querySelectorAll(".op-takeover button")]
+              .find(button => /^(Continue|Back to board)$/.test(button.innerText))?.click();
             const before = JSON.stringify(controls());
             const saved = JSON.parse(localStorage.getItem("gamesboard:last-match"));
             home();

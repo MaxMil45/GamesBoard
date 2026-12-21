@@ -34,29 +34,33 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
     await page.screenshot({path:"docs/screens/oligopoly.png"});
     console.log("Captured round",await page.evaluate(() => s.match.round));
-    // Landmarks stand on the four pilot city tiles, show house pips and stay inside the triangle budget.
+    // Landmarks stand on every city tile, show house pips and stay inside the triangle budget.
     const tiles = await page.evaluate(() => {
       const table = globalThis.__oligopolyTable, g = s.match;
-      const show = (level) => {
+      const show = (index, level) => {
         const spaces = structuredClone(g.deeds);
-        spaces[39] = { ...spaces[39], owner:0, level, mortgaged:false };
+        spaces[index] = { ...spaces[index], owner:0, level, mortgaged:false };
         table.update({ spaces, positions:g.players.map(p => p.pos), active:g.current, highlight:0, values:g.dice });
       };
-      const paris = table.landmarks.get(39);
-      show(2);
-      const pips = paris.root.parent.userData.pips;
-      show(5);
-      let triangles = 0;
-      paris.root.traverse(o => {
-        if (!o.isMesh || !o.visible) return;
-        triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
-      });
-      show(g.deeds[39].level);
-      return { keys:[...table.landmarks.keys()].sort((a,b) => a-b), pips, triangles };
+      show(39, 2);
+      const pips = table.landmarks.get(39).root.parent.userData.pips;
+      // Every city's hotel stays inside the triangle budget.
+      let worst = { index:-1, triangles:0 };
+      for (const [index, landmark] of table.landmarks) {
+        show(index, 5);
+        let triangles = 0;
+        landmark.root.traverse(o => {
+          if (!o.isMesh || !o.visible) return;
+          triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+        });
+        if (triangles > worst.triangles) worst = { index, triangles };
+      }
+      show(39, g.deeds[39].level);
+      return { keys:[...table.landmarks.keys()].sort((a,b) => a-b), pips, worst };
     });
-    assert.deepEqual(tiles.keys,[11,33,37,39]);
+    assert.deepEqual(tiles.keys,[1,2,5,7,9,11,13,15,16,18,19,21,23,24,26,27,29,31,33,34,37,39]);
     assert.equal(tiles.pips,2);
-    assert.ok(tiles.triangles < 3000,"Paris hotel uses " + tiles.triangles + " triangles");
+    assert.ok(tiles.worst.triangles < 3000,"City " + tiles.worst.index + " hotel uses " + tiles.worst.triangles + " triangles");
     await click("Auction");
     await click("Bid £1");
     await click("Pass");
