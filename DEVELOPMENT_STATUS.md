@@ -1,6 +1,6 @@
 # Tabletop edition
 
-This build uses the original game IDs with new display names. The library opens on Harbour Street. Battlefleet adds a two-chart duel against a local opponent. Trivial Chase can now offer a choice of topics before presenting a question. See README.md for current names and modes.
+This build uses the original game IDs with new display names. The library opens on Oligopoly. Battlefleet adds a two-chart duel against a local opponent. Trivial Chase can now offer a choice of topics before presenting a question. See README.md for current names and modes.
 
 The automated workflow is manual only at the user's request. Earlier passing checks below predate the redesign. Browser automation that depends on old game names and sequences will need updates before re-enabling CI. Visual review used desktop Edge. No physical TV verification.
 
@@ -17,4 +17,4 @@ Known limitations include one active room per server, no physical device verific
 
 To resume, fetch origin, branch from origin/development, run the README checks, then follow ROADMAP.md in order. Keep the private TV URL out of logs and commits.
 
-The next release adds dual-team deduction, tactical sonar, confirmation and odds on Crown Isles, projected Harbour returns, trivia statistics and private clue controls. Settings now include remote-accessible imports, history and audio levels. Continue with simultaneous quiz submissions and private fleet deployment after device testing.
+The next release adds dual-team deduction, tactical sonar, confirmation and odds on Crown Isles, Oligopoly property trading, trivia statistics and private clue controls. Settings now include remote-accessible imports, history and audio levels. Continue with simultaneous quiz submissions and private fleet deployment after device testing.

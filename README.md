@@ -17,7 +17,7 @@ The launcher keeps the latest unfinished network match in ~/.gamesboard/match.js
 
 - Codewords supports cooperative and competitive clue rounds. The active team's phone lists remaining targets and danger words. Hide clues before passing the phone around. This choice survives refresh. For offline play, briefly reveal targets on the TV.
 - Trivial Chase offers topic selection or Quick draw across five rounds of turn-based trivia with a final wager, optional timer and category results. Import text packs with one category|question|answer|wrong1|wrong2|wrong3 per line.
-- Harbour Street combines auctions, district earnings, development, mortgages and trades. Drag to orbit, scroll to zoom, or pick a lot to check rent and ownership. The buoys follow the auction. Tap the loose dice for a practice roll with no effect on bids. Browsers without WebGL 2 use the flat board.
+- Oligopoly takes 2–4 teams around the world to buy capital cities, rail hubs and utilities. Play to the last solvent team or choose 12 or 24 rounds. Net worth counts cash, deed prices (half for mortgaged deeds) and building costs. Drag to orbit, scroll to zoom and select a space to inspect it. Browsers without WebGL 2 use the flat board. Earlier auction-only saves cannot be resumed.
 - Risky Isles uses supplies, forts, capitals and regional control. Select an island to preview support and odds, then confirm or cancel. Both strategy games offer three lengths and four AI levels.
 - The Road of Life scores six chapters of career, experiences, happiness, wealth and legacy.
 - Guess Which rewards early identification. Choose 2-Team Duel for two alternating rounds with separate secret faces. A turban counts as a hat and a hairband does not.
@@ -25,6 +25,16 @@ The launcher keeps the latest unfinished network match in ~/.gamesboard/match.js
 
 Game night settings includes separate master, navigation, effects and finale volumes. Press Enter to cycle levels and Escape to return to the library.
 
+## Oligopoly rules
+
+Roll two dice. Collect £200 on passing or landing on Start. Doubles give another roll. Three consecutive doubles send you to Lock-up. Pay £50 or use a release card before rolling, or try for doubles. A successful escape uses that roll without a bonus. After three misses you pay and move on the third roll.
+
+Buy an available deed or let everyone bid, including you. Pass to leave the auction. An undeveloped city in a complete set earns double rent. Rail hubs earn £25, £50, £100 or £200. Utilities earn the dice total times four or ten. Mortgaged deeds earn nothing.
+
+Build evenly on a complete, mortgage-free set. A hotel returns four houses to the bank. Sell evenly for half cost. If the bank lacks houses for a hotel downgrade, sell the whole set's buildings together. Mortgage undeveloped deeds for half price and redeem for the loan plus 10%. Trade unencumbered deeds for cash or another deed. Raise funds to settle debts or declare bankruptcy when no sales or mortgages remain. The creditor takes your cash, deeds and release cards. The bank auctions repossessed deeds.
+
+Edit [the board catalogue](src/games/harbour-street/board-data.js) to rename spaces or adjust colour sets, prices, rents and card texts. Keep spaces in the same order to preserve saved matches.
+
 ## Development
 
-GitHub Actions is currently manual only. Earlier browser scripts use the previous game titles and flows. Browser checks use Microsoft Edge. See DEVELOPMENT_STATUS.md for scope and remaining work.
+GitHub Actions is manual. Run `npm test` for the rules and `npm run test:relay` for the relay. The browser checks use Playwright and Microsoft Edge. Run `npm run smoke` for all seven games, `npm run controllers` for the phone relay, or `node tests/oligopoly.cjs` to check both Oligopoly views and refresh the [mid-game screenshot](docs/screens/oligopoly.png).

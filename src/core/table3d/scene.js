@@ -1,5 +1,5 @@
 // One canvas per play surface. Render only when input, textures or tweens change.
-GamesBoardTable.createScene = function (onLost) {
+GamesBoardTable.createScene = function (onLost, framing = {}) {
   const T = TableThree;
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { antialias: true, alpha: false });
@@ -94,7 +94,7 @@ GamesBoardTable.createScene = function (onLost) {
     return face;
   }
 
-  const overview = { yaw: -.115, elevation: .89, zoom: .91 };
+  const overview = { yaw: -.115, elevation: .89, zoom: .91, ...framing };
   let { yaw, elevation, zoom } = overview;
   const target = new T.Vector3();
   function position() {
@@ -109,7 +109,7 @@ GamesBoardTable.createScene = function (onLost) {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
-    const scale = Math.min(height / 10.5, width / (width / height < 1.24 ? 12 : 21.8));
+    const scale = Math.min(height / (framing.height || 10.5), width / (framing.width || (width / height < 1.24 ? 12 : 21.8)));
     camera.right = width / (2 * scale);
     camera.left = -camera.right;
     camera.top = height / (2 * scale);

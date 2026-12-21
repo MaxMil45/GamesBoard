@@ -1,13 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import "../src/games/harbour-street/engine.js";
 import "../src/games/crown-isles/engine.js";
 import "../src/games/sonar-sweep/engine.js";
 import "../src/games/odd-one-in/engine.js";
 import "../src/games/word-orbit/engine.js";
 import "../src/games/bright-sparks/engine.js";
 
-const H = globalThis.GamesBoardHarbour;
 const C = globalThis.GamesBoardIsles;
 const S = globalThis.GamesBoardSonar;
 const O = globalThis.GamesBoardOdd;
@@ -15,63 +13,6 @@ const W = globalThis.GamesBoardOrbit;
 const Q = globalThis.GamesBoardQuiz;
 
 const copy = (arr) => [...arr];
-
-test("Harbour Street projectWin matches actual closeLot cash, income and net worth", () => {
-  const a = H.createAuction(2);
-  const lots = H.properties([0, 3, 4]);
-  lots[0].owner = 0; // district 0, rent 1, value 5
-  const visitors = 0; // district 0 festival
-  // Team 0 considering winning lot 1 (index 1, id 3 -> district 0, rent 2, value 7) at bid £9
-  const proj = H.projectWin(a, lots, 1, 0, 9, visitors);
-  assert.equal(proj.affordable, true);
-  assert.equal(proj.deltaIncome, 4); // +2 rent +1 district pair +1 festival
-  assert.equal(proj.income, 6);
-
-  // Apply actual auction win and verify exact match
-  H.applyAuctionAction(a, 0, 9, 2);
-  H.applyAuctionAction(a, 1, 0, 2);
-  H.closeLot(a, lots, 1, visitors);
-  const actual = H.accounts(a, lots, 0, visitors);
-  assert.equal(a.balances[0], proj.cashAfter);
-  assert.equal(actual.income, proj.income);
-  assert.equal(actual.wealth, proj.wealth);
-
-  // Unaffordable bid is flagged cleanly
-  const tooHigh = H.projectWin(a, lots, 2, 0, 999, visitors);
-  assert.equal(tooHigh.affordable, false);
-  assert.throws(() => H.projectWin(a, lots, 99, 0, 1, visitors));
-});
-
-test("Harbour Street previewManage accurately forecasts mortgage, redemption, build and sell", () => {
-  const a = H.createAuction(2);
-  const lots = H.properties([0, 3]);
-  lots[0].owner = lots[1].owner = 0;
-  const before = H.accounts(a, lots, 0, 0);
-
-  // Mortgage loses rent + district bonus + festival bonus and -£1 net worth
-  const borrow = H.previewManage(a, lots, 0, 0, "borrow", 0);
-  assert.equal(borrow.allowed, true);
-  assert.equal(borrow.cashDelta, 5);
-  assert.equal(borrow.wealthDelta, -1);
-  assert.ok(borrow.incomeDelta < 0);
-  H.manage(a, 0, lots[0], "borrow");
-  const afterBorrow = H.accounts(a, lots, 0, 0);
-  assert.equal(afterBorrow.income, borrow.nextIncome);
-  assert.equal(afterBorrow.wealth, borrow.nextWealth);
-
-  // Redemption restores full income at £0 net worth cost
-  const repay = H.previewManage(a, lots, 0, 0, "repay", 0);
-  assert.equal(repay.allowed, true);
-  assert.equal(repay.cashDelta, -6);
-  assert.equal(repay.wealthDelta, 0);
-  assert.equal(repay.incomeDelta, before.income - afterBorrow.income);
-  H.manage(a, 0, lots[0], "repay");
-  assert.equal(H.accounts(a, lots, 0, 0).income, before.income);
-
-  // Leader cannot manage; preview reports allowed: false
-  H.applyAuctionAction(a, 0, 1, 2);
-  assert.equal(H.previewManage(a, lots, 0, 0, "build", 0).allowed, false);
-});
 
 test("Crown Isles preview reports adjacent routes, distant landings and exact combat odds", () => {
   const m = C.launch(2);

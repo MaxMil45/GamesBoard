@@ -14,3 +14,17 @@ function squarePerimeter(count) {
 }
 
 globalThis.GamesBoardTable = { squarePerimeter };
+
+// Clockwise from the north-west corner. The same grid coordinates drive the flat view.
+GamesBoardTable.squareLoop = function (count) {
+  const n = count / 4;
+  if (!Number.isInteger(n) || n < 2) throw new RangeError("Invalid loop");
+  const depth = 1.48, stride = (10.8 - 2 * depth) / (n - 1);
+  const coord = i => i === 0 ? -4.66 : i === n ? 4.66 : (i - n / 2) * stride;
+  const span = i => (i === 0 || i === n ? depth : stride) - .025;
+  return Array.from({length:count}, (_, i) => {
+    const side = Math.floor(i/n), k = i % n;
+    const [col,row] = [[k,0],[n,k],[n-k,n],[0,n-k]][side];
+    return { x:coord(col), z:coord(row), w:span(col), d:span(row), side, col, row };
+  });
+};

@@ -210,6 +210,7 @@
   <main></main>
   <script src="src/vendor/lucide.js"></script>
   <script src="src/core/tabletop.js"></script>
+  <script src="src/games/harbour-street/board-data.js"></script>
   <script src="src/games/harbour-street/engine.js"></script>
   <script src="src/games/scenic-route/engine.js"></script>
   <script src="src/games/crown-isles/engine.js"></script>
@@ -286,10 +287,10 @@
         "Pick a category when offered, or use Quick draw for five straight rounds. Earn a star for each correct answer. In the final, play safe or risk one star to win three. Highest score wins.",
       ],
       [
-        "Harbour Street",
-        "Property auctions · 2–4 teams",
+        "Oligopoly",
+        "Property trading · 2–4 teams",
         "#77decc",
-        "Bid for businesses. Each sale pays rent, plus district and visitor bonuses. Upgrade or mortgage to fund your next bid. Highest net worth wins.",
+        "Travel between world capitals. Buy deeds or auction them. Collect £" + OligopolyData.salary + " at " + OligopolyData.board[0].name + ". Complete colour sets to double rent and build evenly. Doubles roll again. Three pairs send you to " + OligopolyData.board[10].name + ". Last solvent team wins, or lead on net worth at the round limit.",
       ],
       [
         "The Road of Life",
@@ -312,7 +313,7 @@
     ];
     function matchSnapshot() {
       return {
-        version: 1,
+        version: game === 2 ? 2 : 1,
         game,
         teams,
         turn,
@@ -514,7 +515,7 @@
               '">' +
               player(i) +
               " · " +
-              x +
+              (game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : x) +
               "</b>",
           )
           .join(""),
@@ -596,7 +597,7 @@
       if (!validSave(snapshot)) {
         home();
         $.querySelector(".shelf small").textContent =
-          "This save is incompatible.";
+          saveError(snapshot);
         return;
       }
       try {
@@ -611,7 +612,7 @@
           snapshot.payload && typeof snapshot.payload === "object"
             ? snapshot.payload
             : { step: 0, log: "" };
-        [words, quiz, auction, life, isles, faces, sea][game]();
+        [words, quiz, oligopoly, life, isles, faces, sea][game]();
       } catch (error) {
         home();
         $.querySelector(".shelf small").textContent =
@@ -631,7 +632,7 @@
         .then((text) => {
           let snapshot = JSON.parse(text);
           if (!validSave(snapshot))
-            throw new Error("Invalid GamesBoard match snapshot");
+            throw new Error(saveError(snapshot));
           localStorage.setItem(
             "gamesboard:last-match",
             JSON.stringify(snapshot),
@@ -695,7 +696,7 @@
       score = Array(n).fill(0);
       s = { step: 0, log: "", solo };
       actions = [];
-      [words, quiz, auction, life, isles, faces, sea][game]();
+      [words, quiz, oligopoly, life, isles, faces, sea][game]();
     }
     document.onkeydown = (e) => {
       if (document.querySelector("dialog[open]")) return;
@@ -788,26 +789,15 @@
         state.danger = s.danger;
         state.secret = s.targets.filter((word) => !s.used.includes(word));
       }
-      if (game === 2 && s.auction) {
-        s.auction.balances.forEach((balance, i) => {
-          const portfolio =
-            s.properties?.filter((l) => l.owner === i).map((l) => l.name) ||
-            s.holdings?.[i];
-          const income = s.properties
-            ? GamesBoardHarbour.accounts(
-                s.auction,
-                s.properties,
-                i,
-                s.visitors?.[s.step],
-              ).income
-            : s.auction.incomes[i];
-          state.dashboards[i + 1] =
-            "£" +
-            balance +
-            " cash · £" +
-            income +
-            " income · " +
-            (portfolio?.join(", ") || "No properties yet");
+      if (game === 2 && s.match) {
+        const H = GamesBoardHarbour;
+        s.match.players.forEach((p, i) => {
+          const names = H.owned(s.match, i).map(b => b.name);
+          const space = i === turn ? s.match.auction?.lots[0] ?? p.pos : p.pos;
+          state.dashboards[i + 1] = p.out ? "Bankrupt" :
+            "£" + p.cash + " cash · " + H.board[space].name + " · " +
+            (names.join(", ") || "No deeds yet") +
+            (i === turn ? " · " + ($.querySelector(".op-prompt")?.innerText || "") : "");
         });
       }
       let save =
@@ -871,7 +861,7 @@
         if (!body) return;
         let record = JSON.parse(body);
         let snapshot = record && record.payload;
-        if (!validSave(snapshot)) return;
+        if (!validSave(snapshot) && !previousOligopoly(snapshot)) return;
         let local = JSON.parse(
           localStorage.getItem("gamesboard:last-match") || "null",
         );

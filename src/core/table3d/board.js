@@ -1,7 +1,7 @@
 // The game supplies artwork, space data, player colours and selection behaviour.
 // Positions, camera, props and animation never enter the game's save payload.
 GamesBoardTable.createBoard = function (options) {
-  const kit = GamesBoardTable.createScene(options.onLost);
+  const kit = GamesBoardTable.createScene(options.onLost, options.framing);
   if (!kit) return null;
   try {
     return build(kit);
@@ -42,76 +42,73 @@ GamesBoardTable.createBoard = function (options) {
     for (const x of [-5.56, 5.56]) for (const z of [-5.56, 5.56]) {
       disc(scene, "#f6cb71", .065, .028, x, .01, z, .05);
     }
-    options.decorate?.(kit);
-    const points = GamesBoardTable.squarePerimeter(options.spaces.length);
-    const spaces = points.map(({ x, z }, i) => {
-      const tile = group(scene, x, .03, z);
-      const edge = box(tile, "#b28b58", 2.26, .17, 1.9, 0, .085, 0, .08);
-      box(tile, "#f9e8ba", 2.19, .12, 1.83, 0, .17, 0, .055);
-      const face = decal(tile, options.face(kit, options.spaces[i], i), 2.1, 1.74, 0, .232, 0);
-      const marker = disc(tile, "#ffffff", .21, .13, -.84, .3, -.66, .19);
-      disc(marker, "#ffe4a1", .106, .012, 0, .069, 0);
-      const building = group(tile, .71, .24, -.49);
-      options.building?.(kit, building);
-      const bond = box(tile, "#b84228", .47, .07, .12, -.84, .39, -.66, .03);
-      bond.rotation.y = -.6;
-      pickable(edge, () => options.onPick(i));
-      pickable(face, () => options.onPick(i));
-      return { edge, tile, marker, building, bond };
-    });
+    const points = options.points;
+    const tiles = points.map((point, i) => options.tile(kit, point, i));
     const tokens = options.colors.map(color => {
       const piece = group(scene);
-      disc(piece, "#102635", .245, .09, 0, .045, 0);
-      disc(piece, color, .21, .22, 0, .2, 0, .14);
-      disc(piece, "#fff4d9", .14, .08, 0, .35, 0, .116);
-      disc(piece, color, .116, .11, 0, .445, 0, .08);
-      const ring = disc(piece, "#ffc23d", .285, .052, 0, .05, 0);
+      disc(piece, "#102635", .19, .065, 0, .032, 0);
+      disc(piece, color, .18, .24, 0, .18, 0, .1);
+      disc(piece, "#ffe3a5", .125, .05, 0, .32, 0);
+      disc(piece, color, .14, .12, 0, .4, 0, .1);
+      const ring = disc(piece, "#ffc23d", .22, .035, 0, .05, 0);
       return { piece, ring };
     });
-    function tokenPoint(index, team) {
-      const { x, z, side } = points[index];
-      const offset = (team - (tokens.length - 1) / 2) * .64;
-      // Shift the whole group away from adjacent tiles near the corners.
-      const limit = 2.68 - (tokens.length - 1) * .32;
-      const along = Math.max(-limit, Math.min(limit, side % 2 ? z : x)) + offset;
-      return side % 2 ? { x: Math.sign(x) * 2.72, z: along }
-        : { x: along, z: Math.sign(z) * 2.81 };
-    }
-
     const dice = makeDice(kit);
-    const props = makeProps(kit);
-    let last, close = false;
-    function preset(focus) {
-      close = focus;
-      view(close ? tokenPoint(last.positions[last.active], last.active) : null);
+    const props = options.decorate(kit);
+    let close = false, focus;
+    function preset(zoom) {
+      close = zoom;
+      view(close ? focus : null);
     }
-    function update({ spaces: data, positions, active, highlight }) {
-      spaces.forEach(({ tile, marker, building, bond, edge }, i) => {
-        const space = data[i];
-        const current = highlight === i;
-        tile.position.y = current ? .18 : .03;
-        edge.material = kit.paint(current ? "#ffb000" : "#b28b58");
-        marker.visible = space.owner >= 0;
-        if (marker.visible) marker.material = kit.paint(options.colors[space.owner]);
-        building.visible = !!space.upgraded;
-        bond.visible = !!space.bond;
-      });
+    function update({ spaces, positions, active, highlight, values }) {
+      tiles.forEach((render, i) => render(spaces[i], highlight === i));
       tokens.forEach(({ piece, ring }, i) => {
+        piece.visible = positions[i] >= 0;
+        if (!piece.visible) return;
         ring.visible = i === active;
-        piece.scale.setScalar(i === active ? 1.22 : 1);
-        if (last?.positions[i] === positions[i]) return;
-        const from = piece.position.clone(), to = tokenPoint(positions[i], i);
-        animate(piece, last ? 450 + i * 65 : 0, t => {
-          piece.position.set(from.x + (to.x - from.x) * t,
-            .04 + Math.sin(Math.PI * t) * .8, from.z + (to.z - from.z) * t);
-        });
+        piece.scale.setScalar(i === active ? 1.12 : .94);
+        const { x,z } = options.tokenPoint(points[positions[i]], i, positions);
+        piece.position.set(x, .04, z);
       });
-      if (last && last.highlight !== highlight) props();
-      last = { positions, active, highlight };
+      focus = points[highlight];
+      dice(values, 0);
       if (close) preset(true);
       kit.invalidate();
     }
-    return { canvas: kit.canvas, dispose: kit.dispose, preset, update, roll: dice };
+
+    // Drive the complete roll, path and draw from a single clock. Slow frames
+    // can skip ahead without allowing a hop to overtake a tumbling die.
+    function play(events, active, done) {
+      const piece = tokens[active].piece;
+      const path = [];
+      let start = 0, from = piece.position.clone();
+      for (const event of events) {
+        if (event.dice) {
+          dice(event.dice, 620);
+          start += 620;
+        } else if (event.deck) {
+          const flip = props.flip(event);
+          path.push({ start, duration:1250, tick:flip });
+          start += 1250;
+        } else {
+          const to = options.tokenPoint(points[event.hop]), origin = from;
+          path.push({ start, duration:115, tick:t => piece.position.set(
+            origin.x + (to.x - origin.x) * t, .04 + .33 * Math.sin(Math.PI * t),
+            origin.z + (to.z - origin.z) * t) });
+          from = to;
+          start += 115;
+        }
+      }
+      if (close) preset(false);
+      animate(piece, start, t => {
+        for (const part of path) {
+          if (t * start < part.start) break;
+          part.tick(Math.min(1, (t * start - part.start) / part.duration));
+        }
+        if (t === 1) done();
+      });
+    }
+    return { canvas:kit.canvas, dispose:kit.dispose, preset, update, play };
   }
 
   function makeDice({ scene, group, box, print, animate, pickable }) {
@@ -132,10 +129,10 @@ GamesBoardTable.createBoard = function (options) {
       }
     }));
     const dice = [-1, 1].map(sign => {
-      const pivot = group(scene, -7.05 + sign * .52, -.09, 1.6 + sign * .33);
+      const pivot = group(scene, sign * .53, .465, 2.36 + sign * .1);
       pivot.rotation.y = sign * .32;
       const die = box(pivot, faces, .84, .84, .84, 0, 0, 0, .12);
-      pickable(die, () => options.onDice?.(roll));
+      pickable(die, () => options.onDice?.());
       return die;
     });
     // Box faces are +X, -X, +Y, -Y, +Z, -Z. Turn the supplied face upwards.
@@ -158,43 +155,4 @@ GamesBoardTable.createBoard = function (options) {
     return roll;
   }
 
-  function makeProps({ scene, box, group, disc, decal, print, animate }) {
-    const deck = group(scene, -7.45, -.52, -.96);
-    deck.rotation.y = -.29;
-    box(deck, "#efcf96", 1.38, .32, 1.93, 0, .16, 0, .05);
-    const card = group(deck, 0, .36, 0);
-    box(card, "#fff0cc", 1.38, .07, 1.93, 0, 0, 0, .03);
-    decal(card, print(256, 360, ctx => {
-      ctx.fillStyle = "#1a3c53";
-      ctx.fillRect(0, 0, 256, 360);
-      ctx.strokeStyle = ctx.fillStyle = "#f2c371";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(10, 10, 236, 340);
-      ctx.translate(128, 180);
-      for (let i = 0; i < 16; i++) {
-        ctx.rotate(Math.PI / 8);
-        ctx.fillRect(-2, 51, 4, i % 2 ? 42 : 22);
-      }
-      ctx.font = "92px Georgia";
-      ctx.textAlign = "center";
-      ctx.fillText("✦", 0, 31);
-    }), 1.29, 1.83, 0, .037, 0);
-    const coins = [];
-    for (const [x, z, n] of [[-6.18, -.16, 5], [-6.94, .39, 3], [-6.15, .6, 1]]) {
-      const stack = group(scene, x, -.52, z);
-      coins.push(stack);
-      for (let i = 0; i < n; i++) {
-        disc(stack, i % 2 ? "#e49724" : "#ffc14c", .35, .087, 0, .05 + i * .09, 0, .335);
-      }
-      disc(stack, "#ffdb73", .26, .014, 0, .01 + n * .09, 0);
-    }
-    return () => animate(deck, 650, t => {
-      card.position.y = .36 + .88 * Math.sin(Math.PI * t);
-      card.rotation.y = .32 * Math.sin(Math.PI * t);
-      coins.forEach((stack, i) => {
-        const phase = Math.max(0, Math.min(1, t * 1.5 - i * .25));
-        stack.position.y = -.52 + .44 * Math.sin(Math.PI * phase);
-      });
-    });
-  }
 };

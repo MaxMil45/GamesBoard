@@ -1,0 +1,71 @@
+// Run with node tests/oligopoly.cjs. Capture a reproducible, legally played match.
+const {chromium} = require("playwright");
+const {pathToFileURL} = require("node:url");
+const assert = require("node:assert/strict");
+
+(async () => {
+  const browser = await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader"]});
+  const errors = [];
+  try {
+    const page = await browser.newPage({viewport:{width:1920,height:1080}});
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", m => { if (m.type() === "warning") console.warn(m.text().slice(0,180)); });
+    await page.goto(pathToFileURL(process.cwd()+"/index.html").href);
+    const click = name => page.getByRole("button",{name,exact:true}).click({timeout:10000});
+    await page.evaluate(() => {
+      const H = GamesBoardHarbour;
+      let seed = 25;
+      const die = () => 1 + Math.floor(((seed = Math.imul(seed,1664525)+1013904223 >>> 0)/2**32)*6);
+      let match = H.create(3,24), step = 0;
+      while (step++ < 400) {
+        const action = H.ai(match,2);
+        if (action.type === "roll") action.dice = [die(),die()];
+        match = H.apply(match,action).state;
+        if (match.phase === "buy" && H.supply(match).houses < 30 &&
+            H.board[match.players[match.current].pos].cost && match.players[match.current].cash > 400) break;
+      }
+      resumeMatchSnapshot({version:2,game:2,turn:H.actor(match),teams:3,score:match.players.map(p=>p.cash),
+        payload:{step,match,settings:{skill:2},solo:false}});
+    });
+    await page.locator("canvas").waitFor({timeout:6000});
+    assert.ok(await page.evaluate(() => !!document.querySelector("canvas").getContext("webgl2")));
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
+    await page.screenshot({path:"docs/screens/oligopoly.png"});
+    console.log("Captured round",await page.evaluate(() => s.match.round));
+    await click("Auction");
+    await click("Bid £1");
+    await click("Pass");
+    await page.reload();
+    await click("Continue · Oligopoly");
+    await click("Pass");
+    assert.equal(await page.evaluate(() => s.match.phase),"end");
+    await click("Next roll");
+    await page.evaluate(() => {
+      // A 1 + 2 from 32 reaches Fortune. Use a cash card for a short animation.
+      s.match.players[s.match.current].pos = 32;
+      s.match.decks.Fortune.sort((a,b) => Number(b === 8) - Number(a === 8));
+      s.randomState = 19;
+    });
+    await click("Roll dice");
+    await page.getByRole("button",{name:"End turn",exact:true}).waitFor({timeout:12000});
+    assert.match(await page.locator(".op-history").innerText(),/mural/);
+    await page.evaluate(() => resumeMatchSnapshot({version:1,game:2,payload:{auction:{}}}));
+    assert.match(await page.locator(".shelf small").innerText(),/previous version/);
+    await page.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(kind,...rest) {
+        return kind === "webgl2" ? null : original.call(this,kind,...rest);
+      };
+      intro(2);
+      start(2);
+    });
+    assert.equal(await page.locator("canvas[aria-label*='flat']").count(),1);
+    await click("Roll dice");
+    assert.ok(await page.evaluate(() => validSave(matchSnapshot()) && s.match.phase !== "roll"));
+    assert.deepEqual(errors,[]);
+    console.log("WebGL, auction resume, previous save and flat roll passed");
+  } finally {
+    await browser.close();
+  }
+})();

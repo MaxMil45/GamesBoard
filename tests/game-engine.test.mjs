@@ -5,13 +5,6 @@ import vm from "node:vm";
 import { shuffle, nextPlayer, highestScoringPlayers } from "../src/core/game-engine.js";
 
 const lifeContext = {};
-const harbourContext = {};
-vm.runInNewContext(
-  readFileSync(new URL("../src/games/harbour-street/engine.js", import.meta.url), "utf8"),
-  harbourContext,
-);
-const { createAuction, applyAuctionAction, settleAuction } =
-  harbourContext.GamesBoardHarbour;
 vm.runInNewContext(
   readFileSync(new URL("../src/games/scenic-route/engine.js", import.meta.url), "utf8"),
   lifeContext,
@@ -54,21 +47,6 @@ test("nextPlayer wraps through a team table", () => {
 
 test("highestScoringPlayers returns every tied winner", () => {
   assert.deepEqual(highestScoringPlayers([5, 7, 7, 2]), [1, 2]);
-});
-
-test("Harbour Street auction rejects an unaffordable bid", () => {
-  const auction = createAuction(2);
-  auction.balances[0] = 1;
-  assert.throws(() => applyAuctionAction(auction, 0, 5, 2), /Insufficient/);
-});
-
-test("Harbour Street auction settles purchase and income", () => {
-  const auction = createAuction(2);
-  assert.equal(applyAuctionAction(auction, 0, 3, 2).complete, false);
-  assert.equal(applyAuctionAction(auction, 1, 0, 2).complete, true);
-  assert.equal(settleAuction(auction, 2), 0);
-  assert.equal(auction.balances[0], 19);
-  assert.equal(auction.incomes[0], 2);
 });
 
 test("Scenic Route choices update cash and happiness", () => {

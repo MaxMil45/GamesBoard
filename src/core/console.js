@@ -8,11 +8,11 @@
   "sonar",
   "world",
 ];
-const minutes = ["5–10", "5–15", "10–20", "5–10", "10–25", "2–5", "5–10"];
+const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "5–10"];
 const pitches = [
   "Send a coded clue across the stars. Can your crew find the right words and avoid the dangers?",
   "Step into the spotlight. Outscore your rivals in a quick-fire battle of knowledge.",
-  "Buy the harbour, one deed at a time. Outbid your rivals, collect rent and build a coastal empire.",
+  "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
   "Chart a life from your first big decision to retirement. What will you leave behind?",
   "Raise your banners, fortify the coast and take command of the archipelago.",
   "Sixteen suspects, one secret identity. Narrow the field with clever questions.",
@@ -246,10 +246,18 @@ function joinRoom() {
   };
   refresh();
 }
+function previousOligopoly(save) {
+  return save?.game === 2 && save.version === 1;
+}
+function saveError(save) {
+  return previousOligopoly(save)
+    ? "This save is from the previous version of Oligopoly. Start a new match to play."
+    : "This save is incompatible.";
+}
 function validSave(save) {
   if (
     !save ||
-    save.version !== 1 ||
+    save.version !== (save.game === 2 ? 2 : 1) ||
     !Number.isInteger(save.game) ||
     !games[save.game]
   )
@@ -298,14 +306,8 @@ function validGameState(id, data, teams) {
           (!data.topics || (Array.isArray(data.reserve) && Array.isArray(data.topics) && data.topics.length >= 2 &&
             data.topics.length <= 3 && data.topics.every(line=>question(line) &&
               (line===data.currentLine || data.reserve.includes(line)))));
-    case 2: {
-      const {auction, properties, visitors} = data;
-      return teams >= 2 && stats(auction?.balances) && stats(auction.incomes) &&
-        owner(auction.leader) && unique(auction.passed) && auction.passed.every(range(teams)) &&
-        Array.isArray(properties) && properties.length === data.settings?.rounds &&
-        data.step < properties.length && list(visitors,properties.length,range(3)) &&
-        properties.every(p => owner(p?.owner) && typeof p.name === "string" && range(3)(p.district));
-    }
+    case 2:
+      return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams);
     case 3:
       return data.step < teams*6 && ["cash","career","happiness","legacy","experience"].every(k=>stats(data.life?.[k])) &&
         list(data.route,6,range(2)) && list(data.paths,teams,path=>Array.isArray(path) && path.every(x=>typeof x==="string"));

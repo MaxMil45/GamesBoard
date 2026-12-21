@@ -1,157 +1,266 @@
-// Printed chart and painted wooden miniatures for the Harbour Street board.
-function harbourTable(lots, colors, onPick, onLost) {
+// The flat and WebGL tables use the same printed city tiles and skyline.
+function oligopolyFace(ctx, b, width, height) {
+  const {sets,salary} = GamesBoardHarbour;
+  const corner = b.index % 10 === 0, side = width > height;
+  const band = sets[b.set]?.[1];
+  const special = { Fortune:"#663a73", Treasury:"#14655f", station:"#274263",
+    utility:"#467081", tax:"#963c34", start:"#1d6554", arrest:"#803948",
+    rest:"#244d6a", cell:"#654b38" };
+  const base = special[b.deck] || special[b.kind];
+  const ink = band ? "#102434" : "#fff5db";
+  ctx.fillStyle = band ? "#ffefcd" : base;
+  ctx.fillRect(0,0,width,height);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = ink;
+  const line = (text, x, y, size, max = width - 12, font = "Arial") => {
+    ctx.font = "bold " + size + "px " + font;
+    ctx.fillText(text,x,y,max);
+  };
+  const mid = width / 2;
+  if (corner) {
+    ctx.strokeStyle = "#f8cf83";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(8,8,width-16,height-16);
+    ctx.fillStyle = "#ffd27a";
+    line(["➜","▥","☕︎","↱"][b.index/10],mid,85,100,200,"'Segoe UI Symbol'");
+    ctx.fillStyle = ink;
+    line(b.name,mid,190,54,width-25,"Georgia");
+    ctx.fillStyle = "#ffd788";
+    line(["+£" + salary,"Visiting","No fee","Direct"][b.index/10],mid,257,39);
+    return;
+  }
+  if (band) {
+    ctx.fillStyle = band;
+    ctx.fillRect(0,0,width,side ? 34 : 58);
+    ctx.fillStyle = ink;
+  }
+  const price = b.price ? "£" + b.price : b.tax ? "−£" + b.tax : "";
+  const icon = { Fortune:"✦", Treasury:"£", station:"⇄", utility:"ϟ", tax:"%" };
+  if (side) {
+    if (!band) {
+      ctx.fillStyle = "#ffd886";
+      line(icon[b.deck] || icon[b.kind],52,91,65,75,"'Segoe UI Symbol'");
+      ctx.fillStyle = ink;
+    }
+    line(b.name,band ? mid : 192,band ? 78 : price ? 62 : 90,48,band ? width-14 : 220);
+    line(price,band ? mid : 192,135,42);
+  } else {
+    if (!band) {
+      ctx.fillStyle = "#ffdc8d";
+      line(icon[b.deck] || icon[b.kind],mid,64,72,126,"'Segoe UI Symbol'");
+      ctx.fillStyle = ink;
+    }
+    const words = b.name.split(" ");
+    const spacing = Math.min(49,120/words.length);
+    words.forEach((word,i) => line(word,mid,(band ? 140 : 165)+(i-(words.length-1)/2)*spacing,spacing,width-10));
+    line(price,mid,255,44);
+  }
+}
+function oligopolyPlan(ctx) {
+  const wash = ctx.createRadialGradient(768,690,40,768,768,740);
+  wash.addColorStop(0,"#227685");
+  wash.addColorStop(.68,"#114454");
+  wash.addColorStop(1,"#0c293b");
+  ctx.fillStyle = wash;
+  ctx.fillRect(0,0,1536,1536);
+  ctx.save();
+  ctx.translate(768,675);
+  for (let i=0; i<72; i++) {
+    ctx.rotate(Math.PI/36);
+    ctx.fillStyle = "#f7d3810a";
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(-32,-590);
+    ctx.lineTo(0,-590);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = "#e3b972";
+  ctx.lineWidth = 3;
+  for (const pad of [220,296,305]) {
+    ctx.beginPath();
+    ctx.roundRect(pad,pad,1536-2*pad,1536-2*pad,60);
+    ctx.stroke();
+  }
+  for (let i=0;i<4;i++) {
+    for (let j=0;j<9;j++) {
+      const x = 768 + (j-4)*123;
+      ctx.fillStyle = "#fcd7889c";
+      ctx.beginPath();
+      ctx.moveTo(x-10,246);
+      ctx.lineTo(x+9,258);
+      ctx.lineTo(x-10,270);
+      ctx.lineTo(x-3,258);
+      ctx.fill();
+    }
+    ctx.translate(1536,0);
+    ctx.rotate(Math.PI/2);
+  }
+  ctx.textAlign = "center";
+  ctx.font = "bold 138px Georgia";
+  ctx.fillStyle = "#08202b";
+  ctx.fillText("Oligopoly",768,867);
+  ctx.fillStyle = "#ffe3a0";
+  ctx.fillText("Oligopoly",768,858);
+  for (const y of [714,913]) for (const sign of [-1,1]) {
+    ctx.fillStyle = "#e1ba74";
+    ctx.fillRect(768+sign*18,y,sign*350,3);
+    ctx.fillRect(768+sign*30,y+8,sign*325,2);
+  }
+  for (const y of [714,916]) {
+    ctx.save();
+    ctx.translate(768,y);
+    ctx.rotate(Math.PI/4);
+    ctx.fillRect(-9,-9,18,18);
+    ctx.restore();
+  }
+}
+
+function harbourTable(colors, onPick, onLost, onDice) {
+  const H = GamesBoardHarbour;
   return GamesBoardTable.createBoard({
-    spaces: lots, colors, onPick, onLost,
-    surface, face, decorate, building,
-    // The loose dice are for play between bids. Never advance the match RNG.
-    onDice: roll => {
-      const values = Array.from({ length: 2 }, () => 1 + Math.floor(Math.random() * 6));
-      roll(values);
-      $.querySelector(".hs-inspect").innerHTML =
-        `<b>Practice roll · ${values.join(" + ")}</b><span>Dice do not affect the auction</span>`;
-    },
+    colors, onLost, onDice, tile, tokenPoint, decorate,
+    points:GamesBoardTable.squareLoop(40),
+    framing:{ yaw:-.036, elevation:1.08, zoom:1, height:11.1, width:12.2 },
+    surface:({print}) => print(1536,1536,oligopolyPlan),
   });
 
-  function surface({ print }) {
-    return print(1536, 1536, ctx => {
-      const sea = ctx.createRadialGradient(768, 680, 70, 768, 768, 950);
-      sea.addColorStop(0, "#43a7ac");
-      sea.addColorStop(.55, "#167482");
-      sea.addColorStop(1, "#0e394c");
-      ctx.fillStyle = sea;
-      ctx.fillRect(0, 0, 1536, 1536);
-      for (let i = 0; i < 1300; ++i) {
-        const x = Math.random() * 1536, y = Math.random() * 1536;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + 10, y + 6, x + 20, y);
-        ctx.quadraticCurveTo(x + 30, y + 6, x + 40, y);
-        ctx.strokeStyle = i % 2 ? "#98eeda45" : "#003e562e";
-        ctx.lineWidth = 2;
-        ctx.stroke();
+  function tokenPoint({col,row}, team, positions) {
+    const group = positions?.map((pos,i) => pos === positions[team] ? i : -1).filter(i => i >= 0) || [];
+    const n = group.indexOf(team);
+    const dx = group.length > 1 ? (n%2-.5)*.38 : 0;
+    const dz = group.length > 2 ? (Math.floor(n/2)-.5)*.38 : 0;
+    return { x:(col-5)*.72 + dx, z:(row-5)*.72 + dz };
+  }
+  function tile(kit, {x,z,w,d}, i) {
+    const {group,box,disc,decal,paint,print,pickable,scene} = kit;
+    const root = group(scene,x,.04,z), b = H.board[i];
+    const edge = box(root,"#a87d47",w,.14,d,0,.07,0,.035);
+    const width = Math.round(w*210), height = Math.round(d*210);
+    const mat = print(width,height,ctx => oligopolyFace(ctx,b,width,height));
+    const face = decal(root,mat,w-.022,d-.022,0,.142,0);
+    pickable(edge,() => onPick(i));
+    pickable(face,() => onPick(i));
+    const marker = group(root,-w/2+.135,.16,-d/2+.105);
+    disc(marker,"#112436",.132,.054,0,.026,0);
+    const enamel = disc(marker,"#ffffff",.108,.058,0,.066,0);
+    const bond = box(marker,"#ed3835",.29,.04,.067,0,.11,0,.012);
+    bond.rotation.y = .65;
+    const houses = [];
+    function model(hotel) {
+      const part = group(root,0,.146,-d/2+.12);
+      const h = hotel ? .34 : .16, width = hotel ? .39 : .145;
+      box(part,hotel ? "#f5ba49" : "#83c4c3",width,h,.18,0,h/2,0);
+      for (const sign of [-1,1]) {
+        box(part,hotel ? "#972838" : "#164c56",width*.65,.04,.215,sign*width*.25,h+.028,0).rotation.z = -sign*.51;
+        box(part,"#173341",.034,h*.4,.015,sign*width*.2,h*.52,.091);
       }
-      ctx.strokeStyle = "#f6d48c";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(14, 14, 1508, 1508);
-      ctx.setLineDash([12, 9]);
-      ctx.beginPath();
-      ctx.roundRect(166, 166, 1204, 1204, 310);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      for (const x of [148, 1388]) for (const y of [148, 1388]) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.beginPath();
-        ctx.arc(0, 0, 69, 0, Math.PI * 2);
-        ctx.stroke();
-        for (let i = 0; i < 8; ++i) {
-          ctx.rotate(Math.PI / 4);
-          const r = i % 2 ? 92 : 53;
-          for (const sign of [-1, 1]) {
-            ctx.fillStyle = sign === 1 ? "#ffe2a1" : "#bb853e";
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(sign * 11, -15);
-            ctx.lineTo(0, -r);
-            ctx.fill();
-          }
+      return part;
+    }
+    return (state, current) => {
+      root.position.y = current ? .115 : .04;
+      edge.material = paint(current ? "#ffb000" : "#a87d47");
+      marker.visible = state.owner >= 0;
+      if (marker.visible) enamel.material = paint(colors[state.owner]);
+      bond.visible = state.mortgaged;
+      if (state.level) {
+        marker.position.set(-w/2+.13,.16,d/2-.11);
+        if (state.level === 5) houses[4] ||= model(true);
+        else for (let j=0;j<state.level;j++) {
+          houses[j] ||= model(false);
+          houses[j].position.x = (j-(state.level-1)/2)*.19;
         }
-        ctx.restore();
+      } else marker.position.set(-w/2+.135,.16,-d/2+.105);
+      houses.forEach((mesh,j) => mesh.visible = state.level === 5 ? j === 4 : j < state.level);
+    };
+  }
+
+  function decorate({group,disc,box,scene,decal,print}) {
+    // A little civic skyline in painted wood, with stepped roofs and a clock.
+    const city = group(scene,0,.05,-1.65);
+    box(city,"#e0af5a",5.1,.09,1.59,0,.045,0,.04);
+    box(city,"#284f55",5,.09,1.49,0,.125,0,.04);
+    const ivory = "#f9de9e", slate = "#17364b";
+    for (const [x,z,w,h,color] of [[-1.76,0,.61,.77,"#d56b45"],[-1.12,-.21,.58,1.25,"#77b6aa"],
+        [-.65,.32,.53,.68,ivory],[.66,.19,.58,.98,"#d56b45"],[1.15,-.21,.53,1.39,ivory],
+        [1.77,.07,.62,.73,"#77b6aa"],[0,0,.74,1.86,ivory]]) {
+      const block = group(city,x,.16,z);
+      box(block,color,w,h,.65,0,h/2,0,.025);
+      box(block,slate,w+.06,.09,.71,0,h,0,.02);
+      box(block,color,w*.73,.14,.48,0,h+.09,0,.025);
+      for (let j=.17; j<h-.12; j+=.28) {
+        if (x === 0 && j>1.1) break;
+        for (const dx of [-.21,.21]) box(block,slate,.085,.15,.025,w*dx,j,.33);
       }
-      ctx.textAlign = "center";
-      ctx.font = "bold 77px Georgia";
-      ctx.fillStyle = "#104058";
-      ctx.fillText("Harbour Street", 768, 1004);
-      ctx.fillStyle = "#fff1c7";
-      ctx.fillText("Harbour Street", 768, 997);
-      ctx.font = "bold 22px Segoe UI";
-      ctx.fillStyle = "#ffd082";
-      ctx.fillText("—    W A T E R F R O N T    A U C T I O N S    —", 768, 1054);
-    });
-  }
-
-  function face({ print }, lot, i) {
-    return print(420, 348, (ctx, refresh) => {
-      ctx.fillStyle = "#fff1cd";
-      ctx.fillRect(0, 0, 420, 348);
-      ctx.strokeStyle = "#c29454";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(5, 5, 410, 338);
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#805639";
-      ctx.font = "bold 32px Segoe UI";
-      ctx.fillText(String(i + 1).padStart(2, "0") + "   /   " +
-        GamesBoardHarbour.districts[lot.district].toUpperCase(), 210, 50, 228);
-      ctx.fillStyle = "#142f41";
-      ctx.font = "bold 64px Georgia";
-      ctx.fillText(lot.name, 210, 263, 378);
-      ctx.font = "bold 40px Segoe UI";
-      ctx.fillText("£" + lot.rent + " rent", 210, 317);
-      const icon = new Image();
-      icon.onload = () => { ctx.drawImage(icon, 64, 63, 292, 124); refresh(); };
-      icon.src = "data:image/svg+xml," + encodeURIComponent(deedArt(lot)
-        .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="376" height="160" '));
-    });
-  }
-
-  function building({ box }, parent) {
-    box(parent, "#ffdf90", .57, .55, .44, 0, .275, 0, .025);
-    for (const x of [-.15, .15]) {
-      box(parent, "#9a3426", .35, .09, .56, x, .62, 0, .02).rotation.z = -Math.sign(x) * .54;
-      box(parent, "#103345", .12, .18, .025, x, .31, .23);
-    }
-    box(parent, "#783125", .1, .28, .12, .18, .7, -.1);
-  }
-
-  function decorate(kit) {
-    const { scene, group, disc, mesh, box } = kit;
-    const island = group(scene, -.44, .03, -.18);
-    const cream = "#fff0c9", red = "#cc3d24", navy = "#183044";
-    disc(island, "#98decd", 1.37, .024, 0, .012, 0, 1.31, 15).scale.z = .68;
-    disc(island, "#e8b86d", 1.23, .15, 0, .09, 0, 1.1, 12).scale.z = .65;
-    for (let i = 0; i < 15; i++) {
-      const a = i * Math.PI * 2 / 15;
-      const rock = mesh(island, new TableThree.DodecahedronGeometry(.17 + (i % 4) * .043),
-        ["#58606b", "#766f68", "#ad9781"][i % 3],
-        Math.sin(a) * 1.04, .13, Math.cos(a) * .61);
-      rock.rotation.y = i;
-      rock.scale.y = .76;
-    }
-    const tower = group(island, -.24, .15, 0);
-    disc(tower, navy, .55, .15, 0, .075, 0, .49);
-    for (let i = 0; i < 5; i++) {
-      disc(tower, i % 2 ? red : cream, .445 - i * .033, .32, 0, .31 + .32 * i, 0, .413 - i * .033);
-      box(tower, navy, .096, .16, .06, 0, .31 + .32 * i, .427 - i * .033);
-    }
-    disc(tower, navy, .42, .09, 0, 1.8, 0);
-    disc(tower, "#ffbd32", .245, .44, 0, 2.06, 0);
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
-      disc(tower, navy, .02, .46, Math.sin(a) * .25, 2.06, Math.cos(a) * .25);
-    }
-    disc(tower, red, .42, .31, 0, 2.42, 0, .055);
-    disc(tower, "#f7c15a", .06, .2, 0, 2.6, 0);
-    const hut = group(island, .53, .16, -.07);
-    hut.rotation.y = -.32;
-    building(kit, hut);
-    for (const [x, z, h] of [[-.81,-.21,.87], [-.87,.14,.58], [.86,-.27,.85]]) {
-      disc(island, "#183d36", .08, .35, x, .29, z);
-      disc(island, "#2b7050", .25, h, x, .42 + h / 2, z, 0, 8);
-    }
-    for (const [x, z, size, color] of [[1.52,.45,.94,red], [-1.76,.68,.68,"#e69219"]]) {
-      const boat = group(scene, x, .05, z);
-      boat.scale.setScalar(size);
-      boat.rotation.y = x * .28;
-      disc(boat, cream, .77, .025, 0, 0, 0).scale.z = .37;
-      disc(boat, navy, .39, .22, 0, .13, 0, .62, 12).scale.z = .41;
-      disc(boat, color, .61, .08, 0, .26, 0).scale.z = .41;
-      disc(boat, navy, .022, 1.26, 0, .91, 0);
-      for (const sign of [-1, 1]) {
-        const sail = disc(boat, sign > 0 ? color : cream, .31, sign > 0 ? .81 : 1.07,
-          sign * .17, sign > 0 ? .8 : .92, 0, 0, 3);
-        sail.scale.z = .3;
-        sail.rotation.z = sign * .27;
+      if (!x) {
+        disc(block,"#20726c",.45,.57,0,h+.34,0,.05,4).rotation.y = Math.PI/4;
+        disc(block,"#ffbb44",.043,.32,0,h+.72,0);
+        disc(block,slate,.27,.07,0,1.48,.34).rotation.x = Math.PI/2;
+        disc(block,"#fff0b4",.223,.085,0,1.48,.35).rotation.x = Math.PI/2;
+        box(block,slate,.025,.17,.02,0,1.55,.4);
+        box(block,slate,.14,.025,.02,.06,1.48,.4);
       }
     }
+    for (const x of [-2.25,-1.25,1.42,2.21]) {
+      disc(city,"#795333",.045,.4,x,.35,.49);
+      disc(city,"#3c9257",.22,.62,x,.69,.49,.018,7);
+    }
+
+    const cards = {};
+    for (const [i,deck] of Object.keys(H.decks).entries()) {
+      const sign = i ? 1 : -1, color = i ? "#127060" : "#713961";
+      const stack = group(scene,sign*2.03,.03,2.14);
+      stack.rotation.y = -sign*.09;
+      box(stack,ivory,1.24,.205,1.63,0,.106,0,.04);
+      const card = group(stack,0,.245,0);
+      box(card,ivory,1.24,.06,1.63,0,0,0,.027);
+      decal(card,print(256,340,ctx => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0,0,256,340);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = ctx.fillStyle = "#ffdf91";
+        for (const pad of [9,18]) ctx.strokeRect(pad,pad,256-2*pad,340-2*pad);
+        ctx.textAlign = "center";
+        ctx.font = "112px Georgia";
+        ctx.fillText(sign === 1 ? "£" : "✦",128,180);
+        ctx.font = "bold 43px Georgia";
+        ctx.fillText(H.deckNames[deck],128,260,207);
+      }),1.18,1.57,0,.032,0);
+      const front = print(256,340,() => {});
+      const face = decal(card,front,1.18,1.57,0,-.032,0);
+      face.rotation.x = Math.PI/2;
+      face.rotation.z = Math.PI;
+      cards[deck] = { card, front };
+    }
+    return { flip({deck,id}) {
+      const {card,front} = cards[deck];
+      const ctx = front.map.image.getContext("2d");
+      ctx.fillStyle = "#fff0c5";
+      ctx.fillRect(0,0,256,340);
+      ctx.fillStyle = slate;
+      ctx.textAlign = "center";
+      ctx.font = "bold 36px Georgia";
+      ctx.fillText(H.deckNames[deck],128,54);
+      ctx.font = "bold 24px Arial";
+      const words = H.decks[deck][id].text.split(" ");
+      let line = "", y = 110;
+      for (const word of words) {
+        if (ctx.measureText(line + word).width > 225) {
+          ctx.fillText(line.trim(),128,y);
+          line = "";
+          y += 31;
+        }
+        line += word + " ";
+      }
+      ctx.fillText(line.trim(),128,y);
+      front.map.needsUpdate = true;
+      return t => {
+        const lift = Math.min(1, t*4, (1-t)*4);
+        card.rotation.y = lift*Math.PI;
+        card.position.y = .245 + lift*1.3;
+        card.scale.setScalar(1+lift*.85);
+      };
+    }};
   }
 }

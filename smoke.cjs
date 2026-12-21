@@ -51,10 +51,11 @@
     await page.evaluate(()=>localStorage.removeItem("gamesboard:effects"));
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    assert.equal(await page.locator("h1").innerText(), "Bright Sparks");
+    assert.equal(await page.locator("h1").innerText(), "Trivial Chase");
     for (let i = 0; i < 7; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
+        if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         start(i > 0 && i < 5 ? 4 : 1);
         let height = document
           .querySelector("footer")
@@ -78,6 +79,7 @@
           if (!b.length) throw Error("No moves " + i);
           // A random first guess could end the round before the resume check.
           if (i === 0 && j === 0) b.find(x => x.innerText === s.targets[0]).click();
+          else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
           else b[i === 0 ? 1 : 0].click();
         }
         throw Error("Stuck " + i);
@@ -99,6 +101,7 @@
       intro(1);
       start(2);
     });
+    if (await page.locator(".topic-cards").count()) await page.locator(".topic-cards button").first().click();
     await page.locator(".panel button").first().click();
     await page.reload();
     await page.getByRole("button", { name: /Game night settings/ }).click();
@@ -135,13 +138,13 @@
     );
     await page.getByRole("button", { name: /Hide targets/ }).click();
     const dangerWord = await page.evaluate(() => s.danger[0]);
-    await page.getByRole("button", { name: dangerWord, exact: true }).click();
+    await page.locator('.orbit .grid').getByText(dangerWord,{exact:true}).click();
     assert.match(await page.locator("main").innerText(), /Danger word!/);
     await page.evaluate(() => intro(5));
     await page.getByRole("button", { name: "2-Team Duel" }).click();
     await page.getByRole("button", { name: "Hat?" }).click();
     await page.reload();
-    await page.getByRole("button", { name: /Continue · Odd One In/ }).click();
+    await page.getByRole("button", { name: /Continue · Guess Which/ }).click();
     assert.equal(await page.evaluate(() => turn), 1);
     for (let round = 0; round < 4; round++) {
       const position = await page.evaluate(() => {
@@ -200,19 +203,22 @@
             ?.textContent.includes("T2 Player ✓"),
         { timeout: 10000 },
       );
-      await a.getByText(/Harbour Street/).click({ timeout: 5000 });
+      await a.getByText(/Oligopoly/).click({ timeout: 5000 });
       await a.getByText("Play with 2 teams").click({ timeout: 5000 });
-      await a
-        .getByText("Bid \u00a31", { exact: true })
-        .click({ timeout: 5000 });
-      await b.getByText("Pass").click({ timeout: 5000 });
-      await page.getByText(/Lot 2/).waitFor({ timeout: 5000 });
+      await a.getByText("Roll dice", {exact:true}).click({ timeout:5000 });
+      await page.waitForFunction(() => s.match.phase !== "roll");
+      if (await page.evaluate(() => s.match.phase === "buy")) {
+        await a.getByText("Auction", {exact:true}).click();
+        await a.getByText("Bid £1", {exact:true}).click();
+        await b.getByText("Pass", {exact:true}).click();
+      }
+      await page.waitForFunction(() => s.match.phase === "end");
       await page.evaluate(() => {
         intro(0);
         start(1);
       });
       await a.getByText(/Secret targets/).waitFor({ timeout: 5000 });
-      await b.locator("h2").getByText("Word Orbit").waitFor({ timeout: 5000 });
+      await b.locator("h2").getByText("Codewords").waitFor({ timeout: 5000 });
       assert.equal(await b.getByText(/Secret targets/).count(), 0);
       console.log("Two controllers passed");
     }

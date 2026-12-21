@@ -36,12 +36,11 @@ Table centre `(0, 0, 0)`, board footprint `~10 × 6.5`u:
 
 Fonts from `src/fonts/`: **Harbour** (`archivo-black.woff2`), **Atlas** (`fraunces.woff2`), **Signal** (`barlow-condensed.woff2`), **Picnic** (`lilita-one.woff2`), plus system sans for body copy.
 
-### Harbour Street (Property Trading)
-- **Board:** Chamfered **octagonal quay-ring** (8 canted timber-and-slate wharf segments) around a sunken brass-rimmed harbour basin with a calm water plane over `#12323D` felt. Districts read by **miniature roofline profiles and canvas awning trim**, not flat colour bars.
-- **Tokens & Props:** Turned-brass harbour seals on team-enamel bases (finials: lantern, buoy, compass, anchor). Centre basin holds a walnut **auction gavel** and brass block; fanned linen **deed folios** float above the lot up for bid.
-- **Ownership & State:** Claimed wharves raise a team-coloured **glazed storefront** stacking 1–3 storeys as upgraded; mortgaged lots lower slatted shutters and dim their lantern.
-- **Animations:** Gavel strikes block (`180 ms`, `0.04`u micro-shake) on sale; storeys telescope up with spring overshoot; visitor coins arc from basin to wharf.
-- **HUD:** Top bar (`6%` height): **Harbour** title left, net-worth pills right (**Signal**). Bottom-right card (`30% × 24%`): forecast and bid/upgrade buttons.
+### Oligopoly (Property Trading)
+- **Board** — A square walnut frame surrounds forty ivory spaces and a miniature city. Brass detailing and coloured bands distinguish the eight capital city sets.
+- **Pieces** — Team enamel markers, turned playing pieces, pitched-roof houses and taller hotels.
+- **Motion** — Dice settle before each hop. Fortune and Treasury cards turn over on a draw.
+- **HUD** — Team ledgers and bank inventory flank the board opposite the current decision and deed controls.
 
 ### Crown Isles (Territory Conquest)
 - **Board:** Sculpted **archipelago relief slab** in a driftwood frame over `#0E293D` felt—tiered cork-and-plaster mesas linked by **inlaid brass-wire sea lanes**. Capitals have stone-and-gilt beacon towers; ports have curved timber jetties.
