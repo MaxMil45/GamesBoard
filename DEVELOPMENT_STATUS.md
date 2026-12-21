@@ -17,4 +17,4 @@ Known limitations include one active room per server, no physical device verific
 
 To resume, fetch origin, branch from origin/development, run the README checks, then follow ROADMAP.md in order. Keep the private TV URL out of logs and commits.
 
-The next release adds dual-team deduction, tactical sonar, confirmation and odds on Crown Isles, projected Harbour returns, trivia statistics and private clue controls. Settings now include remote-accessible imports, history and audio levels. Continue with simultaneous quiz submissions and private fleet deployment after device testing.
+The next release adds dual-team deduction, tactical sonar, confirmation and odds on Crown Isles, Oligopoly property trading, trivia statistics and private clue controls. Settings now include remote-accessible imports, history and audio levels. Continue with simultaneous quiz submissions and private fleet deployment after device testing.

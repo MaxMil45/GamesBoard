@@ -206,25 +206,52 @@
   <link rel="stylesheet" href="src/games/crown-isles/strategy.css" />
   <link rel="stylesheet" href="src/games/word-orbit/party.css" />
   <link rel="stylesheet" href="src/core/tabletop.css" />
+  <link rel="stylesheet" href="src/games/harbour-street/table.css" />
+  <link rel="stylesheet" href="src/games/scenic-route/table.css" />
+  <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
+  <link rel="stylesheet" href="src/games/word-orbit/table.css" />
+  <link rel="stylesheet" href="src/games/odd-one-in/table.css" />
+  <link rel="stylesheet" href="src/games/sonar-sweep/table.css" />
   <main></main>
   <script src="src/vendor/lucide.js"></script>
   <script src="src/core/tabletop.js"></script>
+  <script src="src/games/harbour-street/board-data.js"></script>
   <script src="src/games/harbour-street/engine.js"></script>
+  <script src="src/games/scenic-route/board-data.js"></script>
   <script src="src/games/scenic-route/engine.js"></script>
+  <script src="src/games/crown-isles/board-data.js"></script>
   <script src="src/games/crown-isles/engine.js"></script>
+  <script src="src/games/odd-one-in/board-data.js"></script>
+  <script src="src/games/odd-one-in/portraits-data.js"></script>
   <script src="src/games/odd-one-in/engine.js"></script>
+  <script src="src/games/sonar-sweep/board-data.js"></script>
   <script src="src/games/sonar-sweep/engine.js"></script>
   <script src="src/vendor/doot-random.js"></script>
   <script src="src/vendor/qrcode.js"></script>
   <script src="src/core/console.js"></script>
   <script src="src/core/settings.js"></script>
+  <script src="src/games/word-orbit/board-data.js"></script>
   <script src="src/games/word-orbit/engine.js"></script>
+  <script src="src/games/bright-sparks/board-data.js"></script>
   <script src="src/games/bright-sparks/engine.js"></script>
+  <script src="src/vendor/three/table-three.min.js"></script>
+  <script src="src/core/table3d/layout.js"></script>
+  <script src="src/core/table3d/scene.js"></script>
+  <script src="src/core/table3d/board.js"></script>
+  <script src="src/games/harbour-street/table.js"></script>
   <script src="src/games/harbour-street/play.js"></script>
+  <script src="src/games/word-orbit/table.js"></script>
+  <script src="src/games/word-orbit/play.js"></script>
+  <script src="src/games/bright-sparks/table.js"></script>
+  <script src="src/games/bright-sparks/play.js"></script>
+  <script src="src/games/crown-isles/map.js"></script>
+  <script src="src/games/crown-isles/table.js"></script>
   <script src="src/games/crown-isles/play.js"></script>
+  <script src="src/games/scenic-route/table.js"></script>
   <script src="src/games/scenic-route/play.js"></script>
+  <script src="src/games/odd-one-in/table.js"></script>
   <script src="src/games/odd-one-in/play.js"></script>
-  <script src="src/games/sonar-sweep/duel.js"></script>
+  <script src="src/games/sonar-sweep/table.js"></script>
   <script src="src/games/sonar-sweep/play.js"></script>
   <script>
     const $ = document.querySelector("main"),
@@ -269,44 +296,44 @@
     const games = [
       [
         "Codewords",
-        "Word clues · 2+ players",
+        "Word spy · 2 teams",
         "#bba5ff",
-        "Give spoken clues from your phone or peek while others look away. Find five targets before three misses or one danger word. Each team gets a board. Score two per target plus unused misses for a full set.",
+        "Two teams compete on a 5×5 grid of 25 word cards. Your clue-giver sees the secret key privately and gives one word plus a number. Guess up to that number plus one to uncover all your team's agents first while avoiding bystanders, rival agents and the instant-loss Blackout card.",
       ],
       [
         "Trivial Chase",
-        "Trivia · 2–4 teams",
+        "Trivia wheel · 1–6 teams",
         "#ffbe63",
-        "Pick a category when offered, or use Quick draw for five straight rounds. Earn a star for each correct answer. In the final, play safe or risk one star to win three. Highest score wins.",
+        "Roll the die and move across the hub, spokes and outer ring. Answer correctly to keep your turn, and earn a category gem on each headquarters space. With all six gems, reach the central hub and answer the opponents' final category to win.",
       ],
       [
         "Oligopoly",
-        "Property auctions · 2–4 teams",
+        "Property trading · 2–4 teams",
         "#77decc",
-        "Bid for businesses. Each sale pays rent, plus district and visitor bonuses. Upgrade or mortgage to fund your next bid. Highest net worth wins.",
+        "Travel between world capitals. Buy deeds or auction them. Collect £" + OligopolyData.salary + " at " + OligopolyData.board[0].name + ". Complete colour sets to double rent and build evenly. Doubles roll again. Three pairs send you to " + OligopolyData.board[10].name + ". Last solvent team wins, or lead on net worth at the round limit.",
       ],
       [
         "The Road of Life",
-        "Life choices · 2–4 teams",
+        "Life path · 2–4 teams",
         "#ff9b91",
-        "Shape six chapters of your life through education, careers, travel, housing, family, investing and retirement. Balance cash, happiness, experience, career and legacy.",
+        "Spin 1–10 and drive your car along one winding road. Choose college or a career, collect your salary on every Pay Day, marry, buy a house, add children and pick a family or risky road. Borrow when short, retire to Meadow Cottage or the Summit Estate, and finish with the most wealth.",
       ],
       [
         "Risky Isles",
         "Territory conquest · 2–4 teams",
         "#8dc6ff",
-        "Settle islands, reinforce forts and attack along sea lanes. Hold three islands in a row for a regional bonus. Capitals and ports are worth extra.",
+        "Deploy on your dealt territories. Reinforce, attack across borders or dashed sea lanes, then fortify once through friendly land. Higher dice win each pair. Ties defend. Conquer to earn a card and trade sets for armies. Hold the world or lead at the round limit.",
       ],
       [
         "Guess Which",
-        "Deduction · 1+ players",
+        "Face deduction · 1–2 sides",
         "#f1a6d4",
-        "Ask about hats, glasses, smiles and beards. A turban counts as a hat, a hairband does not. Guess early for more points or use all four questions. In a duel, teams alternate turns over two rounds.",
+        "Two facing trays of 16 portraits. Each side holds a secret mystery face. Ask one yes/no trait question per turn to flip down ruled-out faces, or use your turn to name the opponent's mystery face — right wins the round, wrong loses immediately.",
       ],
     ];
     function matchSnapshot() {
       return {
-        version: 1,
+        version: saveVersion(game),
         game,
         teams,
         turn,
@@ -359,9 +386,9 @@
     }
     games.push([
       "Battlefleet",
-      "Naval tactics · 1+ players",
+      "Naval tactics · 1–2 teams",
       "#8ee6ee",
-      "In a duel, reposition your ships before firing. The Captain fires back after each shot. Sink all three ships first. For a cooperative hunt, choose a shot limit and scan one row.",
+      "Place a fleet of five ships on a 10×10 grid, then take turns calling shots at your rival. A white peg is a miss, a red peg is a hit. Sink all five enemy ships first. Play the Computer, or two teams with private fleets on their phones.",
     ]);
     function intro(i) {
       selectedGame = game = i;
@@ -393,44 +420,25 @@
               "</p>" +
               (i === 0
                 ? row(
-                    ["easy", "standard", "expert"]
-                      .map((mode) =>
-                        btn(
-                          mode[0].toUpperCase() + mode.slice(1) + " teams",
-                          () => {
-                            wordMode = mode;
-                            start(2);
-                          },
-                          mode === "standard" ? "primary" : "",
-                        ),
-                      )
-                      .join("") +
-                      btn("Cooperative", () => {
-                        wordMode = "standard";
-                        start(1);
-                      }),
+                    btn("Play 2-Team Classic", () => start(2), "primary") +
+                      btn("Cooperative", () => start(1)),
                   )
                 : i === 6
-                  ? row(btn("Fleet duel · vs Captain", () => start(1,true), "primary")) +
-                    row(
-                      [
-                        ["Easy · 30 shots", 30],
-                        ["Standard · 22 shots", 22],
-                        ["Expert · 16 shots", 16],
-                      ]
-                        .map(([label, shots]) =>
-                          btn(
-                            label,
-                            () => {
-                              seaShots = shots;
-                              start(1);
-                            },
-                            "",
-                          ),
-                        )
-                        .join(""),
-                    )
-                  : [1, 2, 3, 4].includes(i)
+                  ? seaSetup()
+                  : i === 1
+                    ? row(
+                        btn("Solo", () => start(1), "primary") +
+                          [2, 3, 4, 5, 6]
+                            .map((n) =>
+                              btn(
+                                n + " teams",
+                                () => start(n),
+                                n === 2 ? "primary" : "",
+                              ),
+                            )
+                            .join(""),
+                      )
+                  : [2, 3, 4].includes(i)
                     ? row(
                         [2, 3, 4]
                           .map((n) =>
@@ -442,14 +450,20 @@
                           )
                           .join(""),
                       )
-                    : row(btn("Start game", () => start(1), "primary") + btn("2-Team Duel", () => start(2)))) +
+                    : i === 5
+                      ? row(btn("Solo vs Computer", () => start(1, true), "primary") + btn("2-Team Duel", () => start(2)))
+                      : row(btn("Start game", () => start(1), "primary") + btn("2-Team Duel", () => start(2)))) +
               ([2, 4].includes(i)
                 ? strategySetup(i)
+                : i === 3
+                  ? lifeSetup()
                 : i === 1
                   ? quizSettings()
                   : i === 0
                     ? orbitSettings()
-                    : "") +
+                    : i === 5
+                      ? guessWhichSettings()
+                      : "") +
               row(
                 btn(
                   symbol("star") + (favourite ? " Favourite" : " Add favourite"),
@@ -508,7 +522,7 @@
               '">' +
               player(i) +
               " · " +
-              x +
+              (game === 3 ? "£" + x.toLocaleString("en-GB") : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > 6 ? "Champion · 6/6 gems" : x + "/6 gems") : x) +
               "</b>",
           )
           .join(""),
@@ -590,7 +604,7 @@
       if (!validSave(snapshot)) {
         home();
         $.querySelector(".shelf small").textContent =
-          "This save is incompatible.";
+          saveError(snapshot);
         return;
       }
       try {
@@ -605,7 +619,7 @@
           snapshot.payload && typeof snapshot.payload === "object"
             ? snapshot.payload
             : { step: 0, log: "" };
-        [words, quiz, auction, life, isles, faces, sea][game]();
+        [words, quiz, oligopoly, life, isles, faces, sea][game]();
       } catch (error) {
         home();
         $.querySelector(".shelf small").textContent =
@@ -625,7 +639,7 @@
         .then((text) => {
           let snapshot = JSON.parse(text);
           if (!validSave(snapshot))
-            throw new Error("Invalid GamesBoard match snapshot");
+            throw new Error(saveError(snapshot));
           localStorage.setItem(
             "gamesboard:last-match",
             JSON.stringify(snapshot),
@@ -689,7 +703,7 @@
       score = Array(n).fill(0);
       s = { step: 0, log: "", solo };
       actions = [];
-      [words, quiz, auction, life, isles, faces, sea][game]();
+      [words, quiz, oligopoly, life, isles, faces, sea][game]();
     }
     document.onkeydown = (e) => {
       if (document.querySelector("dialog[open]")) return;
@@ -753,7 +767,7 @@
       let controls = [];
       $.querySelectorAll("button").forEach((b, i) => {
         if (b.closest("[data-tv], .tv-only, header") || b.hidden) return;
-        if (game === 0 && s.peek) return;
+        if ((game === 0 || game === 5) && s.peek) return;
         controls.push({
           i,
           label: (
@@ -772,37 +786,67 @@
         controls,
         secretSeat: turn + 1,
         completed: !!s.completed,
-        secret:
-          game === 0 && !s.completed && !s.roundOver && s.targets
-            ? s.targets
-            : [],
+        secret: [],
         dashboards: {},
       };
-      if (state.secret.length) {
-        state.danger = s.danger;
-        state.secret = s.targets.filter((word) => !s.used.includes(word));
+      if (game === 0 && !s.completed && s.match && s.match.phase !== "over") {
+        const summary = GamesBoardOrbit.clueSummary(s.match);
+        state.secret = summary.targetsLeft;
+        state.danger = summary.dangerWords;
+        state.rivals = summary.rivalWords;
+        state.dashboards = codewordsDashboards(s.match, s.clueError);
+        if (s.match.phase === "clue" && !s.peek) {
+          const allButtons = [...$.querySelectorAll("button")];
+          const submitButton = $.querySelector(".cw-give-clue");
+          const submitIndex = submitButton ? allButtons.indexOf(submitButton) : -1;
+          if (submitIndex >= 0) {
+            state.clueInput = {
+              submitIndex,
+              placeholder: "One-word clue",
+              maxLength: 20,
+            };
+          }
+        }
       }
-      if (game === 2 && s.auction) {
-        s.auction.balances.forEach((balance, i) => {
-          const portfolio =
-            s.properties?.filter((l) => l.owner === i).map((l) => l.name) ||
-            s.holdings?.[i];
-          const income = s.properties
-            ? GamesBoardHarbour.accounts(
-                s.auction,
-                s.properties,
-                i,
-                s.visitors?.[s.step],
-              ).income
-            : s.auction.incomes[i];
+      if (game === 1 && s.match) {
+        const T = GamesBoardTrivial;
+        s.match.players.forEach((p, i) => {
+          const gems = p.tokens.map(id => T.categories[id].short).join(", ") || "No gems yet";
+          const active = i === turn;
+          const heading = active ? $.querySelector(".tc-action h2")?.innerText || "" : "";
           state.dashboards[i + 1] =
-            "£" +
-            balance +
-            " cash · £" +
-            income +
-            " income · " +
-            (portfolio?.join(", ") || "No properties yet");
+            p.tokens.length + "/6 gems (" + gems + ") · " + T.board[p.pos].name +
+            (heading ? " · " + heading : "");
         });
+      }
+      if (game === 2 && s.match) {
+        const H = GamesBoardHarbour;
+        s.match.players.forEach((p, i) => {
+          const names = H.owned(s.match, i).map(b => b.name);
+          const space = i === turn ? s.match.auction?.lots[0] ?? p.pos : p.pos;
+          state.dashboards[i + 1] = p.out ? "Bankrupt" :
+            "£" + p.cash + " cash · " + H.board[space].name + " · " +
+            (names.join(", ") || "No deeds yet") +
+            (i === turn ? " · " + ($.querySelector(".op-prompt")?.innerText || "") : "");
+        });
+      }
+      if (game === 3 && s.match && !s.completed) {
+        const Road = GamesBoardRoad;
+        s.match.players.forEach((p, i) => {
+          state.dashboards[i + 1] = p.home ? "Retired · " + Road.retirement[p.home.dest].name :
+            "£" + p.cash.toLocaleString("en-GB") + " cash · " + (p.career === null ? "No career" : Road.careers[p.career].name) +
+            " · " + (p.house === null ? "No house" : Road.houses[p.house].name) + " · " + p.loans + " loans · " + Road.passengers(p) + " passengers" +
+            (i === turn ? " · " + ($.querySelector(".rl-prompt")?.innerText || "") : "");
+        });
+      }
+      if (game === 4 && s.match && !s.completed) {
+        state.dashboards = islesDashboards(s.match);
+      }
+      if (game === 5 && !s.completed && s.match && s.match.phase !== "over") {
+        state.dashboards = guessWhichDashboards(s.match);
+      }
+      if (game === 6 && s.match && !s.completed) {
+        state.dashboards = seaDashboards(s.match);
       }
       let save =
         game >= 0 && Number.isInteger(s.step) && !s.completed
@@ -843,6 +887,13 @@
           if (res.status === 200) {
             let m = await res.json();
             if (m.id === rev) {
+              if (typeof m.text === "string") {
+                const clueBox = $.querySelector("#cw-clue-word");
+                if (clueBox) {
+                  clueBox.value = m.text.slice(0, 20);
+                  s.draftClue = clueBox.value;
+                }
+              }
               let b = $.querySelectorAll("button")[m.i];
               if (b && !b.disabled) b.click();
               if (rev === m.id) broadcast();
@@ -865,7 +916,7 @@
         if (!body) return;
         let record = JSON.parse(body);
         let snapshot = record && record.payload;
-        if (!validSave(snapshot)) return;
+        if (!validSave(snapshot) && !previousVersion(snapshot)) return;
         let local = JSON.parse(
           localStorage.getItem("gamesboard:last-match") || "null",
         );

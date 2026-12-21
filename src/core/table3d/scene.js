@@ -1,0 +1,199 @@
+// One canvas per play surface. Render only when input, textures or tweens change.
+GamesBoardTable.createScene = function (onLost, framing = {}) {
+  const T = TableThree;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  if (!context) return null;
+  const renderer = new T.WebGLRenderer({ canvas, context });
+  const low = document.body.classList.contains("low-power");
+  renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.6));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene();
+  const camera = new T.OrthographicCamera(-10, 10, 5, -5, .1, 90);
+  const sun = new T.DirectionalLight(0xffe1b6, 2.2);
+  sun.position.set(-6, 12, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: .5, far: 34 });
+  sun.shadow.normalBias = .012;
+  sun.shadow.bias = -.00018;
+  sun.shadow.radius = 3;
+  scene.add(sun, new T.HemisphereLight(0xfff9ef, 0xa9bdde, 1.85));
+
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const tweens = new Map();
+  let frame, disposed = false;
+  function invalidate() {
+    if (!disposed && !frame) frame = requestAnimationFrame(render);
+  }
+  function render(now) {
+    frame = 0;
+    for (const [key, { start, duration, update }] of tweens) {
+      const progress = motion.matches ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
+      update(progress);
+      if (progress === 1) tweens.delete(key);
+    }
+    renderer.render(scene, camera);
+    if (tweens.size) invalidate();
+  }
+  function animate(key, duration, update) {
+    if (!duration || low || motion.matches || document.body.classList.contains("reduced-motion")) {
+      tweens.delete(key);
+      update(1);
+    } else {
+      tweens.set(key, { start: performance.now(), duration, update });
+    }
+    invalidate();
+  }
+
+  // Small primitives and painted top faces are shared by game-specific models.
+  const paints = new Map();
+  function paint(color) {
+    if (typeof color !== "string") return color;
+    if (!paints.has(color)) paints.set(color, new T.MeshStandardMaterial({ color, roughness: .66 }));
+    return paints.get(color);
+  }
+  function add(parent, obj, x, y, z) {
+    obj.position.set(x, y, z);
+    parent.add(obj);
+    return obj;
+  }
+  function group(parent, x = 0, y = 0, z = 0) {
+    return add(parent, new T.Group(), x, y, z);
+  }
+  function mesh(parent, shape, color, x, y, z) {
+    const obj = new T.Mesh(shape, paint(color));
+    obj.castShadow = obj.receiveShadow = true;
+    return add(parent, obj, x, y, z);
+  }
+  function box(parent, color, w, h, d, x, y, z, bevel = 0) {
+    const shape = bevel ? new T.RoundedBoxGeometry(w, h, d, 2, bevel) : new T.BoxGeometry(w, h, d);
+    return mesh(parent, shape, color, x, y, z);
+  }
+  function disc(parent, color, r, h, x, y, z, top = r, sides = 32) {
+    return mesh(parent, new T.CylinderGeometry(top, r, h, sides), color, x, y, z);
+  }
+  function print(width, height, draw) {
+    const sheet = document.createElement("canvas");
+    sheet.width = width;
+    sheet.height = height;
+    const texture = new T.CanvasTexture(sheet);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    draw(sheet.getContext("2d"), () => {
+      texture.needsUpdate = true;
+      invalidate();
+    });
+    return new T.MeshStandardMaterial({ map: texture, roughness: .87 });
+  }
+  function decal(parent, material, w, d, x, y, z) {
+    const face = mesh(parent, new T.PlaneGeometry(w, d), material, x, y, z);
+    face.rotation.x = -Math.PI / 2;
+    face.castShadow = false;
+    return face;
+  }
+
+  const overview = { yaw: -.115, elevation: .89, zoom: .91, ...framing };
+  let { yaw, elevation, zoom } = overview;
+  const target = new T.Vector3();
+  function position() {
+    const r = 25 * Math.cos(elevation);
+    camera.position.set(r * Math.sin(yaw), 25 * Math.sin(elevation), r * Math.cos(yaw)).add(target);
+    camera.lookAt(target);
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    const scale = Math.min(height / (framing.height || 10.5), width / (framing.width || (width / height < 1.24 ? 12 : 21.8)));
+    camera.right = width / (2 * scale);
+    camera.left = -camera.right;
+    camera.top = height / (2 * scale);
+    camera.bottom = -camera.top;
+    position();
+  }
+  function view(point) {
+    const from = target.clone(), to = new T.Vector3(point?.x || 0, 0, point?.z || 0);
+    const angle = yaw, height = elevation, size = zoom;
+    animate(camera, 420, t => {
+      const k = t * t * (3 - 2 * t);
+      yaw = angle + ((point ? 0 : overview.yaw) - angle) * k;
+      elevation = height + ((point ? .8 : overview.elevation) - height) * k;
+      zoom = size + ((point ? 2 : overview.zoom) - size) * k;
+      target.lerpVectors(from, to, k);
+      position();
+    });
+  }
+
+  const picks = [], ray = new T.Raycaster();
+  function pickable(obj, select) {
+    obj.userData.select = select;
+    picks.push(obj);
+  }
+  function hit(e) {
+    const r = canvas.getBoundingClientRect();
+    ray.setFromCamera({ x: 2 * (e.clientX - r.left) / r.width - 1,
+      y: 1 - 2 * (e.clientY - r.top) / r.height }, camera);
+    return ray.intersectObjects(picks, false)[0]?.object;
+  }
+  let drag;
+  canvas.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    tweens.delete(camera);
+    drag = { x: e.clientX, y: e.clientY, yaw, elevation };
+  };
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  canvas.onpointermove = e => {
+    if (!e.isPrimary) return;
+    if (!drag) {
+      canvas.style.cursor = hit(e) ? "pointer" : "grab";
+      return;
+    }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true;
+    canvas.style.cursor = "grabbing";
+    yaw = clamp(drag.yaw - dx * .006, -1.45, 1.45);
+    elevation = clamp(drag.elevation + dy * .005, .38, 1.52);
+    position();
+  };
+  canvas.onpointerup = e => {
+    if (!e.isPrimary) return;
+    if (drag && !drag.moved) hit(e)?.userData.select();
+    drag = null;
+    canvas.style.cursor = "grab";
+  };
+  canvas.onlostpointercapture = () => { drag = null; };
+  canvas.onwheel = e => {
+    if (e.ctrlKey) return;
+    e.preventDefault();
+    tweens.delete(camera);
+    zoom = clamp(zoom * Math.exp(-e.deltaY * .001), .72, 2.6);
+    position();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  canvas.addEventListener("webglcontextlost", onLost);
+  function dispose() {
+    disposed = true;
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    canvas.removeEventListener("webglcontextlost", onLost);
+    const materials = new Set();
+    scene.traverse(obj => {
+      obj.geometry?.dispose();
+      if (obj.material) for (const mat of [obj.material].flat()) materials.add(mat);
+    });
+    materials.forEach(mat => { mat.map?.dispose(); mat.dispose(); });
+    sun.shadow.dispose();
+    renderer.dispose();
+    if (!context.isContextLost()) renderer.forceContextLoss();
+  }
+  return { scene, canvas, animate, invalidate, group, box, disc, decal, mesh, print, paint,
+    pickable, view, dispose };
+};

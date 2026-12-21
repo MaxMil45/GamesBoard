@@ -96,22 +96,22 @@ General|Which month gains an extra day in a leap year?|February|March|April|Janu
 General|How many dots are on all faces of a standard six-sided die?|21|18|24|36|The three opposite pairs each total seven.
 General|Which compass point is opposite south-east?|North-west|South-west|North-east|East|A half turn reverses both components.`.split('\n');
   const base = original.split('\n');
-  const hints = new Map(base.map((line,i) => [line,notes[i]]));
+  const hints = new Map(base.map((line, i) => [line, notes[i]]));
   for (const row of additional) {
     const fields = row.split('|');
     const explanation = fields.pop();
-    hints.set(fields.join('|'),explanation);
+    hints.set(fields.join('|'), explanation);
   }
 
   function validate(rows, existing = []) {
-    const key = text => text.toLowerCase().replace(/[\s?!.,]+/g,'');
+    const key = text => text.toLowerCase().replace(/[\s?!.,]+/g, '');
     const seen = new Set(existing.map(row => key(row.split('|')[1])));
     const result = [];
     for (const row of rows) {
       if (typeof row !== 'string') continue;
       const fields = row.split('|').map(x => x.trim());
-      if (fields.length !== 6 || fields.some((x,i) =>
-          !key(x) || x.length > [28,120,42,42,42,42][i] || /[<>\r\n]/.test(x))) continue;
+      if (fields.length !== 6 || fields.some((x, i) =>
+          !key(x) || x.length > [28, 120, 42, 42, 42, 42][i] || /[<>\r\n]/.test(x))) continue;
       if (new Set(fields.slice(2).map(key)).size !== 4 || seen.has(key(fields[1]))) continue;
       seen.add(key(fields[1]));
       result.push(fields.join('|'));
@@ -121,30 +121,30 @@ General|Which compass point is opposite south-east?|North-west|South-west|North-
   }
   const bank = validate([...hints.keys()]);
   // Editorial tiers, independent of question order. Imported packs are mixed.
-  const warmUp = new Set(['Badminton','Pride','Romans','Japan','6','Neil Armstrong',
-    'Oak','Green','British','High definition','Scanner','Frog','Rice','February','North-west']);
-  const challenge = new Set(['Octopus','88','Saffron','Diurnal','Air pressure','Cannes',
-    'John Williams','Serial','Robert Louis Stevenson','Edgar Allan Poe','Crescendo',
-    '1500 metres','South Africa','Sicily','Ampere']);
+  const warmUp = new Set(['Badminton', 'Pride', 'Romans', 'Japan', '6', 'Neil Armstrong',
+    'Oak', 'Green', 'British', 'High definition', 'Scanner', 'Frog', 'Rice', 'February', 'North-west']);
+  const challenge = new Set(['Octopus', '88', 'Saffron', 'Diurnal', 'Air pressure', 'Cannes',
+    'John Williams', 'Serial', 'Robert Louis Stevenson', 'Edgar Allan Poe', 'Crescendo',
+    '1500 metres', 'South Africa', 'Sicily', 'Ampere']);
   function level(line) {
     if (!hints.has(line)) return 1;
     const answer = line.split('|')[2];
     return warmUp.has(answer) ? 0 : challenge.has(answer) ? 2 : 1;
   }
   function deck(pack, history, count, randomise) {
-    const recency = new Map(history.map((q,i) => [q,i]));
+    const recency = new Map(history.map((q, i) => [q, i]));
     const fresh = randomise(pack.filter(q => !recency.has(q)));
-    const repeats = pack.filter(q => recency.has(q)).sort((a,b) => recency.get(b)-recency.get(a));
-    return fresh.concat(repeats).slice(0,count).reverse();
+    const repeats = pack.filter(q => recency.has(q)).sort((a, b) => recency.get(b) - recency.get(a));
+    return fresh.concat(repeats).slice(0, count).reverse();
   }
   function award(correct, risk) {
     return risk ? (correct ? 3 : -1) : Number(correct);
   }
   function rounds(pack, history, teams, randomise) {
-    const sorted = deck(pack,history,teams*5,randomise).sort((a,b) => level(b)-level(a));
+    const sorted = deck(pack, history, teams * 5, randomise).sort((a, b) => level(b) - level(a));
     // Shuffle each round independently so its first team never gets a fixed difficulty advantage.
     const out = [];
-    for (let i = 0; i < sorted.length; i += teams) out.push(...randomise(sorted.slice(i,i+teams)));
+    for (let i = 0; i < sorted.length; i += teams) out.push(...randomise(sorted.slice(i, i + teams)));
     return out;
   }
   function recordAnswer(stats, team, line, correct, risk = false, timedOut = false) {
@@ -162,7 +162,7 @@ General|Which compass point is opposite south-east?|North-west|South-west|North-
   }
   function summarizeStats(stats = [], teamCount = 1) {
     const entries = Array.isArray(stats) ? stats : [];
-    const byTeam = Array.from({length: Math.max(1, teamCount)}, () => ({
+    const byTeam = Array.from({ length: Math.max(1, teamCount) }, () => ({
       asked: 0, correct: 0, riskWon: 0, riskLost: 0, timedOut: 0, byCat: new Map(),
     }));
     const byCategory = new Map();
@@ -176,12 +176,12 @@ General|Which compass point is opposite south-east?|North-west|South-west|North-
           else t.riskLost++;
         }
         if (e.timedOut) t.timedOut++;
-        const tc = t.byCat.get(e.category) || {asked: 0, correct: 0};
+        const tc = t.byCat.get(e.category) || { asked: 0, correct: 0 };
         tc.asked++;
         if (e.correct) tc.correct++;
         t.byCat.set(e.category, tc);
       }
-      const c = byCategory.get(e.category) || {name: e.category, asked: 0, correct: 0};
+      const c = byCategory.get(e.category) || { name: e.category, asked: 0, correct: 0 };
       c.asked++;
       if (e.correct) c.correct++;
       byCategory.set(e.category, c);
@@ -192,7 +192,7 @@ General|Which compass point is opposite south-east?|North-west|South-west|North-
         const pct = Math.round((c.correct * 100) / c.asked);
         if (!bestCategory || pct > bestCategory.accuracy ||
             (pct === bestCategory.accuracy && c.correct > bestCategory.correct)) {
-          bestCategory = {name, asked: c.asked, correct: c.correct, accuracy: pct};
+          bestCategory = { name, asked: c.asked, correct: c.correct, accuracy: pct };
         }
       }
       return {
@@ -206,7 +206,7 @@ General|Which compass point is opposite south-east?|North-west|South-west|North-
       };
     });
     const categories = [...byCategory.values()]
-      .map(c => ({...c, accuracy: c.asked ? Math.round((c.correct * 100) / c.asked) : 0}))
+      .map(c => ({ ...c, accuracy: c.asked ? Math.round((c.correct * 100) / c.asked) : 0 }))
       .sort((a, b) => b.accuracy - a.accuracy || b.asked - a.asked || a.name.localeCompare(b.name));
     const total = entries.length;
     const correct = entries.filter(e => e.correct).length;
@@ -222,188 +222,318 @@ General|Which compass point is opposite south-east?|North-west|South-west|North-
       toughest: toughest && strongest && toughest.name !== strongest.name ? toughest : null,
     };
   }
-  return {bank, hints, validate, deck, level, rounds, award, recordAnswer, summarizeStats};
+  return { bank, hints, validate, deck, level, rounds, award, recordAnswer, summarizeStats };
 })();
 globalThis.GamesBoardQuiz = GamesBoardQuiz;
 
-function partyText(value) {
-  return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
+// Pure wheel-trivia rules for Trivial Chase.
+// apply() copies its input and takes explicit die/category/option order, so actions replay deterministically.
+globalThis.GamesBoardTrivial = (() => {
+  function data() {
+    if (!globalThis.TrivialChaseData) throw new Error("TrivialChaseData must be loaded first");
+    return globalThis.TrivialChaseData;
+  }
+  function check(ok) {
+    if (!ok) throw new RangeError("Illegal Trivial Chase action");
+  }
+  const questionLine = line => typeof line === "string" && line.split("|").length === 6;
 
-function quizSettings() {
-  return row(btn(localStorage.getItem('gamesboard:quick-quiz') ? 'Quick draw' : 'Choose categories', () => {
-    if (localStorage.getItem('gamesboard:quick-quiz')) localStorage.removeItem('gamesboard:quick-quiz');
-    else localStorage.setItem('gamesboard:quick-quiz','yes');
-    intro(1);
-  }) + btn(localStorage.getItem('gamesboard:timer') ? 'Timer · 20 seconds' : 'Timer · Off', () => {
-    if (localStorage.getItem('gamesboard:timer')) localStorage.removeItem('gamesboard:timer');
-    else localStorage.setItem('gamesboard:timer','yes');
-    intro(1);
-  }));
-}
-
-async function importQuestionPack(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  try {
-    if (file.size > 500000) throw Error('Choose a pack smaller than 500 KB.');
-    const text = await file.text();
-    let rows = text.split(/\r?\n/);
-    if (/\.json$/i.test(file.name)) {
-      const pack = JSON.parse(text);
-      rows = (Array.isArray(pack) ? pack : pack.questions || []).map(item => {
-        if (typeof item === 'string') return item;
-        const options = item?.options || item?.choices;
-        if (!Array.isArray(options)) return '';
-        return [item.category,item.question,item.answer,...options.filter(x => x !== item.answer)].join('|');
-      });
+  function buildDecks(extraPack = [], history = [], randomise = list => [...list]) {
+    const { categories, mapCategory } = data();
+    const extra = GamesBoardQuiz.validate(Array.isArray(extraPack) ? extraPack : [], GamesBoardQuiz.bank);
+    const pool = [...GamesBoardQuiz.bank, ...extra];
+    const recency = new Map((Array.isArray(history) ? history : []).map((q, i) => [q, i]));
+    const buckets = Array.from({ length: categories.length }, () => []);
+    for (const line of pool) {
+      const cat = mapCategory(line.split("|")[0]);
+      buckets[cat].push(line);
     }
-    const valid = GamesBoardQuiz.validate(rows,GamesBoardQuiz.bank);
-    if (!valid.length) throw Error('Include a category, new question, answer and three different wrong answers.');
-    localStorage.setItem('gamesboard:trivia-pack',JSON.stringify(valid));
-    openSettings();
-  } catch (error) {
-    const title = document.querySelector('.settings-overlay h2');
-    if (title) title.textContent = error.message;
-  }
-}
-function quiz() {
-  const rules = GamesBoardQuiz;
-  function stored(key) {
-    try {
-      const list = JSON.parse(localStorage.getItem('gamesboard:' + key));
-      if (Array.isArray(list)) return list;
-    } catch {}
-    return [];
-  }
-  let history = stored('quiz-history');
-  if (!s.quizDeck) {
-    const extra = rules.validate(stored('trivia-pack'), rules.bank);
-    s.quizDeck = rules.rounds([...rules.bank,...extra], history, teams, shuffle);
-    s.timed = !!localStorage.getItem('gamesboard:timer');
-    if (!localStorage.getItem('gamesboard:quick-quiz')) {
-      // Keep the scheduled difficulty, with alternate topics outside the main deck.
-      const reserve = [...rules.bank,...extra].filter(line => !s.quizDeck.includes(line));
-      s.reserve = rules.deck(reserve,history,60,shuffle).reverse();
-    }
+    return buckets.map(bucket => {
+      const fresh = randomise(bucket.filter(q => !recency.has(q)));
+      const repeats = bucket.filter(q => recency.has(q)).sort((a, b) => recency.get(b) - recency.get(a));
+      return fresh.concat(repeats).reverse();
+    });
   }
 
-  function play() {
-    actions = [];
-    if (!s.currentLine) {
-      s.currentLine = s.quizDeck.pop();
-      if (s.reserve) {
-        const level = rules.level(s.currentLine);
-        const topics = new Map([[s.currentLine.split('|')[0], s.currentLine]]);
-        for (const line of s.reserve) {
-          const topic = line.split('|')[0];
-          if (rules.level(line) === level && !topics.has(topic)) topics.set(topic,line);
-          if (topics.size === 3) break;
-        }
-        if (topics.size > 1) s.topics = [...topics.values()];
+  function reachable(start, steps) {
+    const { board } = data();
+    check(Number.isInteger(start) && start >= 0 && start < board.length);
+    check(Number.isInteger(steps) && steps >= 1 && steps <= 6);
+    const found = new Map();
+    const visited = new Set([start]);
+    const path = [];
+    function dfs(node, left) {
+      if (left === 0) {
+        if (!found.has(node)) found.set(node, [...path]);
+        return;
+      }
+      for (const next of board[node].neighbors) {
+        if (visited.has(next)) continue;
+        visited.add(next);
+        path.push(next);
+        dfs(next, left - 1);
+        path.pop();
+        visited.delete(next);
       }
     }
-    if (s.topics) {
-      const number = Math.floor(s.step / teams) + 1;
-      const options = s.topics.map(line => btn(partyText(line.split('|')[0]), () => {
-        if (line !== s.currentLine) {
-          s.reserve.splice(s.reserve.indexOf(line),1);
-          s.reserve.push(s.currentLine);
-          s.currentLine = line;
-        }
-        delete s.topics;
-        play();
-      })).join('');
-      draw('<div class="sparks">'+quizDial(number)+'<div class="panel"><b class="spark-label">Round '+number+
-        ' of 5</b><h2>Pick your category</h2><div class="topic-cards">'+options+'</div></div></div>');
-      return;
-    }
-    if (!s.recorded) {
-      s.recorded = true;
-      history = [s.currentLine,...history.filter(line => line !== s.currentLine)].slice(0,500);
-      try { localStorage.setItem('gamesboard:quiz-history',JSON.stringify(history)); } catch {}
-    }
-    const [category,question,right,...wrong] = s.currentLine.split('|');
-    const round = Math.floor(s.step / teams) + 1;
-    const title = '<div class="sparks">' + quizDial(round) + '<div class="panel"><b class="spark-label">' +
-      partyText(category) + '　·　' + ['Warm-up','Standard','Challenge'][rules.level(s.currentLine)] +
-      '　·　Round ' + round + '/5</b>';
-    const close = '</div></div>';
-    function wager(risk) {
-      s.risk = risk;
-      play();
-    }
-    if (round === 5 && s.risk === undefined && s.answered === undefined) {
-      draw(title + '<h2>Final challenge</h2><p>Choose your stakes before seeing the question.</p>' +
-        grid(2,btn('Safe · win 1', () => wager(false)) +
-          btn('Risk · win 3 or lose 1', () => wager(true), 'primary',score[turn] < 1)) +
-        (score[turn] ? '' : '<small>You need one star to risk a wager.</small>') + close);
-      return;
-    }
-    if (s.answered !== undefined) {
-      const hit = s.answered === right;
-      const change = rules.award(hit,s.risk);
-      draw(title + '<h2 class="' + (hit ? 'right' : 'wrong') + '">' +
-        (s.answered === null ? 'Time up! ' : '') +
-        (hit ? 'Correct! ' : 'Answer · ') + partyText(right) +
-        (change ? '　' + (change > 0 ? '+' : '') + change + ' ★' : '') +
-        '</h2><p>' + partyText(rules.hints.get(s.currentLine) || question) + '</p>' +
-        btn('Continue', () => {
-          for (const key of ['currentLine','currentOptions','answered','risk','deadline','recorded']) delete s[key];
-          next();
-          if (++s.step === teams * 5) {
-            const summary = rules.summarizeStats(s.stats || [], teams);
-            const teamLines = summary.teams.map((t, i) =>
-              '<small>' + partyText(player(i)) + ' · ' + t.correct + '/' + t.asked + ' (' + t.accuracy + '%)' +
-              (t.riskWon ? ' · Risk +3' : t.riskLost ? ' · Risk -1' : '') +
-              (t.timedOut ? ' · ' + t.timedOut + ' timed out' : '') + '</small>'
-            ).join('');
-            const catLines = summary.categories.length
-              ? '<small><b>Categories (' + summary.correct + '/' + summary.total + ' · ' + summary.accuracy + '%)</b> · ' +
-                summary.categories.map(c => partyText(c.name) + ' ' + c.correct + '/' + c.asked + ' (' + c.accuracy + '%)').join(' · ') +
-                '</small>'
-              : '';
-            const highlight = summary.strongest && summary.toughest
-              ? '<small>Strongest: ' + partyText(summary.strongest.name) + ' (' + summary.strongest.accuracy + '%) · Toughest: ' +
-                partyText(summary.toughest.name) + ' (' + summary.toughest.accuracy + '%)</small>'
-              : '';
-            finish(summary.total ? '<div class="spark-stats">' + teamLines + catLines + highlight + '</div>' : '');
-          } else play();
-        }, 'primary') + close);
-      return;
-    }
-    s.currentOptions ||= shuffle([right,...wrong]);
-    let timeout;
-    function answer(value) {
-      if (s.answered !== undefined) return;
-      clearTimeout(timeout);
-      s.answered = s.timed && Date.now() >= s.deadline ? null : value;
-      const hit = s.answered === right;
-      score[turn] += rules.award(hit,s.risk);
-      s.stats ||= [];
-      rules.recordAnswer(s.stats, turn, s.currentLine, hit, Boolean(s.risk), s.answered === null);
-      if (typeof sound === 'function') sound(hit ? 'hit' : 'miss');
-      play();
-    }
-    let clock = '';
-    if (s.timed) {
-      s.deadline ||= Date.now()+20000;
-      clock = '<span class="spark-clock"></span>';
-    }
-    draw(title + clock + '<h2>' + partyText(question) + '</h2>' +
-      grid(2,s.currentOptions.map(a => btn(partyText(a), () => answer(a))).join('')) +
-      (s.risk ? '<b>★ Win three or lose one</b>' : '') + close);
-    if (s.timed) {
-      const counter = $.querySelector('.spark-clock');
-      function tick() {
-        if (!counter.isConnected) return;
-        const remaining = s.deadline - Date.now();
-        if (remaining <= 0) return answer(null);
-        counter.textContent = Math.ceil(remaining / 1000) + ' s';
-        timeout = setTimeout(tick, remaining % 1000 || 1000);
-      }
-      tick();
-    }
+    dfs(start, steps);
+    return [...found.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([to, hops]) => ({ to, path: hops }));
   }
-  play();
-}
+
+  function actor(g) {
+    return g.phase === "finalCategory" ? g.chooser : g.current;
+  }
+
+  function create(count, options = {}) {
+    const { categories } = data();
+    check(Number.isInteger(count) && count >= 1 && count <= 6);
+    const decks = options.decks
+      ? options.decks.map(list => [...list])
+      : buildDecks(options.extraPack, options.history);
+    check(Array.isArray(decks) && decks.length === categories.length && decks.every(d => d.length > 0));
+    const players = Array.from({ length: count }, () => ({
+      pos: 0,
+      tokens: [],
+      asked: 0,
+      correct: 0,
+    }));
+    return {
+      players,
+      current: 0,
+      chooser: 0,
+      round: 1,
+      phase: "roll",
+      die: 1,
+      timed: Boolean(options.timed),
+      decks,
+      used: [],
+      question: null,
+      result: null,
+      winner: -1,
+      stats: [],
+      log: [],
+    };
+  }
+
+  function log(g, message) {
+    g.log = [...g.log.slice(-4), message];
+  }
+
+  function drawQuestion(g, category, meta, optionsOrder, events) {
+    const { categories, mapCategory } = data();
+    check(Number.isInteger(category) && category >= 0 && category < categories.length);
+    if (!g.decks[category].length) {
+      const recycled = [];
+      const remainingUsed = [];
+      for (const line of g.used) {
+        if (mapCategory(line.split("|")[0]) === category) recycled.push(line);
+        else remainingUsed.push(line);
+      }
+      g.used = remainingUsed;
+      if (recycled.length) {
+        g.decks[category] = recycled.reverse();
+      } else {
+        g.decks[category] = GamesBoardQuiz.bank.filter(line => mapCategory(line.split("|")[0]) === category).reverse();
+      }
+    }
+    const line = g.decks[category].pop();
+    check(questionLine(line));
+    g.used.push(line);
+    const parts = line.split("|");
+    const rawOptions = parts.slice(2, 6);
+    let options = rawOptions;
+    if (optionsOrder) {
+      check(Array.isArray(optionsOrder) && optionsOrder.length === 4 &&
+        new Set(optionsOrder).size === 4 &&
+        optionsOrder.every(n => Number.isInteger(n) && n >= 0 && n < 4));
+      options = optionsOrder.map(i => rawOptions[i]);
+    }
+    g.question = {
+      category,
+      line,
+      options,
+      hq: Boolean(meta.hq),
+      final: Boolean(meta.final),
+    };
+    g.phase = "question";
+    events.push({ deck: category, line });
+  }
+
+  function apply(state, action) {
+    const { board, categories } = data();
+    const g = structuredClone(state);
+    const events = [];
+    check(g.phase !== "over");
+    check(action && typeof action === "object");
+    const p = g.players[g.current];
+    const teamTag = "T" + (g.current + 1);
+
+    if (g.phase === "roll") {
+      check(action.type === "roll");
+      check(Number.isInteger(action.die) && action.die >= 1 && action.die <= 6);
+      g.die = action.die;
+      g.phase = "choose";
+      events.push({ die: g.die });
+      log(g, teamTag + " rolled a " + g.die);
+    } else if (g.phase === "choose") {
+      check(action.type === "move");
+      const targets = reachable(p.pos, g.die);
+      const chosen = targets.find(t => t.to === action.to);
+      check(!!chosen);
+      p.pos = chosen.to;
+      for (const hop of chosen.path) events.push({ hop });
+      const space = board[p.pos];
+      if (space.kind === "rollAgain") {
+        g.phase = "roll";
+        log(g, teamTag + " landed on Roll Again — roll once more!");
+      } else if (space.kind === "hub") {
+        if (p.tokens.length === categories.length) {
+          if (g.players.length === 1) {
+            const cat = action.category === undefined ? 0 : action.category;
+            check(Number.isInteger(cat) && cat >= 0 && cat < categories.length);
+            log(g, teamTag + " reached the Hub for the Final Question (" + categories[cat].name + ")!");
+            drawQuestion(g, cat, { hq: false, final: true }, action.optionsOrder, events);
+          } else {
+            g.chooser = (g.current + 1) % g.players.length;
+            g.phase = "finalCategory";
+            log(g, teamTag + " reached the Hub! T" + (g.chooser + 1) + " chooses the final category.");
+          }
+        } else {
+          g.phase = "hubCategory";
+          log(g, teamTag + " reached the Central Hub — pick any category.");
+        }
+      } else {
+        drawQuestion(g, space.category, { hq: space.kind === "hq", final: false }, action.optionsOrder, events);
+      }
+    } else if (g.phase === "hubCategory" || g.phase === "finalCategory") {
+      check(action.type === "pickCategory");
+      const cat = action.category;
+      check(Number.isInteger(cat) && cat >= 0 && cat < categories.length);
+      const final = g.phase === "finalCategory";
+      log(g, (final ? "Final category · " : teamTag + " picked ") + categories[cat].name);
+      drawQuestion(g, cat, { hq: false, final }, action.optionsOrder, events);
+    } else if (g.phase === "question") {
+      check(action.type === "answer");
+      const q = g.question;
+      check(action.choice === null || q.options.includes(action.choice));
+      const [, prompt, right] = q.line.split("|");
+      const hit = action.choice === right;
+      const timedOut = action.choice === null;
+      p.asked++;
+      if (hit) p.correct++;
+      GamesBoardQuiz.recordAnswer(g.stats, g.current, q.line, hit, q.final, timedOut);
+      const result = {
+        choice: action.choice,
+        right,
+        hit,
+        timedOut,
+        hint: GamesBoardQuiz.hints.get(q.line) || prompt,
+        category: q.category,
+        hq: q.hq,
+        final: q.final,
+        earnedToken: false,
+        won: false,
+      };
+      if (hit && q.final) {
+        result.won = true;
+        g.result = result;
+        g.winner = g.current;
+        g.phase = "over";
+        log(g, teamTag + " answered the Final Question and won!");
+      } else if (hit) {
+        if (q.hq && !p.tokens.includes(q.category)) {
+          p.tokens = [...p.tokens, q.category].sort((a, b) => a - b);
+          result.earnedToken = true;
+          events.push({ token: q.category, team: g.current });
+          log(g, teamTag + " earned the " + categories[q.category].name + " gem!");
+        } else {
+          log(g, teamTag + " answered correctly — roll again!");
+        }
+        g.result = result;
+        g.phase = "reveal";
+      } else {
+        g.result = result;
+        g.phase = "reveal";
+        if (q.final) {
+          log(g, teamTag + " missed the Final Question — must leave the Hub and try again.");
+        } else {
+          log(g, teamTag + (timedOut ? " ran out of time — turn passes." : " missed — turn passes."));
+        }
+      }
+    } else if (g.phase === "reveal") {
+      check(action.type === "continue");
+      const keepTurn = Boolean(g.result?.hit);
+      g.question = null;
+      g.result = null;
+      if (!keepTurn) {
+        g.current = (g.current + 1) % g.players.length;
+        if (g.current === 0) g.round++;
+      }
+      g.phase = "roll";
+    } else {
+      check(false);
+    }
+    return { state: g, events };
+  }
+
+  function valid(g, count) {
+    if (!globalThis.TrivialChaseData || !g || typeof g !== "object") return false;
+    const { board, categories } = data();
+    const integer = (n, max = 1e8) => Number.isInteger(n) && n >= 0 && n < max;
+    const list = (xs, n, fn) => Array.isArray(xs) && xs.length === n && xs.every(fn);
+    if (!integer(count, 7) || count < 1) return false;
+    if (!integer(g.current, count) || !integer(g.chooser, count) || !integer(g.round) || g.round < 1) return false;
+    if (!integer(g.die, 7) || g.die < 1) return false;
+    if (!["roll", "choose", "hubCategory", "finalCategory", "question", "reveal"].includes(g.phase)) return false;
+    if (typeof g.timed !== "boolean" || g.winner !== -1) return false;
+    if (!Array.isArray(g.log) || !g.log.every(x => typeof x === "string")) return false;
+    if (!Array.isArray(g.used) || !g.used.every(questionLine)) return false;
+    if (!Array.isArray(g.stats)) return false;
+    if (!list(g.decks, categories.length, d => Array.isArray(d) && d.every(questionLine))) return false;
+    const validPlayer = p =>
+      p && integer(p.pos, board.length) &&
+      Array.isArray(p.tokens) && p.tokens.length <= categories.length &&
+      new Set(p.tokens).size === p.tokens.length &&
+      p.tokens.every(t => integer(t, categories.length)) &&
+      integer(p.asked) && integer(p.correct) && p.correct <= p.asked;
+    if (!list(g.players, count, validPlayer)) return false;
+    const cur = g.players[g.current];
+    if (g.phase === "hubCategory") {
+      if (cur.pos !== 0 || cur.tokens.length >= categories.length) return false;
+    }
+    if (g.phase === "finalCategory") {
+      if (count < 2 || cur.pos !== 0 || cur.tokens.length !== categories.length || g.chooser === g.current) return false;
+    }
+    if (g.phase === "question" || g.phase === "reveal") {
+      const q = g.question;
+      if (!q || !integer(q.category, categories.length) || !questionLine(q.line) ||
+          !list(q.options, 4, x => typeof x === "string" && x.length > 0) ||
+          new Set(q.options).size !== 4 || !q.options.includes(q.line.split("|")[2]) ||
+          typeof q.hq !== "boolean" || typeof q.final !== "boolean") return false;
+      if (g.phase === "reveal") {
+        const r = g.result;
+        if (!r || typeof r.hit !== "boolean" || typeof r.right !== "string" ||
+            typeof r.hint !== "string" || !integer(r.category, categories.length)) return false;
+      } else if (g.result !== null) {
+        return false;
+      }
+    } else if (g.question !== null || g.result !== null) {
+      return false;
+    }
+    return true;
+  }
+
+  const api = { create, apply, valid, actor, reachable, buildDecks };
+  Object.defineProperties(api, {
+    board: { enumerable: true, get: () => data().board },
+    categories: { enumerable: true, get: () => data().categories },
+    teamColors: { enumerable: true, get: () => data().teamColors },
+    sectors: { enumerable: true, get: () => data().sectors },
+    between: { enumerable: true, get: () => data().between },
+    spokeLen: { enumerable: true, get: () => data().spokeLen },
+    mapCategory: { enumerable: true, get: () => data().mapCategory },
+  });
+  return api;
+})();

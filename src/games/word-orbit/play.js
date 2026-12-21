@@ -1,0 +1,500 @@
+// TV controls, offline key peek with confirm step, phone relay support and flat 2D fallback for Codewords.
+
+function orbitSettings() {
+  const saved = localStorage.getItem("gamesboard:orbit-pack");
+  const nextStarter = localStorage.getItem("gamesboard:codewords-starter") === "1" ? 1 : 0;
+  const starterInfo = CodewordsData.teams[nextStarter];
+  return (
+    row(
+      btn(localStorage.getItem("gamesboard:confirm") ? "Confirm guesses · On" : "Confirm guesses · Off", () => {
+        if (localStorage.getItem("gamesboard:confirm")) localStorage.removeItem("gamesboard:confirm");
+        else localStorage.setItem("gamesboard:confirm", "yes");
+        intro(0);
+      }) +
+        btn(
+          saved ? "Use built-in words" : "Custom words",
+          () => {
+            if (saved) localStorage.removeItem("gamesboard:orbit-pack");
+            else {
+              const text = prompt(
+                "Paste 25 or more different words, separated by commas or spaces. Maximum 14 letters each."
+              );
+              if (!text) return;
+              const list = GamesBoardOrbit.parse(text);
+              if (list.length < 25) return alert("Please include at least 25 unique, valid words.");
+              localStorage.setItem("gamesboard:orbit-pack", list.slice(0, 600).join(" "));
+            }
+            intro(0);
+          },
+          "tv-only"
+        )
+    ) +
+    `<small>Next starting team (9 cards): ${starterInfo.symbol} ${starterInfo.label} (${starterInfo.name}) — alternates automatically each match.</small>`
+  );
+}
+
+function codewordsDashboards(match, clueError) {
+  const boards = {};
+  const rem = GamesBoardOrbit.remaining(match);
+  for (let i = 0; i < match.teams; i++) {
+    const team = CodewordsData.teams[i];
+    const parts = [`${team.symbol} ${team.name}: ${rem[i]} left`];
+    if (match.teams === 2) {
+      const rival = CodewordsData.teams[1 - i];
+      parts.push(`${rival.name}: ${rem[1 - i]} left`);
+    } else {
+      parts.push(`Turn ${match.turnNumber}/${match.maxTurns}`);
+    }
+    if (i === match.current) {
+      if (match.phase === "clue") {
+        parts.push(clueError ? "Error: " + clueError : "Enter one-word clue + number");
+      } else if (match.phase === "guess" && match.clue) {
+        parts.push(`Clue: ${match.clue.word.toUpperCase()} (${match.clue.number}) · ${GamesBoardOrbit.guessesLeft(match)} left`);
+      }
+    }
+    boards[i + 1] = parts.join(" · ");
+  }
+  return boards;
+}
+
+function words() {
+  const G = GamesBoardOrbit;
+  const D = CodewordsData;
+  const session = s;
+
+  if (!s.match) {
+    const pack = G.parse(localStorage.getItem("gamesboard:orbit-pack") || "");
+    const previous = (localStorage.getItem("gamesboard:last-words") || "").split(" ").filter(Boolean);
+    let starter = 0;
+    if (teams === 2) {
+      starter = localStorage.getItem("gamesboard:codewords-starter") === "1" ? 1 : 0;
+      try {
+        localStorage.setItem("gamesboard:codewords-starter", String(1 - starter));
+      } catch {}
+    }
+    s.confirm = Boolean(localStorage.getItem("gamesboard:confirm"));
+    s.match = G.create({
+      teams,
+      starter,
+      pool: pack.length >= G.size ? pack : G.source,
+      randomise: shuffle,
+      previous,
+    });
+    try {
+      localStorage.setItem("gamesboard:last-words", s.match.board.join(" "));
+    } catch {}
+  }
+
+  let g = s.match;
+  let table = null;
+  let busy = false;
+  if (s.draftNumber === undefined) s.draftNumber = 2;
+  if (s.draftClue === undefined) s.draftClue = "";
+  if (s.peekStep === undefined) s.peekStep = 0; // 0 = hidden, 1 = confirm, 2 = visible
+  if (s.pendingIndex === undefined) s.pendingIndex = -1;
+
+  const lifetime = new MutationObserver(() => {
+    if (s !== session || !table?.canvas.isConnected) {
+      lifetime.disconnect();
+      table?.dispose();
+    }
+  });
+
+  function fallback() {
+    lifetime.disconnect();
+    table?.dispose();
+    table = null;
+    busy = false;
+    if (s === session) render();
+  }
+
+  try {
+    table = codewordsTable(onCardPick, fallback);
+    if (table) lifetime.observe($, { childList: true });
+  } catch (error) {
+    console.warn("Codewords is using the flat board", error);
+  }
+
+  function setPeek(step) {
+    s.peekStep = step;
+    s.peek = step === 2;
+    s.pendingIndex = -1;
+    render();
+  }
+
+  function submitClue(overrideWord, overrideNumber) {
+    if (busy || s !== session || g.phase !== "clue") return;
+    const input = $.querySelector("#cw-clue-word");
+    const word = overrideWord !== undefined ? overrideWord : (input ? input.value : s.draftClue);
+    const num = overrideNumber !== undefined ? overrideNumber : s.draftNumber;
+    s.draftClue = String(word ?? "");
+    const check = G.validateClue(g, word, num);
+    if (!check.ok) {
+      s.clueError = check.error;
+      if (typeof sound === "function") sound("miss");
+      render();
+      return;
+    }
+    s.clueError = "";
+    s.draftClue = "";
+    s.peekStep = 0;
+    s.peek = false;
+    s.pendingIndex = -1;
+    act({ type: "giveClue", word: check.word, number: check.number });
+  }
+
+  function onCardPick(index) {
+    if (busy || s !== session || g.phase !== "guess" || s.peek) return;
+    if (g.revealed[index]) return;
+    if (s.confirm) {
+      s.pendingIndex = index;
+      render();
+      return;
+    }
+    act({ type: "guess", index });
+  }
+
+  function act(action) {
+    if (busy || s !== session) return;
+    const res = G.apply(g, action);
+    g = s.match = res.state;
+    s.step++;
+    s.pendingIndex = -1;
+    s.clueError = "";
+
+    const revealEv = res.events.find(e => e.type === "reveal");
+    if (revealEv && typeof sound === "function") {
+      sound(revealEv.outcome === "own" ? "hit" : "miss");
+    }
+
+    if (table && revealEv) {
+      busy = true;
+      render();
+      table.playReveal(revealEv, g, () => {
+        busy = false;
+        if (s === session) render();
+      });
+    } else {
+      render();
+    }
+  }
+
+  function teamScoreCard(teamId) {
+    const team = D.teams[teamId];
+    const total = G.teamTotal(g, teamId);
+    const left = G.teamRemaining(g, teamId);
+    const found = total - left;
+    const pips = Array.from({ length: total }, (_, k) => `<i class="${k < found ? "found" : ""}"></i>`).join("");
+    const starterBadge = g.teams === 2 && g.starter === teamId ? " · 9" : "";
+    return `<div class="cw-team ${g.current === teamId ? "cw-active" : ""}" style="--team:${team.color};--light:${team.light}">
+      <div class="cw-team-head">
+        <span class="cw-team-name">${team.symbol} ${safeText(player(teamId))} · ${team.name}${starterBadge}</span>
+        <span class="cw-team-count">${left}<small>left</small></span>
+      </div>
+      <div class="cw-pips" aria-label="${safeText(player(teamId))}: ${left} of ${total} remaining">${pips}</div>
+    </div>`;
+  }
+
+  function keyCardPanel() {
+    if (s.peekStep === 1) {
+      return `<section class="cw-panel cw-key-panel" data-tv>
+        <div class="cw-label"><span>Secret Key Card</span><span>Confirm</span></div>
+        <div class="cw-key-warn">Ask all guessers to look away from the TV before revealing the key!</div>
+        <div class="cw-btn-row">
+          ${btn("Reveal key now", () => setPeek(2), "primary")}
+          ${btn("Cancel", () => setPeek(0))}
+        </div>
+      </section>`;
+    }
+
+    if (s.peekStep === 2) {
+      const starterColor = D.teams[g.starter]?.color || "#d9a74f";
+      const cells = g.key
+        .map((role, i) => {
+          const st = codewordsRoleStyle(role);
+          const sym = role === 0 ? "◆" : role === 1 ? "▲" : role === "loss" ? "✕" : "○";
+          return `<span class="${g.revealed[i] ? "rev" : ""}" style="--cell:${st.color};--ink:${st.ink}" title="${safeText(g.board[i])}">${sym}</span>`;
+        })
+        .join("");
+      return `<section class="cw-panel cw-key-panel" data-tv>
+        <div class="cw-label"><span>Secret Key Visible</span><span>Clue-giver only</span></div>
+        <div class="cw-mini-key" style="--starter:${starterColor}">${cells}</div>
+        <div class="cw-key-note">◆ Team 1 · ▲ Team 2 · ○ Neutral · ✕ Blackout</div>
+        ${btn("Hide key", () => setPeek(0), "primary")}
+      </section>`;
+    }
+
+    return `<section class="cw-panel cw-key-panel" data-tv>
+      <div class="cw-label"><span>Secret Key Card</span><span>TV offline</span></div>
+      <div class="cw-key-note">Clue-givers see the key privately on their phone, or reveal it briefly on TV.</div>
+      ${btn("Show key briefly", () => setPeek(1))}
+      ${table ? `<div class="cw-btn-row">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}
+    </section>`;
+  }
+
+  function actionPanel() {
+    const activeTeam = D.teams[g.current] || D.teams[0];
+    if (busy) {
+      return `<section class="cw-panel cw-action" style="--team:${activeTeam.color};--ink:${activeTeam.ink}">
+        <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Revealing</span></div>
+        <div class="cw-prompt">Flipping card on the table…</div>
+      </section>`;
+    }
+
+    if (g.phase === "clue") {
+      const numButtons = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        .map(n =>
+          btn(
+            String(n),
+            () => {
+              const input = $.querySelector("#cw-clue-word");
+              if (input) s.draftClue = input.value;
+              s.draftNumber = n;
+              render();
+            },
+            s.draftNumber === n ? "selected" : ""
+          )
+        )
+        .join("");
+      return `<section class="cw-panel cw-action" style="--team:${activeTeam.color};--ink:${activeTeam.ink}">
+        <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Clue phase</span></div>
+        <div class="cw-prompt">Clue-giver: enter <b>one word</b> (not a visible board word) and choose a number (1–9).</div>
+        <div class="cw-clue-form">
+          <input id="cw-clue-word" class="cw-clue-input" type="text" maxlength="20" autocomplete="off"
+            placeholder="One-word clue" aria-label="One-word clue" value="${safeText(s.draftClue || "")}">
+          <div class="cw-num-grid" role="group" aria-label="Clue number">${numButtons}</div>
+          ${s.clueError ? `<div class="cw-error" role="alert">${safeText(s.clueError)}</div>` : ""}
+          ${btn("Give clue", () => submitClue(), "primary cw-give-clue")}
+        </div>
+      </section>`;
+    }
+
+    // Guess phase
+    const left = G.guessesLeft(g);
+    const pendingWord = s.pendingIndex >= 0 ? g.board[s.pendingIndex] : null;
+    const confirmControls = pendingWord
+      ? `<div class="cw-controls">
+          ${btn("Confirm " + safeText(pendingWord), () => act({ type: "guess", index: s.pendingIndex }), "primary")}
+          ${btn("Cancel", () => { s.pendingIndex = -1; render(); })}
+        </div>`
+      : `<div class="cw-controls">
+          ${btn("End guessing", () => act({ type: "endGuessing" }), "cw-end-btn")}
+        </div>`;
+
+    const cardButtons = g.board
+      .map((word, i) => {
+        const rev = g.revealed[i];
+        const role = g.key[i];
+        const cls = rev ? `cw-rev-${role}` : s.pendingIndex === i ? "cw-pending" : "";
+        const disabled = rev || s.peek || s.pendingIndex >= 0;
+        return btn(safeText(word), () => onCardPick(i), cls, disabled);
+      })
+      .join("");
+
+    return `<section class="cw-panel cw-action" style="--team:${activeTeam.color};--ink:${activeTeam.ink}">
+      <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Guessing</span></div>
+      <div class="cw-clue-box">
+        <span class="cw-clue-word">${safeText(g.clue.word.toUpperCase())}</span>
+        <span class="cw-clue-num">${g.clue.number}</span>
+      </div>
+      <div class="cw-guesses-left" aria-live="polite">${left} ${left === 1 ? "guess" : "guesses"} left (up to ${g.clue.number}+1)</div>
+      <div class="cw-prompt">${pendingWord ? `Confirm revealing <b>${safeText(pendingWord)}</b>?` : "Tap a card on the table or pick a word below."}</div>
+      ${confirmControls}
+      <div class="cw-card-picker" aria-label="Word cards">${cardButtons}</div>
+    </section>`;
+  }
+
+  function finishMatch() {
+    const rem = G.remaining(g);
+    const total0 = G.teamTotal(g, 0);
+    const total1 = g.teams === 2 ? G.teamTotal(g, 1) : 0;
+    const found0 = total0 - rem[0];
+    const found1 = total1 - rem[1];
+    const winTeam = g.winner >= 0 ? D.teams[g.winner] : null;
+    let headline;
+    let detail;
+
+    if (g.teams === 1) {
+      if (g.winner === 0) {
+        headline = "Mission complete! All 9 agents found";
+        detail = `Completed in ${g.turnNumber} ${g.turnNumber === 1 ? "turn" : "turns"}.`;
+      } else if (g.lossReason === "lossCard") {
+        headline = `Blackout! ${safeText(g.lastReveal?.word || "")} ended the mission`;
+        detail = `Found ${found0} of ${total0} agents before hitting the instant-loss card.`;
+      } else {
+        headline = "Out of turns — agents remain undercover";
+        detail = `Found ${found0} of ${total0} agents in ${g.maxTurns} turns.`;
+      }
+    } else {
+      headline = `${winTeam.symbol} ${safeText(player(g.winner))} (${winTeam.name}) wins!`;
+      if (g.lossReason === "lossCard") {
+        const loser = 1 - g.winner;
+        detail = `${safeText(player(loser))} revealed the Blackout card (${safeText(g.lastReveal?.word || "")}) for an instant loss.`;
+      } else if (g.lossReason === "opponentFound") {
+        detail = `${safeText(player(1 - g.winner))} uncovered ${safeText(player(g.winner))}'s final agent!`;
+      } else {
+        detail = `Uncovered all ${G.teamTotal(g, g.winner)} agents first.`;
+      }
+    }
+
+    const scoreLine = g.teams === 2
+      ? `${D.teams[0].symbol} ${safeText(player(0))}: ${found0}/${total0} found (${rem[0]} left) · ${D.teams[1].symbol} ${safeText(player(1))}: ${found1}/${total1} found (${rem[1]} left)`
+      : `Agents found: ${found0}/${total0}`;
+
+    const keyGridHtml = g.board
+      .map((word, i) => {
+        const st = codewordsRoleStyle(g.key[i]);
+        return `<div class="cw-result-cell ${g.revealed[i] ? "" : "unrev"}" style="--cell:${st.color};--ink:${st.ink}">${st.symbol} ${safeText(word)}</div>`;
+      })
+      .join("");
+
+    // Record match in achievements (same contract as finish()).
+    try {
+      const achievements = JSON.parse(localStorage.getItem("gamesboard:achievements") || "{}");
+      achievements.matches = (achievements.matches || 0) + 1;
+      achievements.games = { ...(achievements.games || {}), 0: ((achievements.games || {})[0] || 0) + 1 };
+      localStorage.setItem("gamesboard:achievements", JSON.stringify(achievements));
+    } catch {}
+
+    end(
+      `${headline}</h2><div class="cw-result-summary"><p>${detail}</p><p><b>${scoreLine}</b></p><div class="cw-result-grid">${keyGridHtml}</div></div><h2>`
+    );
+  }
+
+  function render() {
+    actions = [];
+    turn = g.current;
+    const rem = G.remaining(g);
+    score = Array.from({ length: teams }, (_, i) => rem[i]);
+    if (g.phase === "over") return finishMatch();
+
+    const activeTeam = D.teams[g.current] || D.teams[0];
+    const bannerText = s.peek
+      ? `<em>KEY VISIBLE</em> Guessers look away! · ${safeText(player(g.current))} clue-giver`
+      : g.phase === "clue"
+        ? `<em>${activeTeam.symbol} ${safeText(player(g.current))}</em> Give a one-word clue and a number`
+        : `<em>${activeTeam.symbol} ${safeText(player(g.current))}</em> Clue: ${safeText(g.clue.word.toUpperCase())} (${g.clue.number}) · ${G.guessesLeft(g)} left`;
+
+    const logLines = g.log
+      .slice(-4)
+      .reverse()
+      .map(line => `<div>${safeText(line)}</div>`)
+      .join("");
+
+    draw(`<section class="cw-scene">
+      <div class="cw-stage"></div>
+      <div class="cw-banner ${s.peek ? "cw-banner-peek" : ""}" style="--team:${activeTeam.color};--ink:${activeTeam.ink}" aria-live="polite">${bannerText}</div>
+      <aside class="cw-left">
+        <section class="cw-panel">
+          <div class="cw-label"><span>${g.teams === 2 ? "Cards remaining" : "Co-op mission"}</span><span>Turn ${g.turnNumber}${g.maxTurns ? "/" + g.maxTurns : ""}</span></div>
+          <div class="cw-scores">
+            ${Array.from({ length: g.teams }, (_, i) => teamScoreCard(i)).join("")}
+          </div>
+          <div class="cw-meta-row">
+            <span>○ Neutral: ${rem.neutral}</span>
+            <span>✕ Blackout: ${rem.loss}</span>
+          </div>
+        </section>
+        ${keyCardPanel()}
+      </aside>
+      <aside class="cw-right">
+        ${actionPanel()}
+        <section class="cw-panel cw-history">
+          <div class="cw-label">Mission log</div>
+          ${logLines || "<div>Give the opening clue to begin the operation.</div>"}
+        </section>
+      </aside>
+    </section>`);
+
+    const clueInput = $.querySelector("#cw-clue-word");
+    if (clueInput) {
+      clueInput.addEventListener("input", () => {
+        s.draftClue = clueInput.value;
+      });
+      clueInput.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitClue();
+        }
+      });
+    }
+
+    const stage = $.querySelector(".cw-stage");
+    if (table) {
+      table.canvas.setAttribute("aria-label", "Codewords 5 by 5 briefing table. Select a word card to reveal it.");
+      stage.append(table.canvas);
+      if (!busy) {
+        table.update({ state: g, peek: Boolean(s.peek), pendingIndex: s.pendingIndex });
+      }
+    } else {
+      stage.append(codewordsFlat(g, Boolean(s.peek), s.pendingIndex, onCardPick));
+    }
+  }
+
+  render();
+}
+
+function codewordsFlat(state, peek, pendingIndex, onPick) {
+  const D = CodewordsData;
+  const cols = ["A", "B", "C", "D", "E"];
+  const canvas = document.createElement("canvas");
+  canvas.width = 1800;
+  canvas.height = 1320;
+  canvas.setAttribute("aria-label", "Codewords flat 5 by 5 board. Select a word card to reveal it.");
+  const ctx = canvas.getContext("2d");
+
+  codewordsMatSurface(ctx);
+
+  // Draw top-left Key Card & top-center Clue Placard on the flat mat.
+  ctx.save();
+  ctx.translate(105, 58);
+  if (peek) codewordsKeyGrid(ctx, state, 210, 210);
+  else codewordsKeyCover(ctx, state.starter, state.teams, 210, 210);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(360, 66);
+  codewordsPlacardFace(ctx, state, 1080, 194);
+  ctx.restore();
+
+  // Draw the 5x5 word cards using the exact shared card artwork.
+  const gridLeft = 105, gridTop = 304, gapX = 22, gapY = 22;
+  const cardW = (1800 - gridLeft * 2 - gapX * 4) / 5;
+  const cardH = (1320 - gridTop - 88 - gapY * 4) / 5;
+  const selectable = state.phase === "guess" && !peek;
+
+  const rects = [];
+  for (let i = 0; i < D.size; i++) {
+    const r = Math.floor(i / 5), c = i % 5;
+    const x = gridLeft + c * (cardW + gapX);
+    const y = gridTop + r * (cardH + gapY);
+    rects.push({ x, y, w: cardW, h: cardH });
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (state.revealed[i]) {
+      codewordsRevealedCard(ctx, state.board[i], state.key[i], cardW, cardH);
+    } else {
+      codewordsWordCard(ctx, state.board[i], cols[c] + (r + 1), cardW, cardH, {
+        peekRole: peek ? state.key[i] : null,
+        pending: pendingIndex === i,
+        selectable,
+      });
+    }
+    ctx.restore();
+  }
+
+  canvas.onclick = e => {
+    const bounds = canvas.getBoundingClientRect();
+    const px = ((e.clientX - bounds.left) / bounds.width) * canvas.width;
+    const py = ((e.clientY - bounds.top) / bounds.height) * canvas.height;
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
+        onPick(i);
+        break;
+      }
+    }
+  };
+  return canvas;
+}

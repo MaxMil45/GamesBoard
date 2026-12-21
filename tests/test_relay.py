@@ -80,7 +80,7 @@ class RelayTests(unittest.TestCase):
             self.base + "src/games/scenic-route/engine.js"
         )
         self.assertEqual(request.status, 200)
-        self.assertIn("GamesBoardLife", request.read().decode())
+        self.assertIn("GamesBoardRoad", request.read().decode())
 
     def test_static_asset_path_cannot_escape_source_tree(self):
         with self.assertRaises(urllib.error.HTTPError) as response:

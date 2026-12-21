@@ -8,15 +8,15 @@
   "sonar",
   "world",
 ];
-const minutes = ["5–10", "5–15", "10–20", "5–10", "10–25", "2–5", "5–10"];
+const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "10–25"];
 const pitches = [
-  "Send a coded clue across the stars. Can your crew find the right words and avoid the dangers?",
-  "Step into the spotlight. Outscore your rivals in a quick-fire battle of knowledge.",
-  "Buy the harbour, one deed at a time. Outbid your rivals, collect rent and build a coastal empire.",
-  "Chart a life from your first big decision to retirement. What will you leave behind?",
-  "Raise your banners, fortify the coast and take command of the archipelago.",
-  "Sixteen suspects, one secret identity. Narrow the field with clever questions.",
-  "Trade salvos with the Captain or hunt three ships together using sonar.",
+  "Give a one-word clue and a number across a 5×5 grid. Uncover all your team's agents first and dodge the Blackout card.",
+  "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
+  "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
+  "Spin and drive one winding road: college or career, Pay Days, a wedding, a house, children, a risky fork and a retirement gamble. Most wealth wins.",
+  "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
+  "Two facing trays of 16 characters. Ask yes/no trait questions, flip down ruled-out faces and name the mystery face first.",
+  "Place five ships on a 10×10 grid and trade shots. A red peg is a hit, white is a miss. Sink the whole enemy fleet to win.",
 ];
 function readData(key, fallback) {
   try {
@@ -246,10 +246,21 @@ function joinRoom() {
   };
   refresh();
 }
+function saveVersion(id) {
+  return [0,1,2,3,4,5,6].includes(id) ? 2 : 1;
+}
+function previousVersion(save) {
+  return save?.version === 1 && saveVersion(save.game) === 2;
+}
+function saveError(save) {
+  return previousVersion(save)
+    ? "This save is from the previous version of " + games[save.game][0] + ". Start a new match to play."
+    : "This save is incompatible.";
+}
 function validSave(save) {
   if (
     !save ||
-    save.version !== 1 ||
+    save.version !== saveVersion(save.game) ||
     !Number.isInteger(save.game) ||
     !games[save.game]
   )
@@ -258,7 +269,7 @@ function validSave(save) {
   return (
     Number.isInteger(teams) &&
     teams >= 1 &&
-    teams <= 4 &&
+    teams <= (save.game === 1 ? 6 : 4) &&
     Number.isInteger(turn) &&
     turn >= 0 &&
     turn < teams &&
@@ -279,67 +290,22 @@ function validGameState(id, data, teams) {
   const range = n => x => Number.isInteger(x) && x >= 0 && x < n;
   const unique = a => Array.isArray(a) && new Set(a).size === a.length;
   const stats = a => list(a, teams, range(1000000));
-  const owner = n => n === -1 || range(teams)(n);
   const question = line => typeof line === "string" && line.split("|").length >= 6;
   switch (id) {
-    case 0: {
-      const {board, used, targets, danger} = data;
-      const onBoard = word => board.includes(word);
-      return unique(board) && [12,16,20].includes(board.length) &&
-        board.every(w => typeof w === "string" && w.length > 0) &&
-        list(targets,5,onBoard) && Array.isArray(danger) && [1,3,4].includes(danger.length) &&
-        danger.every(onBoard) && unique([...targets,...danger]) && unique(used) && used.every(onBoard);
-    }
+    case 0:
+      return GamesBoardOrbit.valid(data.match, teams);
     case 1:
-      return data.step < teams*5 && question(data.currentLine) &&
-        Array.isArray(data.quizDeck) && data.quizDeck.length >= teams*5-data.step-1 &&
-        data.quizDeck.every(question) &&
-          (!data.reserve || (Array.isArray(data.reserve) && data.reserve.every(question))) &&
-          (!data.topics || (Array.isArray(data.reserve) && Array.isArray(data.topics) && data.topics.length >= 2 &&
-            data.topics.length <= 3 && data.topics.every(line=>question(line) &&
-              (line===data.currentLine || data.reserve.includes(line)))));
-    case 2: {
-      const {auction, properties, visitors} = data;
-      return teams >= 2 && stats(auction?.balances) && stats(auction.incomes) &&
-        owner(auction.leader) && unique(auction.passed) && auction.passed.every(range(teams)) &&
-        Array.isArray(properties) && properties.length === data.settings?.rounds &&
-        data.step < properties.length && list(visitors,properties.length,range(3)) &&
-        properties.every(p => owner(p?.owner) && typeof p.name === "string" && range(3)(p.district));
-    }
+      return GamesBoardTrivial.valid(data.match, teams);
+    case 2:
+      return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams);
     case 3:
-      return data.step < teams*6 && ["cash","career","happiness","legacy","experience"].every(k=>stats(data.life?.[k])) &&
-        list(data.route,6,range(2)) && list(data.paths,teams,path=>Array.isArray(path) && path.every(x=>typeof x==="string"));
-    case 4: {
-      const c = data.campaign;
-      return c?.playerCount === teams && c.width === 5 && list(c.owners,20,owner) &&
-        list(c.armies,20,range(1000)) && stats(c.supply) &&
-        list(c.capitals,teams,range(20)) && data.step < teams*data.settings?.rounds;
-    }
-    case 5: {
-      const validPuzzle = d => range(16)(d?.secret) && unique(d.asked) &&
-        d.asked.every(k => GamesBoardOdd.features.includes(k) &&
-          d.answers?.[k] === GamesBoardOdd.characterFeatures(d.secret)[k]);
-      if (!list(data.list,16,range(16)) || !unique(data.list) || !validPuzzle(data.deduction)) return false;
-      const duel = data.duel;
-      if (!duel) return teams === 1;
-      return teams === 2 && duel.count === 16 && duel.rounds === 2 &&
-        range(2)(duel.turn) && range(2)(duel.round) && list(duel.scores,2,range(11)) &&
-        list(duel.puzzles,2,validPuzzle) && !duel.puzzles[duel.turn].done &&
-        list(duel.history,duel.round,r=>list(r,2,e=>range(6)(e?.points) && range(5)(e.asked)));
-    }
-    case 6: {
-      const {fleet,shots,seaShots} = data;
-      if (data.placement && (!data.solo || data.step !== 0 ||
-          typeof data.placement.horizontal !== "boolean" || !unique(data.placement.cells) ||
-          ![0,4,7].includes(data.placement.cells.length) || !data.placement.cells.every(range(49)))) return false;
-      return fleet?.width===7 && fleet.size===49 && list(fleet.ships,9,range(49)) &&
-        unique(fleet.ships) && list(fleet.lengths,3,(n,i)=>n===4-i) &&
-        [16,22,30].includes(seaShots) && unique(shots) &&
-        (data.solo ? list(data.homeFleet?.ships,9,range(49)) && unique(data.homeFleet.ships) &&
-          list(data.strikes,shots.length,range(49)) && unique(data.strikes) : shots.length<seaShots) &&
-        shots.every(range(49)) && (fleet.abilities?.sonar===1 ||
-          (fleet.abilities?.sonar===0 && list(data.pulse,1,range(7))));
-    }
+      return GamesBoardRoad.valid(data.match, teams) && (!data.solo || teams === 2);
+    case 4:
+      return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match,teams);
+    case 5:
+      return GamesBoardOdd.valid(data.match, teams);
+    case 6:
+      return GamesBoardFleet.valid(data.match, teams);
     default: return false;
   }
 }

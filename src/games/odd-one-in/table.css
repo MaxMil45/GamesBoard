@@ -1,0 +1,493 @@
+main[data-table="odd"]:has(.gw-scene) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: #0d1d24;
+  font-size: clamp(14px, min(1.08vw, 1.92vh), 38px);
+}
+main:has(.gw-scene) > header {
+  height: 8vh;
+  min-height: 3.4em;
+  margin: 0;
+  padding: 0 1.8vw;
+  border-bottom: 1px solid #f0cb8255;
+}
+main:has(.gw-scene) > header + .row {
+  position: absolute;
+  inset: 0 24% auto;
+  height: max(8vh, 3.4em);
+  justify-content: center;
+  gap: 0.9em;
+}
+main[data-table="odd"]:has(.gw-scene) > header + .row h2 {
+  font: 1.55em Picnic, Georgia, serif;
+  margin: 0;
+}
+main:has(.gw-scene) .active {
+  color: #ffe09c;
+  border-left: 1px solid #fff4;
+  padding-left: 0.9em;
+}
+main:has(.gw-scene) > .row + .row,
+main:has(.gw-scene) > footer {
+  display: none;
+}
+
+.gw-scene {
+  position: relative;
+  height: 92vh;
+  min-height: 35em;
+  background: radial-gradient(#1a3640, #09161d);
+  isolation: isolate;
+}
+.gw-stage,
+.gw-stage::after {
+  position: absolute;
+  inset: 0;
+}
+.gw-stage {
+  display: grid;
+  place-items: center;
+}
+.gw-stage::after {
+  content: "";
+  box-shadow: inset 0 0 8.5vw #041016cc;
+  pointer-events: none;
+}
+.gw-stage canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.gw-stage canvas[aria-label*="flat"] {
+  width: min(56vw, 90vh);
+  height: auto;
+  border: 0.34em solid #9e6b38;
+  box-shadow: 0 0.35em 1.2em #02080daa;
+  cursor: pointer;
+  touch-action: auto;
+}
+
+/* Turn Banner (TV readable at 3 m) */
+.gw-banner {
+  position: absolute;
+  top: 1.6%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.42em 1.15em;
+  border-radius: 999px;
+  background: #0d1d26f0;
+  border: 2px solid var(--side, #e3b969);
+  box-shadow: 0 0.35em 1.2em #020a10aa;
+  color: #fff8ea;
+  font-weight: 800;
+  font-size: 0.96em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.gw-banner em {
+  font-style: normal;
+  padding: 0.14em 0.58em;
+  border-radius: 999px;
+  background: var(--side, #e3b969);
+  color: var(--ink, #ffffff);
+  font-size: 0.85em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.gw-banner.gw-banner-peek {
+  border-color: #ffcf5c;
+  background: #33200ef2;
+  color: #ffe8a6;
+}
+
+.gw-left,
+.gw-right {
+  position: absolute;
+  inset: 2.8% auto 2.8% 1.2%;
+  width: 18.6%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65em;
+  pointer-events: none;
+  z-index: 3;
+}
+.gw-right {
+  left: auto;
+  right: 1.2%;
+  width: 21.4%;
+}
+
+.gw-panel {
+  padding: 0.82em 0.92em;
+  border-radius: 0.82em;
+  background: linear-gradient(150deg, #132c37ee, #0a1921f5);
+  border: 1px solid #f0cb8255;
+  box-shadow: inset 0 1px #ffffff18, 0 0.5em 1.6em #020b1088;
+  pointer-events: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.gw-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+  color: #f3cf85;
+  font-weight: 750;
+  font-size: 0.74em;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* Faces remaining cards */
+.gw-scores {
+  display: grid;
+  gap: 0.5em;
+  margin-top: 0.52em;
+}
+.gw-side {
+  background: #07131a99;
+  border-radius: 0.58em;
+  padding: 0.52em 0.68em;
+  border-left: 0.28em solid var(--side);
+}
+.gw-side.gw-active {
+  background: color-mix(in srgb, var(--side) 18%, #102430);
+  box-shadow: inset 0 0 0 1px var(--side);
+}
+.gw-side-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+.gw-side-name {
+  color: var(--light, #fff);
+  font-weight: 800;
+  font-size: 0.92em;
+}
+.gw-side-count {
+  font-size: 1.38em;
+  font-weight: 900;
+  color: #fff9ec;
+  line-height: 1;
+}
+.gw-side-count small {
+  font-size: 0.48em;
+  font-weight: 700;
+  color: #c8dbe3;
+  margin-left: 0.22em;
+}
+.gw-bar {
+  height: 0.42em;
+  border-radius: 999px;
+  background: #ffffff20;
+  overflow: hidden;
+  margin-top: 0.42em;
+}
+.gw-bar i {
+  display: block;
+  height: 100%;
+  background: var(--side);
+  border-radius: inherit;
+}
+.gw-rounds {
+  display: flex;
+  align-items: center;
+  gap: 0.26em;
+  margin-top: 0.36em;
+  font-size: 0.72em;
+  color: #d6e6ee;
+}
+.gw-rounds b {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  border-radius: 50%;
+  border: 1.5px solid var(--light);
+}
+.gw-rounds b.won {
+  background: var(--light);
+}
+
+/* Mystery face panel */
+.gw-mystery {
+  display: grid;
+  gap: 0.5em;
+}
+.gw-mystery-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.48em;
+  border-radius: 0.55em;
+  background: #08151ccc;
+  border: 1px solid #f0cb8244;
+}
+.gw-mystery-card .portrait {
+  width: 3.4em;
+  height: 3.4em;
+  flex: none;
+  border-radius: 0.38em;
+  border: 2px solid #f0cb82;
+}
+.gw-mystery-meta {
+  min-width: 0;
+}
+.gw-mystery-meta strong {
+  display: block;
+  font-size: 1.1em;
+  color: #fff8e6;
+  line-height: 1.1;
+}
+.gw-mystery-meta small {
+  display: block;
+  font-size: 0.72em;
+  color: #c2dce5;
+  margin-top: 0.2em;
+  line-height: 1.25;
+}
+.gw-warn {
+  padding: 0.5em 0.62em;
+  border-radius: 0.5em;
+  background: #422510;
+  border: 1px solid #f6bf5c99;
+  color: #ffe8b0;
+  font-size: 0.78em;
+  font-weight: 700;
+}
+.gw-note {
+  font-size: 0.75em;
+  color: #c4dbe3;
+  line-height: 1.32;
+}
+
+/* Right Action & Grouped Trait Question Picker */
+.gw-action {
+  border-top: 0.36em solid var(--side, #e3b969);
+  display: flex;
+  flex-direction: column;
+  gap: 0.48em;
+  min-height: 0;
+}
+.gw-prompt {
+  color: #d6e8f0;
+  font-size: 0.82em;
+  line-height: 1.32;
+}
+.gw-qa-callout {
+  padding: 0.55em 0.68em;
+  border-radius: 0.55em;
+  background: #091720dd;
+  border: 1px solid #f0cb8255;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.gw-qa-callout span {
+  font-size: 0.84em;
+  font-weight: 750;
+  color: #fff6e2;
+}
+.gw-badge-yes,
+.gw-badge-no {
+  flex: none;
+  padding: 0.16em 0.52em;
+  border-radius: 0.36em;
+  font-weight: 900;
+  font-size: 0.9em;
+  color: #ffffff;
+}
+.gw-badge-yes {
+  background: #1b8a6b;
+}
+.gw-badge-no {
+  background: #b84539;
+}
+
+.gw-groups {
+  display: grid;
+  gap: 0.46em;
+}
+.gw-group-title {
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #ebd096;
+  margin-bottom: 0.24em;
+}
+.gw-trait-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3em;
+}
+.gw-scene .gw-trait-grid button {
+  padding: 0.44em 0.42em;
+  font-size: 0.78em;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.gw-scene .gw-trait-grid button.gw-asked-yes {
+  background: #135244;
+  border-color: #7ee3c488;
+  color: #d6fff2;
+}
+.gw-scene .gw-trait-grid button.gw-asked-no {
+  background: #4e2428;
+  border-color: #f08e8e77;
+  color: #ffdcd8;
+}
+
+/* 4x4 Compact Character Picker (used for Guess, Manual Flip & Secret Pick) */
+.gw-face-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.28em;
+}
+.gw-scene .gw-face-grid button {
+  padding: 0.38em 0.18em;
+  font-size: 0.74em;
+  font-weight: 800;
+  border-radius: 0.42em;
+}
+.gw-scene .gw-face-grid button.gw-flipped {
+  background: #0d1d24;
+  color: #7ea0ad;
+  border-color: #ffffff1f;
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.gw-scene .gw-face-grid button.gw-ruled {
+  border-color: #ffd96a;
+  box-shadow: inset 0 0 0 1px #ffd96a88;
+}
+
+.gw-btn-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4em;
+}
+.gw-scene button {
+  background: #1c3a48;
+  color: #f5fbff;
+  border: 1px solid #8fc1cf44;
+  border-radius: 0.52em;
+  padding: 0.52em 0.64em;
+  font-size: 0.82em;
+  font-weight: 750;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.gw-scene button.primary {
+  background: linear-gradient(#ffe3a3, #eab154);
+  color: #131c24;
+  border-color: #fff2cc;
+  font-weight: 850;
+  font-size: 0.9em;
+}
+.gw-scene button.gw-guess-btn {
+  background: linear-gradient(#ffd47a, #df932b);
+  color: #1c1205;
+  border-color: #fff0c4;
+  font-weight: 850;
+  font-size: 0.88em;
+}
+.gw-scene button:focus {
+  outline: 0.12em solid #fff2bf;
+  outline-offset: 0.08em;
+}
+
+.gw-history {
+  color: #b7cfd8;
+  font-size: 0.74em;
+  flex-shrink: 0;
+}
+.gw-history > div + div {
+  margin-top: 0.36em;
+}
+.gw-history > div:nth-child(2) {
+  color: #fff3d6;
+  font-weight: 650;
+}
+
+/* Round / Match result mystery showcase */
+.gw-result-reveal {
+  display: flex;
+  justify-content: center;
+  gap: 1.2em;
+  flex-wrap: wrap;
+  margin: 0.85em 0;
+}
+.gw-result-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.6em 0.9em;
+  border-radius: 0.7em;
+  background: #142733;
+  border: 2px solid var(--side, #e3b969);
+  text-align: left;
+}
+.gw-result-card .portrait {
+  width: 3.6em;
+  height: 3.6em;
+  border-radius: 0.4em;
+}
+
+.high-contrast .gw-panel {
+  background: #000;
+  border: 2px solid #fff;
+}
+.high-contrast .gw-banner {
+  background: #000;
+  border-color: #fff;
+}
+
+@media (max-aspect-ratio: 4/3), (max-width: 900px) {
+  main:has(.gw-scene) > header + .row {
+    position: static;
+    height: auto;
+    padding: 0.5em;
+  }
+  .gw-scene {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    height: auto;
+    gap: 0.7em;
+    padding: 0.7em;
+  }
+  .gw-banner {
+    position: static;
+    transform: none;
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+  .gw-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 76vw;
+  }
+  .gw-stage canvas[aria-label*="flat"] {
+    width: 94vw;
+  }
+  .gw-left,
+  .gw-right {
+    position: static;
+    width: auto;
+    flex: 1 1 18em;
+  }
+}

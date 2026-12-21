@@ -1,0 +1,433 @@
+/* Battlefleet play surface: 3D boards in the middle, fleet and log on the left, controls on the right. */
+main[data-table="sonar"]:has(.bf-scene) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: #07161f;
+  font-size: clamp(14px, min(1.1vw, 1.98vh), 40px);
+}
+main:has(.bf-scene) > header {
+  height: 8vh;
+  min-height: 3.4em;
+  margin: 0;
+  padding: 0 1.8vw;
+  border-bottom: 1px solid #7fc6f255;
+}
+main:has(.bf-scene) > header + .row {
+  position: absolute;
+  inset: 0 24% auto;
+  height: max(8vh, 3.4em);
+  justify-content: center;
+  gap: 0.9em;
+}
+main[data-table="sonar"]:has(.bf-scene) > header + .row h2 {
+  font: 800 1.55em "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+main:has(.bf-scene) .active {
+  color: #bfe6ff;
+  border-left: 1px solid #fff4;
+  padding-left: 0.9em;
+}
+main:has(.bf-scene) > .row + .row,
+main:has(.bf-scene) > footer {
+  display: none;
+}
+
+.bf-scene {
+  position: relative;
+  height: 92vh;
+  min-height: 35em;
+  background: radial-gradient(#12384a, #061017);
+  isolation: isolate;
+}
+.bf-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 8.5vw #020b12cc;
+  pointer-events: none;
+}
+/* The 3D table fills the area left of the pad and above the fleet strip. */
+.bf-stage {
+  position: absolute;
+  inset: 7% 23.2% 24.5% 0;
+  display: grid;
+  place-items: center;
+}
+.bf-stage canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.bf-stage canvas[aria-label*="flat"] {
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: 98%;
+  max-height: 98%;
+  border: 0.3em solid #9e6b38;
+  box-shadow: 0 0.35em 1.2em #02080daa;
+  cursor: pointer;
+  touch-action: auto;
+}
+
+.bf-banner {
+  position: absolute;
+  top: 1.8%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.42em 1.15em;
+  border-radius: 999px;
+  background: #07182cee;
+  border: 2px solid var(--team, #7fc6f2);
+  box-shadow: 0 0.35em 1.2em #020a10aa;
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.05em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bf-banner em {
+  font-style: normal;
+  padding: 0.12em 0.55em;
+  border-radius: 999px;
+  background: var(--team, #7fc6f2);
+  color: var(--ink, #04162b);
+  font-size: 0.85em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bf-left,
+.bf-right {
+  position: absolute;
+  display: flex;
+  gap: 0.7em;
+  pointer-events: none;
+  z-index: 3;
+}
+.bf-left {
+  inset: auto 23.2% 2.2% 1.4%;
+  height: 21.5%;
+}
+.bf-left > .bf-panel {
+  flex: 1;
+  min-width: 0;
+}
+.bf-left > .bf-private {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 17em;
+  margin-bottom: 0.7em;
+  z-index: 5;
+}
+.bf-right {
+  inset: 8% 1.4% 2.2% auto;
+  width: 21%;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.bf-panel {
+  padding: 0.8em 0.9em;
+  border-radius: 0.85em;
+  background: linear-gradient(150deg, #0e2a3eee, #07161ff4);
+  border: 1px solid #7fc6f255;
+  box-shadow: inset 0 1px #ffffff18, 0 0.5em 1.6em #02080e88;
+  pointer-events: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.bf-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45em;
+  color: #9fd6f7;
+  font-weight: 750;
+  font-size: 0.78em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.bf-fleet {
+  border-left: 0.3em solid var(--team);
+}
+.bf-fleet.bf-active {
+  background: color-mix(in srgb, var(--team) 16%, #0a1f2e);
+  box-shadow: inset 0 0 0 1px var(--team);
+}
+.bf-fleet ul {
+  list-style: none;
+  margin: 0.5em 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.28em;
+}
+.bf-fleet li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6em;
+  font-weight: 700;
+  font-size: 0.92em;
+  color: #eaf5ff;
+}
+.bf-fleet li.sunk {
+  color: #ff8d84;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.bf-fleet li.unplaced {
+  color: #8da5b8;
+}
+.bf-pips {
+  display: flex;
+  gap: 0.18em;
+}
+.bf-pips i {
+  width: 0.78em;
+  height: 0.78em;
+  border-radius: 50%;
+  background: #9fb4c8;
+}
+.bf-pips i.hit {
+  background: #e0392f;
+  box-shadow: 0 0 0.5em #e0392fcc;
+}
+
+.bf-log div {
+  margin-top: 0.4em;
+  font-size: 0.88em;
+  color: #d5e6f5;
+}
+.bf-log div span {
+  color: #8fcfff;
+  font-weight: 700;
+  margin-right: 0.3em;
+}
+.bf-log .bf-hit {
+  color: #ffb3ac;
+}
+.bf-log .bf-sunk {
+  color: #ff8d84;
+  font-weight: 800;
+}
+
+.bf-note,
+.bf-prompt,
+.bf-warn {
+  margin: 0.5em 0;
+  font-size: 0.92em;
+  color: #dcecf9;
+}
+.bf-note[role="alert"] {
+  color: #ffd27a;
+  font-weight: 700;
+}
+.bf-warn {
+  color: #ffd27a;
+  font-weight: 800;
+}
+.bf-ships,
+.bf-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4em;
+  margin: 0.5em 0;
+}
+.bf-ships button,
+.bf-controls button,
+.bf-action > button,
+.bf-peek button {
+  padding: 0.45em 0.5em;
+  font-size: 0.88em;
+}
+.bf-controls .bf-ready {
+  grid-column: 1 / -1;
+}
+.bf-peek {
+  margin-top: 0.7em;
+  display: grid;
+  gap: 0.4em;
+}
+.bf-peek small {
+  color: #9fb8cc;
+  font-size: 0.76em;
+}
+
+/* Coordinate pad: real buttons so keyboards, remotes and phones all work. */
+.bf-pad {
+  display: grid;
+  grid-template-columns: 1.1em repeat(10, 1fr);
+  gap: 0.18em;
+  margin-top: 0.6em;
+}
+.bf-pad .bf-axis {
+  display: grid;
+  place-items: center;
+  font-size: 0.7em;
+  color: #9fd6f7;
+}
+.bf-pad button.bf-cell {
+  padding: 0;
+  min-width: 0;
+  min-height: 2em;
+  font-size: 0.62em;
+  border-radius: 0.3em;
+  background: #1a4a74;
+  color: #cfe6fa;
+}
+.bf-pad button.bf-cell:focus,
+.bf-pad button.bf-cell:hover {
+  outline-offset: 0.05em;
+  transform: none;
+  background: #2b6ea8;
+}
+.bf-pad button.bf-cell:disabled {
+  opacity: 1;
+}
+.bf-pad button.bf-cell.miss {
+  background: #e9f1f8;
+  color: #1d3350;
+}
+.bf-pad button.bf-cell.hit {
+  background: #d8392f;
+  color: #fff;
+}
+.bf-pad button.bf-cell.sunk {
+  background: #5c1612;
+  color: #ffb3ac;
+}
+.bf-pad button.bf-cell.bf-ship {
+  background: #aebccb;
+  color: #12263b;
+}
+.bf-pad button.bf-cell.bf-pending {
+  outline: 0.2em solid #ffe36b;
+}
+
+/* Result callout over the table */
+.bf-callout {
+  position: absolute;
+  left: 38.5%;
+  bottom: 25.5%;
+  transform: translateX(-50%);
+  z-index: 4;
+  text-align: center;
+  pointer-events: none;
+}
+.bf-shot {
+  padding: 0.4em 1.4em 0.5em;
+  border-radius: 1em;
+  background: #07182cee;
+  border: 2px solid #7fc6f2;
+  box-shadow: 0 0.4em 1.4em #020a10bb;
+}
+.bf-shot small {
+  display: block;
+  color: #9fd6f7;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.74em;
+}
+.bf-shot b {
+  font-size: 2.2em;
+  color: #fff;
+}
+.bf-shot.bf-hit {
+  border-color: #ff6a5e;
+}
+.bf-shot.bf-hit b {
+  color: #ff8a80;
+}
+.bf-shot.bf-sunk {
+  border-color: #ff3b2e;
+  background: #3a0d0bee;
+}
+.bf-shot.bf-sunk b {
+  color: #ffd27a;
+}
+.bf-callout .bf-note {
+  margin: 0.4em 0 0;
+  font-weight: 800;
+  font-size: 1.15em;
+  text-shadow: 0 2px 6px #000;
+}
+
+/* Fleet maps: private view and results */
+.bf-map {
+  display: grid;
+  grid-template-columns: 1.1em repeat(10, 1fr);
+  gap: 0.14em;
+  margin: 0.6em 0;
+}
+.bf-map b {
+  display: grid;
+  place-items: center;
+  font-size: 0.64em;
+  color: #9fd6f7;
+}
+.bf-map i {
+  aspect-ratio: 1;
+  background: #17426b;
+  border-radius: 0.22em;
+}
+.bf-map .c-S {
+  background: #aab8c6;
+}
+.bf-map .c-H {
+  background: #e0392f;
+}
+.bf-map .c-M {
+  background: #f5f7fa;
+}
+.bf-map .c-K {
+  background: #5a1814;
+}
+.bf-map.bf-mini {
+  grid-template-columns: repeat(10, 1fr);
+  width: 14em;
+}
+.bf-reveals {
+  display: flex;
+  gap: 2em;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.bf-reveal b {
+  display: block;
+  text-align: center;
+  font-size: 0.8em;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .bf-scene {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .bf-stage,
+  .bf-left,
+  .bf-right {
+    position: static;
+    width: auto;
+  }
+  .bf-stage {
+    height: 50vh;
+  }
+  .bf-banner,
+  .bf-callout {
+    position: static;
+    transform: none;
+  }
+}

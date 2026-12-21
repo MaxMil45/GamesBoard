@@ -1,0 +1,303 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "../src/games/harbour-street/board-data.js";
+import "../src/games/harbour-street/engine.js";
+import "../src/core/table3d/layout.js";
+
+const H = GamesBoardHarbour;
+const act = (g, type, data = {}) => H.apply(g, { type, ...data }).state;
+const roll = (g, ...dice) => act(g, "roll", {dice});
+const manage = (g, type, index) => act(g, type, {index});
+function grant(g, id, ...indexes) {
+  for (const i of indexes) g.deeds[i].owner = id;
+}
+function draw(deck, id, start = deck === "Fortune" ? 0 : 5) {
+  const g = H.create(2);
+  g.players[0].pos = start;
+  g.decks[deck].splice(id, 1);
+  g.decks[deck].unshift(id);
+  return roll(g,1,2);
+}
+
+test("40 spaces, eight sets, two complete decks and four larger corners", () => {
+  assert.equal(H.board.length, 40);
+  assert.deepEqual(H.sets.map((_, i) => H.board.filter(b => b.set === i).length), [2,3,3,3,3,3,3,2]);
+  for (const [kind,count] of [["station",4],["utility",2],["tax",2],["event",6]])
+    assert.equal(H.board.filter(b => b.kind === kind).length, count);
+  for (const cards of Object.values(H.decks)) assert.equal(cards.length, 16);
+  const points = GamesBoardTable.squareLoop(40);
+  assert.equal(points.length, 40);
+  points.forEach(({x,z,w,d},i) => {
+    assert.equal(w === d, i % 10 === 0);
+    for (const b of points.slice(i+1))
+      assert.ok(Math.abs(x-b.x) >= (w+b.w)/2 || Math.abs(z-b.z) >= (d+b.d)/2);
+  });
+});
+
+test("replayable dice, one hop per step and salary once on crossing or landing", () => {
+  const g = H.create(2);
+  g.players[0].pos = 37;
+  const result = H.apply(g,{type:"roll",dice:[1,3]});
+  assert.deepEqual(result.events,[{dice:[1,3]},{hop:38},{hop:39},{hop:0},{hop:1}]);
+  assert.equal(result.state.players[0].cash,1700);
+  assert.equal(roll(g,1,2).players[0].cash,1700);
+  assert.equal(g.players[0].cash,1500);
+  assert.throws(() => roll(g,0,6));
+  assert.equal(roll(H.create(2),2,4).players[0].cash,1350);
+});
+
+test("doubles keep the turn, three pairs lock up without moving, visiting is safe", () => {
+  let g = H.create(2);
+  for (let i = 0; i < 2; ++i) {
+    g = act(act(roll(g,1,1),"buy"),"end");
+    assert.equal(g.current,0);
+  }
+  g = roll(g,5,5);
+  assert.equal(g.players[0].cell,1);
+  assert.equal(g.players[0].pos,10);
+  assert.equal(act(g,"end").current,1);
+  assert.equal(roll(H.create(2),4,6).players[0].cell,0);
+  g = H.create(2);
+  g.players[0].pos = 26;
+  assert.equal(roll(g,2,2).doubles,0);
+  assert.equal(roll(g,2,2).players[0].cell,1);
+});
+
+test("Lock-up release by payment, doubles or a forced third fee before moving", () => {
+  const g = H.create(2);
+  Object.assign(g.players[0], {cell:1,pos:10});
+  assert.equal(act(g,"pay").players[0].cash,1450);
+  const escaped = roll(g,2,2);
+  assert.deepEqual([escaped.players[0].pos,escaped.players[0].cash,escaped.doubles],[14,1500,0]);
+  assert.equal(roll(g,1,2).players[0].cell,2);
+  g.players[0].cell = 3;
+  assert.equal(roll(g,1,2).players[0].cash,1450);
+  g.players[0].cash = 20;
+  grant(g,0,2);
+  const held = roll(g,1,2);
+  assert.equal(held.debt.amount,50);
+  assert.equal(held.players[0].pos,10);
+  const freed = manage(held,"mortgage",2);
+  assert.equal(freed.players[0].pos,13);
+  assert.equal(freed.phase,"buy");
+  assert.equal(freed.players[0].cash,10);
+});
+
+test("street, full set, development, stations and utility rents transfer correctly", () => {
+  let g = H.create(2);
+  grant(g,1,1,4,17);
+  assert.equal(H.rent(g,1),3);
+  assert.equal(H.rent(g,4),25);
+  assert.equal(H.rent(g,17,7),28);
+  grant(g,1,2,14,25,36,32);
+  assert.equal(H.rent(g,4),200);
+  assert.equal(H.rent(g,17,7),70);
+  assert.equal(H.rent(g,1),6);
+  assert.deepEqual(roll(g,1,1).players.map(p => p.cash),[1490,1510]);
+  g.deeds[1].level = 3;
+  assert.equal(H.rent(g,1),110);
+});
+
+test("auctions include the mover, exclude passed seats and charge only the leader", () => {
+  let g = act(roll(H.create(3),1,3),"auction");
+  const bid = amount => act(g,"bid",{amount});
+  assert.throws(() => bid(1501));
+  assert.throws(() => act(g,"end"));
+  g = bid(55);
+  assert.throws(() => bid(54));
+  g = bid(0);
+  g = bid(60);
+  assert.equal(H.actor(g),0);
+  g = bid(65);
+  assert.equal(H.actor(g),2);
+  g = bid(0);
+  assert.equal(g.deeds[4].owner,0);
+  assert.equal(g.players[0].cash,1435);
+  assert.equal(g.phase,"end");
+});
+
+test("building and selling are even, hotels exchange four houses, supplies are finite", () => {
+  let g = H.create(2);
+  grant(g,0,1,2);
+  g = manage(g,"build",1);
+  assert.throws(() => manage(g,"build",1));
+  assert.throws(() => manage(g,"mortgage",2));
+  for (let i=1; i<9; i++) g = manage(g,"build",i%2+1);
+  assert.deepEqual(H.supply(g),{houses:28,hotels:11});
+  assert.throws(() => manage(g,"sell",2));
+  g = manage(g,"sell",1);
+  assert.deepEqual(H.supply(g),{houses:24,hotels:12});
+  const others = H.board.filter(b => b.set > 0);
+  for (const b of others.slice(0,12)) Object.assign(g.deeds[b.index],{owner:1,level:5});
+  assert.throws(() => manage(g,"build",1));
+  for (const b of others.slice(0,6)) g.deeds[b.index].level = 4;
+  g.deeds[1].level = g.deeds[2].level = 0;
+  for (const b of others.slice(6,8)) g.deeds[b.index].level = 4;
+  assert.equal(H.supply(g).houses,0);
+  assert.throws(() => manage(g,"build",1));
+});
+
+test("mortgage suspends rent and construction and redemption costs principal plus 10%", () => {
+  let g = H.create(2);
+  grant(g,0,1,2);
+  g = manage(g,"mortgage",2);
+  assert.equal(H.rent(g,2),0);
+  assert.equal(g.players[0].cash,1540);
+  assert.throws(() => manage(g,"build",1));
+  assert.throws(() => manage(g,"mortgage",2));
+  g = manage(g,"redeem",2);
+  assert.equal(g.players[0].cash,1496);
+  assert.equal(H.rent(g,2),10);
+});
+
+test("cash and deed exchanges require consent, resume and preserve the mover", () => {
+  let g = H.create(2);
+  grant(g,0,2);
+  grant(g,1,4);
+  const offer = {give:2,take:4,to:1,cash:100};
+  assert.throws(() => act(g,"trade",{...offer,cash:1600}));
+  g = act(g,"trade",offer);
+  assert.equal(H.actor(g),1);
+  assert.equal(act(g,"decline").deeds[2].owner,0);
+  g = act(JSON.parse(JSON.stringify(g)),"accept");
+  assert.deepEqual(g.players.map(p => p.cash),[1400,1600]);
+  assert.deepEqual([g.deeds[2].owner,g.deeds[4].owner,H.actor(g)],[1,0,0]);
+});
+
+test("bankruptcy transfers cash, mortgaged deeds and held cards to the creditor", () => {
+  let g = draw("Fortune",7);
+  g.phase = "roll";
+  g.players[0].pos = 35;
+  g.players[0].cash = 4;
+  grant(g,0,1);
+  grant(g,1,37,39);
+  g = roll(g,1,3);
+  assert.throws(() => act(g,"bankrupt"));
+  g = act(manage(g,"mortgage",1),"bankrupt");
+  assert.equal(g.deeds[1].owner,1);
+  assert.equal(g.players[1].cash,1534);
+  assert.deepEqual(g.players[1].cards,["Fortune"]);
+  assert.equal(g.players[0].out,true);
+  assert.equal(g.phase,"over");
+  assert.deepEqual(H.finalScores(g),[-1,1534 + 360 + 420 + 30]);
+});
+
+test("bank repossessions auction each deed to surviving players then skip the debtor", () => {
+  let g = H.create(3);
+  grant(g,0,1,2);
+  g.players[0].cash = 0;
+  g = roll(g,2,4);
+  for (const i of [1,2]) g = manage(g,"mortgage",i);
+  g = act(g,"bankrupt");
+  for (const i of [1,2]) {
+    assert.equal(H.actor(g),1);
+    assert.ok(H.valid(g,3));
+    g = act(act(g,"bid",{amount:10}),"bid",{amount:0});
+    assert.equal(g.deeds[i].owner,1);
+    assert.equal(g.deeds[i].mortgaged,false);
+  }
+  assert.equal(g.current,1);
+});
+
+test("event cards move, pay, collect, detain and circulate only after release", () => {
+  assert.equal(draw("Fortune",0).players[0].cash,1700);
+  assert.equal(draw("Fortune",4).players[0].cash,1500);
+  assert.equal(draw("Fortune",3).players[0].pos,4);
+  assert.equal(draw("Treasury",1).players[0].cash,1550);
+  assert.equal(draw("Treasury",7).players[0].cash,1660);
+  assert.equal(draw("Fortune",6).players[0].cell,1);
+  let g = draw("Treasury",5);
+  assert.equal(g.decks.Treasury.length,15);
+  g.phase = "roll";
+  Object.assign(g.players[0],{pos:10,cell:1});
+  g = act(g,"card");
+  assert.equal(g.players[0].cell,0);
+  assert.deepEqual(g.players[0].cards,[]);
+  assert.equal(g.decks.Treasury.at(-1),5);
+  assert.ok(H.valid(g,2));
+  g.decks.Treasury.push(5);
+  assert.equal(H.valid(g,2),false);
+});
+
+test("round limits count complete turns and value cash plus assets", () => {
+  let g = H.create(2,1);
+  g = act(act(roll(g,1,3),"buy"),"end");
+  assert.equal(H.worth(g,0),1500);
+  g = act(roll(g,2,4),"end");
+  assert.equal(g.phase,"over");
+  assert.deepEqual(H.finalScores(g),[1500,1350]);
+});
+
+test("all AI levels settle matches and preserve save invariants", () => {
+  let seed = 421;
+  const die = () => 1 + Math.floor(((seed = Math.imul(seed,1664525)+1013904223 >>> 0)/2**32)*6);
+  for (let skill=0; skill<4; skill++) {
+    let g = H.create(2 + skill%3,60);
+    for (let i=0; i<1400 && g.phase !== "over"; i++) {
+      assert.ok(H.valid(g,g.players.length));
+      const action = H.ai(g,skill);
+      if (action.type === "roll") action.dice = [die(),die()];
+      g = H.apply(g,action).state;
+    }
+    assert.equal(g.phase,"over");
+  }
+});
+
+test("catalogue supplies matching card destinations, prices and rent schedules", () => {
+  const sites = H.board.filter(b => b.price);
+  assert.equal(new Set(sites.map(b => b.name)).size, 28);
+  assert.equal(new Set(H.sets.map(set => set[1])).size, 8);
+  for (const city of sites.filter(b => b.kind === "street")) {
+    assert.equal(city.rents.length, 6);
+    assert.ok(city.rents.every((n,i,a) => n > 0 && (!i || n > a[i-1])));
+    assert.equal(city.cost,H.sets[city.set][2]);
+  }
+  for (const card of Object.values(H.decks).flat()) {
+    if (card.to !== undefined) assert.ok(card.text.includes(H.board[card.to].name));
+  }
+});
+
+test("packages of several deeds swap together and reject duplicates or deeds the team does not hold", () => {
+  let g = H.create(3);
+  for (const i of [1,2]) grant(g,0,i);
+  for (const i of [5,7,9]) grant(g,1,i);
+  assert.throws(() => act(g,"trade",{to:1,gives:[1,1],takes:[],cash:0}));
+  assert.throws(() => act(g,"trade",{to:1,gives:[5],takes:[],cash:0}));
+  assert.throws(() => act(g,"trade",{to:1,gives:[],takes:[],cash:50}));
+  assert.throws(() => act(g,"trade",{to:1,gives:[3],takes:[],cash:0}));
+  g = act(g,"trade",{to:1,gives:[1,2],takes:[5,7,9],cash:-40});
+  g = act(g,"accept");
+  assert.deepEqual([1,2,5,7,9].map(i => g.deeds[i].owner),[1,1,0,0,0]);
+  assert.deepEqual(g.players.slice(0,2).map(p => p.cash),[1540,1460]);
+});
+test("AI seeks the missing deed, builds on acceptance and mortgages to cover a bill", () => {
+  let g = H.create(2);
+  grant(g,0,1);
+  grant(g,1,2);
+  g.phase = "end";
+  const offer = H.ai(g,3);
+  assert.equal(offer.type,"trade");
+  g = act(H.apply(g,offer).state,"accept");
+  assert.equal(H.ai(g,3).type,"build");
+  g.phase = "roll";
+  g.players[0].cash = 130;
+  g = roll(g,2,4);
+  const action = H.ai(g,3);
+  assert.equal(action.type,"mortgage");
+  g = H.apply(g,action).state;
+  assert.ok(!g.debt && g.players[0].cash >= 0);
+});
+
+test("saves reject impossible ownership, uneven development and invalid bids", () => {
+  const g = H.create(2);
+  grant(g,0,1);
+  g.deeds[1].level = 1;
+  assert.equal(H.valid(g,2),false);
+  grant(g,0,2);
+  assert.equal(H.valid(g,2),true);
+  g.deeds[1].level = 2;
+  assert.equal(H.valid(g,2),false);
+  const sale = act(roll(H.create(2),1,3),"auction");
+  sale.auction.bidder = 2;
+  assert.equal(H.valid(sale,2),false);
+});

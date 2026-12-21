@@ -1,0 +1,233 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "../src/games/word-orbit/board-data.js";
+import "../src/games/word-orbit/engine.js";
+import "../src/core/table3d/layout.js";
+
+const G = globalThis.GamesBoardOrbit;
+const copy = arr => [...arr];
+
+test("word list preserves original words, extends library cleanly and 5x5 cardGrid does not overlap", () => {
+  assert.ok(G.source.length >= 350, `Expected >= 350 unique words, got ${G.source.length}`);
+  const lower = new Set(G.source.map(w => w.toLowerCase()));
+  assert.equal(lower.size, G.source.length);
+  for (const original of ["Apple", "Bridge", "Lighthouse", "Velvet", "Zebra", "Yacht"]) {
+    assert.ok(lower.has(original.toLowerCase()), `Missing preserved word ${original}`);
+  }
+  assert.deepEqual(G.parse("Sun sun,MOON moon <script> 4"), ["sun", "moon"]);
+
+  const pts = globalThis.GamesBoardTable.cardGrid(5, 5);
+  assert.equal(pts.length, 25);
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      const dx = Math.abs(pts[i].x - pts[j].x);
+      const dz = Math.abs(pts[i].z - pts[j].z);
+      assert.ok(dx >= pts[i].w * 0.99 || dz >= pts[i].d * 0.99, `Cards ${i} and ${j} overlap`);
+    }
+  }
+});
+
+test("key generation produces exact classic 9/8/7/1 counts for both starting teams and rotates boards", () => {
+  for (const starter of [0, 1]) {
+    const other = 1 - starter;
+    const g = G.create({ teams: 2, starter, randomise: copy });
+    assert.equal(g.board.length, 25);
+    assert.equal(g.key.length, 25);
+    assert.equal(g.current, starter);
+    assert.equal(g.phase, "clue");
+    const rem = G.remaining(g);
+    assert.equal(rem[starter], 9);
+    assert.equal(rem[other], 8);
+    assert.equal(rem.neutral, 7);
+    assert.equal(rem.loss, 1);
+    assert.ok(G.valid(g, 2));
+  }
+
+  // Board rotation avoids words from the previous board
+  const g1 = G.create({ teams: 2, starter: 0, randomise: copy });
+  const g2 = G.create({ teams: 2, starter: 1, randomise: copy, previous: g1.board });
+  assert.ok(!g2.board.some(w => g1.board.includes(w)));
+
+  // Optional cooperative mode (1 team): 9 agents, 15 neutral, 1 loss
+  const coop = G.create({ teams: 1, randomise: copy });
+  assert.deepEqual(G.remaining(coop), { 0: 9, 1: 0, neutral: 15, loss: 1 });
+  assert.ok(G.valid(coop, 1));
+});
+
+test("clue validation rejects visible board words, multi-word clues, markup and invalid numbers", () => {
+  let g = G.create({ teams: 2, starter: 0, randomise: copy });
+  const visibleWord = g.board[0];
+
+  assert.equal(G.validateClue(g, "", 2).ok, false);
+  assert.equal(G.validateClue(g, "two words", 2).ok, false);
+  assert.equal(G.validateClue(g, "<b>bad</b>", 2).ok, false);
+  assert.equal(G.validateClue(g, "1234", 2).ok, false);
+  assert.equal(G.validateClue(g, "SIGNAL", 0).ok, false);
+  assert.equal(G.validateClue(g, "SIGNAL", 10).ok, false);
+  assert.equal(G.validateClue(g, "SIGNAL", 2.5).ok, false);
+
+  // Reject visible board word regardless of case
+  assert.equal(G.validateClue(g, visibleWord, 2).ok, false);
+  assert.equal(G.validateClue(g, visibleWord.toUpperCase(), 2).ok, false);
+  assert.equal(G.validateClue(g, visibleWord.toLowerCase(), 2).ok, false);
+  assert.throws(() => G.apply(g, { type: "giveClue", word: visibleWord, number: 2 }));
+
+  // Valid single-word clue passes
+  const ok = G.validateClue(g, "Voyage", 3);
+  assert.deepEqual(ok, { ok: true, word: "Voyage", number: 3 });
+
+  // Once a board word is revealed, it is no longer a visible board word and may be used as a clue
+  g = G.apply(g, { type: "giveClue", word: "Voyage", number: 1 }).state;
+  g = G.apply(g, { type: "guess", index: 0 }).state; // index 0 is Team 0's card
+  g = G.apply(g, { type: "endGuessing" }).state;
+  assert.equal(g.revealed[0], true);
+  assert.equal(G.validateClue(g, visibleWord, 1).ok, true);
+});
+
+test("reveal outcomes: own card continues, guess limit is n+1, early stop passes turn, neutral/opponent end turn", () => {
+  // With copy shuffle, key indices are: 0..8 Team 0, 9..16 Team 1, 17..23 neutral, 24 loss
+  let g = G.create({ teams: 2, starter: 0, randomise: copy });
+
+  // Give clue with number 2 -> up to 2 + 1 = 3 guesses allowed
+  g = G.apply(g, { type: "giveClue", word: "Horizon", number: 2 }).state;
+  assert.equal(g.phase, "guess");
+  assert.equal(g.guessesMax, 3);
+  assert.equal(G.guessesLeft(g), 3);
+
+  // Guess 1 (own card 0): continues
+  let res = G.apply(g, { type: "guess", index: 0 });
+  g = res.state;
+  assert.equal(res.events[0].outcome, "own");
+  assert.equal(g.phase, "guess");
+  assert.equal(g.current, 0);
+  assert.equal(G.guessesLeft(g), 2);
+  assert.equal(G.teamRemaining(g, 0), 8);
+
+  // Cannot reveal same card twice
+  assert.throws(() => G.apply(g, { type: "guess", index: 0 }));
+
+  // Guess 2 (own card 1): continues, 1 bonus (+1) guess left
+  g = G.apply(g, { type: "guess", index: 1 }).state;
+  assert.equal(g.phase, "guess");
+  assert.equal(G.guessesLeft(g), 1);
+
+  // Guess 3 (own card 2): hits n+1 limit -> turn automatically passes to Team 1!
+  g = G.apply(g, { type: "guess", index: 2 }).state;
+  assert.equal(g.phase, "clue");
+  assert.equal(g.current, 1);
+  assert.equal(g.clue, null);
+  assert.equal(G.teamRemaining(g, 0), 6);
+
+  // Team 1 gives clue (number 3 -> 4 guesses), reveals 1 own card (index 9), then stops early
+  g = G.apply(g, { type: "giveClue", word: "Compass", number: 3 }).state;
+  g = G.apply(g, { type: "guess", index: 9 }).state;
+  assert.equal(g.phase, "guess");
+  assert.equal(G.guessesLeft(g), 3);
+  g = G.apply(g, { type: "endGuessing" }).state;
+  assert.equal(g.phase, "clue");
+  assert.equal(g.current, 0);
+  assert.equal(G.teamRemaining(g, 1), 7);
+
+  // Team 0 gives clue, reveals a neutral bystander (index 17) -> turn ends immediately
+  g = G.apply(g, { type: "giveClue", word: "Tide", number: 2 }).state;
+  res = G.apply(g, { type: "guess", index: 17 });
+  g = res.state;
+  assert.equal(res.events[0].outcome, "neutral");
+  assert.equal(g.phase, "clue");
+  assert.equal(g.current, 1);
+
+  // Team 1 gives clue, accidentally reveals Team 0's card (index 3) -> helps Team 0 AND ends Team 1's turn!
+  g = G.apply(g, { type: "giveClue", word: "Drift", number: 2 }).state;
+  res = G.apply(g, { type: "guess", index: 3 });
+  g = res.state;
+  assert.equal(res.events[0].outcome, "opponent");
+  assert.equal(G.teamRemaining(g, 0), 5);
+  assert.equal(g.phase, "clue");
+  assert.equal(g.current, 0);
+  assert.ok(G.valid(g, 2));
+});
+
+test("revealing the instant-loss Blackout card immediately loses the match for the guessing team", () => {
+  // Two-team mode: Team 0 reveals loss card (index 24) -> Team 1 wins immediately
+  let g = G.create({ teams: 2, starter: 0, randomise: copy });
+  g = G.apply(g, { type: "giveClue", word: "Cipher", number: 2 }).state;
+  const res = G.apply(g, { type: "guess", index: 24 });
+  g = res.state;
+  assert.equal(res.events[0].outcome, "loss");
+  assert.equal(g.phase, "over");
+  assert.equal(g.winner, 1);
+  assert.equal(g.lossReason, "lossCard");
+  assert.throws(() => G.apply(g, { type: "endGuessing" }));
+
+  // Co-op mode: hitting loss card immediately loses
+  let coop = G.create({ teams: 1, randomise: copy });
+  coop = G.apply(coop, { type: "giveClue", word: "Cipher", number: 2 }).state;
+  coop = G.apply(coop, { type: "guess", index: 24 }).state;
+  assert.equal(coop.phase, "over");
+  assert.equal(coop.winner, -2);
+  assert.equal(coop.lossReason, "lossCard");
+});
+
+test("winning by revealing all own cards or by opponent revealing your final card", () => {
+  // Scenario A: Team 0 reveals all 9 of its own cards to win
+  let g = G.create({ teams: 2, starter: 0, randomise: copy });
+  g = G.apply(g, { type: "giveClue", word: "Alpha", number: 9 }).state;
+  for (let i = 0; i < 8; i++) {
+    g = G.apply(g, { type: "guess", index: i }).state;
+    assert.equal(g.phase, "guess");
+  }
+  g = G.apply(g, { type: "guess", index: 8 }).state;
+  assert.equal(g.phase, "over");
+  assert.equal(g.winner, 0);
+  assert.equal(g.lossReason, "allFound");
+  assert.equal(G.teamRemaining(g, 0), 0);
+
+  // Scenario B: Team 1 has 1 card left (index 16) and Team 0 accidentally reveals it -> Team 1 wins immediately!
+  let g2 = G.create({ teams: 2, starter: 0, randomise: copy });
+  g2 = G.apply(g2, { type: "giveClue", word: "Pass", number: 1 }).state;
+  g2 = G.apply(g2, { type: "endGuessing" }).state;
+  g2 = G.apply(g2, { type: "giveClue", word: "Beta", number: 7 }).state;
+  for (let i = 9; i < 16; i++) g2 = G.apply(g2, { type: "guess", index: i }).state; // 7 of Team 1's 8 cards
+  g2 = G.apply(g2, { type: "endGuessing" }).state;
+  assert.equal(g2.current, 0);
+  assert.equal(G.teamRemaining(g2, 1), 1);
+
+  g2 = G.apply(g2, { type: "giveClue", word: "Risky", number: 1 }).state;
+  g2 = G.apply(g2, { type: "guess", index: 16 }).state;
+  assert.equal(g2.phase, "over");
+  assert.equal(g2.winner, 1);
+  assert.equal(g2.lossReason, "opponentFound");
+});
+
+test("clueSummary exposes private targets, opponent words and Blackout word without leaking revealed ones", () => {
+  let g = G.create({ teams: 2, starter: 0, randomise: copy });
+  const initial = G.clueSummary(g);
+  assert.equal(initial.targetsLeft.length, 9);
+  assert.equal(initial.rivalWords.length, 8);
+  assert.equal(initial.neutralWords.length, 7);
+  assert.deepEqual(initial.dangerWords, [g.board[24]]);
+
+  g = G.apply(g, { type: "giveClue", word: "Beacon", number: 2 }).state;
+  g = G.apply(g, { type: "guess", index: 0 }).state;
+  const after = G.clueSummary(g);
+  assert.equal(after.targetsLeft.length, 8);
+  assert.ok(!after.targetsLeft.includes(g.board[0]));
+});
+
+test("save validation rejects tampered keys, duplicate board words and impossible clue states", () => {
+  const g = G.create({ teams: 2, starter: 0, randomise: copy });
+  assert.ok(G.valid(g, 2));
+  assert.equal(G.valid(g, 1), false);
+
+  const badCounts = structuredClone(g);
+  badCounts.key[24] = 0; // missing loss card, 10 cards for starter
+  assert.equal(G.valid(badCounts, 2), false);
+
+  const dupWord = structuredClone(g);
+  dupWord.board[1] = dupWord.board[0];
+  assert.equal(G.valid(dupWord, 2), false);
+
+  const badGuessPhase = structuredClone(g);
+  badGuessPhase.phase = "guess";
+  assert.equal(G.valid(badGuessPhase, 2), false);
+});

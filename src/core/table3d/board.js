@@ -1,0 +1,158 @@
+// The game supplies artwork, space data, player colours and selection behaviour.
+// Positions, camera, props and animation never enter the game's save payload.
+GamesBoardTable.createBoard = function (options) {
+  const kit = GamesBoardTable.createScene(options.onLost, options.framing);
+  if (!kit) return null;
+  try {
+    return build(kit);
+  } catch (error) {
+    kit.dispose();
+    throw error;
+  }
+
+  function build({ scene, box, disc, group, decal, print, animate, pickable, view }) {
+    const cloth = print(512, 512, ctx => {
+      ctx.fillStyle = "#174a46";
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 90000; i++) {
+        ctx.fillStyle = i % 2 ? "#a2c6ad14" : "#001f2390";
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1);
+      }
+    });
+    cloth.map.wrapS = cloth.map.wrapT = TableThree.RepeatWrapping;
+    cloth.map.repeat.set(24, 24);
+    decal(scene, cloth, 90, 90, 0, -.52, 0);
+    const wood = print(1024, 1024, ctx => {
+      ctx.fillStyle = "#86401f";
+      ctx.fillRect(0, 0, 1024, 1024);
+      for (let i = 0; i < 3000; i++) {
+        const y = Math.random() * 1024;
+        ctx.strokeStyle = i % 2 ? "#ffcc7222" : "#36170b40";
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(360, y + Math.sin(y / 50) * 20, 620, y - 14, 1024, y);
+        ctx.stroke();
+      }
+    });
+    box(scene, "#46251d", 11.4, .4, 11.4, 0, -.32, 0, .14);
+    box(scene, "#db9a43", 11.35, .07, 11.35, 0, -.22, 0, .03);
+    box(scene, wood, 11.38, .2, 11.38, 0, -.1, 0, .09);
+    box(scene, "#e4ad55", 10.98, .04, 10.98, 0, 0, 0, .02);
+    decal(scene, options.surface(kit), 10.89, 10.89, 0, .025, 0);
+    for (const x of [-5.56, 5.56]) for (const z of [-5.56, 5.56]) {
+      disc(scene, "#f6cb71", .065, .028, x, .01, z, .05);
+    }
+    const points = options.points;
+    const tiles = points.map((point, i) => options.tile(kit, point, i));
+    const tokens = options.colors.map(color => {
+      const piece = group(scene);
+      disc(piece, "#102635", .19, .065, 0, .032, 0);
+      disc(piece, color, .18, .24, 0, .18, 0, .1);
+      disc(piece, "#ffe3a5", .125, .05, 0, .32, 0);
+      disc(piece, color, .14, .12, 0, .4, 0, .1);
+      const ring = disc(piece, "#ffc23d", .22, .035, 0, .05, 0);
+      return { piece, ring };
+    });
+    const dice = makeDice(kit);
+    const props = options.decorate(kit);
+    let close = false, focus;
+    function preset(zoom) {
+      close = zoom;
+      view(close ? focus : null);
+    }
+    function update({ spaces, positions, active, highlight, values }) {
+      tiles.forEach((render, i) => render(spaces[i], highlight === i));
+      tokens.forEach(({ piece, ring }, i) => {
+        piece.visible = positions[i] >= 0;
+        if (!piece.visible) return;
+        ring.visible = i === active;
+        piece.scale.setScalar(i === active ? 1.12 : .94);
+        const { x,z } = options.tokenPoint(points[positions[i]], i, positions);
+        piece.position.set(x, .04, z);
+      });
+      focus = points[highlight];
+      dice(values, 0);
+      if (close) preset(true);
+      kit.invalidate();
+    }
+
+    // Drive the complete roll, path and draw from a single clock. Slow frames
+    // can skip ahead without allowing a hop to overtake a tumbling die.
+    function play(events, active, done) {
+      const piece = tokens[active].piece;
+      const path = [];
+      let start = 0, from = piece.position.clone();
+      for (const event of events) {
+        if (event.dice) {
+          dice(event.dice, 620);
+          start += 620;
+        } else if (event.deck) {
+          const flip = props.flip(event);
+          path.push({ start, duration:1250, tick:flip });
+          start += 1250;
+        } else {
+          const to = options.tokenPoint(points[event.hop]), origin = from;
+          path.push({ start, duration:115, tick:t => piece.position.set(
+            origin.x + (to.x - origin.x) * t, .04 + .33 * Math.sin(Math.PI * t),
+            origin.z + (to.z - origin.z) * t) });
+          from = to;
+          start += 115;
+        }
+      }
+      if (close) preset(false);
+      animate(piece, start, t => {
+        for (const part of path) {
+          if (t * start < part.start) break;
+          part.tick(Math.min(1, (t * start - part.start) / part.duration));
+        }
+        if (t === 1) done();
+      });
+    }
+    return { canvas:kit.canvas, dispose:kit.dispose, preset, update, play };
+  }
+
+  function makeDice({ scene, group, box, print, animate, pickable }) {
+    const faces = [3, 4, 1, 6, 2, 5].map(n => print(128, 128, ctx => {
+      ctx.fillStyle = "#fff6d7";
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = n === 1 ? "#bd3625" : "#193341";
+      function pip(x, y) {
+        ctx.beginPath();
+        ctx.arc(64 + x * 33, 64 + y * 33, n === 1 ? 16 : 10, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      if (n % 2) pip(0, 0);
+      for (const sign of [1, -1]) {
+        if (n >= 2) pip(sign, sign);
+        if (n >= 4) pip(sign, -sign);
+        if (n === 6) pip(sign, 0);
+      }
+    }));
+    const dice = [-1, 1].map(sign => {
+      const pivot = group(scene, sign * .53, .465, 2.36 + sign * .1);
+      pivot.rotation.y = sign * .32;
+      const die = box(pivot, faces, .84, .84, .84, 0, 0, 0, .12);
+      pickable(die, () => options.onDice?.());
+      return die;
+    });
+    // Box faces are +X, -X, +Y, -Y, +Z, -Z. Turn the supplied face upwards.
+    function roll(values, duration = 900) {
+      dice.forEach((die, i) => {
+        const [x, z] = [[0,0],[-1,0],[0,1],[0,-1],[1,0],[2,0]][values[i] - 1];
+        const start = die.rotation.clone();
+        animate(die, duration, t => {
+          const k = 1 - (1 - t) ** 2;
+          const spin = (i ? -4 : 4) * Math.PI;
+          die.rotation.set(start.x * (1 - k) + (x * Math.PI / 2 + spin) * k,
+            0, start.z * (1 - k) + (z * Math.PI / 2 - spin / 2) * k);
+          die.position.y = 1.6 * Math.abs(Math.sin(2.8 * Math.PI * t)) * (1 - t);
+          die.position.z = (i ? 1 : -1) * .42 * Math.sin(Math.PI * t);
+          if (t === 1) die.rotation.set(x * Math.PI / 2, 0, z * Math.PI / 2);
+        });
+      });
+    }
+    roll([5, 2], 0);
+    return roll;
+  }
+
+};

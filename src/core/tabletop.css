@@ -716,27 +716,11 @@ header .logo {
     margin: 0.12em 0;
   }
 
-  .hs-controls button,
-  .hs-forecast,
-  .hs-spec,
-  .deed-meta,
-  .deed-owner-name,
-  .hs-corner span,
-  .hs-gavel-box span {
-    font-size: 1em;
-  }
-  .deed-copy b,
-  .deed.edge-side .deed-copy b,
-  .island-name,
-  .hs-corner b {
+  .island-name {
     font-family: Signal, sans-serif;
     font-weight: 400;
     letter-spacing: 0.015em;
     font-size: 1.18em;
-  }
-  .hs-sale-title h2 {
-    font-family: Atlas, serif;
-    font-weight: 400;
   }
   .ci-ledger,
   .ci-ledger small {
@@ -805,23 +789,6 @@ header .logo {
 }
 .low-power .archipelago .outpost::before {
   filter: none;
-}
-@media (min-aspect-ratio: 4/3) {
-  main[data-table="harbour"] .harbour {
-    font-size: min(1.12vw, 1.99vh);
-  }
-  .hs-board {
-    grid-template-rows: auto minmax(15.6em, 1fr) auto;
-  }
-  .hs-center {
-    min-height: 15.6em;
-  }
-  .hs-controls button {
-    font-size: 1.1em;
-  }
-  .hs-tabletop[data-lots="12"] .deed-copy b {
-    font-size: 1.02em;
-  }
 }
 .fleet-action{gap:.8em}
 .chart .ocean button.footprint{background:#a9ffe789;color:white}

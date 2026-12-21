@@ -1,0 +1,179 @@
+main[data-table="harbour"]:has(.op-scene) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: #0d2230;
+  font-size: clamp(14px,min(1.13vw,2vh),40px);
+}
+main:has(.op-scene) > header {
+  height: 8vh;
+  min-height: 3.4em;
+  margin: 0;
+  padding: 0 1.8vw;
+  border-bottom: 1px solid #ffdc9255;
+}
+main:has(.op-scene) > header + .row {
+  position: absolute;
+  inset: 0 26% auto;
+  height: max(8vh,3.4em);
+  justify-content: center;
+}
+main[data-table="harbour"]:has(.op-scene) > header + .row h2 {
+  font: 1.6em Atlas, Georgia, serif;
+  margin: 0;
+}
+main:has(.op-scene) .active {
+  color: #ffd993;
+  border-left: 1px solid #fff4;
+  padding-left: 1em;
+}
+main:has(.op-scene) > .row + .row, main:has(.op-scene) > footer { display: none; }
+.op-scene {
+  position: relative;
+  height: 92vh;
+  min-height: 35em;
+  background: radial-gradient(#295d55,#0f3432);
+  isolation: isolate;
+}
+.op-stage, .op-stage::after { position: absolute; inset: 0; }
+.op-stage {
+  display: grid;
+  place-items: center;
+}
+.op-stage::after {
+  content: "";
+  box-shadow: inset 0 0 9vw #04191fcc;
+  pointer-events: none;
+}
+.op-stage canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.op-stage canvas[aria-label*="flat"] {
+  width: min(52vw,88vh);
+  height: auto;
+  border: .36em solid #ac7339;
+  box-shadow: 0 .3em 1em #0119;
+  cursor: pointer;
+  touch-action: auto;
+}
+.op-left, .op-right {
+  position: absolute;
+  inset: 4% auto 4% 1.6%;
+  width: 19.8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .8em;
+  pointer-events: none;
+}
+.op-right { left: auto; right: 1.6%; }
+.op-panel {
+  padding: 1em;
+  border-radius: .85em;
+  background: linear-gradient(145deg,#163847,#0b1e2a);
+  border: 1px solid #ffe2a45e;
+  box-shadow: inset 0 1px #ffffff18, 0 .5em 1.6em #00171966;
+  pointer-events: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.op-label {
+  color: #ffdb93;
+  font-weight: 750;
+  font-size: .79em;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.op-player {
+  background: #00132177;
+  margin-top: .68em;
+  border-radius: .5em;
+  padding: .6em .72em;
+  border-left: .24em solid var(--team);
+}
+.op-player.op-active {
+  background: color-mix(in srgb, var(--team) 12%, #102532);
+  box-shadow: inset 0 0 0 1px var(--team);
+}
+.op-player > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--team);
+}
+.op-player strong { font-size: 1.18em; color: #fff5df; }
+.op-player span, .op-bank, .op-inspect span {
+  font-size: .81em;
+  color: #c0d9dc;
+}
+.op-pips { display: flex; gap: .19em; margin-top: .44em; }
+.op-pips:empty { display: none; }
+.op-pips i {
+  width: .82em;
+  height: .4em;
+  border-radius: .11em;
+  background: var(--band);
+}
+.op-bank { margin-top: 1em; }
+.op-action { border-top: .36em solid var(--band); }
+.op-action h2 {
+  font: 2em/1.05 Atlas,Georgia,serif;
+  color: #fff1cf;
+  margin: .48em 0 .28em;
+  overflow-wrap: anywhere;
+}
+.op-prompt { color: #d6e8ee; line-height: 1.5; font-size: .94em; }
+.op-inspect, .op-controls, .op-grid { display: grid; gap: .57em; }
+.op-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.op-controls, .op-camera .op-grid { margin-top: 1.1em; }
+.op-controls .op-grid {
+  border-top: 1px solid #ffffff29;
+  margin-top: .4em;
+  padding-top: .9em;
+}
+.op-scene button {
+  background: #294d61;
+  border-radius: .54em;
+  padding: .72em .28em;
+  font-size: .94em;
+}
+.op-scene .op-grid button { font-size: .8em; }
+.op-scene button.primary {
+  background: linear-gradient(#ffe2a3,#efb65c);
+  color: #102838;
+  font-weight: 800;
+  font-size: 1.07em;
+}
+.op-scene button:focus { outline: .11em solid #fff2bf; outline-offset: .09em; }
+.op-history { color: #c1d8de; font-size: .92em; flex-shrink: 0; }
+.op-history > div + div { margin-top: .7em; }
+.op-history > div:nth-child(2) { color: #fff2d5; font-weight: 650; }
+.high-contrast .op-panel { background: #000; border-color: white; }
+@media (min-aspect-ratio: 4/3) and (max-aspect-ratio: 17/10) {
+  .op-stage { inset: 0 22%; }
+}
+@media (max-aspect-ratio: 4/3), (max-width: 860px) {
+  main:has(.op-scene) > header + .row {
+    position: static;
+    height: auto;
+    padding: .55em;
+  }
+  .op-scene {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    height: auto;
+    gap: .75em;
+    padding: .75em;
+  }
+  .op-stage { position: relative; inset: auto; width: 100%; height: 92vw; }
+  .op-stage canvas[aria-label*="flat"] { width: 92vw; }
+  .op-left, .op-right { position: static; flex: 1 1 18em; }
+}
+/* Multi-deed trade picker: long lists scroll inside the panel, picked deeds stand out. */
+.op-trade { max-height: 9.5em; overflow-y: auto; padding-right: .2em; }
+.op-trade button.op-picked { background: var(--gold, #f2c46d); color: #1a1408; }
