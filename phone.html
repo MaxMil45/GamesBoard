@@ -36,7 +36,11 @@
   #privacy {font-size:.9rem;padding:.4rem .8rem}
   #private {overflow-wrap:anywhere}
   #private strong {display:block;color:#ffb8ae;margin-top:.45rem}
+  #private em {display:block;font-style:normal;color:#b8d7ff;margin-top:.35rem;font-size:.92rem}
   #private:not(:empty) {padding:12px;border-radius:12px;color:#ffe4ab;background:#453746;font-weight:650}
+  #status-note {display:block;color:#b8d4ec;font-size:.88rem;margin:4px 0 8px}
+  #clue-entry {margin:10px 0 4px}
+  #clue-word {background:#16243d;border:2px solid #7aa6d1;color:#fff9ec;font-weight:750;letter-spacing:.03em}
   #badges button {flex:1;padding:0;font-size:22px;min-height:44px}
   footer {font-size:14px;color:#c7d7f1}
   input[type=checkbox] {width:20px;min-height:20px;vertical-align:middle;accent-color:#93eacb}
@@ -65,8 +69,10 @@
 <main>
   <h2>GamesBoard</h2>
   <p id="turn" aria-live="polite">Waiting for the TV…</p>
+  <small id="status-note" aria-live="polite"></small>
   <button id="privacy" hidden aria-controls="private">Hide clues</button>
   <p id="private"></p>
+  <div id="clue-entry" hidden><input id="clue-word" maxlength="20" autocomplete="off" placeholder="One-word clue" aria-label="One-word clue"></div>
   <div id="pad"></div>
   <footer><label><input id="buzz" type="checkbox"> Turn vibration</label><span>Local room</span></footer>
 </main>
@@ -120,6 +126,14 @@
     heartbeat();
   };
   const privacy = el("privacy"), privateInfo = el("private");
+  const statusNote = el("status-note"), clueEntry = el("clue-entry"), clueWord = el("clue-word");
+  let activeClueSubmit = null;
+  clueWord.onkeydown = e => {
+    if (e.key === "Enter" && activeClueSubmit) {
+      e.preventDefault();
+      activeClueSubmit();
+    }
+  };
   function setCluesHidden(hidden) {
     privateInfo.hidden = hidden;
     privacy.textContent = hidden ? "Show clues" : "Hide clues";
@@ -132,6 +146,10 @@
   function resetView() {
     privacy.hidden = true;
     setCluesHidden(false);
+    clueEntry.hidden = true;
+    clueWord.value = "";
+    activeClueSubmit = null;
+    statusNote.textContent = "";
     joined = -1;
     polling?.abort();
     last = "";
@@ -194,8 +212,10 @@
     document.querySelector("h2").textContent = data.title;
     msg.textContent = !n ? "Watching · choose a team to play" :
       data.seat ? (data.seat === n ? "Your turn" : "Team " + data.seat + " to play") : "Follow the TV";
+    const isCodewords = data.title === "Codewords";
     privacy.hidden = !data.secret.length;
-    privateInfo.textContent = data.dashboard || "";
+    privateInfo.textContent = !isCodewords && data.dashboard ? data.dashboard : "";
+    statusNote.textContent = isCodewords && data.dashboard ? data.dashboard : "";
     if (data.secret.length) {
       setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
       privateInfo.textContent = "Secret targets · " + data.secret.join(" · ");
@@ -204,7 +224,21 @@
         warning.textContent = "Avoid · " + data.danger.join(" · ");
         privateInfo.append(warning);
       }
+      if (data.rivals?.length) {
+        const rival = document.createElement("em");
+        rival.textContent = "Opponent · " + data.rivals.join(" · ");
+        privateInfo.append(rival);
+      }
     } else setCluesHidden(false);
+    if (data.clueInput) {
+      clueEntry.hidden = false;
+      clueWord.placeholder = data.clueInput.placeholder || "One-word clue";
+      clueWord.maxLength = data.clueInput.maxLength || 20;
+    } else {
+      clueEntry.hidden = true;
+      clueWord.value = "";
+    }
+    activeClueSubmit = null;
     box.className = data.title === "Battlefleet" && data.controls.length >= 49 ? "sonar" :
       data.title === "Trivial Chase" ? "quiz" : data.controls.length > 10 ? "words" : "";
     for (const c of data.controls) {
@@ -212,11 +246,15 @@
       b.textContent = c.label;
       b.disabled = c.off;
       b.className = c.style;
-      b.onclick = async () => {
+      const sendMove = async () => {
         if (busy || joined !== n || data.id !== last) return;
         busy = true;
         try {
-          let res = await request("moves", {id:data.id, i:c.i, seat:n});
+          const payload = {id:data.id, i:c.i, seat:n};
+          if (data.clueInput && c.i === data.clueInput.submitIndex) {
+            payload.text = clueWord.value;
+          }
+          let res = await request("moves", payload);
           if (!res.ok && last === data.id) msg.textContent = "Move unavailable · check the TV";
         } catch {
           msg.textContent = "Connection interrupted · check the TV";
@@ -224,6 +262,8 @@
           busy = false;
         }
       };
+      b.onclick = sendMove;
+      if (data.clueInput && c.i === data.clueInput.submitIndex) activeClueSubmit = sendMove;
       box.append(b);
     }
   }

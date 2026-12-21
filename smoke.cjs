@@ -55,7 +55,7 @@
     for (let i = 0; i < 7; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
-        if (i === 1) document.body.classList.add("reduced-motion");
+        if (i === 0 || i === 1) document.body.classList.add("reduced-motion");
         if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         start(i > 0 && i < 5 ? 4 : 1);
@@ -79,8 +79,23 @@
           let b = [...document.querySelectorAll("button:enabled")].slice(1);
           if (b.some((x) => x.innerText == "Play again")) return [i, j, height];
           if (!b.length) throw Error("No moves " + i);
-          // A random first guess could end the round before the resume check.
-          if (i === 0 && j === 0) b.find(x => x.innerText === s.targets[0]).click();
+          // Give a valid clue and reveal cards cleanly in Codewords.
+          if (i === 0) {
+            if (s.match.phase === "clue") {
+              const clueWord = ["SIGNAL", "VOYAGE", "BEACON", "CIPHER"].find(
+                w => !s.match.board.some(c => c.toLowerCase() === w.toLowerCase())
+              );
+              const input = document.querySelector("#cw-clue-word");
+              if (input) input.value = clueWord;
+              b.find(x => x.innerText === "Give clue").click();
+            } else {
+              const targetIdx = j <= 2
+                ? s.match.key.findIndex((role, idx) => role === s.match.current && !s.match.revealed[idx])
+                : s.match.key.indexOf("loss");
+              const targetWord = s.match.board[targetIdx];
+              (b.find(x => x.innerText === targetWord) || b[0]).click();
+            }
+          }
           else if (i === 1 && j === 6) {
             s.match.players[s.match.current].tokens = [0,1,2,3,4,5];
             s.match.players[s.match.current].pos = 37;
@@ -103,6 +118,8 @@
     }
     await page.evaluate(() => resumeMatchSnapshot({game:4,version:1}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version of Risky Isles/);
+    await page.evaluate(() => resumeMatchSnapshot({game:0,version:1}));
+    assert.match(await page.locator(".shelf small").innerText(),/previous version of Codewords/);
     await page.evaluate(() => {
       intro(3);
       start(2);
@@ -144,21 +161,32 @@
     await page.getByRole("button", { name: "Face " + secretPosition, exact: true }).click();
     assert.match(await page.locator("main").innerText(), /You found me!/);
     await page.evaluate(() => {
+      document.body.classList.add("reduced-motion");
+      localStorage.setItem("gamesboard:codewords-starter", "0");
       intro(0);
       start(2);
     });
-    await page.getByRole("button", { name: /Show targets on TV/ }).click();
+    await page.getByRole("button", { name: "Show key briefly", exact: true }).click();
+    await page.getByRole("button", { name: "Reveal key now", exact: true }).click();
+    assert.equal(
+      await page.getByRole("button", { name: "Hide key", exact: true }).count(),
+      1,
+    );
+    await page.getByRole("button", { name: "Hide key", exact: true }).click();
+    const smokeClue = await page.evaluate(() =>
+      ["SIGNAL", "VOYAGE", "BEACON", "CIPHER"].find(
+        w => !s.match.board.some(c => c.toLowerCase() === w.toLowerCase())
+      ),
+    );
+    await page.locator("#cw-clue-word").fill(smokeClue);
+    await page.getByRole("button", { name: "Give clue", exact: true }).click();
     await page.reload();
     await page.getByRole("button", { name: /Game night settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
-    assert.equal(
-      await page.getByRole("button", { name: /Hide targets/ }).count(),
-      1,
-    );
-    await page.getByRole("button", { name: /Hide targets/ }).click();
-    const dangerWord = await page.evaluate(() => s.danger[0]);
-    await page.locator('.orbit .grid').getByText(dangerWord,{exact:true}).click();
-    assert.match(await page.locator("main").innerText(), /Danger word!/);
+    assert.match(await page.locator("main").innerText(), new RegExp(smokeClue));
+    const lossWord = await page.evaluate(() => s.match.board[s.match.key.indexOf("loss")]);
+    await page.locator(".cw-card-picker").getByText(lossWord, { exact: true }).click();
+    assert.match(await page.locator("main").innerText(), /Blackout/i);
     await page.evaluate(() => intro(5));
     await page.getByRole("button", { name: "2-Team Duel" }).click();
     await page.getByRole("button", { name: "Hat?" }).click();
@@ -233,8 +261,9 @@
       }
       await page.waitForFunction(() => s.match.phase === "end");
       await page.evaluate(() => {
+        localStorage.setItem("gamesboard:codewords-starter", "0");
         intro(0);
-        start(1);
+        start(2);
       });
       await a.getByText(/Secret targets/).waitFor({ timeout: 5000 });
       await b.locator("h2").getByText("Codewords").waitFor({ timeout: 5000 });

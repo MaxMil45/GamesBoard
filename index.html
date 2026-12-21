@@ -208,6 +208,7 @@
   <link rel="stylesheet" href="src/core/tabletop.css" />
   <link rel="stylesheet" href="src/games/harbour-street/table.css" />
   <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
+  <link rel="stylesheet" href="src/games/word-orbit/table.css" />
   <main></main>
   <script src="src/vendor/lucide.js"></script>
   <script src="src/core/tabletop.js"></script>
@@ -222,6 +223,7 @@
   <script src="src/vendor/qrcode.js"></script>
   <script src="src/core/console.js"></script>
   <script src="src/core/settings.js"></script>
+  <script src="src/games/word-orbit/board-data.js"></script>
   <script src="src/games/word-orbit/engine.js"></script>
   <script src="src/games/bright-sparks/board-data.js"></script>
   <script src="src/games/bright-sparks/engine.js"></script>
@@ -231,6 +233,8 @@
   <script src="src/core/table3d/board.js"></script>
   <script src="src/games/harbour-street/table.js"></script>
   <script src="src/games/harbour-street/play.js"></script>
+  <script src="src/games/word-orbit/table.js"></script>
+  <script src="src/games/word-orbit/play.js"></script>
   <script src="src/games/bright-sparks/table.js"></script>
   <script src="src/games/bright-sparks/play.js"></script>
   <script src="src/games/crown-isles/map.js"></script>
@@ -283,9 +287,9 @@
     const games = [
       [
         "Codewords",
-        "Word clues · 2+ players",
+        "Word spy · 2 teams",
         "#bba5ff",
-        "Give spoken clues from your phone or peek while others look away. Find five targets before three misses or one danger word. Each team gets a board. Score two per target plus unused misses for a full set.",
+        "Two teams compete on a 5×5 grid of 25 word cards. Your clue-giver sees the secret key privately and gives one word plus a number. Guess up to that number plus one to uncover all your team's agents first while avoiding bystanders, rival agents and the instant-loss Blackout card.",
       ],
       [
         "Trivial Chase",
@@ -407,22 +411,8 @@
               "</p>" +
               (i === 0
                 ? row(
-                    ["easy", "standard", "expert"]
-                      .map((mode) =>
-                        btn(
-                          mode[0].toUpperCase() + mode.slice(1) + " teams",
-                          () => {
-                            wordMode = mode;
-                            start(2);
-                          },
-                          mode === "standard" ? "primary" : "",
-                        ),
-                      )
-                      .join("") +
-                      btn("Cooperative", () => {
-                        wordMode = "standard";
-                        start(1);
-                      }),
+                    btn("Play 2-Team Classic", () => start(2), "primary") +
+                      btn("Cooperative", () => start(1)),
                   )
                 : i === 6
                   ? row(btn("Fleet duel · vs Captain", () => start(1,true), "primary")) +
@@ -799,15 +789,27 @@
         controls,
         secretSeat: turn + 1,
         completed: !!s.completed,
-        secret:
-          game === 0 && !s.completed && !s.roundOver && s.targets
-            ? s.targets
-            : [],
+        secret: [],
         dashboards: {},
       };
-      if (state.secret.length) {
-        state.danger = s.danger;
-        state.secret = s.targets.filter((word) => !s.used.includes(word));
+      if (game === 0 && !s.completed && s.match && s.match.phase !== "over") {
+        const summary = GamesBoardOrbit.clueSummary(s.match);
+        state.secret = summary.targetsLeft;
+        state.danger = summary.dangerWords;
+        state.rivals = summary.rivalWords;
+        state.dashboards = codewordsDashboards(s.match, s.clueError);
+        if (s.match.phase === "clue" && !s.peek) {
+          const allButtons = [...$.querySelectorAll("button")];
+          const submitButton = $.querySelector(".cw-give-clue");
+          const submitIndex = submitButton ? allButtons.indexOf(submitButton) : -1;
+          if (submitIndex >= 0) {
+            state.clueInput = {
+              submitIndex,
+              placeholder: "One-word clue",
+              maxLength: 20,
+            };
+          }
+        }
       }
       if (game === 1 && s.match) {
         const T = GamesBoardTrivial;
@@ -873,6 +875,13 @@
           if (res.status === 200) {
             let m = await res.json();
             if (m.id === rev) {
+              if (typeof m.text === "string") {
+                const clueBox = $.querySelector("#cw-clue-word");
+                if (clueBox) {
+                  clueBox.value = m.text.slice(0, 20);
+                  s.draftClue = clueBox.value;
+                }
+              }
               let b = $.querySelectorAll("button")[m.i];
               if (b && !b.disabled) b.click();
               if (rev === m.id) broadcast();

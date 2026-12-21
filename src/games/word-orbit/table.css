@@ -1,0 +1,515 @@
+main[data-table="orbit"]:has(.cw-scene) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: #0d1d24;
+  font-size: clamp(14px, min(1.1vw, 1.98vh), 40px);
+}
+main:has(.cw-scene) > header {
+  height: 8vh;
+  min-height: 3.4em;
+  margin: 0;
+  padding: 0 1.8vw;
+  border-bottom: 1px solid #f0cb8255;
+}
+main:has(.cw-scene) > header + .row {
+  position: absolute;
+  inset: 0 24% auto;
+  height: max(8vh, 3.4em);
+  justify-content: center;
+  gap: 0.9em;
+}
+main[data-table="orbit"]:has(.cw-scene) > header + .row h2 {
+  font: 1.55em Atlas, Georgia, serif;
+  margin: 0;
+}
+main:has(.cw-scene) .active {
+  color: #ffe09c;
+  border-left: 1px solid #fff4;
+  padding-left: 0.9em;
+}
+main:has(.cw-scene) > .row + .row,
+main:has(.cw-scene) > footer {
+  display: none;
+}
+
+.cw-scene {
+  position: relative;
+  height: 92vh;
+  min-height: 35em;
+  background: radial-gradient(#1b3a44, #0a181e);
+  isolation: isolate;
+}
+.cw-stage,
+.cw-stage::after {
+  position: absolute;
+  inset: 0;
+}
+.cw-stage {
+  display: grid;
+  place-items: center;
+}
+.cw-stage::after {
+  content: "";
+  box-shadow: inset 0 0 8.5vw #041016cc;
+  pointer-events: none;
+}
+.cw-stage canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.cw-stage canvas[aria-label*="flat"] {
+  width: min(56vw, 90vh);
+  height: auto;
+  border: 0.34em solid #9e6b38;
+  box-shadow: 0 0.35em 1.2em #02080daa;
+  cursor: pointer;
+  touch-action: auto;
+}
+
+/* Turn banner centered along the top of the stage */
+.cw-banner {
+  position: absolute;
+  top: 1.8%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.42em 1.15em;
+  border-radius: 999px;
+  background: #0e1d27ee;
+  border: 2px solid var(--team, #e3b969);
+  box-shadow: 0 0.35em 1.2em #020a10aa;
+  color: #fff8ea;
+  font-weight: 800;
+  font-size: 0.94em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cw-banner em {
+  font-style: normal;
+  padding: 0.12em 0.55em;
+  border-radius: 999px;
+  background: var(--team, #e3b969);
+  color: var(--ink, #ffffff);
+  font-size: 0.85em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.cw-banner.cw-banner-peek {
+  border-color: #ffcf5c;
+  background: #33200ef2;
+  color: #ffe8a6;
+}
+
+.cw-left,
+.cw-right {
+  position: absolute;
+  inset: 3.2% auto 3.2% 1.4%;
+  width: 18.8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.7em;
+  pointer-events: none;
+  z-index: 3;
+}
+.cw-right {
+  left: auto;
+  right: 1.4%;
+  width: 20.6%;
+}
+
+.cw-panel {
+  padding: 0.88em 0.98em;
+  border-radius: 0.85em;
+  background: linear-gradient(150deg, #132c37ee, #0a1921f4);
+  border: 1px solid #f0cb8255;
+  box-shadow: inset 0 1px #ffffff18, 0 0.5em 1.6em #020b1088;
+  pointer-events: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.cw-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45em;
+  color: #f3cf85;
+  font-weight: 750;
+  font-size: 0.76em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Team score cards (cards remaining) */
+.cw-scores {
+  display: grid;
+  gap: 0.55em;
+  margin-top: 0.6em;
+}
+.cw-team {
+  background: #07131a99;
+  border-radius: 0.58em;
+  padding: 0.58em 0.7em;
+  border-left: 0.28em solid var(--team);
+}
+.cw-team.cw-active {
+  background: color-mix(in srgb, var(--team) 16%, #102430);
+  box-shadow: inset 0 0 0 1px var(--team);
+}
+.cw-team-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+.cw-team-name {
+  color: var(--light, #fff);
+  font-weight: 800;
+  font-size: 0.94em;
+}
+.cw-team-count {
+  font-size: 1.4em;
+  font-weight: 900;
+  color: #fff9ec;
+  line-height: 1;
+}
+.cw-team-count small {
+  font-size: 0.48em;
+  font-weight: 700;
+  color: #c8dbe3;
+  margin-left: 0.25em;
+}
+.cw-pips {
+  display: flex;
+  gap: 0.24em;
+  margin-top: 0.48em;
+}
+.cw-pips i {
+  flex: 1;
+  height: 0.44em;
+  border-radius: 0.14em;
+  background: var(--team);
+  opacity: 0.95;
+}
+.cw-pips i.found {
+  background: #ffffff28;
+  opacity: 0.4;
+}
+.cw-meta-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.55em;
+  padding-top: 0.5em;
+  border-top: 1px solid #ffffff1a;
+  font-size: 0.75em;
+  color: #c1d8e0;
+}
+
+/* Offline TV Key Card Peek Panel */
+.cw-key-panel {
+  display: grid;
+  gap: 0.55em;
+}
+.cw-key-note {
+  font-size: 0.78em;
+  color: #c6dce4;
+  line-height: 1.35;
+}
+.cw-key-warn {
+  padding: 0.52em 0.65em;
+  border-radius: 0.5em;
+  background: #422510;
+  border: 1px solid #f6bf5c99;
+  color: #ffe8b0;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.cw-mini-key {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.22em;
+  padding: 0.35em;
+  background: #081018;
+  border-radius: 0.48em;
+  border: 2px solid var(--starter, #d9a74f);
+}
+.cw-mini-key span {
+  aspect-ratio: 1.35;
+  border-radius: 0.2em;
+  display: grid;
+  place-items: center;
+  font-size: 0.68em;
+  font-weight: 900;
+  background: var(--cell);
+  color: var(--ink);
+}
+.cw-mini-key span.rev {
+  opacity: 0.34;
+}
+
+/* Action & Clue Panel */
+.cw-action {
+  border-top: 0.38em solid var(--team, #e3b969);
+}
+.cw-clue-box {
+  margin-top: 0.58em;
+  padding: 0.65em 0.75em;
+  border-radius: 0.62em;
+  background: #091720cc;
+  border: 1px solid color-mix(in srgb, var(--team, #e3b969) 60%, #ffffff22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+}
+.cw-clue-word {
+  font: 900 1.48em/1.05 "Segoe UI", Arial, sans-serif;
+  color: #fff9eb;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.cw-clue-num {
+  flex: none;
+  min-width: 2em;
+  padding: 0.22em 0.45em;
+  border-radius: 0.4em;
+  background: var(--team, #e3b969);
+  color: var(--ink, #fff);
+  font: 900 1.38em/1 "Segoe UI", Arial, sans-serif;
+  text-align: center;
+}
+.cw-guesses-left {
+  margin-top: 0.48em;
+  font-size: 0.86em;
+  font-weight: 750;
+  color: #ffe39c;
+}
+.cw-prompt {
+  margin-top: 0.48em;
+  color: #d0e2ea;
+  line-height: 1.38;
+  font-size: 0.84em;
+}
+.cw-error {
+  margin-top: 0.45em;
+  padding: 0.45em 0.6em;
+  border-radius: 0.48em;
+  background: #471822;
+  border: 1px solid #ff7b8999;
+  color: #ffd5da;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+/* Clue Input Form */
+.cw-clue-form {
+  display: grid;
+  gap: 0.52em;
+  margin-top: 0.7em;
+}
+.cw-clue-input {
+  width: 100%;
+  padding: 0.58em 0.72em;
+  border-radius: 0.52em;
+  border: 2px solid #88b4c466;
+  background: #08151d;
+  color: #fff9eb;
+  font: 700 1em "Segoe UI", Arial, sans-serif;
+  letter-spacing: 0.03em;
+}
+.cw-clue-input:focus {
+  outline: 0.12em solid #ffe49c;
+  border-color: #ffe49c;
+}
+.cw-num-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 0.24em;
+}
+.cw-scene .cw-num-grid button {
+  padding: 0.42em 0;
+  text-align: center;
+  font-size: 0.84em;
+  font-weight: 800;
+}
+.cw-scene .cw-num-grid button.selected {
+  background: var(--team, #e3b969);
+  color: var(--ink, #fff);
+  border-color: #fff6d2;
+}
+
+/* Compact 5x5 card picker inside right panel for D-pad, keyboard & phone broadcast */
+.cw-card-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.24em;
+  margin-top: 0.55em;
+}
+.cw-scene .cw-card-picker button {
+  padding: 0.34em 0.14em;
+  font-size: 0.62em;
+  font-weight: 750;
+  text-align: center;
+  border-radius: 0.36em;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cw-scene .cw-card-picker button.cw-rev-0 {
+  background: #7b221e;
+  color: #ffd5d0;
+  border-color: #d6453d88;
+}
+.cw-scene .cw-card-picker button.cw-rev-1 {
+  background: #173e78;
+  color: #d2e6ff;
+  border-color: #2b78dc88;
+}
+.cw-scene .cw-card-picker button.cw-rev-neutral {
+  background: #5a4f3d;
+  color: #e6dac2;
+  border-color: #cbb89366;
+}
+.cw-scene .cw-card-picker button.cw-rev-loss {
+  background: #141620;
+  color: #ff7c7c;
+  border-color: #ff5c5c;
+}
+.cw-scene .cw-card-picker button.cw-pending {
+  outline: 0.18em solid #ffe478;
+}
+
+.cw-controls,
+.cw-btn-row {
+  display: grid;
+  gap: 0.45em;
+  margin-top: 0.65em;
+}
+.cw-btn-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cw-scene button {
+  background: #1d3c4a;
+  color: #f4fbff;
+  border: 1px solid #8fc1cf44;
+  border-radius: 0.52em;
+  padding: 0.58em 0.68em;
+  font-size: 0.85em;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.cw-scene button.primary {
+  background: linear-gradient(#ffe3a3, #eab154);
+  color: #131c24;
+  border-color: #fff2cc;
+  font-weight: 850;
+  font-size: 0.96em;
+}
+.cw-scene button.cw-end-btn {
+  background: #352840;
+  border-color: #d9a7ff66;
+  color: #f6e7ff;
+}
+.cw-scene button:focus {
+  outline: 0.12em solid #fff2bf;
+  outline-offset: 0.08em;
+}
+
+.cw-history {
+  color: #b7cfd8;
+  font-size: 0.78em;
+  flex-shrink: 0;
+}
+.cw-history > div + div {
+  margin-top: 0.42em;
+}
+.cw-history > div:nth-child(2) {
+  color: #fff3d6;
+  font-weight: 650;
+}
+
+/* Match result board summary */
+.cw-result-summary {
+  display: grid;
+  gap: 0.45em;
+  margin: 0.75em 0;
+  font-size: 0.86em;
+  text-align: left;
+}
+.cw-result-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35em;
+  margin-top: 0.65em;
+}
+.cw-result-cell {
+  padding: 0.38em 0.25em;
+  border-radius: 0.38em;
+  text-align: center;
+  font-size: 0.78em;
+  font-weight: 800;
+  background: var(--cell);
+  color: var(--ink);
+  border: 1px solid #ffffff33;
+}
+.cw-result-cell.unrev {
+  opacity: 0.68;
+  border-style: dashed;
+}
+
+.high-contrast .cw-panel {
+  background: #000;
+  border: 2px solid #fff;
+}
+.high-contrast .cw-banner {
+  background: #000;
+  border-color: #fff;
+}
+
+@media (max-aspect-ratio: 4/3), (max-width: 900px) {
+  main:has(.cw-scene) > header + .row {
+    position: static;
+    height: auto;
+    padding: 0.5em;
+  }
+  .cw-scene {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    height: auto;
+    gap: 0.7em;
+    padding: 0.7em;
+  }
+  .cw-banner {
+    position: static;
+    transform: none;
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+  .cw-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 76vw;
+  }
+  .cw-stage canvas[aria-label*="flat"] {
+    width: 94vw;
+  }
+  .cw-left,
+  .cw-right {
+    position: static;
+    width: auto;
+    flex: 1 1 18em;
+  }
+}

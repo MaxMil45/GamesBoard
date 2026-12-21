@@ -1,165 +1,390 @@
+// Pure rules engine for Codewords (classic two-team 5x5 word-spy game + optional cooperative mode).
+// Requires src/games/word-orbit/board-data.js to be loaded first.
 const GamesBoardOrbit = (() => {
-  const library = `Apple Bank Forest Bridge Moon Ring Plate Glass Cloud Watch Light Horse Torch Lake Button Castle Lion Piano Board Bell Snow Gate Pipe Spring Plant Star Wind Tower Window Fan Robot Dragon Doctor Orange Ice School Space Shell Crown Storm Diamond Mouse Key Rock Boat Pilot Train Match Heart Cake Knight Gold Wave Fire Palm River Book Bird King Hospital Queen Ball Bear Spider Anchor Coral Desert Echo Garden Island Jacket Kettle Lantern Market Meadow Needle Ocean Pocket Rocket Saddle Theatre Velvet Zebra
-Airport Balloon Basket Beach Bee Bicycle Biscuit Blanket Bloom Bone Boot Bowl Brick Brush Camera Candle Carpet Cat Cave Chain Chair Cheese Cherry Chicken Chocolate Circle Clock Compass Cookie Cotton Crab Crane Crystal Cup Curtain Dance Dawn Deer Dinosaur Dog Dolphin Door Dream Drum Duck Dust Eagle Earth Egg Elephant Envelope Feather Ferry Field Fish Flag Flower Flute Fog Fork Fountain Fox Frog Fruit Ghost Giraffe Goat Goose Grass Guitar Hammer Hand Harbour Hat Hawk Hill Honey Horn House Ink Jungle Kite Ladder Lamp Leaf Lemon Letter Library Lighthouse Lock Magnet Mask Milk Mirror Monkey Mountain Music Night Nurse Nut Owl Paint Palace Panda Paper Park Peach Pearl Pen Penguin Pepper Petal Phone Picture Pine Pirate Pizza Plane Planet Plum Pond Pool Potato Prince Pumpkin Rabbit Rain Rainbow Road Roof Rose Sail Salt Sand Scarf Scissors Sea Seed Shark Sheep Ship Shoe Shop Silver Sky Snake Sock Spoon Square Stone Sun Sword Table Tiger Tomato Tree Turtle Umbrella Volcano Wall Water Wheel Whale Wing Wolf Wood Wool World
-Acorn Arrow Artist Atlas Bakery Barrel Bat Belt Bench Bolt Bottle Box Butterfly Cabin Camel Camp Captain Carrot Chef Chess Circus Clay Cliff Coast Comet Concert Copper Corn Cow Cushion Daisy Dock Donkey Engine Fairy Farm Fence Flame Flood Flour Football Frost Galaxy Globe Grain Helmet Hero Honeycomb Hotel Iron Jam Jewel Judge Kangaroo Keyboard Lighthouse Lily Lime Lion Lobster Map Marble Maze Melon Microphone Mint Museum Necklace Nest Olive Orchard Otter Paddle Parrot Path Pear Pencil Pepper Pillow Pin Pipe Polar Post Puzzle Radio Railway Raven Reef Rope Ruby Salad Sandwich School Scooter Shadow Shield Shirt Skate Slide Smoke Soap Solar Soup Spider Spring Stamp Station Steam Steel Stick Straw Stream Sugar Suitcase Swan Tea Tent Ticket Toast Tractor Tunnel Valley Violin Volcano Waterfall Web Whale Woodworm Yacht`;
+  const data = globalThis.CodewordsData;
+
   function parse(text) {
-    return [...new Map(text.trim().split(/[\s,]+/u)
-      .filter(w => /^[\p{L}][\p{L}'’-]{0,13}$/u.test(w))
-      .map(w => [w.toLowerCase(), w])).values()];
+    if (typeof text !== "string") return [];
+    return [
+      ...new Map(
+        text
+          .trim()
+          .split(/[\s,]+/u)
+          .filter(w => /^[\p{L}][\p{L}'’-]{0,13}$/u.test(w))
+          .map(w => [w.toLowerCase(), w])
+      ).values(),
+    ];
   }
-  const source = parse(library);
-  function deal(mode, pool, randomise, previous = []) {
-    const [size, danger] = mode === 'easy' ? [12,1] : mode === 'expert' ? [20,4] : [16,3];
-    const fresh = pool.filter(w => !previous.includes(w));
-    const board = randomise(fresh.length >= size ? fresh : pool).slice(0,size);
-    const roles = randomise(board);
-    return {mode, board, targets: roles.slice(0,5), danger: roles.slice(5,5+danger),
-      lastWord: null, used: [], peek: false, roundOver: false, dangerHit: false, pendingWord: null};
+
+  function defaultShuffle(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
   }
-  function status(state) {
-    const hits = state.used.filter(w => state.targets.includes(w)).length;
-    const misses = state.used.length - hits - Number(!!state.dangerHit);
-    const done = hits >= 5 || misses >= 3 || state.dangerHit;
-    return {hits, misses, done, points: hits*2 + (hits === 5 ? 3-misses : 0)};
+
+  const source = parse(data ? data.wordsText : "");
+  const SIZE = data ? data.size : 25;
+  const ROWS = data ? data.rows : 5;
+  const COLS = data ? data.cols : 5;
+  const CLASSIC = data ? data.classicCounts : { starter: 9, other: 8, neutral: 7, loss: 1 };
+  const COOP = data ? data.coopCounts : { team: 9, neutral: 15, loss: 1, maxTurns: 9 };
+
+  function buildKeyRoles(teams, starter) {
+    if (teams === 2) {
+      const other = 1 - starter;
+      return [
+        ...Array(CLASSIC.starter).fill(starter),
+        ...Array(CLASSIC.other).fill(other),
+        ...Array(CLASSIC.neutral).fill("neutral"),
+        ...Array(CLASSIC.loss).fill("loss"),
+      ];
+    }
+    return [
+      ...Array(COOP.team).fill(0),
+      ...Array(COOP.neutral).fill("neutral"),
+      ...Array(COOP.loss).fill("loss"),
+    ];
   }
-  function guess(state, w) {
-    if (!state.board.includes(w) || state.used.includes(w) || state.peek || status(state).done) return false;
-    state.lastWord = w;
-    state.used.push(w);
-    state.pendingWord = null;
-    state.dangerHit = state.danger.includes(w);
-    state.roundOver = status(state).done;
+
+  function create(options = {}) {
+    const teams = options.teams ?? 2;
+    if (teams !== 1 && teams !== 2) throw new RangeError("Codewords supports 2 teams (or 1 for cooperative)");
+    const starter = teams === 2 ? (options.starter === 1 ? 1 : 0) : 0;
+    const pool = Array.isArray(options.pool) && options.pool.length >= SIZE ? options.pool : source;
+    if (pool.length < SIZE) throw new RangeError("At least 25 unique words are required");
+    const randomise = typeof options.randomise === "function" ? options.randomise : defaultShuffle;
+    const previous = Array.isArray(options.previous) ? options.previous : [];
+    const prevSet = new Set(previous.map(w => String(w).toLowerCase()));
+    const fresh = pool.filter(w => !prevSet.has(w.toLowerCase()));
+    const board = randomise(fresh.length >= SIZE ? fresh : pool).slice(0, SIZE);
+    if (board.length !== SIZE || new Set(board.map(w => w.toLowerCase())).size !== SIZE) {
+      throw new RangeError("Word pool must provide 25 unique words");
+    }
+    const key = randomise(buildKeyRoles(teams, starter));
+    if (key.length !== SIZE) throw new RangeError("Secret key must have 25 roles");
+
+    return {
+      teams,
+      starter,
+      current: starter,
+      turnNumber: 1,
+      maxTurns: teams === 1 ? COOP.maxTurns : 0,
+      board,
+      key,
+      revealed: Array(SIZE).fill(false),
+      phase: "clue",
+      clue: null,
+      guessesUsed: 0,
+      guessesMax: 0,
+      winner: -1,
+      lossReason: null,
+      lastReveal: null,
+      history: [],
+      log: [],
+    };
+  }
+
+  function teamName(index) {
+    const team = data?.teams?.[index];
+    return team ? team.label + " (" + team.name + ")" : "Team " + (index + 1);
+  }
+
+  function remaining(state) {
+    const counts = { 0: 0, 1: 0, neutral: 0, loss: 0 };
+    for (let i = 0; i < state.key.length; i++) {
+      if (!state.revealed[i]) counts[state.key[i]]++;
+    }
+    return counts;
+  }
+
+  function teamRemaining(state, team) {
+    let count = 0;
+    for (let i = 0; i < state.key.length; i++) {
+      if (!state.revealed[i] && state.key[i] === team) count++;
+    }
+    return count;
+  }
+
+  function teamTotal(state, team) {
+    let count = 0;
+    for (let i = 0; i < state.key.length; i++) {
+      if (state.key[i] === team) count++;
+    }
+    return count;
+  }
+
+  function guessesLeft(state) {
+    if (state.phase !== "guess") return 0;
+    return Math.max(0, state.guessesMax - state.guessesUsed);
+  }
+
+  function normalizeWord(word) {
+    return String(word ?? "").trim().toLowerCase();
+  }
+
+  function validateClue(state, rawWord, rawNumber) {
+    if (!state || state.phase !== "clue") {
+      return { ok: false, error: "A clue can only be given at the start of a turn." };
+    }
+    const word = String(rawWord ?? "").trim();
+    if (!word) return { ok: false, error: "Enter a one-word clue." };
+    if (/\s/.test(word)) return { ok: false, error: "Clue must be a single word with no spaces." };
+    if (/[<>]/.test(word) || !/^[\p{L}][\p{L}'’-]{0,19}$/u.test(word)) {
+      return { ok: false, error: "Use letters only for a single-word clue (max 20 characters)." };
+    }
+    const lower = word.toLowerCase();
+    for (let i = 0; i < state.board.length; i++) {
+      if (!state.revealed[i] && normalizeWord(state.board[i]) === lower) {
+        return { ok: false, error: `"${word}" is still visible on the board. Choose a different clue.` };
+      }
+    }
+    const num = Number(rawNumber);
+    if (!Number.isInteger(num) || num < 1 || num > 9) {
+      return { ok: false, error: "Choose a clue number between 1 and 9." };
+    }
+    return { ok: true, word, number: num };
+  }
+
+  function clone(state) {
+    return {
+      ...state,
+      board: [...state.board],
+      key: [...state.key],
+      revealed: [...state.revealed],
+      clue: state.clue ? { ...state.clue } : null,
+      lastReveal: state.lastReveal ? { ...state.lastReveal } : null,
+      history: state.history.map(h => ({
+        ...h,
+        clue: h.clue ? { ...h.clue } : null,
+        guesses: h.guesses.map(g => ({ ...g })),
+      })),
+      log: [...state.log],
+    };
+  }
+
+  function advanceTurn(next) {
+    next.clue = null;
+    next.guessesUsed = 0;
+    next.guessesMax = 0;
+    if (next.teams === 2) {
+      next.current = 1 - next.current;
+      next.turnNumber += 1;
+      next.phase = "clue";
+    } else {
+      if (next.maxTurns > 0 && next.turnNumber >= next.maxTurns) {
+        next.phase = "over";
+        next.winner = -2;
+        next.lossReason = "outOfTurns";
+        next.log.push("Out of turns — agents remain undercover.");
+      } else {
+        next.turnNumber += 1;
+        next.phase = "clue";
+      }
+    }
+  }
+
+  function apply(state, action) {
+    if (!action || typeof action !== "object") throw new Error("Action required");
+    if (state.phase === "over") throw new Error("Match is already over");
+    const next = clone(state);
+    const events = [];
+
+    if (action.type === "giveClue") {
+      const check = validateClue(next, action.word, action.number);
+      if (!check.ok) throw new Error(check.error);
+      next.clue = { word: check.word, number: check.number, team: next.current };
+      next.phase = "guess";
+      next.guessesUsed = 0;
+      next.guessesMax = check.number + 1;
+      next.history.push({
+        turn: next.turnNumber,
+        team: next.current,
+        clue: { word: check.word, number: check.number },
+        guesses: [],
+      });
+      next.log.push(`${teamName(next.current)} clue: ${check.word.toUpperCase()} (${check.number})`);
+      events.push({ type: "clue", word: check.word, number: check.number, team: next.current });
+      return { state: next, events };
+    }
+
+    if (action.type === "guess") {
+      if (next.phase !== "guess") throw new Error("Give a clue before guessing");
+      let index = action.index;
+      if (index === undefined && typeof action.word === "string") {
+        index = next.board.findIndex(w => normalizeWord(w) === normalizeWord(action.word));
+      }
+      if (!Number.isInteger(index) || index < 0 || index >= next.board.length) {
+        throw new Error("Invalid card index");
+      }
+      if (next.revealed[index]) throw new Error("Card is already revealed");
+
+      const actingTeam = next.current;
+      const word = next.board[index];
+      const role = next.key[index];
+      next.revealed[index] = true;
+      next.guessesUsed += 1;
+
+      let outcome;
+      if (role === "loss") {
+        outcome = "loss";
+        next.phase = "over";
+        next.winner = next.teams === 2 ? 1 - actingTeam : -2;
+        next.lossReason = "lossCard";
+        next.log.push(`${teamName(actingTeam)} revealed ${word.toUpperCase()} — BLACKOUT! Instant loss.`);
+      } else if (role === actingTeam) {
+        outcome = "own";
+        if (teamRemaining(next, actingTeam) === 0) {
+          next.phase = "over";
+          next.winner = actingTeam;
+          next.lossReason = "allFound";
+          next.log.push(`${teamName(actingTeam)} revealed ${word.toUpperCase()} — all agents found!`);
+        } else if (next.guessesUsed >= next.guessesMax) {
+          next.log.push(`${teamName(actingTeam)} revealed ${word.toUpperCase()} (agent) — guess limit reached.`);
+          advanceTurn(next);
+        } else {
+          next.log.push(`${teamName(actingTeam)} revealed ${word.toUpperCase()} (agent).`);
+        }
+      } else if (next.teams === 2 && role === 1 - actingTeam) {
+        outcome = "opponent";
+        const rival = 1 - actingTeam;
+        if (teamRemaining(next, rival) === 0) {
+          next.phase = "over";
+          next.winner = rival;
+          next.lossReason = "opponentFound";
+          next.log.push(`${teamName(actingTeam)} revealed ${word.toUpperCase()} — ${teamName(rival)}'s final agent!`);
+        } else {
+          next.log.push(`${teamName(actingTeam)} revealed ${word.toUpperCase()} — rival agent! Turn ends.`);
+          advanceTurn(next);
+        }
+      } else {
+        outcome = "neutral";
+        next.log.push(`${teamName(actingTeam)} revealed ${word.toUpperCase()} — neutral bystander. Turn ends.`);
+        advanceTurn(next);
+      }
+
+      const revealInfo = { index, word, role, team: actingTeam, outcome };
+      next.lastReveal = revealInfo;
+      const latestTurn = next.history[next.history.length - 1];
+      if (latestTurn) latestTurn.guesses.push({ index, word, role, outcome });
+      events.push({ type: "reveal", ...revealInfo });
+      return { state: next, events };
+    }
+
+    if (action.type === "endGuessing") {
+      if (next.phase !== "guess") throw new Error("Can only end guessing during the guess phase");
+      const actingTeam = next.current;
+      next.log.push(`${teamName(actingTeam)} ended guessing early.`);
+      advanceTurn(next);
+      events.push({ type: "pass", team: actingTeam });
+      return { state: next, events };
+    }
+
+    throw new Error("Unknown Codewords action: " + action.type);
+  }
+
+  function clueSummary(state, forTeam = state.current) {
+    const targetsLeft = [];
+    const rivalWords = [];
+    const dangerWords = [];
+    const neutralWords = [];
+    const key = [];
+    for (let i = 0; i < state.board.length; i++) {
+      const word = state.board[i];
+      const role = state.key[i];
+      const revealed = Boolean(state.revealed[i]);
+      key.push({ index: i, word, role, revealed });
+      if (revealed) continue;
+      if (role === forTeam) targetsLeft.push(word);
+      else if (role === "loss") dangerWords.push(word);
+      else if (role === "neutral") neutralWords.push(word);
+      else rivalWords.push(word);
+    }
+    return { targetsLeft, rivalWords, dangerWords, neutralWords, key };
+  }
+
+  function valid(state, expectedTeams) {
+    if (!state || typeof state !== "object") return false;
+    const teams = state.teams;
+    if (teams !== 1 && teams !== 2) return false;
+    if (expectedTeams !== undefined && teams !== expectedTeams) return false;
+    if (teams === 1 && state.starter !== 0) return false;
+    if (teams === 2 && state.starter !== 0 && state.starter !== 1) return false;
+    if (!Number.isInteger(state.current) || state.current < 0 || state.current >= teams) return false;
+    if (!Number.isInteger(state.turnNumber) || state.turnNumber < 1) return false;
+    if (!Array.isArray(state.board) || state.board.length !== SIZE) return false;
+    if (!state.board.every(w => typeof w === "string" && w.length > 0 && w.length <= 20 && !/[<>]/.test(w))) return false;
+    if (new Set(state.board.map(w => w.toLowerCase())).size !== SIZE) return false;
+    if (!Array.isArray(state.key) || state.key.length !== SIZE) return false;
+    if (!Array.isArray(state.revealed) || state.revealed.length !== SIZE || !state.revealed.every(r => typeof r === "boolean")) {
+      return false;
+    }
+
+    const counts = { 0: 0, 1: 0, neutral: 0, loss: 0 };
+    for (const role of state.key) {
+      if (role !== 0 && role !== 1 && role !== "neutral" && role !== "loss") return false;
+      counts[role]++;
+    }
+    if (teams === 2) {
+      if (
+        counts[state.starter] !== CLASSIC.starter ||
+        counts[1 - state.starter] !== CLASSIC.other ||
+        counts.neutral !== CLASSIC.neutral ||
+        counts.loss !== CLASSIC.loss
+      ) {
+        return false;
+      }
+    } else {
+      if (counts[0] !== COOP.team || counts[1] !== 0 || counts.neutral !== COOP.neutral || counts.loss !== COOP.loss) {
+        return false;
+      }
+    }
+
+    if (!["clue", "guess", "over"].includes(state.phase)) return false;
+    if (state.phase === "clue") {
+      if (state.clue !== null || state.guessesUsed !== 0 || state.guessesMax !== 0) return false;
+    } else if (state.phase === "guess") {
+      if (
+        !state.clue ||
+        typeof state.clue.word !== "string" ||
+        !state.clue.word.length ||
+        !Number.isInteger(state.clue.number) ||
+        state.clue.number < 1 ||
+        state.clue.number > 9 ||
+        state.guessesMax !== state.clue.number + 1 ||
+        !Number.isInteger(state.guessesUsed) ||
+        state.guessesUsed < 0 ||
+        state.guessesUsed >= state.guessesMax
+      ) {
+        return false;
+      }
+    }
     return true;
   }
-  function publicRisk(state) {
-    const st = status(state);
-    const unrevealed = Math.max(0, state.board.length - state.used.length);
-    const dangerCount = state.dangerHit ? Math.max(0, state.danger.length - 1) : state.danger.length;
-    const dangerPct = unrevealed > 0 ? Math.round((dangerCount * 100) / unrevealed) : 0;
-    return {
-      unrevealed,
-      dangerCount,
-      dangerPct,
-      missesLeft: Math.max(0, 3 - st.misses),
-      targetsLeft: Math.max(0, 5 - st.hits),
-    };
-  }
-  function clueSummary(state) {
-    return {
-      targetsLeft: state.targets.filter(w => !state.used.includes(w)),
-      dangerWords: state.danger.filter(w => !state.used.includes(w)),
-    };
-  }
-  return {source, parse, deal, status, guess, publicRisk, clueSummary};
+
+  return {
+    rows: ROWS,
+    cols: COLS,
+    size: SIZE,
+    counts: CLASSIC,
+    coopCounts: COOP,
+    teams: data ? data.teams : [],
+    roles: data ? data.roles : {},
+    source,
+    parse,
+    create,
+    remaining,
+    teamRemaining,
+    teamTotal,
+    guessesLeft,
+    validateClue,
+    apply,
+    clueSummary,
+    valid,
+  };
 })();
+
 globalThis.GamesBoardOrbit = GamesBoardOrbit;
-
-function orbitSettings() {
-  const saved = localStorage.getItem('gamesboard:orbit-pack');
-  return row(btn(localStorage.getItem('gamesboard:confirm') ? 'Confirm guesses · On' : 'Confirm guesses · Off', () => {
-    if (localStorage.getItem('gamesboard:confirm')) localStorage.removeItem('gamesboard:confirm');
-    else localStorage.setItem('gamesboard:confirm','yes');
-    intro(0);
-  }) + btn(saved ? 'Use built-in words' : 'Custom words', () => {
-    if (saved) localStorage.removeItem('gamesboard:orbit-pack');
-    else {
-      const text = prompt('Paste 20 or more different words, separated by commas or spaces. Maximum 14 letters each.');
-      if (!text) return;
-      const list = GamesBoardOrbit.parse(text);
-      if (list.length < 20) return alert('Please include at least 20 unique, valid words.');
-      localStorage.setItem('gamesboard:orbit-pack',list.slice(0,500).join(' '));
-    }
-    intro(0);
-  }, 'tv-only'));
-}
-
-function words() {
-  const orbit = GamesBoardOrbit;
-  function newBoard() {
-    const previous = (localStorage.getItem('gamesboard:last-words') || '').split(' ');
-    Object.assign(s, orbit.deal(s.mode || wordMode, s.pack || orbit.source, shuffle, previous), {handoff: false});
-    localStorage.setItem('gamesboard:last-words', s.board.join(' '));
-  }
-  if (!s.board) {
-    const pack = orbit.parse(localStorage.getItem('gamesboard:orbit-pack') || '');
-    if (pack.length >= 20) s.pack = pack;
-    s.confirm = !!localStorage.getItem('gamesboard:confirm');
-    newBoard();
-  }
-  function play() {
-    actions = [];
-    const {hits, misses, done, points} = orbit.status(s);
-    score[turn] = points;
-    const result = s.dangerHit ? 'Danger word!' : hits === 5 ? 'All found!' : 'Out of guesses';
-    if (done && teams === 1) {
-      end(result + ' · ' + hits + '/5 · ' + points + ' points</h2><p>Targets · ' +
-          s.targets.map(partyText).join(', ') + '</p><p>Danger · ' +
-          s.danger.map(partyText).join(', ') + '</p><h2>');
-      return;
-    }
-    function reveal(word) {
-      if (orbit.guess(s, word) && typeof sound === 'function') {
-        sound(s.targets.includes(word) ? 'hit' : 'miss');
-      }
-      play();
-    }
-    const toolbar = done
-      ? btn(turn + 1 < teams ? 'Next team' : 'See results', () => {
-          if (turn + 1 < teams) {
-            next();
-            newBoard();
-            play();
-          } else finish();
-        }, 'primary')
-      : s.pendingWord
-        ? btn('Confirm ' + partyText(s.pendingWord), () => {
-            reveal(s.pendingWord);
-          }, 'primary') + btn('Cancel', () => { s.pendingWord = null; play(); })
-        : btn(s.peek ? 'Hide targets' : 'Show targets on TV', () => {
-            if (s.peek) s.handoff = true;
-            s.peek = !s.peek;
-            play();
-          }, 'tv-only');
-    const risk = orbit.publicRisk(s);
-    const clue = s.peek ? orbit.clueSummary(s) : null;
-    const banner = s.peek
-      ? '<div class="orbit-banner clue-view"><b>Clue-giver only (' + partyText(player()) +
-        ') · Guessers look away!</b><span>✦ Targets (' + clue.targetsLeft.length + '): ' +
-        clue.targetsLeft.map(partyText).join(', ') + '</span><span class="danger-note">× Avoid danger (' +
-        clue.dangerWords.length + '): ' + clue.dangerWords.map(partyText).join(', ') + '</span></div>'
-      : done
-        ? (turn + 1 < teams
-            ? '<div class="orbit-banner">Pass clue-giver role to <b>' + partyText(player((turn + 1) % teams)) +
-              '</b> for the next board.</div>'
-            : '')
-        : s.pendingWord
-          ? '<div class="orbit-banner warn">Confirm <b>' + partyText(s.pendingWord) + '</b>? · ' +
-            risk.missesLeft + ' ' + (risk.missesLeft === 1 ? 'miss' : 'misses') + ' left · ' +
-            risk.dangerCount + ' danger hidden (' + risk.dangerPct + '% blind risk)</div>'
-          : !s.handoff && s.used.length === 0
-            ? '<div class="orbit-banner">Clue-giver handoff (' + partyText(player()) +
-              ') · Check your phone or tap Show targets on TV while guessers look away · ' +
-              risk.dangerCount + ' danger hidden</div>'
-            : '<div class="orbit-banner">Guessing open · ' + risk.targetsLeft + ' targets left · ' +
-              risk.missesLeft + ' ' + (risk.missesLeft === 1 ? 'miss' : 'misses') + ' left · ' +
-              risk.dangerCount + ' danger hidden (' + risk.dangerPct + '% blind risk)</div>';
-    const cards = s.board.map(w => {
-      const used = s.used.includes(w);
-      const visible = used || done || s.peek;
-      const role = s.targets.includes(w) ? 'target' : s.danger.includes(w) ? 'danger' : 'blank';
-      const css = visible ? role + (used ? ' used' : '') : s.pendingWord === w ? 'pending' : '';
-      return btn(partyText(w), () => {
-        if (!s.confirm) return reveal(w);
-        s.pendingWord = w;
-        play();
-      }, css + (s.lastWord === w ? ' reveal' : ''), used || done || s.peek || !!s.pendingWord);
-    }).join('');
-    draw('<div class="orbit">' + row('<b>' +
-      (done ? result + ' · ' + points + ' points' : 'Found ' + hits + '/5 · Misses ' + misses + '/3') +
-      '</b>' + toolbar) + banner + grid(s.board.length === 20 ? 5 : 4,cards) +
-      '<small>' + (s.peek || done ? '✦ Target　 × Danger　 — Neutral' :
-      'Give a spoken clue. Find five targets and avoid danger words.') + '</small></div>',
-      done || s.peek || s.pendingWord ? 1 : 2);
-  }
-  play();
-}
+globalThis.GamesBoardCodewords = GamesBoardOrbit;

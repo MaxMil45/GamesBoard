@@ -81,17 +81,34 @@ server.stderr.pipe(process.stderr);
     await phones[0].getByText('Attack with 3 dice',{exact:true}).waitFor();
     assert.deepEqual(await tv.evaluate(()=>[turn,s.match.last.attack.length,s.match.last.defence.length]),[0,3,2]);
     console.log('Risky Isles controller attack and defence passed');
-    await tv.evaluate(()=>{intro(0);start(1)});
+    await tv.evaluate(()=>{
+      document.body.classList.add('reduced-motion');
+      localStorage.setItem('gamesboard:codewords-starter','0');
+      intro(0);
+      start(2);
+    });
     await phones[0].locator('#private').getByText(/Secret targets/).waitFor();
-    const avoid = await tv.evaluate(()=>'Avoid · '+s.danger.join(' · '));
+    const avoid = await tv.evaluate(()=>'Avoid · '+s.match.board[s.match.key.indexOf('loss')]);
     assert.equal(await phones[0].locator('#private strong').innerText(),avoid);
     await capture(phones[0],'clues');
     await phones[0].getByRole('button',{name:'Hide clues'}).click();
     assert(await phones[0].locator('#private').isHidden());
-    const firstTarget = await tv.evaluate(()=>s.targets[0]);
-    await tv.locator('.orbit .grid').getByText(firstTarget,{exact:true}).click();
-    const remaining = await tv.evaluate(()=>s.targets.filter(w=>!s.used.includes(w)));
-    assert.equal(remaining.length,4);
+    // Clue validation rejects a visible board word from the phone
+    const boardWord = await tv.evaluate(()=>s.match.board[0]);
+    await phones[0].locator('#clue-word').fill(boardWord);
+    await press(0,'Give clue');
+    await phones[0].locator('#status-note').filter({hasText:/still visible on the board/i}).waitFor();
+    // Valid clue submitted from phone starts guessing phase
+    const validClue = await tv.evaluate(()=>
+      ['SIGNAL','VOYAGE','BEACON','CIPHER'].find(w=>!s.match.board.some(b=>b.toLowerCase()===w.toLowerCase())));
+    await phones[0].locator('#clue-word').fill(validClue);
+    await press(0,'Give clue');
+    await tv.waitForFunction(()=>s.match.phase==='guess');
+    const firstTarget = await tv.evaluate(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft[0]);
+    await press(0,firstTarget);
+    await tv.waitForFunction(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft.length===8);
+    const remaining = await tv.evaluate(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft);
+    assert.equal(remaining.length,8);
     await phones[0].waitForFunction(words=>
       document.querySelector('#private').firstChild?.textContent === 'Secret targets · '+words.join(' · '), remaining);
     assert(await phones[0].locator('#private').isHidden());
@@ -103,6 +120,11 @@ server.stderr.pipe(process.stderr);
     }));
     await phones[0].getByText(/Secret targets/).waitFor();
     assert.equal(await phones[0].locator('#private strong').innerText(),avoid);
+    // Ending guessing hands the turn and private key to Team 2
+    await press(0,'End guessing');
+    await phones[1].locator('#private').getByText(/Secret targets/).waitFor();
+    assert.equal(await phones[0].locator('#private').innerText(),'');
+    console.log('Codewords controller clues, validation, privacy and turn handoff passed');
     await tv.evaluate(()=>{intro(6);start(1)});
     await phones[0].getByText('A1',{exact:true}).waitFor();
     await capture(phones[0],'sonar');

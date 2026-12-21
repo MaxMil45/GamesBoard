@@ -74,3 +74,29 @@ GamesBoardTable.wheelLayout = function (sectors = 6, between = 5, spokeLen = 4) 
   }
   return points;
 };
+
+// Rectangular grid layout for tabletop card games (row-major, centered on origin with optional Z shift).
+GamesBoardTable.cardGrid = function (rows = 5, cols = 5, width = 10.9, depth = 7.1, gapX = 0.22, gapZ = 0.2, offsetZ = 0.48) {
+  if (!Number.isInteger(rows) || rows < 1 || !Number.isInteger(cols) || cols < 1) {
+    throw new RangeError("Invalid card grid");
+  }
+  const w = (width - gapX * (cols - 1)) / cols;
+  const d = (depth - gapZ * (rows - 1)) / rows;
+  const startX = -width / 2 + w / 2;
+  const startZ = -depth / 2 + d / 2 + offsetZ;
+  const points = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      points.push({
+        index: row * cols + col,
+        row,
+        col,
+        x: startX + col * (w + gapX),
+        z: startZ + row * (d + gapZ),
+        w,
+        d,
+      });
+    }
+  }
+  return points;
+};
