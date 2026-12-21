@@ -340,7 +340,7 @@ function oligopolyFlat(g, colors, inspect, highlight) {
     ctx.save();
     ctx.translate(768+(x-w/2)*scale,768+(z-d/2)*scale);
     ctx.scale(scale/210,scale/210);
-    oligopolyFace(ctx,H.board[i],w*210,d*210);
+    oligopolyFace(ctx,H.board[i],w*210,d*210,["top","right","bottom","left"][points[i].side]);
     if (i === highlight) {
       ctx.lineWidth = 12;
       ctx.strokeStyle = "#ffb600";

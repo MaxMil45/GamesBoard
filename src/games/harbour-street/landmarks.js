@@ -138,8 +138,86 @@ globalThis.GamesBoardLandmarks = (() => {
   ];
 
   const landmarks = { 11: giza, 33: colosseum, 37: tokyo, 39: eiffel };
+
+  // Scenery: the little world around each landmark, in the same frame (within ±0.84, kept low).
+  // Stage tags work as for landmarks, so a city gets busier as it is built up.
+  const wheel = (stage, x, z) => part(stage, "disc", "#222222", [.05, .03, .05, 10], [x, .05, z], [Math.PI / 2, 0, 0]);
+  const cypress = (stage, x, z) => [disc(stage, "#5b3a29", .02, .1, x, .05, z, .02, 6),
+    disc(stage, "#2f5a34", .09, .5, x, .35, z, .012, 8)];
+  const blossom = (stage, x, z) => [disc(stage, "#5b3a29", .025, .3, x, .15, z, .018, 6),
+    disc(stage, "#f7b6c8", .16, .14, x, .36, z, .12, 9), disc(stage, "#fbd3df", .11, .1, x, .47, z, .05, 9)];
+  const parasol = (stage, color, x, z) => [disc(stage, "#555555", .012, .4, x, .2, z, .012, 6),
+    disc(stage, color, .2, .06, x, .42, z, .02, 8)];
+  const cafeTable = (stage, x, z) => [disc(stage, "#3a3a3a", .015, .16, x, .08, z, .015, 6),
+    disc(stage, "#f2efe8", .09, .02, x, .17, z, .09, 12),
+    box(stage, "#2c3e50", .06, .12, .06, x - .14, .06, z), box(stage, "#2c3e50", .06, .12, .06, x + .14, .06, z)];
+  const scenery = {
+    // Rome: cypress trees, a pizza table, a mint Vespa, then a parasol, a fountain and a second table.
+    33: [
+      ...cypress(0, -.74, -.72), ...cypress(0, .74, -.72), ...cypress(2, -.76, -.15),
+      disc(0, "#7a5634", .03, .16, .66, .08, .64), disc(0, "#f2efe8", .16, .02, .66, .17, .64),
+      disc(0, "#e9b96e", .12, .02, .66, .19, .64), disc(0, "#c0392b", .1, .012, .66, .205, .64),
+      disc(0, "#fff7e0", .025, .01, .63, .215, .62), disc(0, "#fff7e0", .025, .01, .7, .215, .67),
+      disc(0, "#3e8e41", .018, .01, .68, .215, .6), disc(0, "#3e8e41", .018, .01, .62, .215, .68),
+      box(0, "#7fd1c3", .22, .1, .09, -.64, .12, .66), box(0, "#5b3a29", .1, .03, .08, -.67, .185, .66),
+      box(0, "#7fd1c3", .03, .14, .05, -.54, .17, .66), box(0, "#333333", .02, .02, .14, -.54, .25, .66),
+      wheel(0, -.73, .66), wheel(0, -.55, .66),
+      ...parasol(1, "#c0392b", .66, .64),
+      disc(2, "#d8cbb0", .14, .08, 0, .04, .76, .15, 16), disc(2, "#5fb0d9", .11, .02, 0, .085, .76, .11, 16),
+      disc(3, "#d8cbb0", .03, .16, 0, .16, .76, .03, 8),
+      ...cafeTable(4, .4, .78), ...parasol(4, "#2e7d32", .4, .78),
+      glow("#ffd27a", .02, .03, 0, .26, .76),
+    ],
+    // Paris: a café with a red parasol, a lamp post, flower boxes, then baguettes, a bench and more tables.
+    39: [
+      ...cafeTable(0, .64, .64), ...parasol(0, "#c0392b", .64, .64),
+      disc(0, "#1f2a2e", .015, .5, -.7, .25, .66, .015, 6), box(0, "#1f2a2e", .06, .07, .06, -.7, .53, .66),
+      box(0, "#6b4a35", .26, .06, .08, -.66, .03, -.74), box(0, "#e84a8a", .24, .05, .06, -.66, .085, -.74),
+      box(0, "#6b4a35", .26, .06, .08, .66, .03, -.74), box(0, "#f5d142", .24, .05, .06, .66, .085, -.74),
+      box(1, "#d9a45b", .16, .025, .025, .62, .195, .62, [0, .5, 0]), box(1, "#d9a45b", .16, .025, .025, .66, .195, .67, [0, -.3, 0]),
+      box(2, "#3d5f3a", .28, .04, .08, -.72, .1, .1), box(2, "#3d5f3a", .28, .1, .02, -.72, .15, .06),
+      ...cafeTable(3, .2, .78), ...parasol(3, "#1f4e79", .2, .78),
+      box(4, "#4f7f3a", .5, .12, .08, 0, .06, -.8),
+      glow("#ffd27a", .03, .04, -.7, .49, .66),
+    ],
+    // Tokyo: cherry blossom, a red torii gate and lanterns, then a stone lantern, a koi pond and more blossom.
+    37: [
+      ...blossom(0, -.7, -.66), ...blossom(0, .7, -.66),
+      box(0, "#d1342f", .035, .34, .035, .54, .17, .64), box(0, "#d1342f", .035, .34, .035, .78, .17, .64),
+      box(0, "#d1342f", .34, .04, .05, .66, .36, .64), box(0, "#222222", .4, .03, .06, .66, .395, .64),
+      box(0, "#d1342f", .28, .025, .03, .66, .29, .64),
+      disc(0, "#5b3a29", .012, .3, -.66, .15, .7, .012, 6), disc(0, "#e74c3c", .05, .08, -.66, .3, .7, .04, 10),
+      disc(0, "#5b3a29", .012, .3, -.52, .15, .78, .012, 6), disc(0, "#e74c3c", .05, .08, -.52, .3, .78, .04, 10),
+      box(2, "#9a9a94", .08, .05, .08, -.74, .025, .1), box(2, "#9a9a94", .04, .14, .04, -.74, .12, .1),
+      box(2, "#9a9a94", .1, .04, .1, -.74, .21, .1),
+      disc(3, "#3b6e8f", .16, .015, .3, .008, .76, .16, 16), disc(3, "#f39c12", .02, .012, .25, .02, .74),
+      disc(3, "#ffffff", .02, .012, .34, .02, .79),
+      ...blossom(4, 0, -.8),
+      glow("#ffb347", .03, .05, -.66, .3, .7), glow("#ffb347", .03, .05, -.52, .3, .78),
+    ],
+    // Cairo: a camel, a spice stall and a water jar, then a rug, an obelisk and a second camel.
+    11: [
+      box(0, "#c8955a", .2, .09, .08, .62, .2, .68), box(0, "#b8854a", .08, .06, .07, .6, .27, .68),
+      box(0, "#c8955a", .04, .1, .04, .73, .27, .68), box(0, "#c8955a", .07, .04, .04, .76, .32, .68),
+      ...[[.54, .65], [.54, .71], [.7, .65], [.7, .71]].map(([x, z]) => box(0, "#a87b4a", .02, .15, .02, x, .075, z)),
+      box(0, "#8b5a2b", .24, .1, .12, -.64, .05, .7), box(0, "#d35400", .3, .02, .18, -.64, .32, .7),
+      disc(0, "#5b3a29", .01, .3, -.77, .15, .62, .01, 5), disc(0, "#5b3a29", .01, .3, -.51, .15, .62, .01, 5),
+      disc(0, "#e67e22", .03, .03, -.7, .115, .7), disc(0, "#c0392b", .03, .03, -.64, .115, .7), disc(0, "#f1c40f", .03, .03, -.58, .115, .7),
+      disc(1, "#a0522d", .05, .1, .2, .05, .78, .03, 10),
+      box(2, "#8e44ad", .26, .01, .16, -.3, .005, .76),
+      box(3, "#d9b26f", .07, .5, .07, -.76, .25, -.1), disc(3, "#ffcf5a", .05, .06, -.76, .53, -.1, .005, 4),
+      box(4, "#c8955a", .18, .08, .07, .72, .18, .2), box(4, "#b8854a", .07, .05, .06, .7, .245, .2),
+      box(4, "#c8955a", .04, .09, .04, .8, .24, .2),
+      ...[[.65, .17], [.65, .23], [.78, .17], [.78, .23]].map(([x, z]) => box(4, "#a87b4a", .02, .14, .02, x, .07, z)),
+      glow("#ffcf5a", .025, .04, -.64, .3, .7),
+    ],
+  };
   const has = index => !!landmarks[index];
   const parts = index => landmarks[index] || [];
+  const sceneryOf = index => scenery[index] || [];
+  // The ground each city's scene stands on, printed on the inner part of its space.
+  const grounds = { 11:"#e3c48a", 33:"#c98b5a", 37:"#dcc9c4", 39:"#aaa59b" };
+  const ground = index => grounds[index] || null;
   const stage = level => Math.max(0, Math.min(5, level | 0));
   // Height and widest half-extent of the parts shown at a house level, for framing a landmark.
   function bounds(index, level) {
@@ -153,7 +231,7 @@ globalThis.GamesBoardLandmarks = (() => {
   function build(kit, parent, index) {
     const T = TableThree, root = kit.group(parent), meshes = [];
     const grey = kit.paint("#8a8f96");
-    for (const p of parts(index)) {
+    for (const p of [...parts(index), ...sceneryOf(index)]) {
       let obj;
       if (p.shape === "box") obj = kit.box(root, p.color, ...p.size, ...p.at);
       else if (p.shape === "disc") obj = kit.disc(root, p.color, p.size[0], p.size[1], ...p.at, p.size[2], p.size[3]);
@@ -176,5 +254,5 @@ globalThis.GamesBoardLandmarks = (() => {
       kit.invalidate?.();
     } };
   }
-  return { has, parts, stage, bounds, build };
+  return { has, parts, scenery:sceneryOf, ground, stage, bounds, build };
 })();

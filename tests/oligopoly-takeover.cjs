@@ -43,14 +43,14 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     const camera = () => page.evaluate(() => __oligopolyTable.cameraState());
     const near = (cam, i) => {
       return page.evaluate(([cam, i]) => {
-        const p = GamesBoardTable.squareLoop(40)[i];
+        const p = __oligopolyTable.points[i];
         return Math.hypot(cam.aimX - p.x, cam.aimZ - p.z) < .5 && Math.abs(cam.x) <= 5.5 && Math.abs(cam.z) <= 5.5;
       }, [cam, i]);
     };
     await setup(page, "", [2, 4]);
     await page.waitForTimeout(600);
     let cam = await camera();
-    assert.ok(Math.abs(cam.zoom - 2.1) < .05, "close-up zoom " + cam.zoom);
+    assert.ok(Math.abs(cam.zoom - 4) < .05, "close-up zoom " + cam.zoom);
     assert.ok(await near(cam, 0), "starts on Start");
     await roll();
     await page.getByRole("button", {name:"End turn", exact:true}).waitFor({timeout:8000});

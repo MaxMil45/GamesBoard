@@ -34,12 +34,13 @@ GamesBoardTable.createBoard = function (options) {
         ctx.stroke();
       }
     });
-    box(scene, "#46251d", 11.4, .4, 11.4, 0, -.32, 0, .14);
-    box(scene, "#db9a43", 11.35, .07, 11.35, 0, -.22, 0, .03);
-    box(scene, wood, 11.38, .2, 11.38, 0, -.1, 0, .09);
-    box(scene, "#e4ad55", 10.98, .04, 10.98, 0, 0, 0, .02);
-    decal(scene, options.surface(kit), 10.89, 10.89, 0, .025, 0);
-    for (const x of [-5.56, 5.56]) for (const z of [-5.56, 5.56]) {
+    const S = options.size || 10.8, stud = S / 2 + .16;
+    box(scene, "#46251d", S + .6, .4, S + .6, 0, -.32, 0, .14);
+    box(scene, "#db9a43", S + .55, .07, S + .55, 0, -.22, 0, .03);
+    box(scene, wood, S + .58, .2, S + .58, 0, -.1, 0, .09);
+    box(scene, "#e4ad55", S + .18, .04, S + .18, 0, 0, 0, .02);
+    decal(scene, options.surface(kit), S + .09, S + .09, 0, .025, 0);
+    for (const x of [-stud, stud]) for (const z of [-stud, stud]) {
       disc(scene, "#f6cb71", .065, .028, x, .01, z, .05);
     }
     const points = options.points;
@@ -56,7 +57,7 @@ GamesBoardTable.createBoard = function (options) {
     const dice = makeDice(kit);
     const props = options.decorate(kit);
     // Close-up roughly doubles the spaces on screen; the dice framing shows the roll and the piece together.
-    const CLOSE = 2.1, DICE = 1.35;
+    const CLOSE = options.closeZoom || 2.1, DICE = 1.35;
     let close = !!options.close, focus;
     function preset(zoom) {
       close = zoom;
@@ -125,7 +126,7 @@ GamesBoardTable.createBoard = function (options) {
       });
     }
     if (close) view(points[0], CLOSE);
-    return { canvas:kit.canvas, dispose:kit.dispose, cameraState:kit.cameraState, preset, update, play };
+    return { canvas:kit.canvas, dispose:kit.dispose, cameraState:kit.cameraState, points, preset, update, play };
   }
 
   function makeDice({ scene, group, box, print, animate, pickable }) {

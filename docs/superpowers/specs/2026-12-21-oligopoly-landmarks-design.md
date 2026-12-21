@@ -142,3 +142,20 @@ Landmarks share materials and merge their static parts, aiming for under about 3
 - How the takeover is rendered: a second scene on the same renderer, or an overlay canvas.
 - Exact model proportions, colours and the part breakdown of each landmark.
 - Camera paths and timing curves within the durations above.
+
+## Addendum, 2026-12-21: bigger spaces and city scenes (owner request)
+
+The owner asked for every space to be much bigger and for each city to have its own environment, for example Rome with a pizza table.
+
+- **Board:** 13 units across with spaces 2.2 deep, up from 10.8 and 1.48. There are still nine spaces per side.
+- **Camera:** the follow camera is at 4×, and stays over the board with its edge against the side panels.
+- **Space layout:** each space is split across its depth. The outer part holds the name and price, then comes the colour band (where the pieces stand), then an inner part with the city's ground and scene.
+  - Special spaces show their symbol large in the inner part.
+  - House pips sit along the inner edge.
+- **City scenes:** each landmark city has scenery tagged by growth stage, so the scene gets busier with houses.
+  - Rome: cypress trees, a pizza table, a Vespa, a fountain.
+  - Paris: a café, a lamp post, flower boxes, baguettes.
+  - Tokyo: cherry blossom, a torii gate, lanterns, a koi pond.
+  - Cairo: a camel, a spice stall, an obelisk.
+- **Takeover:** shows the same scene.
+- **Other cities:** the other 18 get a landmark and a scene together.

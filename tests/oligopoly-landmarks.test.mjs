@@ -57,3 +57,33 @@ test("bounds frame a landmark at a house level", () => {
   assert.ok(low.half > 0.3 && low.half <= 0.56);
   assert.deepEqual(L.bounds(1, 3), { top:0, half:0 });
 });
+
+test("a larger square loop keeps nine spaces per side with deeper corners", async () => {
+  await import("../src/core/table3d/layout.js");
+  const points = GamesBoardTable.squareLoop(40, 13, 2.2);
+  assert.equal(points.length, 40);
+  assert.ok(Math.abs(points[0].w - 2.175) < 1e-9 && Math.abs(points[0].d - 2.175) < 1e-9);
+  assert.ok(Math.abs(points[1].w - (13 - 4.4) / 9 + .025) < 1e-9);
+  assert.ok(Math.abs(points[1].d - 2.175) < 1e-9);
+  assert.ok(Math.abs(points[0].x + 5.4) < 1e-9 && Math.abs(points[20].x - 5.4) < 1e-9);
+  // The default layout is unchanged.
+  assert.deepEqual(GamesBoardTable.squareLoop(40)[1], GamesBoardTable.squareLoop(40, 10.8, 1.48)[1]);
+});
+
+test("each pilot city has its own scenery around the landmark", () => {
+  const seen = new Set();
+  for (const index of PILOT) {
+    const props = L.scenery(index);
+    assert.ok(props.length >= 8, `city ${index} has ${props.length} props`);
+    assert.ok(props.some(p => p.stage > 0), `city ${index} adds props as it grows`);
+    for (const p of props) {
+      assert.ok(SHAPES.includes(p.shape));
+      assert.match(p.color, /^#[0-9a-f]{6}$/i);
+      assert.ok(Math.abs(p.at[0]) <= .84 && Math.abs(p.at[2]) <= .84, `prop inside the scene ${index} ${p.at}`);
+      assert.ok(p.at[1] + p.size[1] / 2 <= .9, `prop stays low ${index} ${p.at}`);
+    }
+    seen.add(JSON.stringify(props.map(p => p.color).sort()));
+  }
+  assert.equal(seen.size, PILOT.length, "every city's scenery is different");
+  assert.deepEqual(L.scenery(1), []);
+});
