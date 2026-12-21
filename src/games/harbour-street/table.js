@@ -119,12 +119,14 @@ function oligopolyPlan(ctx) {
 
 function harbourTable(colors, onPick, onLost, onDice) {
   const H = GamesBoardHarbour;
-  return GamesBoardTable.createBoard({
+  const landmarks = new Map();
+  const board = GamesBoardTable.createBoard({
     colors, onLost, onDice, tile, tokenPoint, decorate,
     points:GamesBoardTable.squareLoop(40),
     framing:{ yaw:-.036, elevation:1.08, zoom:1, height:11.1, width:12.2 },
     surface:({print}) => print(1536,1536,oligopolyPlan),
   });
+  return board && { ...board, landmarks };
 
   function tokenPoint({col,row}, team, positions) {
     const group = positions?.map((pos,i) => pos === positions[team] ? i : -1).filter(i => i >= 0) || [];
@@ -133,7 +135,7 @@ function harbourTable(colors, onPick, onLost, onDice) {
     const dz = group.length > 2 ? (Math.floor(n/2)-.5)*.38 : 0;
     return { x:(col-5)*.72 + dx, z:(row-5)*.72 + dz };
   }
-  function tile(kit, {x,z,w,d}, i) {
+  function tile(kit, {x,z,w,d,side}, i) {
     const {group,box,disc,decal,paint,print,pickable,scene} = kit;
     const root = group(scene,x,.04,z), b = H.board[i];
     const edge = box(root,"#a87d47",w,.14,d,0,.07,0,.035);
@@ -148,6 +150,26 @@ function harbourTable(colors, onPick, onLost, onDice) {
     const bond = box(marker,"#ed3835",.29,.04,.067,0,.11,0,.012);
     bond.rotation.y = .65;
     const houses = [];
+    // Landmark cities stand their landmark just inside the tile's inner edge, facing outward,
+    // and count houses with small pips on the tile instead of house models.
+    let landmark = null, anchor = null;
+    const pips = [];
+    if (GamesBoardLandmarks.has(i)) {
+      const [ix, iz] = [[0,1],[-1,0],[0,-1],[1,0]][side], reach = (side % 2 ? w : d) / 2;
+      anchor = group(root, ix * (reach + .44), .1, iz * (reach + .44));
+      anchor.rotation.y = Math.atan2(-ix, -iz);
+      landmark = GamesBoardLandmarks.build(kit, anchor, i);
+      landmark.root.scale.setScalar(.62);
+      landmarks.set(i, landmark);
+      const [ax, az] = side % 2 ? [0,1] : [1,0], edge = reach - .11;
+      for (let j = 0; j < 5; j++) {
+        const along = j < 4 ? (j - 1.5) * .15 : 0;
+        const pip = disc(root, j < 4 ? "#ffffff" : "#ffcf5a", j < 4 ? .05 : .075, .05,
+          ix * edge + ax * along, .17, iz * edge + az * along);
+        pip.visible = false;
+        pips.push(pip);
+      }
+    }
     function model(hotel) {
       const part = group(root,0,.146,-d/2+.12);
       const h = hotel ? .34 : .16, width = hotel ? .39 : .145;
@@ -164,6 +186,15 @@ function harbourTable(colors, onPick, onLost, onDice) {
       marker.visible = state.owner >= 0;
       if (marker.visible) enamel.material = paint(colors[state.owner]);
       bond.visible = state.mortgaged;
+      if (landmark) {
+        landmark.set(state.level, state.mortgaged);
+        anchor.userData.pips = state.level;
+        pips.forEach((pip, j) => {
+          pip.visible = state.level === 5 ? j === 4 : j < state.level;
+          if (j < 4 && pip.visible) pip.material = paint(colors[state.owner]);
+        });
+        return;
+      }
       if (state.level) {
         marker.position.set(-w/2+.13,.16,d/2-.11);
         if (state.level === 5) houses[4] ||= model(true);

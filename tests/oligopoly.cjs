@@ -10,6 +10,7 @@ const assert = require("node:assert/strict");
     const page = await browser.newPage({viewport:{width:1920,height:1080}});
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", m => { if (m.type() === "warning") console.warn(m.text().slice(0,180)); });
+    await page.addInitScript(() => localStorage.setItem("gamesboard:debug","1"));
     await page.goto(pathToFileURL(process.cwd()+"/index.html").href);
     const click = name => page.getByRole("button",{name,exact:true}).click({timeout:10000});
     await page.evaluate(() => {
@@ -33,6 +34,29 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
     await page.screenshot({path:"docs/screens/oligopoly.png"});
     console.log("Captured round",await page.evaluate(() => s.match.round));
+    // Landmarks stand on the four pilot city tiles, show house pips and stay inside the triangle budget.
+    const tiles = await page.evaluate(() => {
+      const table = globalThis.__oligopolyTable, g = s.match;
+      const show = (level) => {
+        const spaces = structuredClone(g.deeds);
+        spaces[39] = { ...spaces[39], owner:0, level, mortgaged:false };
+        table.update({ spaces, positions:g.players.map(p => p.pos), active:g.current, highlight:0, values:g.dice });
+      };
+      const paris = table.landmarks.get(39);
+      show(2);
+      const pips = paris.root.parent.userData.pips;
+      show(5);
+      let triangles = 0;
+      paris.root.traverse(o => {
+        if (!o.isMesh || !o.visible) return;
+        triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      });
+      show(g.deeds[39].level);
+      return { keys:[...table.landmarks.keys()].sort((a,b) => a-b), pips, triangles };
+    });
+    assert.deepEqual(tiles.keys,[11,33,37,39]);
+    assert.equal(tiles.pips,2);
+    assert.ok(tiles.triangles < 3000,"Paris hotel uses " + tiles.triangles + " triangles");
     await click("Auction");
     await click("Bid £1");
     await click("Pass");

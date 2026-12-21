@@ -52,6 +52,7 @@ function oligopoly() {
       if (!busy && !menu && !automated() && !g.offer && g.phase === "roll") act({type:"roll"});
     });
     if (table) lifetime.observe($, {childList:true});
+    if (localStorage.getItem("gamesboard:debug") === "1") globalThis.__oligopolyTable = table;
   } catch (error) {
     console.warn("Oligopoly is using the flat board", error);
   }
