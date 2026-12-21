@@ -22,6 +22,10 @@ At the time of the main-branch merge, 102 rule tests and 10 relay tests passed. 
 
 Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 
+## Oligopoly landmarks pilot
+
+Branch oligopoly-landmarks. Cairo, Rome, Tokyo and Paris have 3D landmarks that grow in six stages (bare, 1–4 houses, hotel). They stand beside their board tiles with house pips. Landing on one, by dice or card, takes over the screen with the landmark, the set, the price or rent, and the decision. Building on one shows the growth step. The other 18 cities, the follow camera, a larger board and the painted Colab backdrops wait on the owner's look review. Design: docs/superpowers/specs/2026-12-21-oligopoly-landmarks-design.md.
+
 ## Known limitations
 
 - Guess Which has 16 portraits rather than the classic 24. More faces need new art in the same style.
