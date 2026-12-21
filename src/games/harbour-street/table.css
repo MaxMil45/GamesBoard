@@ -174,3 +174,6 @@ main:has(.op-scene) > .row + .row, main:has(.op-scene) > footer { display: none;
   .op-stage canvas[aria-label*="flat"] { width: 92vw; }
   .op-left, .op-right { position: static; flex: 1 1 18em; }
 }
+/* Multi-deed trade picker: long lists scroll inside the panel, picked deeds stand out. */
+.op-trade { max-height: 9.5em; overflow-y: auto; padding-right: .2em; }
+.op-trade button.op-picked { background: var(--gold, #f2c46d); color: #1a1408; }

@@ -63,12 +63,16 @@ globalThis.GamesBoardHarbour = (() => {
   }
   const tradable = (g, id) => owned(g, id).filter(b =>
     !g.deeds[b.index].mortgaged && group(b).every(x => !g.deeds[x.index].level));
-  function legalOffer(g, o) {
-    const p = g.players[g.current], other = g.players[o?.to];
+  // Offers carry deed lists. Single give/take indexes from earlier saves still read as one-deed lists.
+  function terms(o) {
+    const list = (many, one) => Array.isArray(many) ? many : one === null || one === undefined ? [] : [one];
+    return { to:o?.to, cash:o?.cash, gives:list(o?.gives, o?.give), takes:list(o?.takes, o?.take) };
+  }
+  function legalOffer(g, offer) {
+    const o = terms(offer), p = g.players[g.current], other = g.players[o.to];
+    const holds = (id, xs) => xs.every(i => tradable(g, id).some(b => b.index === i)) && new Set(xs).size === xs.length;
     return !!other && !other.out && o.to !== g.current && Number.isInteger(o.to) &&
-      (o.give !== null || o.take !== null) &&
-      (o.give === null || tradable(g, g.current).some(b => b.index === o.give)) &&
-      (o.take === null || tradable(g, o.to).some(b => b.index === o.take)) &&
+      o.gives.length + o.takes.length > 0 && holds(g.current, o.gives) && holds(o.to, o.takes) &&
       Number.isInteger(o.cash) && o.cash <= p.cash && -o.cash <= other.cash &&
       (!g.debt || o.cash < 0);
   }
@@ -256,11 +260,11 @@ globalThis.GamesBoardHarbour = (() => {
     check(g.phase !== "over");
     if (g.offer) {
       check(type === "accept" || type === "decline");
-      const { give, take, to, cash } = g.offer;
+      const { gives, takes, to, cash } = terms(g.offer);
       if (type === "accept") {
         check(legalOffer(g, g.offer));
-        if (give !== null) g.deeds[give].owner = to;
-        if (take !== null) g.deeds[take].owner = g.current;
+        gives.forEach(i => g.deeds[i].owner = to);
+        takes.forEach(i => g.deeds[i].owner = g.current);
         p.cash -= cash;
         g.players[to].cash += cash;
       }
@@ -271,8 +275,7 @@ globalThis.GamesBoardHarbour = (() => {
       bid(g, action.amount);
     } else if (type === "trade") {
       check(funding(g) && legalOffer(g, action));
-      const { give, take, to, cash } = action;
-      g.offer = { give, take, to, cash };
+      g.offer = terms(action);
       g.traded = true;
     } else if (["mortgage","redeem","build","sell","clear"].includes(type)) {
       manage(g, type, action.index);
@@ -359,7 +362,7 @@ globalThis.GamesBoardHarbour = (() => {
       for (const [to, other] of g.players.entries()) {
         if (to === id || other.out) continue;
         const target = tradable(g, to).find(b => completes(b) && p.cash >= reserve + b.price * 1.25);
-        if (target) return { type:"trade", to, give:null, take:target.index, cash:target.price * 1.25 };
+        if (target) return { type:"trade", to, gives:[], takes:[target.index], cash:target.price * 1.25 };
       }
     }
     return { type:"end" };
@@ -404,5 +407,5 @@ globalThis.GamesBoardHarbour = (() => {
         (debt.creditor === -1 || live(debt.creditor)) && integer(debt.move,13)));
   }
   return { create, apply, valid, ai, actor, ...OligopolyData, owned, tradable,
-    legalOffer, options, rent, worth, finalScores, loan, redemption, supply };
+    legalOffer, terms, options, rent, worth, finalScores, loan, redemption, supply };
 })();

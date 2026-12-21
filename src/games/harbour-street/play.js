@@ -110,30 +110,35 @@ function oligopoly() {
         <div class="op-pips">${pips}</div>`}</div>`;
   }
 
-  function terms(o) {
-    const side = (index,cash) => [H.board[index]?.name, cash > 0 && money(cash)].filter(Boolean).join(" + ") || "Nothing";
-    return player(g.current) + " gives " + side(o.give,o.cash) + "<br>" +
-      player(o.to) + " gives " + side(o.take,-o.cash);
+  function terms(offer) {
+    const o = H.terms(offer);
+    const side = (deeds,cash) => [...deeds.map(i => H.board[i].name), cash > 0 && money(cash)].filter(Boolean).join(" + ") || "Nothing";
+    return player(g.current) + " gives " + side(o.gives,o.cash) + "<br>" +
+      player(o.to) + " gives " + side(o.takes,-o.cash);
   }
   function tradePanel() {
     if (!draft) return ["Trade","Choose another team", g.players.map((p,to) =>
       to === g.current || p.out ? "" : btn(player(to) + " · " + money(p.cash), () => {
-        draft = { to, give:null, take:null, cash:0 };
+        draft = { to, gives:[], takes:[], cash:0 };
         render();
       })).join("") + back()];
-    const cycle = (key,id,label) => {
-      const choices = [null,...H.tradable(g,id).map(b => b.index)];
-      return btn(label + " · " + (H.board[draft[key]]?.name || "No deed"), () => {
-        draft[key] = choices[(choices.indexOf(draft[key])+1)%choices.length];
-        render();
-      }, "", choices.length === 1);
+    // Each deed is a toggle, so a package of several deeds plus cash can change hands at once.
+    const picks = (key,id,label) => {
+      const deeds = H.tradable(g,id);
+      return `<small>${label}</small>` + (deeds.length ? `<div class="op-grid op-trade">${deeds.map(b => {
+        const on = draft[key].includes(b.index);
+        return btn((on ? "✓ " : "") + b.name, () => {
+          draft[key] = on ? draft[key].filter(i => i !== b.index) : [...draft[key], b.index];
+          render();
+        }, on ? "op-picked" : "");
+      }).join("")}</div>` : "<small>No tradable deeds</small>");
     };
     const shifts = [-100,-10,10,100].map(amount =>
       btn((amount > 0 ? "+" : "−") + money(Math.abs(amount)), () => {
         draft.cash += amount;
         render();
       }, "", draft.cash + amount > current().cash || draft.cash + amount < -g.players[draft.to].cash)).join("");
-    return ["Trade",terms(draft),cycle("give",g.current,"Give") + cycle("take",draft.to,"Receive") +
+    return ["Trade",terms(draft),picks("gives",g.current,"You give") + picks("takes",draft.to,player(draft.to) + " gives") +
       `<small>${draft.cash < 0 ? "Receive" : "Pay"} ${money(Math.abs(draft.cash))} · Adjust your payment</small>` +
       `<div class="op-grid">${shifts}</div>` +
       command("Send offer","trade",draft,true,!H.legalOffer(g,draft)) + btn("Back",() => {draft = null;render();})];

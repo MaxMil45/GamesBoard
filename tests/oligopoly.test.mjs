@@ -257,6 +257,19 @@ test("catalogue supplies matching card destinations, prices and rent schedules",
   }
 });
 
+test("packages of several deeds swap together and reject duplicates or deeds the team does not hold", () => {
+  let g = H.create(3);
+  for (const i of [1,2]) grant(g,0,i);
+  for (const i of [5,7,9]) grant(g,1,i);
+  assert.throws(() => act(g,"trade",{to:1,gives:[1,1],takes:[],cash:0}));
+  assert.throws(() => act(g,"trade",{to:1,gives:[5],takes:[],cash:0}));
+  assert.throws(() => act(g,"trade",{to:1,gives:[],takes:[],cash:50}));
+  assert.throws(() => act(g,"trade",{to:1,gives:[3],takes:[],cash:0}));
+  g = act(g,"trade",{to:1,gives:[1,2],takes:[5,7,9],cash:-40});
+  g = act(g,"accept");
+  assert.deepEqual([1,2,5,7,9].map(i => g.deeds[i].owner),[1,1,0,0,0]);
+  assert.deepEqual(g.players.slice(0,2).map(p => p.cash),[1540,1460]);
+});
 test("AI seeks the missing deed, builds on acceptance and mortgages to cover a bill", () => {
   let g = H.create(2);
   grant(g,0,1);

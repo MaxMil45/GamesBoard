@@ -46,6 +46,9 @@ function isles() {
     busy = false;
     if (s === session) render();
   }
+  // Seat 3 is the grey neutral army in a two-team match. The array is shared with the table, so set it before drawing.
+  colors[2] = teams === 2 ? "#8d939c" : "#ab84e9";
+  const holder = i => teams === 2 && i === 2 ? "Neutral" : player(i);
   table = islesTable(colors,select,fallback);
   lifetime.observe($,{childList:true});
 
@@ -85,7 +88,7 @@ function isles() {
       else if (g.phase === "attack" && g.owners[i] === g.current && g.armies[i]>1 && C.enemies(g,i).length) {
         reset();
         from = i;
-      } else notice = name(i) + " · " + player(g.owners[i]) + " · " + armies(g.armies[i]);
+      } else notice = name(i) + " · " + holder(g.owners[i]) + " · " + armies(g.armies[i]);
     } else if (setup()) return act({type:"deploy",places:[i]});
     else if (placing()) {
       to = i;
@@ -189,8 +192,8 @@ function isles() {
     const land = C.owned(g,p), total = land.reduce((n,i) => n+g.armies[i],0);
     const stats = land.length ? land.length+(land.length===1 ? " land · " : " lands · ")+armies(total) : "Eliminated";
     return `<div class="ri-team ${p===turn ? "ri-active" : ""}" style="--team:${colors[p]}">
-      <b>${player(p)}</b><span>${stats}</span>
-      <strong>${land.length ? "+"+C.reinforcements(g,p) : "–"}</strong></div>`;
+      <b>${holder(p)}</b><span>${stats}</span>
+      <strong>${p === g.hands.length ? "Holds" : land.length ? "+"+C.reinforcements(g,p) : "–"}</strong></div>`;
   }
   function cardsPanel() {
     const cards = g.hands[turn];
@@ -237,7 +240,7 @@ function isles() {
       <div class="ri-board">
         <div class="ri-tools" data-tv><span>${table.zoom ? "Drag to orbit · Scroll to zoom" : "Select a territory"}</span>${camera}</div>
         <div class="ri-stage"></div>
-        <div class="ri-ledger">${g.hands.map((_,i) => ledger(i)).join("")}</div>
+        <div class="ri-ledger">${[...g.hands.keys(), ...(teams === 2 ? [2] : [])].map(ledger).join("")}</div>
       </div>
     </section>`);
     table.canvas.setAttribute("aria-label","Risky Isles world map. Select a territory on the map or in the controls.");

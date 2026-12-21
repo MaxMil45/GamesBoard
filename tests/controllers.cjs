@@ -51,7 +51,7 @@ server.stderr.pipe(process.stderr);
     await press(1,'Pass');
     await press(0,'Trade');
     await press(0,'Team 2 · £1,500');
-    await press(0,'Give · No deed');
+    await press(0,hub);
     await phones[0].locator('#private').filter({hasText:'Team 1 gives '+hub}).waitFor();
     await press(0,'−£100');
     await phones[0].locator('#private').filter({hasText:'Team 2 gives £100'}).waitFor();

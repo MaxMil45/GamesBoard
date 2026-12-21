@@ -212,3 +212,35 @@ test("All four AI levels play legal games, including JSON round trips and card r
   r.deck[0] = r.deck[1];
   assert.ok(!C.valid(r,3));
 });
+
+test("Two-team matches deal a third of the world to a neutral army that defends at full strength and never plays", () => {
+  let g = C.create(2);
+  const neutral = C.owned(g,2);
+  assert.deepEqual([0,1,2].map(i => C.owned(g,i).length),[14,14,14]);
+  assert.equal(neutral.reduce((s,j) => s+g.armies[j],0),40);
+  assert.ok(C.valid(g,2));
+  while (g.phase==="setup") g = C.apply(g,{type:"deploy",places:Array(g.reserve[g.current]).fill(C.owned(g)[0])});
+  assert.equal(g.current,0);
+  // Attacks on neutral land resolve at once, with the neutral rolling both defence dice.
+  const from = C.owned(g,0).find(i => C.enemies(g,i).some(j => g.owners[j]===2));
+  const to = C.enemies(g,from).find(j => g.owners[j]===2);
+  g.armies[from] = 10; g.armies[to] = 3; g.pool = 0; g.phase = "attack";
+  // Attack dice come first: three sixes against two ones.
+  const rigged = () => { let n = 0; return () => n++ < 3 ? .99 : 0; };
+  const move = C.prepare(g,{type:"attack",from,to,count:3},rigged());
+  assert.equal(move.defence.length,2);
+  const r = C.apply(g,move);
+  assert.equal(r.phase,"attack");
+  assert.equal(r.armies[to],1);
+  assert.equal(r.owners[to],2);
+  // Taking every rival territory wins even while neutral land remains.
+  const w = structuredClone(r);
+  w.owners = w.owners.map(o => o===1 ? 0 : o);
+  const last = C.owned(r,1)[0];
+  w.owners[last] = 1; w.armies[last] = 1;
+  const attacker = C.territories[last].neighbours[0];
+  w.owners[attacker] = 0; w.armies[attacker] = 5;
+  const end = C.apply(w,C.prepare(w,{type:"attack",from:attacker,to:last,count:3},rigged()));
+  assert.equal(end.phase,"over");
+  assert.ok(end.owners.includes(2));
+});

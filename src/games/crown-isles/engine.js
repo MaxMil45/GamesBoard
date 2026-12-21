@@ -7,6 +7,9 @@ globalThis.GamesBoardIsles = (() => {
   const owned = (g,p = g.current) => ids.filter(i => g.owners[i] === p);
   const enemies = (g,i) => territories[i].neighbours.filter(j => g.owners[i] !== g.owners[j]);
   const border = (g,i) => enemies(g,i).length > 0;
+  // Two-team matches add a neutral army, seated one past the last team. It never takes a turn and always defends with every die it may roll.
+  const neutralSeat = g => g.hands.length === 2 ? 2 : -1;
+  const neutral = (g,i) => g.owners[i] === neutralSeat(g);
   const actor = g => g.phase === "defend" ? g.owners[g.battle.to] : g.current;
   const controls = (g,c,p) => c.ids.every(i => g.owners[i] === p);
   const permutation = (a,n) => Array.isArray(a) && a.length === n && new Set(a).size === n &&
@@ -17,12 +20,16 @@ globalThis.GamesBoardIsles = (() => {
   function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i)) {
     check(between(count,2,4) && between(limit,0,1000) && permutation(deal,ids.length) &&
       permutation(deck,cards.length));
-    const owners = [], reserve = Array(count).fill(startingArmies[count]);
+    const seats = count === 2 ? 3 : count, owners = [], reserve = Array(count).fill(startingArmies[count]);
+    const armies = ids.map(() => 1);
     deal.forEach((id,i) => {
-      owners[id] = i % count;
-      reserve[i%count]--;
+      owners[id] = i % seats;
+      if (i % seats < count) reserve[i%seats]--;
     });
-    return { current:0, phase:"setup", round:1, limit, owners, armies:ids.map(() => 1), reserve,
+    // The neutral army spreads its own starting force evenly over its territories.
+    if (count === 2) deal.filter((_,i) => i % seats === 2).forEach((id,k,list) =>
+      armies[id] = Math.floor(startingArmies[2]/list.length) + (k < startingArmies[2] % list.length ? 1 : 0));
+    return { current:0, phase:"setup", round:1, limit, owners, armies, reserve,
       hands:reserve.map(() => []), deck:deck.slice(), discard:[], trades:0, pool:0,
       conquered:false, forced:false, battle:null, last:null, log:[] };
   }
@@ -134,11 +141,11 @@ globalThis.GamesBoardIsles = (() => {
     g.conquered = true;
     g.log.unshift("T" + (g.current+1) + " took " + territories[to].name);
     const hand = g.hands[g.current];
-    if (!g.owners.includes(defeated)) {
+    if (defeated !== neutralSeat(g) && !g.owners.includes(defeated)) {
       hand.push(...g.hands[defeated]);
       g.hands[defeated] = [];
       g.log.unshift("T" + (defeated+1) + " eliminated");
-      if (g.owners.every(p => p === g.current)) {
+      if (g.owners.every(p => p === g.current || p === neutralSeat(g))) {
         g.phase = "over";
         return;
       }
@@ -194,7 +201,7 @@ globalThis.GamesBoardIsles = (() => {
       case "attack":
         check(g.phase === "attack" && legalAttack(g,from,to,count));
         g.battle = {from,to,count};
-        if (g.armies[to] === 1) resolve(g,action.attack,action.defence);
+        if (g.armies[to] === 1 || neutral(g,to)) resolve(g,action.attack,action.defence);
         else g.phase = "defend";
         break;
       case "defend":
@@ -244,8 +251,8 @@ globalThis.GamesBoardIsles = (() => {
   // Take randomness only when the action is committed, never during previews.
   function prepare(g,move,random) {
     const roll = n => Array.from({length:n},() => 1+Math.floor(random()*6));
-    if (move.type === "attack" && g.armies[move.to] === 1)
-      return { ...move, attack:roll(move.count), defence:roll(1) };
+    if (move.type === "attack" && (g.armies[move.to] === 1 || neutral(g,move.to)))
+      return { ...move, attack:roll(move.count), defence:roll(defenceDice(g,move.to)) };
     if (move.type === "defend") {
       check(between(move.count,1,defenceDice(g,g.battle.to)));
       return { ...move, attack:roll(g.battle.count), defence:roll(move.count) };
@@ -310,9 +317,9 @@ globalThis.GamesBoardIsles = (() => {
           if (!count) continue;
           const {hit,kills,losses} = odds(count,defenceDice(g,to));
           const edge = g.armies[from]-1-g.armies[to];
-          const finish = owned(g,g.owners[to]).length === 1;
+          const finish = !neutral(g,to) && owned(g,g.owners[to]).length === 1;
           const reward = value(to) + (controls(g,region(to),g.owners[to]) ? 3 : 0) +
-            (finish ? 3+g.hands[g.owners[to]].length : 0);
+            (finish ? 3+(g.hands[g.owners[to]]?.length ?? 0) : 0);
           const rating = edge*.55 + (kills-losses)*3 + hit + reward;
           if (rating > (g.conquered ? 1.7 : .15) + skill*.12 && (count >= 2 || !g.conquered || finish))
             moves.push({type:"attack",from,to,count,rating});
@@ -341,7 +348,7 @@ globalThis.GamesBoardIsles = (() => {
     if (!g || !between(n,2,4) || !between(g.current,0,n-1) ||
         !["setup","reinforce","attack","defend","advance","fortify"].includes(g.phase) ||
         !between(g.limit,0,1000) || !between(g.round,1,g.limit || 1000000) ||
-        !list(g.owners,ids.length,x => between(x,0,n-1)) || !g.owners.includes(g.current) ||
+        !list(g.owners,ids.length,x => between(x,0,n === 2 ? 2 : n-1)) || !g.owners.includes(g.current) ||
         new Set(g.owners).size < 2 || !list(g.armies,ids.length,x => integer(x) && x>0) ||
         !list(g.reserve,n,integer) || !list(g.hands,n,Array.isArray) ||
         !Array.isArray(g.deck) || !Array.isArray(g.discard) ||

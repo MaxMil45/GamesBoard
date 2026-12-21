@@ -458,14 +458,36 @@ function trivialTable(colors, onPick, onLost, onDice) {
       ctx.fillText("CHASE", 128, 266);
     });
     decal(risingCard, backMat, 1.22, 1.6, 0, 0.03, 0);
-    const frontMat = print(288, 380, () => {});
+    // Paint at 3x the layout size so the card stays crisp on a TV. Layout below is in 288x380 card units.
+    const CARD_SCALE = 3;
+    const frontMat = print(288 * CARD_SCALE, 380 * CARD_SCALE, () => {});
     const frontFace = decal(risingCard, frontMat, 1.22, 1.6, 0, -0.03, 0);
     frontFace.rotation.x = Math.PI / 2;
     frontFace.rotation.z = Math.PI;
 
+    // Largest font (in card units) that fits the prompt in the space below the header.
+    function fitPrompt(ctx, prompt, top) {
+      const words = prompt.split(/\s+/).filter(Boolean);
+      for (let size = 34; size >= 16; size -= 2) {
+        ctx.font = "bold " + size + "px Georgia, serif";
+        const rows = [];
+        let row = "";
+        for (const word of words) {
+          const next = row ? row + " " + word : word;
+          if (row && ctx.measureText(next).width > 250) { rows.push(row); row = word; }
+          else row = next;
+        }
+        if (row) rows.push(row);
+        const lead = Math.round(size * 1.28);
+        if (top + rows.length * lead <= 360 && rows.every(r => ctx.measureText(r).width <= 260)) return { rows, lead };
+      }
+      return { rows: [prompt], lead: 22 };
+    }
+
     function paintQuestionCard(category, line, isHq, isFinal) {
       const cat = G.categories[category] || G.categories[0];
       const ctx = frontMat.map.image.getContext("2d");
+      ctx.setTransform(CARD_SCALE, 0, 0, CARD_SCALE, 0, 0);
       ctx.fillStyle = "#fff5dc";
       ctx.fillRect(0, 0, 288, 380);
       ctx.fillStyle = cat.color;
@@ -476,31 +498,24 @@ function trivialTable(colors, onPick, onLost, onDice) {
       ctx.fillStyle = cat.ink;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = "bold 28px Arial";
+      ctx.font = "bold 30px Arial";
       ctx.fillText(cat.symbol + " " + cat.short.toUpperCase(), 144, 46, 254);
 
       if (isFinal || isHq) {
         ctx.fillStyle = "#16203a";
-        ctx.fillRect(46, 98, 196, 32);
+        ctx.fillRect(40, 98, 208, 34);
         ctx.fillStyle = "#ffe084";
-        ctx.font = "bold 18px Georgia, serif";
-        ctx.fillText(isFinal ? "FINAL QUESTION" : "HEADQUARTERS", 144, 115);
+        ctx.font = "bold 20px Georgia, serif";
+        ctx.fillText(isFinal ? "FINAL QUESTION" : "HEADQUARTERS", 144, 116);
       }
 
       const prompt = typeof line === "string" ? line.split("|")[1] || "" : "";
+      const top = isFinal || isHq ? 146 : 104;
+      const { rows, lead } = fitPrompt(ctx, prompt, top);
       ctx.fillStyle = "#162138";
-      ctx.font = "bold 24px Georgia, serif";
-      const words = prompt.split(" ");
-      let row = "", y = isFinal || isHq ? 168 : 144;
-      for (const word of words) {
-        if (ctx.measureText(row + word).width > 240) {
-          ctx.fillText(row.trim(), 144, y);
-          row = "";
-          y += 32;
-        }
-        row += word + " ";
-      }
-      if (row.trim()) ctx.fillText(row.trim(), 144, y);
+      const start = top + (360 - top - rows.length * lead) / 2 + lead / 2;
+      rows.forEach((r, k) => ctx.fillText(r, 144, start + k * lead, 260));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       frontMat.map.needsUpdate = true;
     }
 
