@@ -18,7 +18,7 @@ globalThis.GamesBoardHarbour = (() => {
     for (const key of Object.keys(decks)) decksInPlay[key] = order[key]?.slice() ?? decks[key].map((_, i) => i);
     return { players, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
       dice:[1,1], deeds:board.map(() => ({ owner:-1, level:0, mortgaged:false })),
-      log:[], traded:false };
+      log:[], traded:false, history:[], earned:{}, snubs:{} };
   }
   function supply(g) {
     let houses = 32, hotels = 12;
@@ -61,19 +61,20 @@ globalThis.GamesBoardHarbour = (() => {
     if (d.level === 5 && houses < 4) result.push("clear");
     return result;
   }
-  const tradable = (g, id) => owned(g, id).filter(b =>
-    !g.deeds[b.index].mortgaged && group(b).every(x => !g.deeds[x.index].level));
+  // Mortgaged deeds may change hands. Whoever receives one pays the bank 10% of its loan at once.
+  const tradable = (g, id) => owned(g, id).filter(b => group(b).every(x => !g.deeds[x.index].level));
   // Offers carry deed lists. Single give/take indexes from earlier saves still read as one-deed lists.
   function terms(o) {
     const list = (many, one) => Array.isArray(many) ? many : one === null || one === undefined ? [] : [one];
     return { to:o?.to, cash:o?.cash, gives:list(o?.gives, o?.give), takes:list(o?.takes, o?.take) };
   }
+  const transferFee = (g, list) => list.reduce((sum, i) => sum + (g.deeds[i].mortgaged ? loan(board[i]) / 10 : 0), 0);
   function legalOffer(g, offer) {
     const o = terms(offer), p = g.players[g.current], other = g.players[o.to];
     const holds = (id, xs) => xs.every(i => tradable(g, id).some(b => b.index === i)) && new Set(xs).size === xs.length;
     return !!other && !other.out && o.to !== g.current && Number.isInteger(o.to) &&
       o.gives.length + o.takes.length > 0 && holds(g.current, o.gives) && holds(o.to, o.takes) &&
-      Number.isInteger(o.cash) && o.cash <= p.cash && -o.cash <= other.cash &&
+      Number.isInteger(o.cash) && o.cash + transferFee(g, o.takes) <= p.cash && transferFee(g, o.gives) - o.cash <= other.cash &&
       (!g.debt || o.cash < 0);
   }
 
@@ -87,7 +88,11 @@ globalThis.GamesBoardHarbour = (() => {
     }
     do {
       g.current = (g.current + 1) % g.players.length;
-      if (!g.current) g.round++;
+      if (!g.current) {
+        // Net worth after each full round draws the match's story on the result screen.
+        (g.history ||= []).push(g.players.map((p,i) => p.out ? 0 : worth(g,i)));
+        g.round++;
+      }
     } while (g.players[g.current].out);
     g.phase = g.limit && g.round > g.limit ? "over" : "roll";
     g.doubles = 0;
@@ -101,7 +106,11 @@ globalThis.GamesBoardHarbour = (() => {
       return;
     }
     p.cash -= amount;
-    if (creditor >= 0) g.players[creditor].cash += amount;
+    if (creditor >= 0) {
+      g.players[creditor].cash += amount;
+      g.earned ||= {};
+      g.earned[p.pos] = (g.earned[p.pos] || 0) + amount;
+    }
     log(g, creditor >= 0 ? "Paid £" + amount + " rent to T" + (creditor + 1) : "Paid £" + amount + " to the bank");
   }
   function lock(g, events) {
@@ -265,9 +274,9 @@ globalThis.GamesBoardHarbour = (() => {
         check(legalOffer(g, g.offer));
         gives.forEach(i => g.deeds[i].owner = to);
         takes.forEach(i => g.deeds[i].owner = g.current);
-        p.cash -= cash;
-        g.players[to].cash += cash;
-      }
+        p.cash -= cash + transferFee(g, takes);
+        g.players[to].cash += cash - transferFee(g, gives);
+      } else (g.snubs ||= {})[snub(g.current,to,takes)] = g.round;
       log(g, "T" + (to + 1) + (type === "accept" ? " accepted the trade" : " declined the trade"));
       delete g.offer;
     } else if (g.auction) {
@@ -320,19 +329,99 @@ globalThis.GamesBoardHarbour = (() => {
     return { state:g, events };
   }
 
+  // Computer opponents. The four levels differ in what they notice, never in the rules or the dice.
+  //   keep: cash held back when buying       reserve: cash held back when building
+  //   bid: share of a deed's value they bid  rival: how much a rival's gain counts against a deal
+  //   floors: how far they build             deals: 0 none, 1 cash offers, 2 swaps as well
+  const levels = [
+    { keep:600, reserve:900, bid:.35, rival:0,   floors:2, deals:0 },
+    { keep:250, reserve:400, bid:.7,  rival:.25, floors:4, deals:1 },
+    { keep:70,  reserve:160, bid:1,   rival:.4,  floors:5, deals:2 },
+    { keep:60,  reserve:40,  bid:1.1, rival:.55, floors:5, deals:2, looksAhead:true },
+  ];
+  const snub = (from, to, takes) => [from, to, ...takes].join("-");
+  // What a team's deeds are worth to it, with `owner(index)` saying who holds each one.
+  // Beginners add up list prices. Everyone else sees that sets, hubs and pairs are worth more together.
+  function estate(g, id, skill, owner = i => g.deeds[i].owner) {
+    let sum = 0;
+    const kinds = new Map();
+    for (const b of board) {
+      if (!b.price || owner(b.index) !== id) continue;
+      const d = g.deeds[b.index];
+      sum += (d.mortgaged ? loan(b) : b.price) + d.level * (b.cost || 0);
+      const key = b.kind === "street" ? b.set : b.kind;
+      kinds.set(key, [...(kinds.get(key) || []), b]);
+    }
+    if (!skill) return sum;
+    for (const list of kinds.values()) {
+      const n = list.length, total = group(list[0]).length;
+      const price = list.reduce((x, b) => x + b.price, 0);
+      if (list[0].kind === "station") sum += [0,20,110,260,480][n];
+      else if (list[0].kind === "utility") sum += n === 2 ? 70 : -20;
+      else if (n === total) sum += price * 1.2;
+      else if (n === total - 1) sum += price * .15;
+    }
+    return sum;
+  }
+  // Each side's change in estate value if the deeds in an offer change hands.
+  function swing(g, from, { to, gives, takes }, skill) {
+    const after = i => gives.includes(i) ? to : takes.includes(i) ? from : g.deeds[i].owner;
+    return [from, to].map((id, side) => estate(g, id, skill, after) - estate(g, id, skill) - transferFee(g, side ? gives : takes));
+  }
+  const gainFrom = (g, id, b, skill) =>
+    estate(g, id, skill, i => i === b.index ? id : g.deeds[i].owner) - estate(g, id, skill);
+  // The rent waiting within one roll: the worst bill, softened by how likely it is.
+  function danger(g, id) {
+    let worst = 0;
+    for (let sum = 2; sum <= 12; sum++) {
+      const i = (g.players[id].pos + sum) % 40, d = g.deeds[i];
+      if (d.owner < 0 || d.owner === id) continue;
+      worst = Math.max(worst, rent(g, i, sum) * (.45 + (6 - Math.abs(7 - sum)) / 12));
+    }
+    return worst;
+  }
+  function propose(g, id, skill, spare) {
+    const { rival, deals } = levels[skill], mine = tradable(g, id);
+    let best = null;
+    for (const [to, other] of g.players.entries()) {
+      if (to === id || other.out) continue;
+      for (const target of tradable(g, to)) {
+        if (target.kind !== "street" || !group(target).every(b => b === target || g.deeds[b.index].owner === id)) continue;
+        const takes = [target.index], last = g.snubs?.[snub(id, to, takes)];
+        // A team that said no is left in peace for a few rounds.
+        if (last !== undefined && g.round - last < 5) continue;
+        const packs = [[], ...(deals > 1 ? mine.filter(b => b.set !== target.set).map(b => [b.index]) : [])];
+        for (const gives of packs) {
+          const [me, them] = swing(g, id, { to, gives, takes }, skill);
+          // The least cash that leaves the other side better off, counting my gain against them.
+          const fair = (rival * me - them) / (1 + rival);
+          const cash = Math.ceil(Math.max(gives.length ? fair : Math.max(fair, target.price * 1.1), -other.cash) / 10) * 10;
+          const score = me - cash - rival * (them + cash);
+          if (cash > spare || cash < -other.cash || score < 40 || best && best.score >= score) continue;
+          const offer = { type:"trade", to, gives, takes, cash };
+          if (legalOffer(g, offer)) best = { score, offer };
+        }
+      }
+    }
+    return best?.offer;
+  }
+
   // An offer's cash is signed from the proposer's perspective. Positive means paying.
   function ai(g, skill) {
-    const id = actor(g), p = g.players[id], reserve = [270,180,130,95][skill];
+    const id = actor(g), p = g.players[id], level = levels[skill];
     const completes = b => b.kind === "street" && group(b).every(x => x === b || g.deeds[x.index].owner === id);
-    const value = b => !b ? 0 : b.price * (completes(b) ? 1.6 : b.kind === "station" ? 1.15 : 1);
     if (g.offer) {
-      const {give, take, cash} = g.offer;
-      const gain = value(board[give]) + cash - value(board[take]);
-      return { type:gain >= 0 && (cash >= 0 || p.cash + cash >= reserve) ? "accept" : "decline" };
+      const o = terms(g.offer), [them, me] = swing(g, g.current, o, skill);
+      const score = me + o.cash - level.rival * (them - o.cash);
+      const affordable = o.cash >= 0 || p.cash + o.cash >= level.keep;
+      return { type:score >= 0 && affordable ? "accept" : "decline" };
     }
     if (g.auction) {
       const b = board[g.auction.lots[0]];
-      const limit = Math.floor(Math.min(p.cash - reserve / 2, value(b) * (.76 + skill * .1)));
+      // Stronger levels also pay to keep a deed away from a rival it would help.
+      const denial = Math.max(0, ...g.players.map((x, i) => i === id || x.out ? 0 : gainFrom(g, i, b, skill) - b.price));
+      const worthIt = (gainFrom(g, id, b, skill) + level.rival * denial * .6) * level.bid;
+      const limit = Math.floor(Math.min(p.cash - level.keep / 2, worthIt));
       const amount = Math.min(limit, g.auction.bid + Math.max(10, Math.floor(b.price / 5)));
       return { type:"bid", amount:amount > g.auction.bid ? amount : 0 };
     }
@@ -346,26 +435,37 @@ globalThis.GamesBoardHarbour = (() => {
     }
     if (g.phase === "buy") {
       const b = board[p.pos];
-      return { type:p.cash >= b.price + (completes(b) ? 0 : reserve / 2) ? "buy" : "auction" };
+      return { type:p.cash >= b.price + (completes(b) ? 0 : level.keep) ? "buy" : "auction" };
     }
+    const threat = danger(g, id), reserve = level.looksAhead ? Math.max(level.reserve, threat) : level.reserve;
     if (g.phase === "roll") {
       if (p.cell && p.cards.length) return { type:"card" };
-      if (p.cell && p.cash > reserve + fee && (g.round < 12 || p.cell === 3)) return { type:"pay" };
+      // Early on it pays to get out and buy. Later, a quiet spell out of the rent is worth keeping.
+      const free = board.filter(b => b.price && g.deeds[b.index].owner < 0).length;
+      const leave = level.looksAhead ? free > 6 : g.round < 12;
+      if (p.cell && p.cash > level.keep + fee && (leave || p.cell === 3)) return { type:"pay" };
       return { type:"roll" };
     }
-    const build = assets.filter(can("build")).filter(b => p.cash >= reserve + b.cost)
-      .sort((a,b) => b.rents[3]/b.cost - a.rents[3]/a.cost)[0];
+    const lift = b => {
+      const { level:n } = g.deeds[b.index];
+      return (b.rents[n + 1] - rent(g, b.index)) / b.cost;
+    };
+    const sites = assets.filter(can("build")).filter(b => g.deeds[b.index].level < level.floors)
+      .sort((a,b) => level.looksAhead ? lift(b) - lift(a) : b.rents[3]/b.cost - a.rents[3]/a.cost);
+    const build = sites.find(b => p.cash >= reserve + b.cost);
     if (build) return { type:"build", index:build.index };
-    const redeem = assets.find(b => can("redeem")(b) && p.cash >= reserve + redemption(b));
-    if (redeem) return { type:"redeem", index:redeem.index };
-    if (!g.traded) {
-      for (const [to, other] of g.players.entries()) {
-        if (to === id || other.out) continue;
-        const target = tradable(g, to).find(b => completes(b) && p.cash >= reserve + b.price * 1.25);
-        if (target) return { type:"trade", to, gives:[], takes:[target.index], cash:target.price * 1.25 };
-      }
+    // An expert mortgages stray deeds to reach three houses, where rents jump.
+    const early = level.looksAhead && assets.some(b => b.kind === "street" && full(g, b, id) && g.deeds[b.index].level < 3);
+    if (early && sites.length) {
+      const stray = assets.filter(can("mortgage")).filter(b => b.kind !== "station" && !full(g, b, id))
+        .sort((a,b) => a.price - b.price)[0];
+      if (stray) return { type:"mortgage", index:stray.index };
     }
-    return { type:"end" };
+    const redeem = !early && assets.filter(can("redeem")).sort((a,b) => Number(full(g,b,id)) - Number(full(g,a,id)))
+      .find(b => p.cash >= reserve + redemption(b) + (level.looksAhead ? 150 : 0));
+    if (redeem) return { type:"redeem", index:redeem.index };
+    const offer = !g.traded && level.deals && propose(g, id, skill, p.cash - level.keep);
+    return offer || { type:"end" };
   }
 
   function valid(g, count) {
@@ -383,6 +483,10 @@ globalThis.GamesBoardHarbour = (() => {
         !list(g.deeds,40,(d,i) => integer(d?.level,6) && typeof d.mortgaged === "boolean" &&
           (d.owner === -1 ? !d.level && !d.mortgaged : live(d.owner) && board[i].price &&
             (!d.level || (board[i].cost && !d.mortgaged))))) return false;
+    const counts = (o, max) => o === undefined || !!o && typeof o === "object" && !Array.isArray(o) &&
+      Object.values(o).every(n => integer(n,max));
+    if (!counts(g.earned) || !counts(g.snubs) || g.history !== undefined &&
+        !(Array.isArray(g.history) && g.history.every(row => list(row,count,n => integer(n))))) return false;
     const {houses, hotels} = supply(g);
     if (houses < 0 || hotels < 0 || g.deeds.some((d,i) => d.level && group(board[i]).some(b => {
       const other = g.deeds[b.index];
@@ -407,5 +511,5 @@ globalThis.GamesBoardHarbour = (() => {
         (debt.creditor === -1 || live(debt.creditor)) && integer(debt.move,13)));
   }
   return { create, apply, valid, ai, actor, ...OligopolyData, owned, tradable,
-    legalOffer, terms, options, rent, worth, finalScores, loan, redemption, supply };
+    legalOffer, transferFee, terms, options, estate, rent, worth, finalScores, loan, redemption, supply };
 })();

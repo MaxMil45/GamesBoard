@@ -293,7 +293,7 @@
         '<div class="grid ' + cl + '" style="--n:' + n + '">' + html + "</div>",
       row = (h) => "<div class=row>" + h + "</div>",
       panel = (h) => "<div class=panel>" + h + "</div>",
-      player = (i = turn) => (s.solo && i === 1 ? "AI" : "Team " + (i + 1)),
+      player = (i = turn) => (s.solo && i > 0 ? (teams > 2 ? "AI " + i : "AI") : "Team " + (i + 1)),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
@@ -478,7 +478,7 @@
         1,
       );
     }
-    function end(msg) {
+    function end(msg, summary) {
       actions = [];
       s.completed = true;
       sound("result");
@@ -491,7 +491,7 @@
           {
             game,
             title: games[game][0],
-            result: String(msg)
+            result: String(summary || msg)
               .replace(/<[^>]*>/g, " ")
               .trim(),
             at: new Date().toISOString(),
@@ -530,7 +530,8 @@
           .join(""),
       );
     }
-    function finish(extra = "") {
+    // A game that draws its own table passes ranked = true to leave the plain standings out.
+    function finish(extra = "", ranked = false) {
       let winners = score
         .map((x, i) => (x == Math.max(...score) ? player(i) : ""))
         .filter(Boolean);
@@ -543,8 +544,8 @@
           ...(achievements.games || {}),
           [game]: ((achievements.games || {})[game] || 0) + 1,
         };
-        if (teams >= 4) achievements.groupNight = true;
-        if (winners.length === 1 && s.solo && winners[0] !== "AI")
+        if (teams >= 4 && !s.solo) achievements.groupNight = true;
+        if (winners.length === 1 && s.solo && !winners[0].startsWith("AI"))
           achievements.soloWins = (achievements.soloWins || 0) + 1;
         localStorage.setItem(
           "gamesboard:achievements",
@@ -556,9 +557,10 @@
           ? "Draw · " + winners.join(" & ")
           : winners[0] + " wins!") +
           "</h2>" +
-          standings() +
+          (ranked ? "" : standings()) +
           extra +
           "<h2>",
+        ranked && (winners.length > 1 ? "Draw · " + winners.join(" & ") : winners[0] + " wins!"),
       );
     }
     function draw(h, index = 1) {
@@ -740,7 +742,7 @@
         best = Infinity,
         target;
       for (let b of (
-        $.querySelector(".settings-overlay, .op-takeover") || $
+        $.querySelector(".settings-overlay, .op-takeover, .op-sheet") || $
       ).querySelectorAll("button:enabled,input:not([hidden])")) {
         let t = b.getBoundingClientRect(),
           x = t.left + t.width / 2 - r.left - r.width / 2,

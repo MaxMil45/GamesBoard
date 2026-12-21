@@ -1,0 +1,146 @@
+// Run with node tests/oligopoly-table.cjs. Checks the board layout, trade table, auction room,
+// matches against several computers, the way out for a bankrupt player and the result screen.
+const {chromium} = require("playwright");
+const {pathToFileURL} = require("node:url");
+const assert = require("node:assert/strict");
+
+const URL = pathToFileURL(process.cwd() + "/index.html").href;
+async function setup(page, mutate, dice = [], { teams = 2, solo = false, skill = 1, pace = 0 } = {}) {
+  await page.evaluate(([mutate, dice, teams, solo, skill, pace]) => {
+    const H = GamesBoardHarbour, g = H.create(teams, 0);
+    new Function("g", "H", mutate)(g, H);
+    resumeMatchSnapshot({version:2, game:2, turn:H.actor(g), teams, score:g.players.map(p => p.cash),
+      payload:{step:1, match:g, settings:{skill, rounds:0, pace}, solo}});
+    const queue = dice.map(d => (d - 1) / 6 + .01);
+    globalThis.nextGameRandom = () => queue.length ? queue.shift() : Math.random();
+  }, [mutate, dice, teams, solo, skill, pace]);
+}
+const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = ${owner};`;
+
+(async () => {
+  const browser = await chromium.launch({channel:"msedge", args:["--enable-unsafe-swiftshader"]});
+  const errors = [];
+  try {
+    const page = await browser.newPage({viewport:{width:1280, height:720}});
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => localStorage.setItem("gamesboard:debug", "1"));
+    await page.goto(URL);
+    const button = name => page.getByRole("button", {name, exact:true});
+    const inView = async locator => {
+      const box = await locator.boundingBox();
+      assert.ok(box && box.y >= 0 && box.y + box.height <= 720 && box.x >= 0 && box.x + box.width <= 1280, "off screen: " + JSON.stringify(box));
+    };
+
+    // No two spaces share ground, counting the plot behind each one, and the board stays quick to draw.
+    await setup(page, "");
+    const clash = await page.evaluate(() => {
+      const boxes = __oligopolyTable.points.map(({x,z,w,d,side}, i) => {
+        if (i % 10 === 0) return { x, z, w, d };
+        const [ix,iz] = [[0,1],[-1,0],[0,-1],[1,0]][side], plot = 2.6;
+        return { x:x + ix * plot / 2, z:z + iz * plot / 2, w:w + (side % 2 ? plot : 0), d:d + (side % 2 ? 0 : plot) };
+      });
+      return boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap((b, k) =>
+        Math.abs(a.x - b.x) < (a.w + b.w) / 2 - .001 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - .001 ? [[i, i + 1 + k]] : []));
+    });
+    assert.deepEqual(clash, []);
+    await button("Overview").click();
+    await page.waitForTimeout(700);
+    const { calls } = await page.evaluate(() => __oligopolyTable.cameraState());
+    assert.ok(calls < 900, calls + " draw calls");
+    console.log("Layout passed ·", calls, "draw calls");
+
+    // Trade table: picks keep the focus, cash moves, the set is announced, and it fits the screen.
+    await setup(page, own(0, 37, 5) + own(1, 39, 11) + "g.phase = 'end';");
+    await button("Trade").click();
+    const sheet = page.locator(".op-sheet");
+    await sheet.getByRole("button", {name:"Paris"}).click();
+    assert.match(await page.evaluate(() => document.activeElement.innerText), /Paris/);
+    assert.match(await sheet.innerText(), /Completes the Ruby set/);
+    for (const name of ["+£100", "+£100", "+£10"]) await button(name).click();
+    assert.match(await sheet.innerText(), /Team 1 pays £210/);
+    await inView(button("Send offer"));
+    await button("Send offer").click();
+    assert.match(await sheet.innerText(), /Team 1 offers Team 2 a deal/);
+    await button("Accept").click();
+    assert.deepEqual(await page.evaluate(() => [s.match.deeds[39].owner, s.match.players[0].cash]), [0, 1290]);
+    assert.match(await page.locator(".op-notice").innerText(), /Team 1 completes the Ruby set/);
+    console.log("Trade passed");
+
+    // Building keeps the list open for the next house.
+    await button("Build").click();
+    await button("Paris · House 1 £200").click();
+    await button("Continue").click();
+    await button("Tokyo · House 1 £200").waitFor({timeout:3000});
+    console.log("Build list passed");
+
+    // The auction room shows who leads, and a computer bids by itself.
+    await setup(page, "g.players[0].pos = 36;", [1, 2], { teams:4, solo:true, skill:3 });
+    await button("Roll dice").click();
+    await button("Auction").click();
+    await button("Bid £1").click();
+    await page.waitForFunction(() => s.match.auction?.leader > 0, null, {timeout:5000});
+    await button("Pass").waitFor({timeout:9000});
+    assert.match(await page.locator(".op-bidders").innerText(), /AI 1[\s\S]*Leading|Leading/);
+    await inView(button("Pass"));
+    await button("Pass").click();
+    await page.waitForFunction(() => s.match.deeds[39].owner > 0, null, {timeout:20000});
+    console.log("Auction passed");
+
+    // When a computer lands the takeover says what it paid. On Quick the news line does.
+    const rich = own(0, 37, 39) + "g.deeds[37].level = g.deeds[39].level = 4; g.current = 1; g.players[1].pos = 36; g.players[1].cash = 3000;";
+    await setup(page, rich, [1, 2], { solo:true });
+    await page.locator(".op-take-ai").waitFor({timeout:9000});
+    assert.match(await page.locator(".op-take-word").innerText(), /Paid £1,710 rent to Team 1/);
+    await setup(page, rich, [1, 2], { solo:true, pace:1 });
+    await page.locator(".op-toast").filter({hasText:"Paid £1,710 rent to Team 1"}).waitFor({timeout:9000});
+    // Completing a set is announced.
+    await setup(page, own(0, 37) + "g.players[0].pos = 36;", [1, 2]);
+    await button("Roll dice").click();
+    assert.match(await page.locator(".op-take-word").innerText(), /completes your Ruby set/);
+    await button("Buy £420").click();
+    assert.match(await page.locator(".op-toast").innerText(), /Team 1 completes the Ruby set/);
+    console.log("News passed");
+
+    // A card is shown large while it is drawn, and cash is not given away before the piece arrives.
+    await setup(page, "g.players[0].pos = 32; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
+    await button("Roll dice").click();
+    await page.locator(".op-card").waitFor({timeout:6000});
+    assert.match(await page.locator(".op-card").innerText(), /mural/);
+    assert.match(await page.locator(".op-player").first().innerText(), /£1,500/);
+    await button("End turn").waitFor({timeout:8000});
+    assert.match(await page.locator(".op-player").first().innerText(), /£1,575[\s\S]*\+£75/);
+    console.log("Card passed");
+
+    // Three quick computers take their turns and hand the dice back.
+    await setup(page, "g.phase = 'end';", [], { teams:4, solo:true, skill:2, pace:1 });
+    await button("End turn").click();
+    await page.waitForFunction(() => s.match.round === 2 && GamesBoardHarbour.actor(s.match) === 0 || s.match.offer?.to === 0 || s.match.auction?.bidder === 0, null, {timeout:60000});
+    console.log("Three computers passed");
+
+    // A bankrupt human can jump to the result, which ranks everyone and fits the screen.
+    await setup(page, own(1, 37, 39) + "g.deeds[37].level = g.deeds[39].level = 3; g.players[0].pos = 36; g.players[0].cash = 10;", [1, 2], { teams:4, solo:true, skill:2 });
+    await button("Roll dice").click();
+    await button("Continue").click();
+    await button("Declare bankruptcy").click();
+    await button("See who wins").click();
+    await button("Play again").waitFor({timeout:20000});
+    assert.equal(await page.locator(".op-result li").count(), 4);
+    assert.match(await page.locator(".op-result li").first().innerText(), /AI \d/);
+    assert.match(await page.locator(".op-result li").last().innerText(), /Team 1[\s\S]*Bankrupt/);
+    assert.equal(await page.locator(".op-lines path").count(), 4);
+    await inView(button("Play again"));
+    await page.locator(".op-result svg").hover();
+    assert.match(await page.locator(".op-tip").innerText(), /£/);
+    const entry = await page.evaluate(() => JSON.parse(localStorage.getItem("gamesboard:history"))[0].result);
+    assert.match(entry, /^AI \d wins!$/);
+    console.log("Result passed");
+
+    assert.deepEqual(errors, []);
+    console.log("Oligopoly table passed");
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

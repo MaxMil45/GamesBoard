@@ -21,7 +21,19 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   sun.shadow.normalBias = .012;
   sun.shadow.bias = -.00018;
   sun.shadow.radius = 3;
-  scene.add(sun, new T.HemisphereLight(0xfff9ef, 0xa9bdde, 1.85));
+  // On a board wider than the shadow map (framing.bounds) the light travels with the camera,
+  // so shadows reach every edge and stay crisp close up.
+  function followLight() {
+    if (!framing.bounds) return;
+    const reach = Math.min(1.5 * framing.bounds, Math.max(6, .75 * Math.hypot(camera.right, camera.top) / camera.zoom * 1.5));
+    const x = Math.round(target.x * 2) / 2, z = Math.round(target.z * 2) / 2;
+    sun.position.set(x - 12, 24, z + 10);
+    sun.target.position.set(x, 0, z);
+    Object.assign(sun.shadow.camera, { left:-reach, right:reach, top:reach, bottom:-reach, far:72 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = .0011 * reach;
+  }
+  scene.add(sun, sun.target, new T.HemisphereLight(0xfff9ef, 0xa9bdde, 1.85));
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const tweens = new Map();
@@ -96,6 +108,30 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     return face;
   }
 
+  // Bake a model's static parts into one mesh, coloured per vertex, so a detailed building costs a
+  // single draw call. Each part is { shape, color, x, y, z, turn } with an unplaced geometry.
+  let painted;
+  function bake(parent, parts, material) {
+    const dummy = new T.Mesh(), arrays = { position:[], normal:[], color:[] };
+    for (const { shape, color, x, y, z, turn } of parts) {
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(...(turn || [0, 0, 0]));
+      dummy.updateMatrix();
+      const flat = shape.index ? shape.toNonIndexed() : shape;
+      flat.applyMatrix4(dummy.matrix);
+      const { r, g, b } = paint(color).color, { position, normal } = flat.attributes;
+      for (const v of position.array) arrays.position.push(v);
+      for (const v of normal.array) arrays.normal.push(v);
+      for (let i = 0; i < position.count; i++) arrays.color.push(r, g, b);
+    }
+    // The bundle exports only finished shapes; their base classes are the generic geometry and attribute.
+    const Geometry = Object.getPrototypeOf(T.BoxGeometry), whole = new Geometry();
+    const Attribute = Object.getPrototypeOf(new T.BoxGeometry().attributes.position.constructor);
+    for (const [name, values] of Object.entries(arrays)) whole.setAttribute(name, new Attribute(new Float32Array(values), 3));
+    painted ||= new T.MeshStandardMaterial({ vertexColors:true, roughness:.7 });
+    return mesh(parent, whole, material || painted, 0, 0, 0);
+  }
+
   const overview = { yaw: -.115, elevation: .89, zoom: .91, ...framing };
   let { yaw, elevation, zoom } = overview;
   const fit = (width, height) =>
@@ -107,6 +143,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     camera.lookAt(target);
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
+    followLight();
     invalidate();
   }
   function resize() {
@@ -198,7 +235,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (e.ctrlKey) return;
     e.preventDefault();
     tweens.delete(camera);
-    zoom = clamp(zoom * Math.exp(-e.deltaY * .001), .72, 2.6);
+    zoom = clamp(zoom * Math.exp(-e.deltaY * .001), .72, framing.maxZoom || 2.6);
     position();
   };
   const observer = new ResizeObserver(resize);
@@ -220,7 +257,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (!context.isContextLost()) renderer.forceContextLoss();
   }
   // Where the camera settled, and the point it was asked to frame before staying over the board.
-  const cameraState = () => ({ zoom, yaw, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
-  return { scene, canvas, animate, invalidate, group, box, disc, decal, mesh, print, paint,
+  const cameraState = () => ({ calls:renderer.info.render.calls, triangles:renderer.info.render.triangles, zoom, yaw, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
+  return { scene, canvas, animate, invalidate, group, box, disc, decal, mesh, bake, print, paint,
     pickable, view, cameraState, dispose };
 };

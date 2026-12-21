@@ -853,6 +853,96 @@ globalThis.GamesBoardLandmarks = (() => {
       glow("#ffcf5a", .025, .04, -.64, .3, .7),
     ],
   };
+  // Scenes for the spaces without a landmark, in the same frame. They never grow.
+  // Corners are wider: their scenes reach ±1.5 along the board's edge.
+  const at0 = props => props.flat().map(p => ({ ...p, stage:0 }));
+  const steel = "#7d8f99", concrete = "#d5d2c8", hazard = "#f2b632", navy = "#27405c", pavement = "#c9c2b2";
+  const column = (x, z, h, r = .035) => disc(0, "#f6f0e0", r, h, x, .12 + h / 2, z, r * .9, 10);
+  // A round tent with coloured gores, for the Fortune fairgrounds.
+  function tent(x, z, r, color, trim) {
+    const out = [disc(0, trim, r, .34, x, .17, z, r, 12), disc(0, color, r * 1.12, .3, x, .49, z, .03, 12),
+      disc(0, "#5b4633", .012, .22, x, .73, z, .012, 6), box(0, color, .13, .07, .012, x + .07, .8, z)];
+    for (let i = 0; i < 12; i += 2) {
+      const a = i / 12 * 2 * Math.PI;
+      out.push(box(0, color, r * .46, .33, .02, x + r * .99 * Math.sin(a), .17, z + r * .99 * Math.cos(a), [0, a, 0]));
+    }
+    return out;
+  }
+  function bigWheel(x, z, r, color) {
+    const y = r + .16, out = [box(0, steel, .03, y * 1.04, .03, x - .16, y / 2, z, [0, 0, -.3]), box(0, steel, .03, y * 1.04, .03, x + .16, y / 2, z, [0, 0, .3])];
+    const cabins = ["#e24e81", "#ffcf5a", "#42b3c8", "#f07b3f"];
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * 2 * Math.PI, cx = x + r * Math.cos(a), cy = y + r * Math.sin(a);
+      out.push(box(0, color, .54 * r, .025, .03, cx, cy, z, [0, 0, a + Math.PI / 2]));
+      if (i < 6) out.push(box(0, "#efe7d6", 2 * r, .014, .014, x, y, z, [0, 0, a]));
+      out.push(box(0, cabins[i % 4], .09, .09, .09, cx, cy - .06, z + .05));
+    }
+    return [...out, part(0, "disc", gold, [.05, .1, .05, 10], [x, y, z], [Math.PI / 2, 0, 0])];
+  }
+  // A columned hall with a pediment, shared by the Treasury and the tax offices.
+  function hall(wall, roof, w) {
+    const out = [box(0, "#bfb7a6", w + .2, .06, .74, 0, .03, 0), box(0, "#d8d0bf", w + .1, .06, .64, 0, .09, 0),
+      box(0, wall, w, .52, .42, 0, .38, -.08), box(0, "#f6f0e0", w + .06, .07, .58, 0, .67, 0),
+      ...gable(0, roof, w + .08, .6, 0, .7, 0)];
+    for (let i = 0; i < 5; i++) out.push(column((i - 2) * (w - .1) / 4, .24, .5));
+    return [...out, box(0, dark, .13, .28, .02, 0, .26, .14)];
+  }
+  const coins = (x, z, n) => Array.from({ length:n }, (_, i) => disc(0, i % 2 ? gold : "#e0a63a", .075, .035, x + (i % 3 - 1) * .008, .018 + i * .036, z, .075, 14));
+  const fairground = [bigWheel(-.3, -.35, .46, "#8d56a0"), tent(.45, .12, .27, "#8d4aa0", "#fff0d2"), stall(0, "#c0504d", gold, -.5, .6),
+    flowers(0, "#e24e81", .15, .74), post(0, .76, .7), tree(0, .7, -.6)];
+  const vault = [hall("#ece2c8", "#1d7a70", 1), coins(-.62, .6, 7), coins(-.44, .7, 4), coins(.6, .62, 5), bush(0, .3, .72), post(0, -.76, -.5), post(0, .76, -.5)];
+  const cooling = (x, z, h, r) => [disc(0, concrete, r, h * .6, x, h * .3, z, r * .66, 18), disc(0, "#e4e1d8", r * .66, h * .4, x, h * .8, z, r * .78, 18),
+    disc(0, "#5d6668", r * .7, .012, x, h, z, r * .7, 18), disc(0, "#ffffff", r * .55, .1, x + .05, h + .12, z, r * .7, 9), disc(0, "#ffffff", r * .6, .12, x + .16, h + .25, z, r * .4, 9)];
+  const turbine = (x, z, h, turn) => [disc(0, "#f4f4f0", .025, h, x, h / 2, z, .014, 8), box(0, "#e6e6e0", .05, .05, .1, x, h, z),
+    ...[0, 1, 2].map(k => { const a = turn + k * 2 * Math.PI / 3; return box(0, "#ffffff", .035, .34, .012, x - .17 * Math.sin(a), h + .17 * Math.cos(a), z + .06, [0, 0, a]); })];
+  const specials = Object.fromEntries(Object.entries({
+    // Start: a painted finish-line arch over a road, with bunting, a kiosk and a camper setting off.
+    0: [box(0, "#59626a", 2.9, .02, .5, 0, .01, .22), ...[-1.2, -.8, -.4, 0, .4, .8, 1.2].map(x => box(0, "#fff3cf", .2, .012, .03, x, .026, .22)),
+      ...[-.62, .62].flatMap(x => [box(0, "#1d6554", .2, 1.02, .2, x, .51, .22), box(0, gold, .24, .06, .24, x, .05, .22), box(0, gold, .24, .05, .24, x, 1.02, .22), spire(0, "#c9503c", .16, .24, x, 1.04, .22)]),
+      box(0, "#1d6554", 1.5, .26, .12, 0, .92, .22), box(0, "#fff3cf", 1.36, .16, .13, 0, .92, .225),
+      ...Array.from({ length:14 }, (_, i) => box(0, i % 2 ? "#1f2a2e" : "#fff3cf", .09, .05, .14, (i - 6.5) * .095, .765, .22)),
+      ...Array.from({ length:11 }, (_, i) => box(0, ["#e24e81", gold, "#42b3c8"][i % 3], .07, .08, .012, (i - 5) * .27, .56 - .0055 * (25 - (i - 5) ** 2), -.4)),
+      ...[-1.42, 1.42].map(x => disc(0, "#5b4633", .016, .62, x, .31, -.4, .016, 6)),
+      vehicle(0, "#e8562a", 1.08, .24, .34, "#fff3cf"), stall(0, "#c0504d", "#ffe3a0", -1.15, -.55), tree(0, 1.2, -.62), tree(0, .8, -.7, "#5c9a45"), flowers(0, "#e24e81", -.4, .72, .5), flowers(0, gold, .4, .72, .5)],
+    // Lock-up: a stone gaol with barred windows, corner towers and a yard wall.
+    10: [box(0, "#8b8172", 1.7, .06, 1, 0, .03, -.2), box(0, "#d8c6a4", 1.3, .62, .56, 0, .37, -.3), box(0, "#8b7a62", 1.38, .07, .64, 0, .7, -.3),
+      ...[-.74, .74].flatMap(x => [disc(0, "#a39278", .2, .92, x, .49, -.3, .18, 12), disc(0, "#6d4a3a", .25, .26, x, 1.08, -.3, .01, 12)]),
+      ...[-.42, .42].flatMap(x => [box(0, "#20262a", .24, .22, .02, x, .45, -.015), ...[-.07, 0, .07].map(d => box(0, "#d9d4c6", .018, .23, .03, x + d, .45, -.005))]),
+      box(0, "#4a3527", .24, .38, .03, 0, .25, -.01), box(0, gold, .035, .035, .03, .07, .24, .01),
+      ...[-1.15, 1.15].map(x => box(0, "#a39278", .56, .3, .09, x, .15, -.3)), box(0, "#c9bda4", .5, .02, .7, 0, .01, .42), post(0, -.42, .3), post(0, .42, .3),
+      vehicle(0, navy, -1.05, .5, .34, "#f4f1ea"), tree(0, 1.25, .5), bush(0, .85, .62)],
+    // Rest Stop: a timber café, parasols and a picnic lawn beside a pond.
+    20: [box(0, "#a9764a", .95, .46, .5, -.62, .23, -.42), ...gable(0, "#b5432f", 1.05, .62, -.62, .46, -.42), box(0, "#dff1f5", .28, .2, .02, -.86, .27, -.165), box(0, dark, .17, .32, .02, -.42, .16, -.165),
+      box(0, "#fff3cf", .9, .03, .24, -.62, .4, -.06, [.25, 0, 0]), box(0, "#e2c79a", 1.15, .025, .62, -.62, .012, .16),
+      parasol(0, "#e24e81", -1, .24), cafeTable(0, -1, .24), parasol(0, "#1f8a86", -.36, .28), cafeTable(0, -.36, .28),
+      disc(0, water, .42, .02, .78, .012, .28, .42, 22), box(0, "#f4efe2", .1, .05, .06, .7, .05, .24), box(0, "#f4efe2", .1, .05, .06, .95, .05, .36),
+      tree(0, 1.3, -.4), tree(0, .4, -.6), tree(0, .85, -.62, "#5c9a45"), pine(0, 1.3, .1), flowers(0, gold, .1, .7, .4), bush(0, 1.25, .7)],
+    // To Lock-up: a patrol office with a barrier across the road, cones and a van.
+    30: [box(0, "#59626a", 2.9, .02, .52, 0, .01, .28), ...[-1.2, -.7, -.2, .3, .8, 1.3].map(x => box(0, "#fff3cf", .2, .012, .03, x, .026, .28)),
+      box(0, "#e9e2d2", .9, .42, .46, -.75, .21, -.45), box(0, navy, .98, .08, .54, -.75, .46, -.45), box(0, "#3d5f7a", .5, .16, .02, -.66, .26, -.215), box(0, dark, .13, .28, .02, -1.08, .14, -.215),
+      disc(0, "#5a6b74", .02, .3, -.75, .64, -.45), disc(0, "#d8443a", .05, .07, -.75, .81, -.45, .05, 10),
+      box(0, "#f4f1ea", .09, .4, .09, .1, .2, -.06), ...Array.from({ length:8 }, (_, i) => box(0, i % 2 ? "#d8443a" : "#f7f2e6", .13, .05, .05, .17 + i * .125, .38, -.06)), box(0, "#f4f1ea", .06, .36, .06, 1.12, .18, -.06),
+      ...[-.2, .05, .3].flatMap(x => [disc(0, "#f07b3f", .05, .14, x, .08, .68, .01, 10), box(0, "#f07b3f", .12, .015, .12, x, .008, .68)]),
+      vehicle(0, navy, .72, .3, .42, "#f4f1ea"), disc(0, "#d8443a", .025, .05, .66, .205, .3), tree(0, 1.25, -.6), tree(0, .75, -.65), post(0, .3, -.6)],
+    3: fairground, 22: fairground, 35: fairground, 8: vault, 12: vault, 28: vault,
+    // Civic Tax: a town hall with a clock tower.
+    6: [hall("#d9a38f", "#6d2f28", 1.1), box(0, "#d9a38f", .24, .42, .24, 0, 1.02, -.05), box(0, "#f6f0e0", .29, .05, .29, 0, 1.24, -.05), spire(0, "#6d2f28", .2, .3, 0, 1.26, -.05),
+      part(0, "disc", "#fff6d8", [.08, .02, .08, 16], [0, 1.05, .08], [Math.PI / 2, 0, 0]), box(0, dark, .012, .06, .01, 0, 1.075, .095), box(0, dark, .045, .012, .01, .02, 1.05, .095), coins(.6, .66, 6), post(0, -.6, .66), bush(0, -.2, .72)],
+    // Estate Tax: a manor behind clipped hedges.
+    38: [box(0, "#e6d3ae", 1.05, .46, .4, 0, .23, -.36), ...gable(0, "#5d6f7d", 1.15, .5, 0, .46, -.36), ...[-.42, .42].flatMap(x => [box(0, "#e6d3ae", .26, .6, .48, x, .3, -.32), spire(0, "#5d6f7d", .25, .24, x, .6, -.32)]),
+      ...[-.42, -.17, .17, .42].map(x => box(0, "#3d5f7a", .09, .14, .02, x, .3, Math.abs(x) > .3 ? -.075 : -.155)), box(0, dark, .12, .24, .02, 0, .12, -.155),
+      box(0, "#e8dcc0", .2, .015, .9, 0, .01, .35), ...[-.45, .45].flatMap(x => [box(0, "#3f7d3a", .5, .1, .08, x, .05, .12), box(0, "#3f7d3a", .5, .1, .08, x, .05, .62), box(0, "#3f7d3a", .08, .1, .5, x + Math.sign(x) * .24, .05, .37), disc(0, "#4f8f45", .1, .3, x, .15, .37, .01, 10)]),
+      coins(.16, .76, 4)],
+    // Power Grid: cooling towers with steam, a pylon and wind turbines.
+    17: [cooling(-.42, -.34, .78, .28), cooling(.1, -.46, .66, .24), box(0, "#8d6f5b", .5, .24, .28, -.3, .12, .26), box(0, hazard, .5, .03, .285, -.3, .2, .26), disc(0, "#c25b45", .045, .5, -.02, .25, .28, .035, 10), disc(0, "#fff3cf", .042, .07, -.02, .42, .28, .04, 10),
+      turbine(.62, -.4, .9, .3), turbine(.7, .18, .72, 1), ...legs(0, steel, .13, .03, 0, .6, .018).map(q => ({ ...q, at:[q.at[0] + .32, q.at[1], q.at[2] + .58] })), box(0, steel, .4, .02, .02, .32, .48, .58), box(0, steel, .28, .02, .02, .32, .58, .58), glow(lamp, .025, .04, -.45, .27, .41)],
+    // Water Network: a dam with spillways, a reservoir and a water tower.
+    32: [box(0, water, 1.6, .24, .5, 0, .12, -.55), box(0, concrete, 1.62, .42, .14, 0, .21, -.25), ...[-.6, -.2, .2, .6].map(x => box(0, "#b9b5a9", .08, .46, .24, x, .23, -.2)),
+      ...[-.4, 0, .4].map(x => box(0, "#d8eef5", .26, .34, .03, x, .16, -.14, [-.2, 0, 0])), box(0, "#8fc7dc", 1.5, .02, .34, 0, .012, .08), box(0, "#f7fcff", 1.3, .02, .06, 0, .026, -.04), box(0, water, .34, .02, .6, -.4, .012, .5),
+      ...legs(0, steel, .17, .13, 0, .5, .025).map(q => ({ ...q, at:[q.at[0] + .5, q.at[1], q.at[2] + .5] })), disc(0, "#4f93b8", .22, .3, .5, .65, .5, .22, 16), disc(0, "#2f6c8f", .24, .14, .5, .87, .5, .02, 16),
+      pine(0, .05, .66), pine(0, -.72, .7), tree(0, .1, .38)],
+  }).map(([index, props]) => [index, at0(props)]));
+  const special = index => specials[index] || [];
   const has = index => !!landmarks[index];
   const parts = index => landmarks[index] || [];
   const sceneryOf = index => scenery[index] || [];
@@ -860,7 +950,8 @@ globalThis.GamesBoardLandmarks = (() => {
   const grounds = { 1:"#b9a48a", 2:"#e8cf6a", 5:"#d9b98a", 7:"#b3a98e", 9:"#8fb36a", 11:"#e3c48a", 13:"#ece4d2",
     15:"#d9a77a", 16:"#9fbf8a", 18:"#e6cf9a", 19:"#c9b48a", 21:"#e8e2d4", 23:"#c8c2b4", 24:"#a8a096", 26:"#9fbf7a",
     27:"#c9b27a", 29:"#b8b0a2", 31:"#d9c49a", 33:"#c98b5a", 34:"#b5b0a8", 37:"#dcc9c4", 39:"#aaa59b",
-    4:"#e2d3b0", 14:"#c9d0d4", 25:"#9c9a92", 36:"#b7b1a6" };
+    0:"#8fb36a", 10:"#b9ad95", 20:"#8fbf6a", 30:"#c3b9a6", 3:"#a9bf7a", 22:"#a9bf7a", 35:"#a9bf7a", 8:"#cfc8b6", 12:"#cfc8b6", 28:"#cfc8b6",
+    6:"#c9bfae", 38:"#8fb36a", 17:"#a7ad8c", 32:"#8fb36a", 4:"#e2d3b0", 14:"#c9d0d4", 25:"#9c9a92", 36:"#b7b1a6" };
   const ground = index => grounds[index] || null;
   const stage = level => Math.max(0, Math.min(5, level | 0));
   // Hubs held by a hub's owner (0 when nobody owns it).
@@ -874,27 +965,29 @@ globalThis.GamesBoardLandmarks = (() => {
   }
   // Height and widest half-extent of the parts shown at a house level, for framing a landmark.
   function bounds(index, level) {
-    const shown = parts(index).filter(p => p.stage <= stage(level));
+    const shown = [...parts(index), ...special(index)].filter(p => p.stage <= stage(level));
     const top = Math.max(0, ...shown.map(p => p.at[1] + p.size[1] / 2));
     const half = Math.max(0, ...shown.map(p => Math.max(Math.abs(p.at[0]), Math.abs(p.at[2])) +
       (p.shape === "box" ? Math.max(p.size[0], p.size[2]) / 2 : p.size[0])));
     return { top, half };
   }
 
+  // Each growth stage bakes into one painted mesh, plus one per lamp colour, to keep the board quick to draw.
   function build(kit, parent, index) {
-    const T = TableThree, root = kit.group(parent), meshes = [];
+    const T = TableThree, root = kit.group(parent), meshes = [], batches = new Map();
     const grey = kit.paint("#8a8f96");
-    for (const p of [...parts(index), ...sceneryOf(index)]) {
-      let obj;
-      if (p.shape === "box") obj = kit.box(root, p.color, ...p.size, ...p.at);
-      else if (p.shape === "disc") obj = kit.disc(root, p.color, p.size[0], p.size[1], ...p.at, p.size[2], p.size[3]);
-      else {
-        const lit = new T.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 1.4 });
-        obj = kit.mesh(root, new T.CylinderGeometry(p.size[2], p.size[0], p.size[1], p.size[3]), lit, ...p.at);
-        obj.castShadow = false;
-      }
-      if (p.turn) obj.rotation.set(...p.turn);
-      obj.userData.stage = p.stage;
+    for (const p of [...parts(index), ...sceneryOf(index), ...special(index)]) {
+      const key = p.stage + (p.shape === "glow" ? p.color : "");
+      if (!batches.has(key)) batches.set(key, { stage:p.stage, glow:p.shape === "glow" && p.color, list:[] });
+      const shape = p.shape === "box" ? new T.BoxGeometry(...p.size) :
+        new T.CylinderGeometry(p.size[2], p.size[0], p.size[1], p.size[3]);
+      batches.get(key).list.push({ shape, color:p.color, x:p.at[0], y:p.at[1], z:p.at[2], turn:p.turn });
+    }
+    for (const { stage:from, glow:color, list } of batches.values()) {
+      const lit = color && new T.MeshStandardMaterial({ color, emissive:color, emissiveIntensity:1.4 });
+      const obj = kit.bake(root, list, lit);
+      if (lit) obj.castShadow = false;
+      obj.userData.stage = from;
       obj.userData.material = obj.material;
       meshes.push(obj);
     }
@@ -907,5 +1000,5 @@ globalThis.GamesBoardLandmarks = (() => {
       kit.invalidate?.();
     } };
   }
-  return { has, parts, scenery:sceneryOf, ground, stage, hubs, levelOf, bounds, build };
+  return { has, parts, scenery:sceneryOf, special, ground, stage, hubs, levelOf, bounds, build };
 })();

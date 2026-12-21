@@ -46,8 +46,9 @@ GamesBoardTable.createBoard = function (options) {
     }
     const points = options.points;
     const tiles = points.map((point, i) => options.tile(kit, point, i));
-    const tokens = options.colors.map(color => {
+    const tokens = options.colors.map((color, i) => {
       const piece = group(scene);
+      if (options.token) return { piece, ring:options.token(kit, piece, color, i) };
       disc(piece, "#102635", .19, .065, 0, .032, 0);
       disc(piece, color, .18, .24, 0, .18, 0, .1);
       disc(piece, "#ffe3a5", .125, .05, 0, .32, 0);
@@ -61,6 +62,8 @@ GamesBoardTable.createBoard = function (options) {
     const CLOSE = options.closeZoom || 2.1, DICE = 1.35;
     // options.follow(point) may aim a close view and turn it ({ point, yaw, elevation }) for each space.
     const follow = options.follow || (point => ({ point }));
+    // options.heading(point) turns a piece to face its way round. options.pace() slows (> 1) or speeds up play.
+    const face = (piece, point) => { if (options.heading) piece.rotation.y = options.heading(point); };
     let close = !!options.close, focus, angles = {};
     function closeUp(point, zoom = CLOSE) {
       const { point:to = point, ...turn } = point ? follow(point) : {};
@@ -79,6 +82,7 @@ GamesBoardTable.createBoard = function (options) {
         ring.visible = i === active;
         piece.scale.setScalar(i === active ? 1.12 : .94);
         const { x,z } = options.tokenPoint(points[positions[i]], i, positions);
+        face(piece, points[positions[i]]);
         piece.position.set(x, .04, z);
       });
       focus = points[highlight];
@@ -91,28 +95,43 @@ GamesBoardTable.createBoard = function (options) {
     // can skip ahead without allowing a hop to overtake a tumbling die.
     function play(events, active, done) {
       const piece = tokens[active].piece;
-      const path = [];
+      const path = [], pace = options.pace?.() || 1;
+      const ROLL = 950 * pace, READ = 420 * pace, HOP = 165 * pace, CARD = 2700 * pace;
+      const tell = (event, ms) => options.onEvent?.(event, ms);
       let start = 0, from = piece.position.clone(), landed = null;
       for (const event of events) {
         if (event.dice) {
-          dice(event.dice, 620);
+          dice(event.dice, ROLL);
           const origin = from;
-          path.push({ start, run:() => view({ x:origin.x / 2, z:(origin.z + 2.36 * DIE) / 2 }, DICE, angles) });
-          start += 620;
+          // Look at the dice first, long enough to read them, then pick the piece up again.
+          const spot = options.diceView ? { x:0, z:2.36 * DIE } : { x:origin.x / 2, z:(origin.z + 2.36 * DIE) / 2 };
+          path.push({ start, run:() => {
+            tell(event, ROLL);
+            view(spot, options.diceView || DICE, options.diceView ? { yaw:angles.yaw ?? 0, elevation:1.05 } : angles);
+          } });
+          start += ROLL + READ;
         } else if (event.deck) {
           const flip = props.flip(event);
-          path.push({ start, duration:1250, tick:flip });
-          start += 1250;
+          path.push({ start, run:() => {
+            tell(event, CARD);
+            if (props.cardView) view(props.cardView(event), options.diceView || DICE, { yaw:0, elevation:1.05 });
+          } });
+          path.push({ start, duration:CARD, tick:flip });
+          start += CARD;
         } else {
           const to = options.tokenPoint(points[event.hop]), origin = from, space = points[event.hop];
           // The camera rides along with the piece so the spaces it crosses read large on a TV.
-          path.push({ start, run:() => closeUp(space) });
+          path.push({ start, run:() => {
+            tell(event, HOP);
+            face(piece, space);
+            closeUp(space);
+          } });
           landed = space;
-          path.push({ start, duration:115, tick:t => piece.position.set(
-            origin.x + (to.x - origin.x) * t, .04 + .33 * Math.sin(Math.PI * t),
+          path.push({ start, duration:HOP, tick:t => piece.position.set(
+            origin.x + (to.x - origin.x) * t, .04 + (options.hopHeight || .33) * Math.sin(Math.PI * t),
             origin.z + (to.z - origin.z) * t) });
           from = to;
-          start += 115;
+          start += HOP;
         }
       }
       const fired = new Set();

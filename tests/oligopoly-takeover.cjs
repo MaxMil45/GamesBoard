@@ -46,7 +46,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
       return page.evaluate(([cam, i]) => {
         const table = __oligopolyTable, {point, yaw} = table.follow(table.points[i]);
         const turned = Math.abs(Math.atan2(Math.sin(cam.yaw - yaw), Math.cos(cam.yaw - yaw))) < .05;
-        return Math.hypot(cam.aimX - point.x, cam.aimZ - point.z) < .5 && turned && Math.abs(cam.x) <= 15 && Math.abs(cam.z) <= 15;
+        return Math.hypot(cam.aimX - point.x, cam.aimZ - point.z) < .5 && turned && Math.abs(cam.x) <= 16.5 && Math.abs(cam.z) <= 16.5;
       }, [cam, i]);
     };
     await setup(page, "", [2, 4]);

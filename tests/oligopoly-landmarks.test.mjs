@@ -76,7 +76,7 @@ test("bounds frame a landmark at a house level", () => {
   const low = L.bounds(39, 0), high = L.bounds(39, 5);
   assert.ok(high.top > 2 * low.top);
   assert.ok(low.half > 0.3 && low.half <= 0.56);
-  assert.deepEqual(L.bounds(3, 3), { top:0, half:0 });
+  assert.deepEqual(L.bounds(99, 3), { top:0, half:0 });
 });
 
 test("a larger square loop keeps nine spaces per side with deeper corners", async () => {
@@ -108,4 +108,20 @@ test("each city and hub has its own scenery around the landmark", () => {
   assert.equal(seen.size, PILOT.length, "every city's scenery is different");
   assert.deepEqual(L.scenery(3), []);
   for (const index of PILOT) assert.match(L.ground(index) || "", /^#[0-9a-f]{6}$/i, `space ${index} has a ground`);
+});
+
+test("every space without a landmark has its own scene that never grows", () => {
+  for (const [index, b] of BOARD.entries()) {
+    const props = L.special(index);
+    if (L.has(index)) { assert.deepEqual(props, []); continue; }
+    assert.ok(props.length >= 15, `${b.name} has ${props.length} parts`);
+    const reach = index % 10 ? .95 : 1.6;
+    for (const p of props) {
+      assert.ok(SHAPES.includes(p.shape));
+      assert.match(p.color, /^#[0-9a-f]{6}$/i);
+      assert.equal(p.stage, 0);
+      assert.ok(Math.abs(p.at[0]) <= reach && Math.abs(p.at[2]) <= .84, `${b.name} scene stays on its plot ${p.at}`);
+    }
+    assert.match(L.ground(index) || "", /^#[0-9a-f]{6}$/i);
+  }
 });

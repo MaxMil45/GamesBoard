@@ -1,5 +1,14 @@
 # Changelog
 
+## Oligopoly table upgrade
+
+- Fixed computer opponents accepting any trade that cost them no cash, however valuable the deeds they gave up.
+- Fixed the four AI levels playing at the same strength, and added matches against two or three computers with a Quick pace.
+- Fixed eight cities next to the corners standing on top of each other, shadows missing from the outer board, and drawn cards turning over out of the camera's view.
+- Added scenes for the corners, utilities, taxes and card spaces, a different piece for each team, owner-coloured edges, and houses and hotels on the colour band.
+- Mortgaged deeds can now be traded. The new owner pays the bank 10% of the loan, as in the classic rules.
+- Added deed cards, a trade table, an auction room, cash changes on the ledger, table sounds and a result screen with net worth by round.
+
 ## The Road of Life rebuild
 
 - Rebuilt The Road of Life as a classic life-path board game: spinner, college or career start, Pay Days, wedding, house, family or risky fork, babies, lawsuits, career trades, bank loans and a two-way retirement choice.

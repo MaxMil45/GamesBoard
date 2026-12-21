@@ -7,20 +7,24 @@ function strategySetup(i) {
   };
   const length = i === 2 ? (prefs.rounds ? prefs.rounds + " rounds" : "Last solvent team") :
     (prefs.rounds ? prefs.rounds + " rounds · Most territories" : "World domination");
-  return row(btn(length, () => cycle("length", 3)) +
-    btn("AI · " + ["Beginner", "Casual", "Experienced", "Expert"][prefs.skill],
-      () => cycle("skill", 4)) +
+  const level = "AI · " + ["Beginner", "Casual", "Experienced", "Expert"][prefs.skill];
+  if (i !== 2) return row(btn(length, () => cycle("length", 3)) + btn(level, () => cycle("skill", 4)) +
     btn("Play against AI", () => start(2, true)));
+  return row(btn("Play against AI", () => start(2, true)) + btn("Against 2 AIs", () => start(3, true)) +
+      btn("Against 3 AIs", () => start(4, true))) +
+    row(btn(length, () => cycle("length", 3)) + btn(level, () => cycle("skill", 4)) +
+      btn("AI turns · " + ["Full", "Quick"][prefs.pace], () => cycle("pace", 2)));
 }
 function strategyPreferences(i) {
-  const read = key => Number(localStorage.getItem("strategy:" + i + key) ?? 1);
+  const read = (key, other = 1) => Number(localStorage.getItem("strategy:" + i + key) ?? other);
   const length = read("length");
-  return { length, skill:read("skill"), rounds:(i === 2 ? [12,0,24] : [6,0,15])[length] };
+  return { length, skill:read("skill"), pace:read("pace", 0), rounds:(i === 2 ? [12,0,24] : [6,0,15])[length] };
 }
 
 function oligopoly() {
   const H = GamesBoardHarbour, session = s;
   const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c"].slice(0,teams);
+  const pieces = ["✈️","⛵","🚂","🎈"];
   const prefs = s.settings ||= strategyPreferences(2);
   if (!s.match) {
     const order = {};
@@ -30,15 +34,25 @@ function oligopoly() {
   let g = s.match, table, cityStage, timeout, menu, draft, busy = false;
   // The city takeover is screen-only state: it is never saved, so a resumed match shows the normal panel.
   let takeover = null;
+  // Also screen-only: the state on show while a move plays out, the deed being inspected, the last
+  // auction lot staged, a passing announcement, and the cash changes to flash on the ledger.
+  let past = null, inspected = null, stagedLot = null, watching = false;
+  let notice = null, noticeTimer, flash = null, lastHop = 0;
   const current = () => g.players[g.current];
   const target = () => g.auction?.lots[0] ?? current().pos;
-  const automated = () => s.solo && H.actor(g) === 1;
+  const automated = () => s.solo && H.actor(g) > 0;
+  const brisk = () => !!prefs.pace && s.solo;
   const color = b => H.sets[b.set]?.[1] || "#e2bf74";
   const money = amount => "£" + amount.toLocaleString("en-GB");
+  // Log lines name teams as T1–T4. Show the name the table uses, in the team's colour.
+  const named = text => safeText(text).replace(/\bT([1-4])\b/g,
+    (_, n) => `<b style="color:${colors[n - 1]}">${player(n - 1)}</b>`)
+    .replace(/£(\d{4,})/g, (_, n) => money(Number(n)));
   const lifetime = new MutationObserver(() => {
     if (s !== session || !table.canvas.isConnected) {
       lifetime.disconnect();
       clearTimeout(timeout);
+      clearTimeout(noticeTimer);
       table.dispose();
       cityStage?.dispose();
     }
@@ -49,12 +63,13 @@ function oligopoly() {
     cityStage?.dispose();
     table = cityStage = null;
     busy = false;
+    past = null;
     if (s === session) render();
   }
   try {
     table = harbourTable(colors, inspect, fallback, () => {
       if (!busy && !menu && !automated() && !g.offer && g.phase === "roll") act({type:"roll"});
-    });
+    }, { onEvent:stageEvent, pace:() => brisk() && past && H.actor(past) > 0 ? .45 : 1 });
     if (table) lifetime.observe($, {childList:true});
     if (localStorage.getItem("gamesboard:debug") === "1") globalThis.__oligopolyTable = table;
     if (table) cityStage = oligopolyLandmarkStage(() => { cityStage?.dispose(); cityStage = null; });
@@ -62,37 +77,118 @@ function oligopoly() {
     console.warn("Oligopoly is using the flat board", error);
   }
 
+  // The board reports each step of a move as it happens on screen.
+  function stageEvent(event, ms) {
+    if (s !== session) return;
+    if (event.dice) {
+      sfx("dice");
+      const [x, y] = event.dice, still = document.body.matches(".reduced-motion, .low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => {
+        // Without motion the move is already over, so the total only gives way to other news.
+        if (s === session && (busy || still && !notice)) announce(`<b>${x} + ${y} = ${x + y}</b>${x === y ? "<span>Doubles!</span>" : ""}`, "op-rolled", still ? 2000 : 1300);
+      }, still ? 0 : ms);
+    } else if (event.deck) showCard(event, ms);
+    else {
+      // Without motion every step lands at once: one sound stands for the lot.
+      const now = performance.now();
+      if (event.hop && now - lastHop < 40) return;
+      lastHop = now;
+      sfx(event.hop ? "hop" : "coins");
+    }
+  }
+  function showCard({ deck, id }, ms) {
+    sfx("card");
+    announce(`<small>${H.deckNames[deck]}</small><p>${H.decks[deck][id].text}</p>`, "op-card op-card-" + deck.toLowerCase(), ms);
+  }
+  function announce(html, kind, ms) {
+    clearTimeout(noticeTimer);
+    notice = { html, kind };
+    paintNotice();
+    noticeTimer = setTimeout(() => {
+      notice = null;
+      paintNotice();
+    }, ms);
+  }
+  function paintNotice() {
+    if (s !== session) return;
+    const scene = $.querySelector(".op-scene"), old = scene?.querySelector(".op-notice");
+    old?.remove();
+    if (!notice || !scene) return;
+    // A redraw keeps the announcement in place without playing its entrance again.
+    const box = document.createElement("div");
+    box.className = "op-notice " + notice.kind + (notice.drawn ? " op-settled" : "");
+    box.setAttribute("role","status");
+    box.innerHTML = notice.html;
+    notice.drawn = true;
+    scene.append(box);
+  }
+
   function act(action) {
     if (busy || s !== session) return;
     if (action.type === "roll") action.dice = [rand(6)+1, rand(6)+1];
-    const mover = g.current, from = g.players[mover].pos, auto = automated(), before = g.log, result = H.apply(g,action);
-    menu = draft = null;
-    takeover = null;
+    const before = g, mover = g.current, from = g.players[mover].pos, auto = automated(), result = H.apply(g,action);
+    const page = menu;
+    menu = draft = inspected = takeover = null;
+    past = before;
     g = s.match = result.state;
     s.step++;
+    const settle = () => {
+      busy = false;
+      past = null;
+      if (s !== session) return;
+      const fresh = freshLog(before.log, g.log);
+      takeover = landing(action,mover,from,auto,fresh);
+      const change = g.players.map((p,i) => p.cash - before.players[i].cash);
+      if (change.some(Boolean)) flash = { change, at:performance.now() };
+      // Building or raising money usually takes several steps, so the list stays open between them.
+      if (Array.isArray(page) && page.includes(action.type) && !auto && !(before.debt && !g.debt) &&
+        H.owned(g,g.current).some(b => H.options(g,b.index).some(type => page.includes(type)))) menu = page;
+      react(action, before, fresh, auto);
+      render();
+    };
     if (table && result.events.length) {
       busy = true;
       render();
-      table.play(result.events,mover,() => {
-        busy = false;
-        takeover = landing(action,mover,from,auto,before);
-        if (s === session) render();
-      });
+      table.play(result.events,mover,settle);
     } else {
-      takeover = landing(action,mover,from,auto,before);
-      render();
+      // Without the moving table the card would only reach the log, so show it here.
+      const card = result.events.filter(e => e.deck).at(-1);
+      settle();
+      if (card && s === session && g.phase !== "over") showCard(card,3000);
     }
   }
-  // A roll that ends on a landmark space, a house built on a city, or a hub bought, takes over the screen.
-  function landing(action, mover, from, auto, before) {
-    if (action.type === "build") return GamesBoardLandmarks.has(action.index) ? { index:action.index, kind:"grow" } : null;
+  // Sound and a short announcement for what just happened.
+  function react(action, before, fresh, auto) {
+    const said = pattern => fresh.find(line => pattern.test(line));
+    const whole = (state, id) => H.sets.flatMap(([name], set) =>
+      H.board.every(b => b.set !== set || state.deeds[b.index].owner === id) ? [name] : []);
+    const sets = g.phase === "over" || said(/bankruptcy/) ? [] : g.players.flatMap((_,i) => {
+      const had = whole(before, i);
+      return whole(g, i).filter(name => !had.includes(name)).map(name => "★ T" + (i + 1) + " completes the " + name + " set");
+    });
+    const news = sets.length ? sets.join(" · ") : said(/bankruptcy|accepted the trade|declined the trade| won | went unsold/) ||
+      auto && (said(/ bought |Mortgaged|Redeemed|Sold|Released/) ||
+        brisk() && said(/^Paid|^Sent to|built$/));
+    if (sets.length) sfx("set");
+    else if (said(/^Sent to/)) sfx("lock");
+    else if (said(/bankruptcy|declined/)) sfx("pay");
+    else if (before.auction && fresh.length) sfx("gavel");
+    else if (action.type === "build") sfx("build");
+    else if (["buy","accept","sell","clear","mortgage"].includes(action.type)) sfx("coins");
+    else if (said(/^Paid/)) sfx("pay");
+    if (news) announce(named(news), "op-toast", 2600);
+  }
+  // A roll that ends on a deed, a house built, or a hub bought, takes over the screen.
+  function landing(action, mover, from, auto, fresh) {
+    if (g.phase === "over" || auto && brisk()) return null;
+    if (action.type === "build") return { index:action.index, kind:"grow" };
     const index = g.players[mover].pos;
-    if (action.type === "buy" && H.board[index].kind === "station" && GamesBoardLandmarks.has(index) &&
+    if (action.type === "buy" && H.board[index].kind === "station" &&
       g.deeds[index].owner === mover) return { index, kind:"grow" };
-    if (action.type !== "roll" || index === from || !GamesBoardLandmarks.has(index)) return null;
+    if (action.type !== "roll" || index === from || !H.board[index].price) return null;
     const owner = g.deeds[index].owner;
     const kind = auto ? "ai" : g.phase === "buy" && g.current === mover ? "buy" : owner === mover ? "own" : "rent";
-    return { index, kind, fresh:freshLog(before, g.log) };
+    return { index, kind, fresh };
   }
   // The log keeps its last five lines, so this turn's lines are the ones past the old tail.
   function freshLog(before, after) {
@@ -106,30 +202,94 @@ function oligopoly() {
     takeover = null;
     render();
   }
+  // Hubs share one rent table, streets a set and utilities a pair.
+  const kin = b => H.board.filter(c => b.kind === "street" ? c.set === b.set : c.kind === b.kind);
+  // A deed's full price list, with the rent now in force picked out.
+  function deedCard(b) {
+    const d = g.deeds[b.index], peers = kin(b);
+    const line = (label, value, on) => `<div${on ? ' class="op-now"' : ""}><span>${label}</span><b>${value}</b></div>`;
+    const held = d.owner < 0 ? 0 : peers.filter(c => g.deeds[c.index].owner === d.owner).length;
+    const live = d.owner >= 0 && !d.mortgaged, whole = held === peers.length;
+    const rows = b.kind === "station" ?
+      H.stationRents.map((rent,i) => line((i + 1) + (i ? " hubs held" : " hub held"),money(rent),live && held === i + 1)) :
+      b.kind === "utility" ?
+      H.utilityRates.map((rate,i) => line(i ? "Both utilities" : "One utility","dice × " + rate,live && held === i + 1)) :
+      b.rents.flatMap((rent,i) => [
+        line(["Rent","1 house","2 houses","3 houses","4 houses","Hotel"][i],money(rent),live && d.level === i && (i || !whole)),
+        ...(i ? [] : [line("Full set, no houses",money(rent * 2),live && !d.level && whole)])]);
+    const owner = d.owner < 0 ? "Available" :
+      `<i style="--team:${colors[d.owner]}"></i>` + player(d.owner) + (d.mortgaged ? " · Mortgaged" : "");
+    return `<article class="op-deed ${d.mortgaged ? "op-lapsed" : ""}" style="--band:${color(b)}">
+      <header><small>${b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility"}</small><b>${b.name}</b></header>
+      ${rows.join("")}
+      <footer><span>Price <b>${money(b.price)}</b></span>${b.cost ? `<span>House <b>${money(b.cost)}</b></span>` : ""}<span>Mortgage <b>${money(H.loan(b))}</b></span></footer>
+      <p>${owner}</p></article>`;
+  }
+  // Hills and towers on the horizon behind a city, different for each space but always the same for it.
+  function skyline(index) {
+    let seed = index * 7919 + 17;
+    const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+    const ridge = (base, rise) => {
+      let d = "M0 300 V" + base;
+      for (let x = 0; x < 1600; x += 160)
+        d += ` Q${x + 80} ${(base - rise * (.3 + rnd())) | 0} ${x + 160} ${(base - rise * .25 * rnd()) | 0}`;
+      return d + " V300 Z";
+    };
+    let towers = "";
+    for (let x = 0; x < 1600; x += 26 + rnd() * 26) {
+      const h = 24 + rnd() * rnd() * 130, w = 18 + rnd() * 26;
+      towers += `M${x | 0} 300 V${(252 - h) | 0} h${w | 0} V300 Z `;
+    }
+    return `<svg class="op-take-land" viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true">
+      <path class="op-far" d="${ridge(170,120)}"/><path class="op-mid" d="${towers}"/><path class="op-near" d="${ridge(268,46)}"/></svg>`;
+  }
+  function bidding() {
+    const a = g.auction, bidder = H.actor(g);
+    const seats = g.players.map((p,i) => {
+      if (p.out) return "";
+      const passed = a.passed.includes(i), word = i === a.leader ? "Leading" : passed ? "Passed" : i === bidder ? "To bid" : "Waiting";
+      return `<span class="${i === bidder ? "op-turn" : passed ? "op-passed" : ""}" style="--team:${colors[i]}">
+        ${pieces[i]} ${player(i)}<small>${word} · ${money(p.cash)}</small></span>`;
+    }).join("");
+    const prompt = `<strong class="op-bid">${a.bid ? money(a.bid) : "No bids yet"}</strong><span class="op-bidders">${seats}</span>` +
+      (a.lots.length > 1 ? `<small>${a.lots.length - 1} more to follow</small>` : "");
+    const controls = automated() ? `<em>${player(bidder)} is deciding…</em>` :
+      [1,10,50,100].map(n => command("Bid " + money(a.bid+n),"bid",{amount:a.bid+n},true,g.players[bidder].cash < a.bid+n)).join("") +
+      command("Pass","bid",{amount:0});
+    return { prompt, controls };
+  }
   function takeoverView() {
-    const {index,kind} = takeover, b = H.board[index], d = g.deeds[index];
-    const peers = H.board.filter(c => b.kind === "street" ? c.set === b.set : c.kind === b.kind);
-    const held = d.owner >= 0 ? peers.filter(c => g.deeds[c.index].owner === d.owner).length : 0, total = peers.length;
-    const group = b.kind === "street" ? H.sets[b.set][0] + " set" : "Hub";
-    const status = d.owner < 0 ? "Available" : held + " of " + total + " owned by " + player(d.owner);
-    let prompt = describe(b);
-    if (kind === "rent") {
+    const {index,kind} = takeover, b = H.board[index], d = g.deeds[index], peers = kin(b), total = peers.length;
+    const held = d.owner >= 0 ? peers.filter(c => g.deeds[c.index].owner === d.owner).length : 0;
+    const group = b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Hub" : "Utility";
+    const status = kind === "auction" ? "Auction" : d.owner < 0 ? "Available" : held + " of " + total + " owned by " + player(d.owner);
+    let prompt = "", controls = btn("Continue",closeTakeover,"primary");
+    if (kind === "rent" || kind === "ai") {
       const paid = takeover.fresh.find(entry => /^Paid .*rent/i.test(entry));
       const owed = g.debt && g.debt.creditor === d.owner ? g.debt : null;
       prompt = d.mortgaged ? "Mortgaged · No rent due" :
-        owed ? "Owes " + money(owed.amount) + " rent to " + player(owed.creditor) : paid ? safeText(paid) : prompt;
-    }
-    // "Back to board" lets a short team mortgage or trade first; the normal panel then offers Buy and Auction.
-    const controls = kind === "buy" ?
-      command("Buy " + money(b.price),"buy",{},true,current().cash < b.price) + command("Auction","auction") +
-        btn("Back to board",closeTakeover) :
-      btn("Continue",closeTakeover,"primary");
-    return `<section class="op-takeover op-take-${kind}" style="--band:${color(b)}">
+        owed ? "Owes " + money(owed.amount) + " rent to " + player(owed.creditor) : paid ? named(paid) :
+        d.owner < 0 ? player() + " may buy it for " + money(b.price) : d.owner === turn ? "Home ground · No rent to pay" : "";
+    } else if (kind === "grow") {
+      prompt = b.kind === "station" ? "Rent is now " + money(H.rent(g,index)) + " at each of " + player(d.owner) + "’s hubs" :
+        (d.level === 5 ? "Hotel open" : "House " + d.level + " built") + " · Rent is now " + money(H.rent(g,index));
+    } else if (kind === "own") prompt = "Home ground · No rent to pay";
+    else if (kind === "buy") {
+      const cash = current().cash, mine = peers.filter(c => g.deeds[c.index].owner === g.current).length;
+      prompt = cash < b.price ? "You have " + money(cash) + ", " + money(b.price - cash) + " short" :
+        mine === total - 1 && b.kind === "street" ? "<b>This completes your " + H.sets[b.set][0] + " set</b>" :
+        "Leaves you " + money(cash - b.price) + (mine ? " · You hold " + mine + " of " + total : "");
+      // "Back to board" lets a short team mortgage or trade first; the normal panel then offers Buy and Auction.
+      controls = command("Buy " + money(b.price),"buy",{},true,cash < b.price) + command("Auction","auction") +
+        btn("Back to board",closeTakeover);
+    } else if (kind === "auction") ({ prompt, controls } = bidding());
+    return `<section class="op-takeover op-take-${kind} ${takeover.shown ? "op-settled" : ""}" style="--band:${color(b)}">
+      ${skyline(index)}
       <img src="src/art/oligopoly/${index}.webp" alt="" onerror="this.remove()">
       <div class="op-take-stage"></div>
       <div class="op-take-title"><small>${group} · ${status}</small>
-        <h2>${b.name.toUpperCase().split("").join(" ")}</h2></div>
-      <div class="op-take-deal"><p>${prompt}</p><div class="op-controls">${controls}</div></div>
+        <h2>${b.name.toUpperCase()}</h2></div>
+      <div class="op-take-deal">${deedCard(b)}<div class="op-take-word">${prompt}</div><div class="op-controls">${controls}</div></div>
     </section>`;
   }
   function navigate(page) {
@@ -156,70 +316,117 @@ function oligopoly() {
   }
   function inspect(index) {
     if (s !== session) return;
-    const b = H.board[index], info = $.querySelector(".op-inspect");
-    if (!info) return;
-    info.innerHTML = `<b>${b.name}${b.cost ? " · " + H.sets[b.set][0] : ""}</b>
-      <span>${describe(b)}</span>${b.rents ? "<span>1–4 houses, hotel<br>" + b.rents.slice(1).map(money).join(" / ") + "</span>" : ""}`;
+    inspected = inspected === index ? null : index;
+    paintInspect();
   }
-  function ledger(p,i) {
-    const lots = H.owned(g,i);
-    const pips = lots.map(b => `<i style="--band:${color(b)}" title="${b.name}"></i>`).join("");
-    return `<div class="op-player ${i === turn ? "op-active" : ""}" style="--team:${colors[i]}">
-      <div><b>${player(i)}</b><strong>${p.out ? "Bankrupt" : money(p.cash)}</strong></div>
-      ${p.out ? "" : `<span>${lots.length} deeds · ${money(H.worth(g,i))} worth${p.cell ? " · Locked" : ""}</span>
-        <div class="op-pips">${pips}</div>`}</div>`;
+  function paintInspect() {
+    const info = $.querySelector(".op-inspect"), scene = $.querySelector(".op-scene");
+    scene?.querySelector(".op-peek")?.remove();
+    if (!info) return;
+    const b = H.board[inspected];
+    info.innerHTML = b ? `<b>${b.name}</b><span>${b.price ? "Select it again to put the deed away" : describe(b)}</span>` :
+      `<b>${busy ? "Rolling…" : "On the table"}</b><span>${table ? "Drag to turn · Scroll to zoom<br>" : ""}Select a space to see its deed</span>`;
+    if (!b?.price) return;
+    const peek = document.createElement("div");
+    peek.className = "op-peek";
+    peek.innerHTML = deedCard(b);
+    scene.append(peek);
+  }
+  // Every set as a small stack, one bar per deed: colour for a deed held, dark for one still to get.
+  const stacks = [...H.sets.map((_,i) => b => b.set === i), b => b.kind === "station", b => b.kind === "utility"]
+    .map(pick => H.board.filter(pick));
+  function ledger(view, p, i) {
+    const lots = H.owned(view,i), now = performance.now();
+    const moved = flash && now - flash.at < 2600 && !busy ? flash.change[i] : 0;
+    const sets = stacks.map(list => {
+      const mine = list.map(b => view.deeds[b.index]).map(d => d.owner === i ? (d.mortgaged ? "op-owed" : "op-held") : "");
+      return `<span class="${mine.every(Boolean) ? "op-full" : ""}" style="--band:${color(list[0])}">${mine.map(c => `<i class="${c}"></i>`).join("")}</span>`;
+    }).join("");
+    return `<div class="op-player ${i === H.actor(view) ? "op-active" : ""} ${p.out ? "op-out" : ""}" style="--team:${colors[i]}">
+      <div><b>${pieces[i]} ${player(i)}</b><strong>${p.out ? "Bankrupt" : money(p.cash)}</strong></div>
+      ${moved ? `<em class="${moved > 0 ? "op-up" : "op-down"}" style="animation-delay:${Math.round(flash.at - now)}ms">${moved > 0 ? "+" : "−"}${money(Math.abs(moved))}</em>` : ""}
+      ${p.out ? "" : `<span>${lots.length} deed${lots.length === 1 ? "" : "s"} · ${money(H.worth(view,i))} worth${p.cell ? " · Locked up" : ""}${p.cards.length ? " · 🔑" : ""}</span>
+        <div class="op-sets" aria-hidden="true">${sets}</div>`}</div>`;
   }
 
+  // The trade table: each side's deeds in its own column, the cash between them and what the deal would do.
+  function completed(id, offer) {
+    const o = H.terms(offer), after = i => o.gives.includes(i) ? o.to : o.takes.includes(i) ? g.current : g.deeds[i].owner;
+    return H.sets.flatMap(([name], set) => {
+      const list = H.board.filter(b => b.set === set);
+      return list.every(b => after(b.index) === id) && !list.every(b => g.deeds[b.index].owner === id) ? [name] : [];
+    });
+  }
+  // The side panel's wording is also what phones show, so it spells out the whole deal.
   function terms(offer) {
     const o = H.terms(offer);
-    const side = (deeds,cash) => [...deeds.map(i => H.board[i].name), cash > 0 && money(cash)].filter(Boolean).join(" + ") || "Nothing";
+    const side = (deeds,cash) => [...deeds.map(i => H.board[i].name), cash > 0 && money(cash)].filter(Boolean).join(" + ") || "nothing";
     return player(g.current) + " gives " + side(o.gives,o.cash) + "<br>" +
       player(o.to) + " gives " + side(o.takes,-o.cash);
   }
-  function tradePanel() {
-    if (!draft) return ["Trade","Choose another team", g.players.map((p,to) =>
-      to === g.current || p.out ? "" : btn(player(to) + " · " + money(p.cash), () => {
-        draft = { to, gives:[], takes:[], cash:0 };
+  function tradeSheet() {
+    const offer = g.offer || draft, o = H.terms(offer), editing = !g.offer, seats = [g.current,o.to];
+    const chosen = [o.gives,o.takes], pays = [Math.max(0,o.cash),Math.max(0,-o.cash)];
+    const chip = (b, on, key) => {
+      const label = `<i style="--band:${color(b)}"></i>${on && editing ? "✓ " : ""}${b.name}${g.deeds[b.index].mortgaged ? " · Mortgaged" : ""}`;
+      return editing ? btn(label, () => {
+        draft[key] = on ? draft[key].filter(i => i !== b.index) : [...draft[key], b.index];
         render();
-      })).join("") + back()];
-    // Each deed is a toggle, so a package of several deeds plus cash can change hands at once.
-    const picks = (key,id,label) => {
-      const deeds = H.tradable(g,id);
-      return `<small>${label}</small>` + (deeds.length ? `<div class="op-grid op-trade">${deeds.map(b => {
-        const on = draft[key].includes(b.index);
-        return btn((on ? "✓ " : "") + b.name, () => {
-          draft[key] = on ? draft[key].filter(i => i !== b.index) : [...draft[key], b.index];
-          render();
-        }, on ? "op-picked" : "");
-      }).join("")}</div>` : "<small>No tradable deeds</small>");
+      }, "op-chip" + (on ? " op-picked" : "")) : `<div class="op-chip op-picked">${label} · ${money(b.price)}</div>`;
     };
-    const shifts = [-100,-10,10,100].map(amount =>
-      btn((amount > 0 ? "+" : "−") + money(Math.abs(amount)), () => {
+    const column = side => {
+      const id = seats[side], key = side ? "takes" : "gives";
+      const deeds = editing ? H.tradable(g,id) : chosen[side].map(i => H.board[i]);
+      const fee = H.transferFee(g,chosen[1 - side]);
+      const sets = completed(id,offer).map(name => `<p class="op-gain">★ Completes the ${name} set</p>`).join("");
+      return `<section style="--team:${colors[id]}"><h3>${pieces[id]} ${player(id)} gives</h3>
+        <div class="op-chips">${deeds.map(b => chip(b,chosen[side].includes(b.index),key)).join("") ||
+          "<small>" + (editing ? "No deeds free to trade" : "No deeds") + "</small>"}</div>
+        ${pays[side] ? `<p class="op-pays">+ ${money(pays[side])} cash</p>` : ""}${fee ? `<p class="op-fee">Also pays the bank ${money(fee)} for the mortgage taken on</p>` : ""}${sets}</section>`;
+    };
+    let controls;
+    if (editing) {
+      const shifts = [-100,-10,10,100].map(amount => btn((amount > 0 ? "+" : "−") + money(Math.abs(amount)), () => {
         draft.cash += amount;
         render();
       }, "", draft.cash + amount > current().cash || draft.cash + amount < -g.players[draft.to].cash)).join("");
-    return ["Trade",terms(draft),picks("gives",g.current,"You give") + picks("takes",draft.to,player(draft.to) + " gives") +
-      `<small>${draft.cash < 0 ? "Receive" : "Pay"} ${money(Math.abs(draft.cash))} · Adjust your payment</small>` +
-      `<div class="op-grid">${shifts}</div>` +
-      command("Send offer","trade",draft,true,!H.legalOffer(g,draft)) + btn("Back",() => {draft = null;render();})];
+      controls = `<div class="op-cash"><span>${draft.cash ? player(draft.cash > 0 ? g.current : draft.to) + " pays " + money(Math.abs(draft.cash)) : "No cash either way"}</span>${shifts}</div>
+        <div class="op-controls">${command("Send offer","trade",draft,true,!H.legalOffer(g,draft))}${btn("Back",() => { draft = menu = null; render(); })}</div>`;
+    } else controls = automated() ? `<div class="op-controls"><em>${player(o.to)} is thinking it over…</em></div>` :
+      `<div class="op-controls">${command("Accept","accept",{},true)}${command("Decline","decline")}</div>`;
+    return `<section class="op-sheet"><h2>${editing ? "Make an offer" : player(g.current) + " offers " + player(o.to) + " a deal"}</h2>
+      <div class="op-sides">${column(0)}${column(1)}</div>${controls}</section>`;
+  }
+  function openTrade() {
+    const others = g.players.flatMap((p,i) => i === g.current || p.out ? [] : [i]);
+    menu = "trade";
+    draft = others.length === 1 ? { to:others[0], gives:[], takes:[], cash:0 } : null;
+    render();
   }
 
+  // The only human is out and has not yet chosen to watch the computers finish.
+  const stranded = () => s.solo && g.players[0].out && !watching;
   function panelContent() {
-    const p = current(), b = H.board[target()], a = g.auction;
+    const p = current(), b = H.board[target()];
     const assets = H.owned(g,g.current);
     const moves = assets.flatMap(site => H.options(g,site.index).map(type => ({site,type})));
     const labels = {build:"Build",redeem:"Redeem",mortgage:"Mortgage",sell:"Sell",clear:"Sell set buildings"};
-    if (busy) return ["In motion","Following " + player(g.current)," "];
-    if (takeover) return [H.board[takeover.index].name,"In the city"," "];
-    if (automated()) return ["AI turn","Choosing a move…"," "];
-    if (g.offer) return ["Trade offer",terms(g.offer),command("Accept","accept",{},true)+command("Decline","decline")];
-    if (a) return [b.name, "Auction · " + (a.bid ? player(a.leader) + " leads at " + money(a.bid) : "All teams may bid"),
-      [1,10,50].map(n => command("Bid " + money(a.bid+n),"bid",{amount:a.bid+n},true,g.players[turn].cash < a.bid+n)).join("") +
-      command("Pass","bid",{amount:0})];
-    if (menu === "trade") return tradePanel();
-    if (menu === "deeds") return ["Owned deeds","Select a deed to inspect it",assets.map(site =>
-      btn(site.name + (g.deeds[site.index].mortgaged ? " · Mortgaged" : " · " + money(H.rent(g,site.index)) + " rent"),
-        () => inspect(site.index))).join("") + back()];
+    if (busy) return [player(past.current),"On the move…"," "];
+    if (stranded()) return ["You are out","The computers can settle the rest between them.",
+      btn("See who wins",settleUp,"primary") + btn("Keep watching",() => { watching = true; render(); })];
+    if (takeover) return [H.board[takeover.index].name,takeover.kind !== "auction" ? describe(H.board[takeover.index]) :
+      "Auction · " + (g.auction.bid ? player(g.auction.leader) + " leads at " + money(g.auction.bid) : "All teams may bid")," "];
+    if (g.offer || draft) return ["Trade",terms(g.offer || draft)," "];
+    if (automated()) return [player(turn),"Choosing a move…"," "];
+    if (menu === "trade") return ["Trade","Who with?", g.players.map((p,to) =>
+      to === g.current || p.out ? "" : btn(pieces[to] + " " + player(to) + " · " + money(p.cash), () => {
+        draft = { to, gives:[], takes:[], cash:0 };
+        render();
+      })).join("") + back()];
+    if (menu === "deeds") return ["Your deeds","Select one to see its card",`<div class="op-list">${assets.map(site =>
+      btn(`<i style="--band:${color(site)}"></i>` + site.name + (g.deeds[site.index].mortgaged ? " · Mortgaged" :
+        site.kind === "utility" ? "" : " · " + money(H.rent(g,site.index)) + " rent"),
+        () => inspect(site.index), "op-chip")).join("")}</div>` + back()];
     if (menu) {
       const list = moves.filter(m => menu.includes(m.type));
       const buttons = list.map(({site,type}) => {
@@ -230,7 +437,8 @@ function oligopoly() {
       });
       const hint = menu.includes("mortgage") ? "Mortgaged deeds earn no rent. Redeem for the loan plus 10%." :
         "Build and sell evenly across each colour set.";
-      return ["Manage deeds",hint,buttons.join("") + back()];
+      const title = menu.includes("mortgage") ? "Mortgage" : menu.includes("build") ? "Build" : "Sell buildings";
+      return [title,hint,`<div class="op-list">${buttons.join("")}</div>` + back()];
     }
     let title = b.name, prompt = describe(b), controls = "";
     if (g.debt) {
@@ -240,8 +448,9 @@ function oligopoly() {
         ". Raise " + money(amount - p.cash) + " more.";
       if (!moves.length) controls = command("Declare bankruptcy","bankrupt");
     } else if (g.phase === "roll") {
-      if (p.cell) prompt = b.name + " · Attempt " + p.cell + " of 3. Roll doubles or pay to leave.";
-      else if (g.doubles) prompt = "Doubles · Roll again";
+      title = p.cell ? "Locked up" : g.doubles ? "Roll again" : "Your roll";
+      prompt = p.cell ? "Attempt " + p.cell + " of 3. Roll doubles or pay to leave." :
+        (g.doubles ? "Doubles! " : "") + "Standing on " + b.name;
       controls = command(p.cell ? "Try doubles" : "Roll dice","roll",{},true);
       if (p.cell) controls += command("Pay " + money(H.fee),"pay",{},false,p.cash < H.fee) +
         (p.cards.length ? command("Use release card","card") : "");
@@ -255,31 +464,108 @@ function oligopoly() {
     for (const [name,types] of [["Build",["build"]],["Sell",["sell","clear"]],["Mortgage",["mortgage","redeem"]]]) {
       if (moves.some(m => types.includes(m.type))) links += choice(name,types);
     }
-    if (g.players.some((_,i) => H.tradable(g,i).length))
-      links += btn("Trade",() => {draft = null;navigate("trade");});
+    if (g.players.some((_,i) => H.tradable(g,i).length)) links += btn("Trade",openTrade);
     if (assets.length) links += choice("My deeds", "deeds");
     if (links) controls += `<div class="op-grid">${links}</div>`;
     return [title,prompt,controls];
+  }
+  // Play the computers' remaining turns at once when the only human is out.
+  function settleUp() {
+    for (let i = 0; i < 20000 && g.phase !== "over"; i++) {
+      const action = H.ai(g,prefs.skill);
+      if (action.type === "roll") action.dice = [rand(6)+1, rand(6)+1];
+      g = H.apply(g,action).state;
+      s.step++;
+    }
+    s.match = g;
+    takeover = null;
+    watching = true;
+    render();
+  }
+
+  // The result screen: final placings, how net worth moved round by round, and the best earner.
+  function result() {
+    score = H.finalScores(g);
+    // Bankrupt teams place by how long they lasted.
+    const lasted = i => (g.history || []).filter(row => row[i] > 0).length;
+    const order = g.players.map((_,i) => i).sort((a,b) => score[b] - score[a] || lasted(b) - lasted(a));
+    const places = order.map((i,at) => `<li style="--team:${colors[i]}"><i>${at + 1}</i><b>${pieces[i]} ${player(i)}</b>
+      <span>${g.players[i].out ? "Bankrupt" : H.owned(g,i).length + " deeds"}</span><strong>${score[i] < 0 ? "" : money(score[i])}</strong></li>`).join("");
+    const best = Object.entries(g.earned || {}).sort((a,b) => b[1] - a[1])[0];
+    const played = g.history?.length || 0;
+    const rounds = [g.players.map(() => 1500), ...(g.history || [])];
+    // A knock-out ends mid-round, so add where everyone finished.
+    if (!g.limit || g.round <= g.limit) rounds.push(g.players.map((p,i) => p.out ? 0 : H.worth(g,i)));
+    const confetti = Array.from({length:36}, (_, i) => `<i style="--x:${i * 37 % 100}%;--late:${i * 53 % 17 / 10}s;--spin:${i % 2 ? 1 : -1};background:${i % 3 ? colors[order[0]] : "#ffe2a3"}"></i>`).join("");
+    finish(`<div class="op-confetti" aria-hidden="true">${confetti}</div><div class="op-result"><ol>${places}</ol>${worthChart(rounds)}</div>` +
+      `<p class="op-fact">${played} full round${played === 1 ? "" : "s"}${best ? " · Best earner: " + H.board[best[0]].name + ", " + money(best[1]) + " in rent" : ""}</p>`, true);
+    chartHover(rounds);
+  }
+  const plot = { w:640, h:270, left:58, right:104, top:14, bottom:30 };
+  const plotX = (i, n) => plot.left + i / Math.max(1, n - 1) * (plot.w - plot.left - plot.right);
+  function worthChart(rounds) {
+    const top = Math.max(1500, ...rounds.flat()), step = [500,1000,2000,2500,5000,10000,20000].find(n => top / n <= 4) || 50000;
+    const ceiling = Math.ceil(top / step) * step, y = v => plot.h - plot.bottom - v / ceiling * (plot.h - plot.top - plot.bottom);
+    let marks = "";
+    for (let v = 0; v <= ceiling; v += step) marks += `<path class="op-rule" d="M${plot.left} ${y(v)}H${plot.w - plot.right}"/>` +
+      `<text x="${plot.left - 8}" y="${y(v) + 4}" text-anchor="end">${v >= 1000 ? "£" + v / 1000 + "k" : "£" + v}</text>`;
+    // End labels are nudged apart so close finishes stay readable.
+    const last = rounds.at(-1), labels = last.map((v,i) => ({ i, y:y(v) })).sort((a,b) => a.y - b.y);
+    labels.forEach((l,k) => { if (k) l.y = Math.max(l.y, labels[k - 1].y + 17); });
+    let floor = plot.h - plot.bottom;
+    for (const l of [...labels].reverse()) {
+      l.y = Math.min(l.y, floor);
+      floor = l.y - 17;
+    }
+    const lines = last.map((_,i) => `<path style="stroke:${colors[i]}" d="M${rounds.map((r,k) =>
+      plotX(k,rounds.length).toFixed(1) + " " + y(r[i]).toFixed(1)).join("L")}"/>`).join("");
+    const ends = labels.map(l => `<circle cx="${plot.w - plot.right}" cy="${y(last[l.i])}" r="4" fill="${colors[l.i]}"/>` +
+      `<text class="op-end" x="${plot.w - plot.right + 10}" y="${l.y + 4}">${pieces[l.i]} ${player(l.i)}</text>`).join("");
+    return `<figure><figcaption>Net worth by round</figcaption><svg viewBox="0 0 ${plot.w} ${plot.h}" role="img" aria-label="Net worth of each team by round">
+      ${marks}<text x="${plot.left}" y="${plot.h - 8}">Start</text><text x="${plot.w - plot.right}" y="${plot.h - 8}" text-anchor="end">Finish</text>
+      <g class="op-lines">${lines}</g><path class="op-cross"/>${ends}</svg><div class="op-tip" hidden></div></figure>`;
+  }
+  function chartHover(rounds) {
+    const svg = $.querySelector(".op-result svg"), tip = $.querySelector(".op-tip"), n = rounds.length;
+    svg.onpointermove = e => {
+      const box = svg.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * plot.w;
+      const i = Math.max(0, Math.min(n - 1, Math.round((x - plot.left) / (plot.w - plot.left - plot.right) * (n - 1))));
+      svg.querySelector(".op-cross").setAttribute("d", `M${plotX(i,n)} ${plot.top}V${plot.h - plot.bottom}`);
+      tip.hidden = false;
+      tip.style.left = Math.min(62, plotX(i,n) / plot.w * 100 + 2) + "%";
+      tip.innerHTML = `<b>${i === n - 1 ? "Finish" : i ? "Round " + i : "Start"}</b>` +
+        rounds[i].map((v,t) => `<span><i style="--team:${colors[t]}"></i>${player(t)} <b>${money(v)}</b></span>`).join("");
+    };
+    svg.onpointerleave = () => {
+      tip.hidden = true;
+      svg.querySelector(".op-cross").removeAttribute("d");
+    };
   }
 
   function render() {
     clearTimeout(timeout);
     actions = [];
-    turn = H.actor(g);
-    score = g.players.map(p => p.cash);
-    if (g.phase === "over") {
-      score = H.finalScores(g);
-      return finish("<small>Net worth in pounds · Bankrupt teams are eliminated.</small>");
-    }
+    const view = busy ? past : g, spot = busy ? past.players[past.current].pos : target();
+    turn = H.actor(view);
+    score = view.players.map(p => p.cash);
+    if (!busy && g.phase === "over") return result();
+    // An auction takes the screen too. It stays up between bids, so its entrance plays once per lot.
+    if (!busy && g.auction && !stranded()) {
+      takeover = { index:g.auction.lots[0], kind:"auction", shown:stagedLot === g.auction.lots[0] };
+    } else stagedLot = null;
+    // Redraws put the remote's focus back on the button that was pressed.
+    const focused = document.activeElement, held = focused?.closest?.(".op-sheet, .op-list") && focused.innerText.replace("✓ ","").trim();
     const [title,prompt,controls] = panelContent();
-    const bank = H.supply(g), b = H.board[target()];
-    const log = g.log.slice(-3).reverse().map(entry => `<div>${safeText(entry)}</div>`).join("");
+    const bank = H.supply(view), b = H.board[spot];
+    const log = view.log.slice(-4).reverse().map(entry => `<div>${named(entry)}</div>`).join("");
+    const sheet = !busy && !takeover && !stranded() && !!(g.offer || draft);
     draw(`<section class="op-scene">
       <div class="op-stage"></div>
       ${takeover ? takeoverView() : ""}
+      ${sheet ? tradeSheet() : ""}
       <aside class="op-right">
         <section class="op-panel op-action" style="--band:${color(b)}">
-          <div class="op-label">${player(turn)} · ${money(g.players[turn].cash)} cash</div>
+          <div class="op-label">${pieces[turn]} ${player(turn)} · ${money(view.players[turn].cash)}</div>
           <h2>${title}</h2>
           <div class="op-prompt" aria-live="polite">${prompt}</div>
           <div class="op-controls">${controls}</div>
@@ -288,14 +574,13 @@ function oligopoly() {
           ${log || "Roll two dice to begin."}</section>
       </aside>
       <aside class="op-left">
-        <section class="op-panel">
-          <div class="op-label">Round ${g.round}${g.limit ? " / " + g.limit : ""}</div>
-          ${g.players.map(ledger).join("")}
-          <div class="op-bank">Bank · ${bank.houses} houses · ${bank.hotels} hotels</div>
+        <section class="op-panel op-teams">
+          <div class="op-label op-round">Round ${Math.min(view.round, view.limit || view.round)}${view.limit ? " / " + view.limit : ""}
+            <span title="Left in the bank">Bank ${bank.houses} 🏠 ${bank.hotels} 🏨</span></div>
+          ${view.players.map((p,i) => ledger(view,p,i)).join("")}
         </section>
         <section class="op-panel op-camera" data-tv>
-          <div class="op-inspect" aria-live="polite"><b>${busy ? "Rolling…" : "On the table"}</b>
-            <span>${table ? "Drag to orbit · Scroll to zoom" : "Flat board"}<br>Select a space to inspect</span></div>
+          <div class="op-inspect" aria-live="polite"></div>
           ${table ? `<div class="op-grid">${btn("Overview",() => table.preset(false))}${btn("Close up",() => table.preset(true))}</div>` : ""}
         </section>
       </aside>
@@ -305,24 +590,32 @@ function oligopoly() {
       table.canvas.setAttribute("aria-label","Oligopoly board. Drag to orbit or select a space to inspect.");
       stage.append(table.canvas);
       if (!busy) table.update({ spaces:g.deeds, positions:g.players.map(p => p.out ? -1 : p.pos),
-        active:g.current, highlight:target(), values:g.dice });
-    } else stage.append(oligopolyFlat(g,colors,inspect,target()));
+        active:g.current, highlight:spot, values:g.dice });
+    } else stage.append(oligopolyFlat(view,colors,inspect,spot));
+    paintNotice();
+    paintInspect();
     if (takeover) {
-      const view = $.querySelector(".op-takeover"), d = g.deeds[takeover.index];
+      const scene = $.querySelector(".op-takeover"), d = g.deeds[takeover.index];
       if (cityStage) {
-        view.querySelector(".op-take-stage").append(cityStage.canvas);
+        scene.querySelector(".op-take-stage").append(cityStage.canvas);
         if (!takeover.shown) cityStage.show(takeover.index, GamesBoardLandmarks.levelOf(H.board, g.deeds, takeover.index), d.mortgaged,
-          { outline:takeover.kind === "buy", grow:takeover.kind === "grow" });
+          { outline:["buy","auction"].includes(takeover.kind), grow:takeover.kind === "grow" });
       }
       takeover.shown = true;
-      view.querySelector("button.primary:enabled, button:enabled")?.focus();
-      const wait = { rent:3000, own:1500, grow:1500, ai:2500 }[takeover.kind];
-      if (wait) timeout = setTimeout(() => { if (s === session && takeover) closeTakeover(); }, wait);
-      return;
+      scene.querySelector("button.primary:enabled, button:enabled")?.focus();
+      if (takeover.kind !== "auction") {
+        const wait = { rent:3000, own:1500, grow:1500, ai:2500 }[takeover.kind];
+        if (wait) timeout = setTimeout(() => { if (s === session && takeover) closeTakeover(); }, wait);
+        return;
+      }
+      stagedLot = takeover.index;
+    } else if (sheet || Array.isArray(menu) || held) {
+      const places = [...$.querySelectorAll(sheet ? ".op-sheet button:enabled" : ".op-action .op-controls button:enabled")];
+      (places.find(x => x.innerText.replace("✓ ","").trim() === held) || places[0])?.focus();
     }
-    if (!busy && automated()) timeout = setTimeout(() => {
+    if (!busy && automated() && !stranded()) timeout = setTimeout(() => {
       if (s === session) act(H.ai(g,prefs.skill));
-    }, 650);
+    }, brisk() ? 300 : g.offer || g.auction ? 1000 : 650);
   }
   render();
 }

@@ -301,3 +301,91 @@ test("saves reject impossible ownership, uneven development and invalid bids", (
   sale.auction.bidder = 2;
   assert.equal(H.valid(sale,2),false);
 });
+
+// Play whole matches with one skill level per seat and count the wins.
+function duel(a, b, matches) {
+  let seed = 97, wins = 0;
+  const random = () => (seed = Math.imul(seed,1664525)+1013904223 >>> 0)/2**32, die = () => 1 + Math.floor(random()*6);
+  const shuffled = cards => cards.map((_,i) => [random(),i]).sort((x,y) => x[0]-y[0]).map(x => x[1]);
+  for (let m = 0; m < matches; m++) {
+    const skills = m % 2 ? [a,b] : [b,a];
+    let g = H.create(2,60,Object.fromEntries(Object.entries(H.decks).map(([key,cards]) => [key,shuffled(cards)])));
+    while (g.phase !== "over") {
+      const action = H.ai(g,skills[H.actor(g)]);
+      if (action.type === "roll") action.dice = [die(),die()];
+      g = H.apply(g,action).state;
+    }
+    const [x,y] = H.finalScores(g);
+    if (skills[x > y ? 0 : 1] === a) wins++;
+  }
+  return wins;
+}
+
+test("no AI level gives valuable deeds away, and each still takes a clear gift", () => {
+  for (let skill = 0; skill < 4; skill++) {
+    const g = H.create(2);
+    grant(g,0,1);
+    grant(g,1,37,39);
+    g.phase = "end";
+    const answer = offer => H.ai(act(g,"trade",{to:1,...offer}),skill).type;
+    assert.equal(answer({gives:[],takes:[37],cash:0}),"decline");
+    assert.equal(answer({gives:[1],takes:[37,39],cash:0}),"decline");
+    assert.equal(answer({gives:[1],takes:[],cash:100}),"accept");
+  }
+});
+
+test("a mortgaged deed can be traded, and its new owner pays the bank 10% of the loan", () => {
+  let g = H.create(2);
+  grant(g,0,5);
+  grant(g,1,39);
+  g.deeds[39].mortgaged = true;
+  g.phase = "end";
+  assert.equal(H.transferFee(g,[5,39]),21);
+  const offer = {to:1,gives:[5],takes:[39],cash:100};
+  g.players[0].cash = 120;
+  assert.throws(() => act(g,"trade",offer));
+  g.players[0].cash = 121;
+  g = act(act(g,"trade",offer),"accept");
+  assert.deepEqual(g.players.map(p => p.cash),[0,1600]);
+  assert.deepEqual([g.deeds[39].owner,g.deeds[39].mortgaged],[0,true]);
+  assert.ok(H.valid(g,2));
+});
+
+test("a stronger AI level wins more often", () => {
+  // Over 400 shuffled matches each step wins 59–73%. The margins here allow for a smaller sample.
+  for (const [a,b,least] of [[1,0,96],[2,1,82],[3,2,82],[3,0,104]]) {
+    const wins = duel(a,b,150);
+    assert.ok(wins >= least * 150 / 160, `level ${a} beat level ${b} in ${wins} of 150`);
+  }
+});
+
+test("a refused AI offer is not repeated straight away", () => {
+  let g = H.create(2);
+  grant(g,1,1);
+  grant(g,0,2);
+  g.current = 1;
+  g.phase = "end";
+  const offer = H.ai(g,3);
+  assert.equal(offer.type,"trade");
+  g = act(H.apply(g,offer).state,"decline");
+  g.traded = false;
+  assert.notEqual(H.ai(g,3).type,"trade");
+  g.round += 5;
+  assert.equal(H.ai(g,3).type,"trade");
+  assert.ok(H.valid(g,2) && !/[<>]/.test(JSON.stringify(g)));
+});
+
+test("matches record rent earned and net worth per round, and saves without them still load", () => {
+  let g = H.create(2);
+  grant(g,1,3 + 2);
+  g = act(roll(g,1,4),"end");
+  assert.deepEqual(g.earned,{5:7});
+  g = act(roll(g,4,6),"end");
+  assert.deepEqual(g.history,[[1493,1607]]);
+  assert.ok(H.valid(g,2));
+  const older = structuredClone(g);
+  delete older.earned; delete older.history; delete older.snubs;
+  assert.ok(H.valid(older,2));
+  assert.equal(H.valid({...g,history:[["x",1]]},2),false);
+  assert.equal(H.valid({...g,earned:{5:"x"}},2),false);
+});

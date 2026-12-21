@@ -78,6 +78,56 @@ function sound(kind) {
     osc.stop(t + 0.6);
   });
 }
+// Table sounds, built from short tones and filtered noise so nothing has to be downloaded.
+// Each step is [delay, length, pitch, end pitch, loudness, shape]. A "noise" step uses pitch as its filter.
+const foley = {
+  dice: [...[0, .07, .15, .21, .3, .42, .55, .72].map((t, i) => [t, .045, 2600 - i * 130, 900, .5 - i * .035, "noise"]),
+    [.78, .06, 1500, 500, .5, "noise"], [.86, .05, 1300, 400, .35, "noise"]],
+  hop: [[0, .07, 520, 300, .22, "triangle"], [0, .025, 2400, 1200, .12, "noise"]],
+  coins: [[0, .09, 1568, 1568, .2, "sine"], [.07, .1, 1976, 1976, .2, "sine"], [.14, .22, 2349, 2349, .2, "sine"]],
+  pay: [[0, .12, 660, 520, .2, "triangle"], [.1, .2, 440, 330, .2, "triangle"]],
+  card: [[0, .16, 700, 3800, .3, "noise"], [.16, .16, 880, 880, .14, "sine"], [.24, .24, 1318, 1318, .14, "sine"]],
+  build: [[0, .05, 1700, 500, .45, "noise"], [.14, .05, 1900, 500, .45, "noise"], [.28, .05, 2100, 500, .45, "noise"],
+    [.4, .12, 784, 784, .18, "triangle"], [.5, .26, 1175, 1175, .18, "triangle"]],
+  set: [[0, .16, 659, 659, .2, "triangle"], [.12, .16, 784, 784, .2, "triangle"], [.24, .16, 988, 988, .2, "triangle"], [.36, .5, 1319, 1319, .24, "triangle"]],
+  gavel: [[0, .06, 420, 160, .6, "triangle"], [0, .05, 1200, 300, .5, "noise"],
+    [.2, .08, 420, 140, .6, "triangle"], [.2, .05, 1200, 300, .5, "noise"]],
+  lock: [[0, .16, 220, 110, .4, "square"], [.02, .1, 900, 200, .5, "noise"], [.26, .3, 165, 82, .35, "square"]],
+};
+function sfx(name) {
+  if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
+  const volume = getVolume("volume") * getVolume("effects") / 10000;
+  if (!volume) return;
+  const ctx = (audioContext ||= new AudioContext());
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  for (const [delay, length, from, to, loud, shape] of foley[name]) {
+    const t = ctx.currentTime + delay, gain = ctx.createGain();
+    let source, pitch;
+    if (shape === "noise") {
+      const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate), data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      pitch = filter.frequency;
+      source.connect(filter).connect(gain);
+    } else {
+      source = ctx.createOscillator();
+      source.type = shape;
+      pitch = source.frequency;
+      source.connect(gain);
+    }
+    pitch.setValueAtTime(from, t);
+    pitch.exponentialRampToValueAtTime(to, t + length);
+    gain.gain.setValueAtTime(.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume * loud, t + .004);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + length);
+    gain.connect(ctx.destination);
+    source.start(t);
+    source.stop(t + length + .02);
+  }
+}
 document.addEventListener(
   "click",
   (e) => {

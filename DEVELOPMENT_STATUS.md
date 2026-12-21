@@ -6,7 +6,7 @@ All seven games now run on a shared Three.js tabletop (src/core/table3d) with cl
 
 | Game | Table | Modes | Computer |
 |---|---|---|---|
-| Oligopoly | 40-space capital-city board, dice, houses and hotels, card decks | 2–4 teams, multi-deed trades, last solvent or 12/24 rounds | 4 levels |
+| Oligopoly | 40-space capital-city board, dice, houses and hotels, card decks | 2–4 teams, multi-deed trades, last solvent or 12/24 rounds | 1–3 opponents, 4 levels |
 | Trivial Chase | Six-spoke wheel, gem movers, rising question cards | 1–6 teams, optional timer | — |
 | Risky Isles | Natural Earth world map, 42 territories, dice tray | 2–4 teams plus a neutral army for two teams | 4 levels |
 | Codewords | 5×5 word cards, key stand, flip reveals | Two teams, optional co-op | — |
@@ -22,9 +22,17 @@ At the time of the main-branch merge, 102 rule tests and 10 relay tests passed. 
 
 Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 
-## Oligopoly landmarks
+## Oligopoly
 
-Branch oligopoly-landmarks. All 22 cities have 3D landmarks that grow in six stages (bare, 1–4 houses, hotel). Each stands on its own plot just inside its space, with house pips on the space's colour band. Landing on one, by dice or card, takes over the screen with the landmark, the set, the price or rent, and the decision. Building on one shows the growth step. The board is 30 units across (pieces and dice keep their size), with wide, clean printed spaces that read upright from outside like a real board. Each city's plot has its own ground and scene (Rome's pizza table and Vespa, Paris's café, Riga's amber stall, Quito's volcano and llamas, Bangkok's tuk-tuk and long-tail boat, Vienna's carriage, Canberra's kangaroos and more). Scenes get busier as houses go up. The four hubs have their own landmarks and scenes too (London's wheel, Oslo's sloping opera roofs, Dublin's footbridge, Doha's stepped museum), each with a train at the platform. A hub grows with the hubs its owner holds, its pips count them, and buying one plays the growth in the takeover. A low follow camera stands outside the active space's side and looks in across it to its city, turning at the corners; Overview shows the whole board. Spaces without a landmark have small parks, as do the four inner corners. Next: utility and special-space scenes, a livelier board centre and the painted Colab backdrops. Design: docs/superpowers/specs/2026-12-21-oligopoly-landmarks-design.md.
+Branch oligopoly-landmarks.
+
+- **Board.** 33 units across. A space's printed slab and the plot behind it are together as deep as a corner, so corners are large squares and no two plots share ground. Every space has a 3D scene: the 22 cities and four hubs have landmarks that grow (bare, 1–4 houses, hotel, or hubs held), and the corners, utilities, taxes and card spaces have fixed scenes. All are part lists in landmarks.js. Each growth stage is baked into one mesh, which keeps the whole board at roughly 350–500 draw calls.
+- **Reading the board.** The owner's colour runs along a space's outer edge, houses and hotels stand on the colour band, and mortgaged deeds are greyed with a sash. Teams play a biplane, a sailboat, a steam engine or a balloon. The follow camera, Overview and Close up work as before.
+- **Turns.** The camera shows the dice, then follows the piece. Drawn cards are shown large. Cash and the log change when the piece lands, not when the dice are thrown. Landing on any deed opens the takeover with its full rent card. Auctions and trades have their own screens.
+- **Computers.** One to three opponents (Quick skips their takeovers). They value deeds by the sets they complete and by what a deal hands the other side. Over 600 two-team matches per pairing, Casual beat Beginner 74%, Experienced beat Casual 56%, Expert beat Experienced 63% and Expert beat Beginner 79%.
+- **Result.** Placings, net worth by round and the best-earning deed. Matches now save earned, history and snubs. Older version 2 saves without them still load.
+
+Next: the painted Colab backdrops (src/art/oligopoly/<index>.webp appear behind a takeover when present). Original landmark design: docs/superpowers/specs/2026-12-21-oligopoly-landmarks-design.md.
 
 ## Known limitations
 
