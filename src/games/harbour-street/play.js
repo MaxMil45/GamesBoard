@@ -83,10 +83,12 @@ function oligopoly() {
       render();
     }
   }
-  // A roll that ends on a landmark city, or a house built on one, takes over the screen.
+  // A roll that ends on a landmark space, a house built on a city, or a hub bought, takes over the screen.
   function landing(action, mover, from, auto, before) {
     if (action.type === "build") return GamesBoardLandmarks.has(action.index) ? { index:action.index, kind:"grow" } : null;
     const index = g.players[mover].pos;
+    if (action.type === "buy" && H.board[index].kind === "station" && GamesBoardLandmarks.has(index) &&
+      g.deeds[index].owner === mover) return { index, kind:"grow" };
     if (action.type !== "roll" || index === from || !GamesBoardLandmarks.has(index)) return null;
     const owner = g.deeds[index].owner;
     const kind = auto ? "ai" : g.phase === "buy" && g.current === mover ? "buy" : owner === mover ? "own" : "rent";
@@ -106,8 +108,9 @@ function oligopoly() {
   }
   function takeoverView() {
     const {index,kind} = takeover, b = H.board[index], d = g.deeds[index];
-    const total = H.board.filter(c => c.set === b.set).length;
-    const held = d.owner >= 0 ? H.board.filter(c => c.set === b.set && g.deeds[c.index].owner === d.owner).length : 0;
+    const peers = H.board.filter(c => b.kind === "street" ? c.set === b.set : c.kind === b.kind);
+    const held = d.owner >= 0 ? peers.filter(c => g.deeds[c.index].owner === d.owner).length : 0, total = peers.length;
+    const group = b.kind === "street" ? H.sets[b.set][0] + " set" : "Hub";
     const status = d.owner < 0 ? "Available" : held + " of " + total + " owned by " + player(d.owner);
     let prompt = describe(b);
     if (kind === "rent") {
@@ -124,7 +127,7 @@ function oligopoly() {
     return `<section class="op-takeover op-take-${kind}" style="--band:${color(b)}">
       <img src="src/art/oligopoly/${index}.webp" alt="" onerror="this.remove()">
       <div class="op-take-stage"></div>
-      <div class="op-take-title"><small>${H.sets[b.set][0]} set · ${status}</small>
+      <div class="op-take-title"><small>${group} · ${status}</small>
         <h2>${b.name.toUpperCase().split("").join(" ")}</h2></div>
       <div class="op-take-deal"><p>${prompt}</p><div class="op-controls">${controls}</div></div>
     </section>`;
@@ -308,7 +311,7 @@ function oligopoly() {
       const view = $.querySelector(".op-takeover"), d = g.deeds[takeover.index];
       if (cityStage) {
         view.querySelector(".op-take-stage").append(cityStage.canvas);
-        if (!takeover.shown) cityStage.show(takeover.index, d.level, d.mortgaged,
+        if (!takeover.shown) cityStage.show(takeover.index, GamesBoardLandmarks.levelOf(H.board, g.deeds, takeover.index), d.mortgaged,
           { outline:takeover.kind === "buy", grow:takeover.kind === "grow" });
       }
       takeover.shown = true;

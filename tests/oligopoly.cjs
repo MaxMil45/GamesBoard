@@ -58,7 +58,7 @@ const assert = require("node:assert/strict");
       show(39, g.deeds[39].level);
       return { keys:[...table.landmarks.keys()].sort((a,b) => a-b), pips, worst };
     });
-    assert.deepEqual(tiles.keys,[1,2,5,7,9,11,13,15,16,18,19,21,23,24,26,27,29,31,33,34,37,39]);
+    assert.deepEqual(tiles.keys,[1,2,4,5,7,9,11,13,14,15,16,18,19,21,23,24,25,26,27,29,31,33,34,36,37,39]);
     assert.equal(tiles.pips,2);
     assert.ok(tiles.worst.triangles < 3000,"City " + tiles.worst.index + " hotel uses " + tiles.worst.triangles + " triangles");
     await click("Auction");

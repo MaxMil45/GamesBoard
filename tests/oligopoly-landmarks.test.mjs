@@ -4,16 +4,36 @@ import "../src/games/harbour-street/board-data.js";
 import "../src/games/harbour-street/landmarks.js";
 
 const L = GamesBoardLandmarks;
-const PILOT = OligopolyData.board.flatMap((b, i) => b.kind === "street" ? [i] : []);
+const BOARD = OligopolyData.board;
+const CITIES = BOARD.flatMap((b, i) => b.kind === "street" ? [i] : []);
+const HUBS = BOARD.flatMap((b, i) => b.kind === "station" ? [i] : []);
+const PILOT = [...CITIES, ...HUBS];
 const SHAPES = ["box", "disc", "glow"];
 const top = (parts, n) => Math.max(...parts.filter(p => p.stage <= n).map(p => p.at[1] + p.size[1] / 2));
 
-test("every city has a landmark and no other space does", () => {
-  assert.equal(PILOT.length, 22);
+test("every city and hub has a landmark and no other space does", () => {
+  assert.equal(CITIES.length, 22);
+  assert.deepEqual(HUBS, [4, 14, 25, 36]);
   assert.ok(PILOT.every(L.has));
-  assert.equal(L.has(0), false);
-  assert.equal(L.has(4), false);
-  assert.deepEqual(L.parts(4), []);
+  for (const index of BOARD.keys()) if (!PILOT.includes(index)) assert.equal(L.has(index), false, `space ${index}`);
+  assert.deepEqual(L.parts(3), []);
+});
+
+test("a city shows its houses and a hub grows with the hubs its owner holds", () => {
+  const deeds = BOARD.map(() => ({ owner:-1, level:0, mortgaged:false }));
+  deeds[39] = { owner:0, level:3, mortgaged:false };
+  assert.equal(L.levelOf(BOARD, deeds, 39), 3);
+  assert.equal(L.levelOf(BOARD, deeds, 36), 0);
+  const held = [];
+  for (const [n, hub] of HUBS.entries()) {
+    deeds[hub].owner = 1;
+    held.push(L.levelOf(BOARD, deeds, 4));
+    assert.equal(L.hubs(BOARD, deeds, 4), n + 1);
+  }
+  assert.deepEqual(held, [1, 2, 3, 5]);
+  deeds[14].owner = 0;
+  assert.equal(L.levelOf(BOARD, deeds, 14), 1);
+  assert.equal(L.levelOf(BOARD, deeds, 4), 3);
 });
 
 test("stage maps house levels", () => {
@@ -56,7 +76,7 @@ test("bounds frame a landmark at a house level", () => {
   const low = L.bounds(39, 0), high = L.bounds(39, 5);
   assert.ok(high.top > 2 * low.top);
   assert.ok(low.half > 0.3 && low.half <= 0.56);
-  assert.deepEqual(L.bounds(4, 3), { top:0, half:0 });
+  assert.deepEqual(L.bounds(3, 3), { top:0, half:0 });
 });
 
 test("a larger square loop keeps nine spaces per side with deeper corners", async () => {
@@ -71,7 +91,7 @@ test("a larger square loop keeps nine spaces per side with deeper corners", asyn
   assert.deepEqual(GamesBoardTable.squareLoop(40)[1], GamesBoardTable.squareLoop(40, 10.8, 1.48)[1]);
 });
 
-test("each city has its own scenery around the landmark", () => {
+test("each city and hub has its own scenery around the landmark", () => {
   const seen = new Set();
   for (const index of PILOT) {
     const props = L.scenery(index);
@@ -86,6 +106,6 @@ test("each city has its own scenery around the landmark", () => {
     seen.add(JSON.stringify(props.map(p => p.color).sort()));
   }
   assert.equal(seen.size, PILOT.length, "every city's scenery is different");
-  assert.deepEqual(L.scenery(4), []);
-  for (const index of PILOT) assert.match(L.ground(index) || "", /^#[0-9a-f]{6}$/i, `city ${index} has a ground`);
+  assert.deepEqual(L.scenery(3), []);
+  for (const index of PILOT) assert.match(L.ground(index) || "", /^#[0-9a-f]{6}$/i, `space ${index} has a ground`);
 });

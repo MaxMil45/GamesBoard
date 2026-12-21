@@ -1,6 +1,6 @@
-// Oligopoly city landmarks, keyed by board index so renaming a city keeps its landmark.
+// Oligopoly city and hub landmarks, keyed by board index so renaming a space keeps its landmark.
 // Each landmark is a list of primitive parts tagged with the growth stage (0–5) at which it
-// appears: 0 = no houses, 1–4 = houses, 5 = hotel. Units: footprint within ±0.55, base at y = 0.
+// appears: 0 = no houses, 1–4 = houses, 5 = hotel. A hub's stage is the hubs its owner holds (see levelOf). Units: footprint within ±0.55, base at y = 0.
 //   box:  size [w, h, d]          disc/glow: size [r, h, top = r, sides = 16]
 //   turn: optional [rx, ry, rz] rotation. glow parts light up and are only shown at the hotel stage.
 globalThis.GamesBoardLandmarks = (() => {
@@ -465,9 +465,93 @@ globalThis.GamesBoardLandmarks = (() => {
     ...[-.18, 0, .18].map(x => glow(lamp, .02, .03, x, .3, 0)),
   ];
 
+  // ---- Hubs. These grow with the number of hubs their owner holds: 1–3, then the full landmark at 4. ----
+  const hubGold = "#e2bf74";
+
+  // London Hub: a great white observation wheel leaning on an A-frame over the river.
+  const london = (() => {
+    const frame = "#f4f6f8", cable = "#c9d1d8", CY = 1.25, RR = .46, out = [
+      box(0, water, 1.04, .03, .42, 0, .015, .3), box(0, "#b9b2a4", 1.04, .08, .12, 0, .04, .04),
+      box(0, "#c9b48f", .5, .2, .22, 0, .1, -.4), box(0, glass, .52, .05, .24, 0, .225, -.4)];
+    // The A-frame leans back to the bank: two legs from z = -0.46 up to the hub.
+    const lean = Math.atan2(.4, CY), len = Math.hypot(.4, CY);
+    for (const sx of [-1, 1]) {
+      out.push(box(0, frame, .04, len / 2, .04, sx * .14, CY * .25, -.36, [lean, 0, 0]));
+      out.push(box(1, frame, .04, len / 2, .04, sx * .14, CY * .75, -.16, [lean, 0, 0]));
+    }
+    out.push(part(1, "disc", "#5c6670", [.06, .2, .06, 12], [0, CY, -.03], [Math.PI / 2, 0, 0]));
+    for (let i = 0; i < 16; i++) {
+      const a = (i + .5) / 16 * 2 * Math.PI, chord = 2 * Math.sin(Math.PI / 16);
+      out.push(box(i < 8 ? 2 : 3, frame, RR * chord + .01, .03, .04, RR * Math.sin(a), CY + RR * Math.cos(a), 0, [0, 0, -a]));
+      out.push(box(3, frame, (RR - .07) * chord + .01, .02, .03, (RR - .07) * Math.sin(a), CY + (RR - .07) * Math.cos(a), 0, [0, 0, -a]));
+    }
+    for (let k = 0; k < 12; k++) {
+      const b = k * Math.PI / 6, c = b + Math.PI / 12, r = RR + .045;
+      out.push(box(3, cable, RR, .008, .008, RR / 2 * Math.sin(b), CY + RR / 2 * Math.cos(b), 0, [0, 0, Math.PI / 2 - b]));
+      out.push(part(4, "disc", glass, [.035, .07, .035, 10], [r * Math.sin(c), CY + r * Math.cos(c), 0], [Math.PI / 2, 0, 0]));
+      out.push(glow("#7fd3ff", .012, .02, RR * Math.sin(c), CY + RR * Math.cos(c), .03));
+    }
+    out.push(...pennant(hubGold, 0, CY + RR + .02, 0, .25));
+    return out;
+  })();
+
+  // Doha Hub: a stepped stone museum on its own island, square and diamond tiers turning as they climb.
+  const museum = "#e8dcc4";
+  const doha = [
+    box(0, water, 1.04, .03, 1.04, 0, .015, 0), box(0, "#d9cdb4", .9, .05, .7, 0, .055, -.1),
+    box(0, museum, .7, .2, .5, 0, .18, -.12),
+    box(1, museum, .42, .18, .42, 0, .37, -.12, [0, Math.PI / 4, 0]),
+    box(1, "#cfc2a6", .9, .02, .14, 0, .09, .32),
+    box(2, museum, .36, .16, .36, 0, .54, -.12),
+    box(3, museum, .3, .16, .3, 0, .7, -.12, [0, Math.PI / 4, 0]),
+    box(4, museum, .2, .2, .2, 0, .88, -.12),
+    box(4, dark, .05, .02, .01, -.04, .92, -.015), box(4, dark, .05, .02, .01, .04, .92, -.015),
+    box(4, glass, .3, .18, .01, 0, .17, .135),
+    disc(5, museum, .05, .06, 0, 1.01, -.12, .02, 8),
+    ...pennant(hubGold, .35, .08, .2),
+    glow(lamp, .03, .03, 0, .17, .15), glow(lamp, .02, .03, -.3, .1, .32), glow(lamp, .02, .03, .3, .1, .32),
+  ];
+
+  // Oslo Hub: white marble roofs sloping down into the fjord, a glass foyer and a metal stage tower.
+  const marbleWhite = "#eef0f0", aluminium = "#c4c9cc";
+  const oslo = [
+    box(0, "#4a7fa0", 1.04, .03, .5, 0, .015, .27),
+    box(0, marbleWhite, .5, .03, .5, -.15, .12, .18, [.45, 0, 0]),
+    box(0, marbleWhite, .8, .22, .4, 0, .11, -.3),
+    box(1, marbleWhite, .4, .03, .4, .3, .2, -.05, [0, 0, -.4]),
+    box(1, glass, .6, .16, .2, -.05, .3, -.2),
+    box(2, marbleWhite, .82, .03, .46, 0, .395, -.27),
+    box(3, aluminium, .3, .3, .26, .1, .56, -.32),
+    ...[-.08, 0, .08].map(dx => box(3, "#aeb4b8", .02, .28, .265, .1 + dx, .56, -.32)),
+    box(4, aluminium, .26, .2, .22, .1, .81, -.32),
+    ...pennant(hubGold, -.3, .41, -.3),
+    glow(lamp, .03, .03, -.2, .3, -.09), glow(lamp, .03, .03, .1, .3, -.09),
+  ];
+
+  // Dublin Hub: a white cast-iron footbridge arching over the river, with the coloured quays behind.
+  const iron2 = "#f2f2ee", quay = "#8c8579";
+  // The deck climbs from each quay (z = ±0.29 / 0.39, y = 0.14) to a flat crown at y = 0.45.
+  const ramp = Math.atan2(.31, .24), rampLen = Math.hypot(.24, .31), LAMPS = [-.03, .05, .13];
+  const deck = (stage, color, w, h, x, lift = 0) => [box(stage, color, w, h, .2, x, .45 + lift, .05),
+    box(stage, color, w, h, rampLen, x, .295 + lift, -.17, [-ramp, 0, 0]), box(stage, color, w, h, rampLen, x, .295 + lift, .27, [ramp, 0, 0])];
+  const dublin = [
+    box(0, "#3f6f80", 1.04, .03, .6, 0, .015, .05),
+    box(0, quay, 1.04, .14, .08, 0, .07, -.29), box(0, quay, 1.04, .14, .08, 0, .07, .39),
+    ...deck(1, iron2, .24, .03, 0),
+    ...[-1, 1].flatMap(s => deck(2, iron2, .02, .07, s * .12, .05)),
+    box(2, "#c8553d", .2, .5, .14, -.36, .25, -.43), box(2, "#e3c16f", .18, .56, .14, -.14, .28, -.43),
+    ...LAMPS.flatMap(z => [box(3, iron2, .02, .3, .02, -.12, .615, z), box(3, iron2, .02, .3, .02, .12, .615, z),
+      box(3, iron2, .26, .025, .025, 0, .77, z)]),
+    box(3, "#3e6e8e", .18, .46, .14, .08, .23, -.43),
+    ...LAMPS.map(z => disc(4, "#2b2b2b", .03, .06, 0, .81, z, .02, 8)),
+    box(4, "#ece6d8", .22, .62, .14, .34, .31, -.43), ...dome(4, verd, .07, .34, .62, -.43),
+    ...pennant(hubGold, -.36, .5, -.43),
+    ...LAMPS.map(z => glow(lamp, .022, .03, 0, .86, z)),
+  ];
+
   const landmarks = { 1: riga, 2: sofia, 5: lima, 7: quito, 9: bogota, 11: giza, 13: tunis, 15: rabat, 16: hanoi,
     18: bangkok, 19: manila, 21: lisbon, 23: vienna, 24: prague, 26: ottawa, 27: canberra, 29: seoul, 31: madrid,
-    33: colosseum, 34: berlin, 37: tokyo, 39: eiffel };
+    33: colosseum, 34: berlin, 37: tokyo, 39: eiffel, 4: doha, 14: oslo, 25: dublin, 36: london };
 
   // Scenery: the little world around each landmark, in the same frame (within ±0.84, kept low).
   // Stage tags work as for landmarks, so a city gets busier as it is built up.
@@ -511,7 +595,42 @@ globalThis.GamesBoardLandmarks = (() => {
   const kangaroo = (stage, x, z, c = "#a0673a") => [box(stage, c, .06, .14, .05, x, .14, z, [0, 0, -.3]),
     box(stage, c, .14, .025, .025, x - .08, .05, z, [0, 0, .3]), box(stage, c, .05, .04, .03, x + .05, .24, z),
     box(stage, c, .1, .03, .05, x, .015, z)];
+  const train = (stage, color, x, z) => [box(stage, "#9a948a", .5, .04, .14, x, .02, z),
+    box(stage, color, .2, .12, .1, x - .11, .1, z), box(stage, color, .2, .12, .1, x + .11, .1, z),
+    box(stage, "#f4efe2", .42, .02, .102, x, .12, z)];
   const scenery = {
+    // London Hub: a train at the platform and a red phone box, then a red bus, a black cab, a plane tree and a lamp.
+    36: [
+      ...train(0, "#3b5c8c", .45, -.76), box(0, "#c0392b", .07, .22, .07, -.76, .11, .3), box(0, "#f4d03f", .05, .03, .072, -.76, .18, .3),
+      box(1, "#c0392b", .28, .1, .11, .62, .1, .7), box(1, "#c0392b", .28, .09, .11, .62, .2, .7), box(1, "#2b3a44", .26, .03, .112, .62, .21, .7),
+      wheel(1, .53, .65), wheel(1, .71, .65), wheel(1, .53, .75), wheel(1, .71, .75),
+      ...vehicle(2, "#1c1c1c", -.66, .72, .2), ...tree(3, -.72, -.6, "#4f7f3a"), ...post(4, .76, .1),
+    ],
+    // Doha Hub: a metro train, a wooden dhow and palms, then a lantern stall, a slim tower and a falcon on its perch.
+    4: [
+      ...train(0, "#7d2c3b", -.45, -.76), ...palmTree(0, .72, -.7), ...palmTree(0, -.76, .1),
+      box(0, water, .34, .012, .2, .66, .006, .7), box(0, "#8b5a2b", .26, .05, .08, .66, .04, .7),
+      disc(0, "#5b3a29", .008, .3, .64, .2, .7, .008, 5), box(0, "#f4efe2", .02, .2, .14, .64, .22, .7, [0, .3, 0]),
+      ...stall(1, "#7a5634", "#2a6f6f", -.68, .72), disc(2, "#6a8fa8", .08, .7, .74, .35, .05, .05, 10),
+      box(3, "#5b3a29", .02, .2, .02, .1, .1, .78), box(3, "#8a6a4a", .05, .05, .04, .1, .22, .78),
+      glow(lamp, .02, .03, -.68, .25, .78),
+    ],
+    // Oslo Hub: a blue tram and pines, a little sailboat, then a floating sauna, a bike and a lamp.
+    14: [
+      ...train(0, "#2f5d9c", .45, -.76), ...pine(0, -.72, -.7), ...pine(0, -.76, -.4),
+      box(0, "#4a7fa0", .34, .012, .22, .66, .006, .7), box(0, "#f4f4f4", .22, .04, .07, .66, .03, .7),
+      disc(0, "#8b5a2b", .008, .34, .66, .2, .7, .008, 5), box(0, "#f4efe2", .01, .22, .12, .66, .2, .66, [0, 0, 0]),
+      box(1, "#a3352a", .2, .14, .14, -.66, .09, .72), ...gable(1, "#2b2b2b", .22, .16, -.66, .16, .72),
+      ...bike(2, "#e9a413", 0, .78), ...pine(3, .76, .05), ...post(4, -.2, .78, "#2c3e50"),
+    ],
+    // Dublin Hub: a green coastal train, painted front doors and a green postbox, then a pub with flower baskets, a bike and a tree.
+    25: [
+      ...train(0, "#2e7d4f", -.45, -.76), box(0, "#9c4a33", .34, .28, .06, .66, .14, .76),
+      ...[["#c0392b", .56], ["#2a6fb5", .66], ["#f1c40f", .76]].map(([c, x]) => box(0, c, .05, .1, .01, x, .05, .725)),
+      disc(0, "#2e7d4f", .035, .16, -.76, .08, .3, .035, 10), disc(0, "#2e7d4f", .04, .03, -.76, .175, .3, .02, 10),
+      box(1, "#1f4d3a", .26, .2, .14, -.68, .1, .72), box(1, "#c0392b", .2, .03, .03, -.68, .17, .8),
+      ...bike(2, "#c0392b", .7, .05), ...tree(3, .72, -.68, "#4f8a3c"), ...post(4, 0, .78),
+    ],
     // Riga: pines, an amber stall, then flowers, a market hall and a lamp.
     1: [
       ...pine(0, -.72, -.7), ...pine(0, .72, -.7), ...pine(3, -.76, -.1),
@@ -740,9 +859,19 @@ globalThis.GamesBoardLandmarks = (() => {
   // The ground each city's scene stands on, printed on the inner part of its space.
   const grounds = { 1:"#b9a48a", 2:"#e8cf6a", 5:"#d9b98a", 7:"#b3a98e", 9:"#8fb36a", 11:"#e3c48a", 13:"#ece4d2",
     15:"#d9a77a", 16:"#9fbf8a", 18:"#e6cf9a", 19:"#c9b48a", 21:"#e8e2d4", 23:"#c8c2b4", 24:"#a8a096", 26:"#9fbf7a",
-    27:"#c9b27a", 29:"#b8b0a2", 31:"#d9c49a", 33:"#c98b5a", 34:"#b5b0a8", 37:"#dcc9c4", 39:"#aaa59b" };
+    27:"#c9b27a", 29:"#b8b0a2", 31:"#d9c49a", 33:"#c98b5a", 34:"#b5b0a8", 37:"#dcc9c4", 39:"#aaa59b",
+    4:"#e2d3b0", 14:"#c9d0d4", 25:"#9c9a92", 36:"#b7b1a6" };
   const ground = index => grounds[index] || null;
   const stage = level => Math.max(0, Math.min(5, level | 0));
+  // Hubs held by a hub's owner (0 when nobody owns it).
+  const hubs = (board, deeds, index) => deeds[index].owner < 0 ? 0 :
+    board.filter((b, i) => b.kind === "station" && deeds[i].owner === deeds[index].owner).length;
+  // The stage a space's landmark shows: a city follows its houses, a hub the hubs its owner holds (all four = finished).
+  function levelOf(board, deeds, index) {
+    if (board[index].kind !== "station") return deeds[index].level;
+    const held = hubs(board, deeds, index);
+    return held >= 4 ? 5 : held;
+  }
   // Height and widest half-extent of the parts shown at a house level, for framing a landmark.
   function bounds(index, level) {
     const shown = parts(index).filter(p => p.stage <= stage(level));
@@ -778,5 +907,5 @@ globalThis.GamesBoardLandmarks = (() => {
       kit.invalidate?.();
     } };
   }
-  return { has, parts, scenery:sceneryOf, ground, stage, bounds, build };
+  return { has, parts, scenery:sceneryOf, ground, stage, hubs, levelOf, bounds, build };
 })();

@@ -164,6 +164,22 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     assert.equal(await page.evaluate(() => s.match.deeds[39].level), 1);
     console.log("Grow passed");
 
+    // Hub: landing on London Hub opens the takeover; buying it plays the hub's growth and the pips count hubs held.
+    await setup(page, "g.players[0].pos = 33; g.deeds[4].owner = 0;", [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    assert.match(await takeover(page).locator("h2").innerText(), /L\s*O\s*N\s*D\s*O\s*N/i);
+    assert.match(await takeover(page).locator(".op-take-title small").innerText(), /hub.*available/i);
+    await inTakeover(page, "Buy £180").click();
+    await page.locator(".op-takeover.op-take-grow").waitFor({timeout:3000});
+    await takeover(page).waitFor({state:"detached", timeout:2500});
+    const hub = await page.evaluate(() => {
+      const table = __oligopolyTable, pips = table.landmarks.get(36).root.parent.userData.pips;
+      return { owner:s.match.deeds[36].owner, pips };
+    });
+    assert.deepEqual(hub, { owner:0, pips:2 });
+    console.log("Hub passed");
+
     // Review captures: each pilot landmark at 0, 2 and 5 houses, owned by the other team.
     if (process.env.GAMESBOARD_CAPTURES) {
       await page.evaluate(() => document.body.classList.add("reduced-motion"));

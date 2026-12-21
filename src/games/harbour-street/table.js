@@ -42,9 +42,14 @@ function oligopolyFace(ctx, b, width, height, outer = "top") {
     return across ? [0,a,width,to-from] : [a,0,to-from,height];
   };
   const textEnd = depth * .42, bandEnd = depth * .5;
-  const ground = band && GamesBoardLandmarks.ground(b.index);
-  ctx.fillStyle = ground || (band ? "#f6e7c8" : base);
+  const ground = GamesBoardLandmarks.ground(b.index);
+  ctx.fillStyle = band ? ground || "#f6e7c8" : base;
   ctx.fillRect(0,0,width,height);
+  // A hub keeps its own colour for the name and stands its scene on its ground.
+  if (ground && !band) {
+    ctx.fillStyle = ground;
+    ctx.fillRect(...strip(bandEnd,depth));
+  }
   if (band && !ground) {
     ctx.globalAlpha = .2;
     ctx.fillStyle = band;
@@ -71,7 +76,7 @@ function oligopolyFace(ctx, b, width, height, outer = "top") {
     const icon = { Fortune:"✦", Treasury:"£", station:"⇄", utility:"ϟ", tax:"%" }[b.deck || b.kind];
     const [ix,iy,iw,ih] = strip(bandEnd,depth);
     ctx.fillStyle = "#ffd886";
-    line(icon,ix+iw/2,iy+ih/2,Math.min(iw,ih)*.62,iw,"'Segoe UI Symbol'");
+    if (!ground) line(icon,ix+iw/2,iy+ih/2,Math.min(iw,ih)*.62,iw,"'Segoe UI Symbol'");
     ctx.fillStyle = "#ffffff30";
     ctx.fillRect(...strip(textEnd,textEnd+depth*.012));
   }
@@ -156,7 +161,12 @@ function harbourTable(colors, onPick, onLost, onDice) {
     framing:{ yaw:-.036, elevation:1.08, zoom:1, height:13.36, width:14.7, bounds:SIZE/2-.05, margin:.185 },
     surface:({print}) => print(1536,1536,oligopolyPlan),
   });
-  return board && { ...board, landmarks };
+  // Landmark spaces carry the stage they show: a hub's comes from the hubs its owner holds.
+  return board && { ...board, landmarks, update(view) {
+    const spaces = view.spaces.map((d, i) => landmarks.has(i) ?
+      { ...d, stage:GamesBoardLandmarks.levelOf(H.board, view.spaces, i), hubs:GamesBoardLandmarks.hubs(H.board, view.spaces, i) } : d);
+    board.update({ ...view, spaces });
+  } };
 
   // Pieces stand on the colour band, between the name and the city's scene.
   function tokenPoint({x,z,w,d,side}, team, positions) {
@@ -217,10 +227,12 @@ function harbourTable(colors, onPick, onLost, onDice) {
       if (marker.visible) enamel.material = paint(colors[state.owner]);
       bond.visible = state.mortgaged;
       if (landmark) {
-        landmark.set(state.level, state.mortgaged);
-        anchor.userData.pips = state.level;
+        landmark.set(state.stage ?? state.level, state.mortgaged);
+        // Hub pips count the hubs the owner holds; city pips count houses, with a gold one for a hotel.
+        const hub = b.kind === "station", count = hub ? state.hubs || 0 : state.level;
+        anchor.userData.pips = count;
         pips.forEach((pip, j) => {
-          pip.visible = state.level === 5 ? j === 4 : j < state.level;
+          pip.visible = !hub && count === 5 ? j === 4 : j < count;
           if (j < 4 && pip.visible) pip.material = paint(colors[state.owner]);
         });
         return;
