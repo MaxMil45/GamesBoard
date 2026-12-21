@@ -36,6 +36,31 @@ function auction() {
   const badgeCode = i => s.solo && i === 1 ? "AI" : "T" + (i + 1);
   const harbourArt = new URL("src/art/harbour.webp", location.href).href;
 
+  let table, flat = false;
+  function releaseTable() {
+    lifetime.disconnect();
+    table?.dispose();
+    table = null;
+  }
+  // draw() rebuilds main synchronously. Keep the WebGL context across bids.
+  const lifetime = new MutationObserver(() => {
+    if (!table?.canvas.isConnected) releaseTable();
+  });
+  function fallback() {
+    const showing = table?.canvas.isConnected;
+    releaseTable();
+    flat = true;
+    if (showing) play();
+  }
+  function inspect(i) {
+    const l = lots[i];
+    const status = l.owner >= 0 ? name(l.owner) : i < s.step ? "Unsold" :
+      i === s.step ? "On sale" : "Upcoming";
+    const rent = l.bond ? 0 : l.rent + Number(l.upgraded) + Number(l.district === visitors[s.step]);
+    const info = $.querySelector(".hs-inspect");
+    info.innerHTML = `<b>${safeText(l.name)} · ${H.districts[l.district]}</b>
+      <span>${status}${l.bond ? " · Mortgaged" : l.upgraded ? " · Built" : ""} · £${rent} rent · £${H.value(l)} value</span>`;
+  }
   function act(x) {
     const result = H.applyAuctionAction(a, turn, x, teams);
     if (result.complete) {
@@ -72,93 +97,20 @@ function auction() {
     return n > 0 ? "+£" + n : n < 0 ? "-£" + Math.abs(n) : "±£0";
   }
 
+  // Flat board for browsers without WebGL. Leave the centre for bidding.
   function perimeterCoords(count) {
-    if (count === 6) {
-      return {
-        cols: 4,
-        deeds: [
-          { col: 2, row: 1, edge: "top" },
-          { col: 3, row: 1, edge: "top" },
-          { col: 4, row: 2, edge: "side" },
-          { col: 3, row: 3, edge: "bottom" },
-          { col: 2, row: 3, edge: "bottom" },
-          { col: 1, row: 2, edge: "side" },
-        ],
-        corners: true,
-      };
-    }
-    if (count === 8) {
-      return {
-        cols: 5,
-        deeds: [
-          { col: 2, row: 1, edge: "top" },
-          { col: 3, row: 1, edge: "top" },
-          { col: 4, row: 1, edge: "top" },
-          { col: 5, row: 2, edge: "side" },
-          { col: 4, row: 3, edge: "bottom" },
-          { col: 3, row: 3, edge: "bottom" },
-          { col: 2, row: 3, edge: "bottom" },
-          { col: 1, row: 2, edge: "side" },
-        ],
-        corners: true,
-      };
-    }
-    // 12-lot (and general fallback) clockwise full perimeter on 5x3 board
-    const slots = [
-      { col: 1, row: 1, edge: "top" },
-      { col: 2, row: 1, edge: "top" },
-      { col: 3, row: 1, edge: "top" },
-      { col: 4, row: 1, edge: "top" },
-      { col: 5, row: 1, edge: "top" },
-      { col: 5, row: 2, edge: "side" },
-      { col: 5, row: 3, edge: "bottom" },
-      { col: 4, row: 3, edge: "bottom" },
-      { col: 3, row: 3, edge: "bottom" },
-      { col: 2, row: 3, edge: "bottom" },
-      { col: 1, row: 3, edge: "bottom" },
-      { col: 1, row: 2, edge: "side" },
-    ];
-    return { cols: 5, deeds: slots.slice(0, count), corners: false };
-  }
-
-  function cornerPlaque(kind, col, rowPos, traffic) {
-    const configs = {
-      start: {
-        cls: "hs-corner corner-start",
-        tag: "QUAY HEAD",
-        title: "Harbour Start",
-        note: "Clockwise auction",
-        svg: '<svg aria-hidden="true" viewBox="0 0 64 46"><path fill="#1e6478" d="M2 39q10-4 20 0t20 0 20 0v5H2z"/><path fill="#f2e6cf" d="M26 14h12l4 24H22z"/><path fill="#cf573a" d="M27 19h10l1 5H26zm-2 10h14l1 5H24z"/><path fill="#1d3544" d="M24 14h16l-8-8z"/><path fill="#ffd976" opacity=".82" d="M36 9l24-5v12L36 12z"/></svg>',
-      },
-      festival: {
-        cls: "hs-corner corner-festival district" + traffic,
-        tag: "VISITOR SEASON",
-        title: H.districts[traffic] + " Fest",
-        note: "+£1 local rent",
-        svg: '<svg aria-hidden="true" viewBox="0 0 64 46"><path d="M4 12Q32 24 60 12" fill="none" stroke="#6c5132" stroke-width="1.6"/><path fill="#e36446" d="M8 14l9 2-5 11z"/><path fill="#2ca3b5" d="M21 17l10 1-5 12z"/><path fill="#e8b84b" d="M34 18l10-1-4 12z"/><path fill="#9c68cc" d="M47 16l9-2-3 12z"/><circle cx="32" cy="36" r="6" fill="#ffd976" opacity=".85"/></svg>',
-      },
-      bonds: {
-        cls: "hs-corner corner-bonds",
-        tag: "ESTATE VAULT",
-        title: "Bonds & Deeds",
-        note: "Build £5 · Bond +£5",
-        svg: '<svg aria-hidden="true" viewBox="0 0 64 46"><rect x="13" y="10" width="38" height="27" rx="4" fill="#d9c69e" stroke="#6e5435" stroke-width="2"/><path d="M19 18h26M19 24h18M19 30h12" stroke="#6e5435" stroke-width="2" stroke-linecap="round"/><circle cx="43" cy="30" r="6.5" fill="#b43d32" stroke="#f7df9d" stroke-width="1.5"/></svg>',
-      },
-      bonus: {
-        cls: "hs-corner corner-bonus",
-        tag: "PORT CHARTER",
-        title: "District Pairs",
-        note: "+£1 per extra lot",
-        svg: '<svg aria-hidden="true" viewBox="0 0 64 46"><circle cx="32" cy="23" r="15" fill="none" stroke="#c89e4b" stroke-width="2"/><path fill="#c89e4b" d="M32 7l3.5 12.5L48 23l-12.5 3.5L32 39l-3.5-12.5L16 23l12.5-3.5z"/><circle cx="32" cy="23" r="3.5" fill="#183244"/></svg>',
-      },
-    };
-    const c = configs[kind];
-    return `<div class="${c.cls}" style="grid-column:${col};grid-row:${rowPos}">
-      <div class="corner-tag">${c.tag}</div>
-      ${c.svg}
-      <b>${c.title}</b>
-      <span>${c.note}</span>
-    </div>`;
+    const across = count / 2 - 1;
+    const span = count === 12 ? 1 : 2;
+    const cols = across * span;
+    const deeds = Array.from({ length: count }, (_, i) => {
+      if (i === across || i === count - 1) {
+        return { col: i === across ? cols : 1, row: 2, edge: "side" };
+      }
+      const top = i < across;
+      const column = top ? i : count - 2 - i;
+      return { col: 1 + column * span + " / span " + span, row: top ? 1 : 3, edge: top ? "top" : "bottom" };
+    });
+    return { cols, deeds };
   }
 
   function renderDeedCard(l, i, traffic, pos) {
@@ -298,22 +250,12 @@ function auction() {
       ? `${name(turn)} at £${nextBid}: ${signed(proj.deltaIncome)}/lot → £${proj.income}/lot · £${proj.wealth} worth (${signed(proj.deltaWealth)} vs pass)`
       : `${name(turn)} passes → £${proj.passCash} cash · £${proj.passWealth} worth`;
 
-    const layout = perimeterCoords(lots.length);
-    const perimeterSpaces = lots.map((l, i) => renderDeedCard(l, i, traffic, layout.deeds[i])).join("");
-    const cornersHtml = layout.corners
-      ? cornerPlaque("start", 1, 1, traffic) +
-        cornerPlaque("festival", layout.cols, 1, traffic) +
-        cornerPlaque("bonds", layout.cols, 3, traffic) +
-        cornerPlaque("bonus", 1, 3, traffic)
-      : "";
-
     const controlButtons = raises.map(x =>
       btn("Bid £" + (a.bid + x), () => act(x), "primary hs-bid-btn", score[turn] < a.bid + x)
     ).join("") +
       btn("Pass", () => act(0), "hs-pass-btn") +
       (canManage ? btn("Manage estate", () => { actions = []; draw(portfolio()); }, "hs-manage-btn") : "");
 
-    const centerColSpan = `2 / ${layout.cols}`;
     const ledger = score.map((cash, i) => {
       const info = account(i);
       const pips = lots.filter(l => l.owner === i).map(l =>
@@ -332,9 +274,56 @@ function auction() {
       </div>`;
     }).join("");
 
+    if (!flat && !table) {
+      try {
+        const colors = ["#29c8ac", "#ff7047", "#b67aec", "#ffd040"].slice(0, teams);
+        table = harbourTable(lots, colors, inspect, fallback);
+        if (table) lifetime.observe($, { childList: true });
+        else flat = true;
+      } catch (error) {
+        console.warn("Harbour Street is using the flat board", error);
+        fallback();
+      }
+    }
+    if (table) {
+      draw(`<section class="harbour hs-scene">
+        <div class="hs-stage"></div>
+        <aside class="hs-bidders">
+          <h3>${symbol("landmark")} Bidders</h3>
+          ${ledger}
+        </aside>
+        <section class="hs-bidding">
+          <div class="hs-cover" style="--harbour-art:url('${harbourArt}')">
+            <b>Lot ${s.step + 1} / ${lots.length} &nbsp; · &nbsp; ${H.districts[lot.district]}</b>
+            <h2>${safeText(lot.name)}</h2>
+          </div>
+          <div class="hs-details">
+            <div class="hs-prices"><b>£${lot.rent} rent</b><b>£${H.value(lot)} value</b></div>
+            <span>+£1 per extra lot in the district</span>
+            <div class="hs-festival">${symbol("star")}${H.districts[traffic]} festival · +£1 local rent</div>
+            <h3>${a.bid ? name(a.leader) + " leads at £" + a.bid : "Opening bid £1"}</h3>
+            <div class="hs-controls">${controlButtons}</div>
+            <div class="hs-outlook">${forecast}</div>
+          </div>
+        </section>
+        <aside class="hs-camera" data-tv>
+          <div class="hs-inspect" aria-live="polite"><b>${safeText(s.log || "Most cash + assets wins")}</b>
+            <span>Drag to orbit · Tap a lot to inspect</span></div>
+          ${btn(symbol("compass") + "Overview", () => table.preset(false))}
+          ${btn("Active player", () => table.preset(true))}
+        </aside>
+      </section>`);
+      $.querySelector(".hs-stage").append(table.canvas);
+      table.canvas.setAttribute("aria-label", "Harbour Street board. Drag to orbit, select a lot to inspect or tap the loose dice for a practice roll.");
+      table.update({ spaces: lots, positions: score.map(() => s.step), active: turn, highlight: s.step });
+      return;
+    }
+
+    const layout = perimeterCoords(lots.length);
+    const perimeterSpaces = lots.map((l, i) => renderDeedCard(l, i, traffic, layout.deeds[i])).join("");
+    const centerColSpan = `2 / ${layout.cols}`;
     draw(`<section class="harbour hs-tabletop" data-lots="${lots.length}">
       <div class="hs-board" style="--hs-cols:${layout.cols}">
-        ${cornersHtml}
         ${perimeterSpaces}
         <div class="hs-center" style="grid-column:${centerColSpan};grid-row:2;--harbour-art:url('${harbourArt}')">
           <div class="hs-center-top">

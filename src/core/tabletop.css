@@ -721,14 +721,12 @@ header .logo {
   .hs-spec,
   .deed-meta,
   .deed-owner-name,
-  .hs-corner span,
   .hs-gavel-box span {
     font-size: 1em;
   }
   .deed-copy b,
   .deed.edge-side .deed-copy b,
-  .island-name,
-  .hs-corner b {
+  .island-name {
     font-family: Signal, sans-serif;
     font-weight: 400;
     letter-spacing: 0.015em;

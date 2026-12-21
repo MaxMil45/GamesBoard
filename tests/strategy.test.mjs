@@ -2,9 +2,26 @@
 import assert from "node:assert/strict";
 import "../src/games/crown-isles/engine.js";
 import "../src/games/harbour-street/engine.js";
+import "../src/core/table3d/layout.js";
 
 const H = globalThis.GamesBoardHarbour;
 const C = globalThis.GamesBoardIsles;
+
+test("Harbour lots run clockwise without overlapping or filling corners", () => {
+  for (const count of [6, 8, 12]) {
+    const points = GamesBoardTable.squarePerimeter(count);
+    assert.equal(points.length, count);
+    assert.deepEqual([...new Set(points.map(p => p.side))], [0, 1, 2, 3]);
+    points.forEach(({ x, z }, i) => {
+      assert.equal(Math.max(Math.abs(x), Math.abs(z)), 4.22);
+      const next = points[(i + 1) % count];
+      assert.ok(x * next.z - z * next.x > 0);
+      for (const other of points.slice(i + 1)) {
+        assert.ok(Math.abs(other.x - x) > 2.26 || Math.abs(other.z - z) > 1.9);
+      }
+    });
+  }
+});
 
 test("Harbour bids lock the leader and cannot reduce the price", () => {
   const a = H.createAuction(3);

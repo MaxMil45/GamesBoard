@@ -2,7 +2,7 @@
   "games": [
     {"id": "word-orbit", "name": "Codewords", "minPlayers": 1, "maxPlayers": 12},
     {"id": "bright-sparks", "name": "Trivial Chase", "minPlayers": 1, "maxPlayers": 12},
-    {"id": "harbour-street", "name": "Oligopoly", "minPlayers": 2, "maxPlayers": 4},
+    {"id": "harbour-street", "name": "Harbour Street", "minPlayers": 2, "maxPlayers": 4},
     {"id": "scenic-route", "name": "The Road of Life", "minPlayers": 1, "maxPlayers": 4},
     {"id": "crown-isles", "name": "Risky Isles", "minPlayers": 2, "maxPlayers": 4},
     {"id": "odd-one-in", "name": "Guess Which", "minPlayers": 1, "maxPlayers": 12},

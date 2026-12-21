@@ -1,6 +1,6 @@
 # Tabletop edition
 
-This build uses the original game IDs with new display names. The library opens on Oligopoly. Battlefleet adds a two-chart duel against a local opponent. Trivial Chase can now offer a choice of topics before presenting a question. See README.md for current names and modes.
+This build uses the original game IDs with new display names. The library opens on Harbour Street. Battlefleet adds a two-chart duel against a local opponent. Trivial Chase can now offer a choice of topics before presenting a question. See README.md for current names and modes.
 
 The automated workflow is manual only at the user's request. Earlier passing checks below predate the redesign. Browser automation that depends on old game names and sequences will need updates before re-enabling CI. Visual review used desktop Edge. No physical TV verification.
 

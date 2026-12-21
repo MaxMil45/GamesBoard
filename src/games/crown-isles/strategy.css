@@ -112,14 +112,12 @@ main:has(.command) > footer {
   justify-content: space-between;
   gap: 0.25em;
   padding: 0.18em 0.45em;
-  background: linear-gradient(180deg, var(--stripe) 0%, var(--stripe-deep) 100%);
-  color: #fffaf0;
+  color: #74502b;
   font-size: 0.68em;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   border-bottom: 1.5px solid rgba(18, 25, 34, 0.28);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.32);
 }
 
 .deed-num {
@@ -350,53 +348,6 @@ main:has(.command) > footer {
     0 0 0 2.5px #ffd663,
     0 0 18px rgba(255, 214, 99, 0.68),
     0 6px 14px rgba(10, 8, 5, 0.52);
-}
-
-/* Illustrated Corner Plaques (for 6- and 8-lot perimeter boards) */
-.hs-corner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0.24em 0.38em;
-  border-radius: 0.42em;
-  background:
-    radial-gradient(circle at 50% 35%, #fff8e5 0%, #e7d4ab 100%);
-  border: 1.5px solid #9c7b46;
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 249, 232, 0.65),
-    inset 0 0 0 4px rgba(156, 123, 70, 0.25),
-    0 2px 5px rgba(22, 14, 6, 0.32);
-  color: #232c35;
-  line-height: 1.12;
-}
-.hs-corner .corner-tag {
-  font-size: 0.58em;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: #7a582b;
-}
-.hs-corner svg {
-  width: 3.6em;
-  height: 2.15em;
-  margin: 0.08em 0;
-}
-.hs-corner b {
-  font-size: 0.84em;
-  color: #162634;
-}
-.hs-corner span {
-  font-size: 0.68em;
-  font-weight: 700;
-  color: #4f4434;
-}
-.hs-corner.corner-festival {
-  border-color: var(--stripe);
-  background: radial-gradient(circle at 50% 30%, #fffaf0 0%, var(--stripe-tint) 100%);
-}
-.hs-corner.corner-festival .corner-tag {
-  color: var(--stripe-deep);
 }
 
 /* Scenic Coastal Harbour Centerpiece (src/art/harbour.webp) */
@@ -1468,8 +1419,7 @@ body.high-contrast .preview-card {
   background: #000 !important;
   border-color: #fff !important;
 }
-body.high-contrast .deed,
-body.high-contrast .hs-corner {
+body.high-contrast .deed {
   background: #fff !important;
   color: #000 !important;
   border: 2px solid #000 !important;
@@ -1496,9 +1446,6 @@ body.high-contrast .hs-corner {
     grid-column: 1 / -1 !important;
     order: -1;
     min-height: 14em;
-  }
-  .hs-corner {
-    display: none;
   }
   .hs-ledgers {
     grid-template-columns: repeat(2, minmax(0, 1fr));

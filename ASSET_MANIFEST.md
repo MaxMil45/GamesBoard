@@ -17,3 +17,15 @@ The gameplay generator in src/vendor/doot-random.js adapts the Mulberry32 portio
 - The interface uses 15 inline SVG symbols selected from lucide-static 1.94.0. The upstream notice is in src/vendor/lucide-LICENSE.txt.
 - Offline Latin font subsets from Fontsource include Archivo Black, Barlow Condensed, Fraunces and Lilita One. Their SIL Open Font License notices are bundled in src/fonts.
 - The chart overlays, ships, stage dial, van and road markers are local SVG drawings. Interactive geometry is separate from the painted scenes.
+
+## 3D table
+
+- [Three.js 0.180.0](https://www.npmjs.com/package/three/v/0.180.0) and its RoundedBoxGeometry addon are MIT licensed, copyright 2010–2025 three.js authors. The offline bundle is `src/vendor/three/table-three.min.js`. The upstream notice is in `src/vendor/three/LICENSE`.
+- The felt, wood, nautical chart, tokens, dice, cards, coins and miniatures are drawn or modelled locally. The lot faces reuse Harbour Street's SVG illustrations.
+
+To reproduce the classic script, install `three@0.180.0` and `esbuild@0.25.10` in a temporary directory. Pipe the following entry into `npx esbuild --bundle --minify --supported:template-literal=false --format=iife --global-name=TableThree --outfile=table-three.min.js` from that directory.
+
+```js
+export {WebGLRenderer, Scene, Group, Mesh, MeshStandardMaterial, BoxGeometry, PlaneGeometry, CylinderGeometry, DodecahedronGeometry, CanvasTexture, SRGBColorSpace, RepeatWrapping, DirectionalLight, HemisphereLight, OrthographicCamera, Raycaster, Vector3, PCFSoftShadowMap} from "three";
+export {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
+```
