@@ -14,7 +14,7 @@ const pitches = [
   "Step into the spotlight. Outscore your rivals in a quick-fire battle of knowledge.",
   "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
   "Chart a life from your first big decision to retirement. What will you leave behind?",
-  "Raise your banners, fortify the coast and take command of the archipelago.",
+  "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
   "Sixteen suspects, one secret identity. Narrow the field with clever questions.",
   "Trade salvos with the Captain or hunt three ships together using sonar.",
 ];
@@ -246,18 +246,21 @@ function joinRoom() {
   };
   refresh();
 }
-function previousOligopoly(save) {
-  return save?.game === 2 && save.version === 1;
+function saveVersion(id) {
+  return [2,4].includes(id) ? 2 : 1;
+}
+function previousVersion(save) {
+  return save?.version === 1 && saveVersion(save.game) === 2;
 }
 function saveError(save) {
-  return previousOligopoly(save)
-    ? "This save is from the previous version of Oligopoly. Start a new match to play."
+  return previousVersion(save)
+    ? "This save is from the previous version of " + games[save.game][0] + ". Start a new match to play."
     : "This save is incompatible.";
 }
 function validSave(save) {
   if (
     !save ||
-    save.version !== (save.game === 2 ? 2 : 1) ||
+    save.version !== saveVersion(save.game) ||
     !Number.isInteger(save.game) ||
     !games[save.game]
   )
@@ -287,7 +290,6 @@ function validGameState(id, data, teams) {
   const range = n => x => Number.isInteger(x) && x >= 0 && x < n;
   const unique = a => Array.isArray(a) && new Set(a).size === a.length;
   const stats = a => list(a, teams, range(1000000));
-  const owner = n => n === -1 || range(teams)(n);
   const question = line => typeof line === "string" && line.split("|").length >= 6;
   switch (id) {
     case 0: {
@@ -311,12 +313,8 @@ function validGameState(id, data, teams) {
     case 3:
       return data.step < teams*6 && ["cash","career","happiness","legacy","experience"].every(k=>stats(data.life?.[k])) &&
         list(data.route,6,range(2)) && list(data.paths,teams,path=>Array.isArray(path) && path.every(x=>typeof x==="string"));
-    case 4: {
-      const c = data.campaign;
-      return c?.playerCount === teams && c.width === 5 && list(c.owners,20,owner) &&
-        list(c.armies,20,range(1000)) && stats(c.supply) &&
-        list(c.capitals,teams,range(20)) && data.step < teams*data.settings?.rounds;
-    }
+    case 4:
+      return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match,teams);
     case 5: {
       const validPuzzle = d => range(16)(d?.secret) && unique(d.asked) &&
         d.asked.every(k => GamesBoardOdd.features.includes(k) &&

@@ -213,6 +213,7 @@
   <script src="src/games/harbour-street/board-data.js"></script>
   <script src="src/games/harbour-street/engine.js"></script>
   <script src="src/games/scenic-route/engine.js"></script>
+  <script src="src/games/crown-isles/board-data.js"></script>
   <script src="src/games/crown-isles/engine.js"></script>
   <script src="src/games/odd-one-in/engine.js"></script>
   <script src="src/games/sonar-sweep/engine.js"></script>
@@ -228,6 +229,8 @@
   <script src="src/core/table3d/board.js"></script>
   <script src="src/games/harbour-street/table.js"></script>
   <script src="src/games/harbour-street/play.js"></script>
+  <script src="src/games/crown-isles/map.js"></script>
+  <script src="src/games/crown-isles/table.js"></script>
   <script src="src/games/crown-isles/play.js"></script>
   <script src="src/games/scenic-route/play.js"></script>
   <script src="src/games/odd-one-in/play.js"></script>
@@ -302,7 +305,7 @@
         "Risky Isles",
         "Territory conquest · 2–4 teams",
         "#8dc6ff",
-        "Settle islands, reinforce forts and attack along sea lanes. Hold three islands in a row for a regional bonus. Capitals and ports are worth extra.",
+        "Deploy on your dealt territories. Reinforce, attack across borders or dashed sea lanes, then fortify once through friendly land. Higher dice win each pair. Ties defend. Conquer to earn a card and trade sets for armies. Hold the world or lead at the round limit.",
       ],
       [
         "Guess Which",
@@ -313,7 +316,7 @@
     ];
     function matchSnapshot() {
       return {
-        version: game === 2 ? 2 : 1,
+        version: saveVersion(game),
         game,
         teams,
         turn,
@@ -800,6 +803,9 @@
             (i === turn ? " · " + ($.querySelector(".op-prompt")?.innerText || "") : "");
         });
       }
+      if (game === 4 && s.match && !s.completed) {
+        state.dashboards = islesDashboards(s.match);
+      }
       let save =
         game >= 0 && Number.isInteger(s.step) && !s.completed
           ? JSON.stringify({ payload: matchSnapshot() })
@@ -861,7 +867,7 @@
         if (!body) return;
         let record = JSON.parse(body);
         let snapshot = record && record.payload;
-        if (!validSave(snapshot) && !previousOligopoly(snapshot)) return;
+        if (!validSave(snapshot) && !previousVersion(snapshot)) return;
         let local = JSON.parse(
           localStorage.getItem("gamesboard:last-match") || "null",
         );

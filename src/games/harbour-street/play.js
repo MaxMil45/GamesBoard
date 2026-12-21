@@ -6,7 +6,7 @@ function strategySetup(i) {
     intro(i);
   };
   const length = i === 2 ? (prefs.rounds ? prefs.rounds + " rounds" : "Last solvent team") :
-    ["Quick", "Standard", "Extended"][prefs.length] + " · " + prefs.rounds + " rounds";
+    (prefs.rounds ? prefs.rounds + " rounds · Most territories" : "World domination");
   return row(btn(length, () => cycle("length", 3)) +
     btn("AI · " + ["Beginner", "Casual", "Experienced", "Expert"][prefs.skill],
       () => cycle("skill", 4)) +
@@ -15,7 +15,7 @@ function strategySetup(i) {
 function strategyPreferences(i) {
   const read = key => Number(localStorage.getItem("strategy:" + i + key) ?? 1);
   const length = read("length");
-  return { length, skill:read("skill"), rounds:(i === 2 ? [12,0,24] : [6,10,15])[length] };
+  return { length, skill:read("skill"), rounds:(i === 2 ? [12,0,24] : [6,0,15])[length] };
 }
 
 function oligopoly() {

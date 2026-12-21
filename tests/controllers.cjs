@@ -61,6 +61,26 @@ server.stderr.pipe(process.stderr);
     await phones[1].getByText('Roll dice',{exact:true}).waitFor();
     assert.deepEqual(await tv.evaluate(()=>[s.match.deeds[4].owner,...s.match.players.map(p=>p.cash)]),[1,1550,1400]);
     console.log('Oligopoly controller auction and trade passed');
+    // A border battle hands control to the defender, then back to the attacker.
+    await tv.evaluate(() => {
+      intro(4);
+      teams=2;
+      const match=GamesBoardIsles.create(2);
+      match.reserve.fill(0);
+      match.phase='attack';
+      match.armies[0]=6;
+      match.armies[1]=3;
+      s={match,settings:strategyPreferences(4),step:4,randomState:27};
+      isles();
+    });
+    await press(0,'Yukon · 6');
+    await press(0,'Prairies · 3');
+    await press(0,'Attack with 3 dice');
+    await phones[1].locator('#private').filter({hasText:'Yukon → Prairies'}).waitFor();
+    await press(1,'Defend with 2 dice');
+    await phones[0].getByText('Attack with 3 dice',{exact:true}).waitFor();
+    assert.deepEqual(await tv.evaluate(()=>[turn,s.match.last.attack.length,s.match.last.defence.length]),[0,3,2]);
+    console.log('Risky Isles controller attack and defence passed');
     await tv.evaluate(()=>{intro(0);start(1)});
     await phones[0].locator('#private').getByText(/Secret targets/).waitFor();
     const avoid = await tv.evaluate(()=>'Avoid · '+s.danger.join(' · '));

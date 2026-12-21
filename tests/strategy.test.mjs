@@ -1,5 +1,7 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
+import "../src/games/crown-isles/board-data.js";
+import "../src/games/crown-isles/map.js";
 import "../src/games/crown-isles/engine.js";
 import "../src/core/table3d/layout.js";
 
@@ -21,51 +23,192 @@ test("Inset perimeter spaces run clockwise without overlapping or filling corner
   }
 });
 
-test("Crown routes, regional control, supply and landing costs agree", () => {
-  const m = C.launch(2);
-  assert.deepEqual(C.lanes(m,4),[3,9]);
-  assert.equal(C.points(m,0),2);
-  assert.throws(() => C.command(m,0,3,false,5));
-  C.command(m,0,1,false,6);
-  C.command(m,0,2,false,6);
-  assert.equal(C.points(m,0),7);
-  assert.equal(m.supply[0],4);
-  C.command(m,0,10,false,6);
-  assert.equal(m.supply[0],3);
-  C.command(m,0,10,false,6);
-  assert.equal(m.armies[10],3);
-  assert.throws(() => C.command(m,0,10,false,6));
+function battle(n=3) {
+  const g = C.create(n);
+  g.reserve.fill(0);
+  g.phase = "attack";
+  g.armies[0] = 7;
+  return g;
+}
+function take(g,from,to) {
+  return C.apply(g,{type:"attack",from,to,count:3,attack:[4,6,5],defence:[3]});
+}
+function give(g,p,ids) {
+  g.hands[p].push(...ids);
+  g.deck = g.deck.filter(i => !ids.includes(i));
+}
+
+test("Risky Isles has 42 connected, triangulated territories with symmetric routes", () => {
+  const world = C.territories;
+  assert.equal(world.length,42);
+  assert.deepEqual(C.continents.map(c => c.bonus).sort(),[2,2,3,5,5,7]);
+  assert.equal(RiskyIslesMap.tiles.length,world.length);
+  const g = C.create(2);
+  g.owners.fill(0);
+  assert.equal(C.connected(g,0).length,41);
+  for (const t of world) {
+    assert.equal(new Set(t.neighbours).size,t.neighbours.length);
+    assert.ok(!t.neighbours.includes(t.id));
+    for (const j of t.neighbours) assert.ok(world[j].neighbours.includes(t.id));
+    const m = RiskyIslesMap.tiles[t.id];
+    assert.ok(m.faces.length && m.faces.every(i => i>=0 && i<m.points.length));
+    assert.equal(m.ends.at(-1),m.points.length);
+  }
+  for (const [a,b] of C.seaLinks) assert.ok(world[a].neighbours.includes(b));
 });
 
-test("Crown previews match each roll, with and without escort", () => {
-  const m = C.launch(2);
-  m.owners[1] = 1;
-  m.armies[1] = 3;
-  for (const escort of [false,true]) {
-    let wins = 0;
-    for(let die = 1; die <= 6; die++) {
-      const copy = structuredClone(m);
-      if(C.command(copy,0,1,escort,die).won) wins++;
-      else assert.equal(copy.armies[1],2);
+test("Dealing and deployment give each team the right starting strength", () => {
+  for (const n of [2,3,4]) {
+    let g = C.create(n);
+    const counts = g.hands.map((_,i) => C.owned(g,i).length);
+    assert.ok(Math.max(...counts)-Math.min(...counts)<=1);
+    assert.throws(() => C.apply(g,{type:"deploy",places:[1]}));
+    assert.throws(() => C.apply(g,{type:"place",amount:1,to:0}));
+    while (g.phase==="setup") {
+      const places = Array(g.reserve[g.current]).fill(C.owned(g)[0]);
+      g = C.apply(g,{type:"deploy",places});
     }
-    assert.equal(C.preview(m,0,1,escort).chance,Math.round(100*wins/6));
+    assert.equal(g.phase,"reinforce");
+    for (let i=0;i<n;i++) assert.equal(C.owned(g,i).reduce((s,j) => s+g.armies[j],0),[40,35,30][n-2]);
   }
 });
 
-test("All Crown AI levels can finish full games without losing legal moves", () => {
+test("Territory thirds round down with a minimum of three, plus complete continents", () => {
+  const g = battle();
+  g.owners.fill(1);
+  g.owners[0] = 0;
+  assert.equal(C.reinforcements(g),3);
+  g.owners.fill(0,0,14);
+  assert.equal(C.reinforcements(g),4+5+2);
+  g.owners[6] = 1;
+  assert.equal(C.reinforcements(g),4+2);
+});
+
+test("Dice sort independently, ties defend and the HUD odds enumerate actual rolls", () => {
+  assert.deepEqual(C.combat([2,6,4],[4,5]),{attack:[6,4,2],defence:[5,4],lost:1,killed:1});
+  assert.equal(C.combat([6],[6,1]).lost,1);
+  assert.equal(C.odds(1,1).hit,15/36);
+  assert.equal(C.odds(3,2).hit,1-2275/7776);
+  assert.throws(() => C.combat([0],[6]));
+  assert.throws(() => C.combat([1,1,1,1],[1]));
+  const g = battle();
+  g.armies[1] = 3;
+  assert.throws(() => take(g,0,8));
+  const d = C.apply(g,{type:"attack",from:0,to:1,count:3});
+  assert.equal(C.actor(d),1);
+  assert.throws(() => C.apply(d,{type:"defend",attack:[6],defence:[1]}));
+  const r = C.apply(d,{type:"defend",attack:[6,5,4],defence:[6,3]});
+  assert.deepEqual(r.armies.slice(0,2),[6,2]);
+  assert.equal(C.actor(r),0);
+  assert.equal(g.armies[0],7);
+});
+
+test("Conquest moves at least the dice rolled, leaves one, and earns a single card", () => {
+  let g = take(battle(),0,1);
+  assert.deepEqual(g.armies.slice(0,2),[4,3]);
+  assert.equal(g.phase,"advance");
+  for (const amount of [-1,4]) assert.throws(() => C.apply(g,{type:"advance",amount}));
+  g = C.apply(g,{type:"advance",amount:2});
+  assert.deepEqual(g.armies.slice(0,2),[2,5]);
+  assert.throws(() => take(g,0,4));
+  g = take(g,1,2);
+  g = C.apply(g,{type:"advance",amount:0});
+  assert.equal(g.hands[0].length,0);
+  g = C.apply(g,{type:"cease"});
+  assert.equal(g.hands[0].length,1);
+  assert.throws(() => C.apply(g,{type:"cease"}));
+  assert.equal(C.apply(battle(),{type:"cease"}).hands[0].length,0);
+});
+
+test("One fortification may cross several friendly borders including sea routes", () => {
+  const g = C.apply(battle(),{type:"cease"});
+  g.owners.fill(1);
+  for (const i of [0,29,37,38,12]) g.owners[i] = 0;
+  assert.deepEqual(C.connected(g,0),[29,37,38]);
+  assert.deepEqual(C.connected(g,0,38),[0,29,37,38]);
+  assert.deepEqual(C.connected(g,0,12),[]);
+  const move = {type:"fortify",from:0,to:38,amount:6};
+  assert.throws(() => C.apply(g,{...move,to:12}));
+  assert.throws(() => C.apply(g,{...move,amount:7}));
+  const end = C.apply(g,move);
+  assert.equal(end.armies[38],7);
+  assert.equal(end.current,1);
+  assert.throws(() => C.apply(end,move));
+});
+
+test("Sets, wild substitutions, forced trades, matching territory and global escalation", () => {
+  for (const set of [[0,3,6],[0,1,2],[0,1,42],[0,3,43],[0,42,43]]) assert.ok(C.validSet(set));
+  for (const set of [[0,0,0],[1,4,3],[1,2],[4,5,99]]) assert.ok(!C.validSet(set));
+  assert.deepEqual(Array.from({length:9},(_,i) => C.tradeValue(i)),[4,6,8,10,12,15,20,25,30]);
+  const g = battle();
+  g.phase = "reinforce";
+  g.pool = 4;
+  give(g,0,[0,3,6,7,8]);
+  assert.throws(() => C.apply(g,{type:"place",amount:4,to:0}));
+  assert.throws(() => C.apply(g,{type:"trade",set:[0,3,9],to:0}));
+  assert.throws(() => C.apply(g,{type:"trade",set:[0,3,6],to:7}));
+  const t = C.apply(g,{type:"trade",set:[0,3,6],to:3});
+  assert.equal(t.armies[3],3);
+  assert.equal(t.pool,8);
+  assert.equal(t.trades,1);
+  assert.deepEqual(t.hands[0],[7,8]);
+  assert.deepEqual(t.discard,[0,3,6]);
+});
+
+test("Eliminating a rival transfers their hand, forces a large hand to trade and skips them", () => {
+  const g = battle();
+  g.owners.fill(2);
+  g.owners[0]=0;
+  g.owners[1]=1;
+  give(g,0,[0,1,2]);
+  give(g,1,[3,4,5]);
+  let r = take(g,0,1);
+  assert.deepEqual(r.hands[0],[0,1,2,3,4,5]);
+  assert.deepEqual(r.hands[1],[]);
+  r = C.apply(r,{type:"advance",amount:0});
+  assert.equal(r.phase,"reinforce");
+  assert.throws(() => C.apply(r,{type:"cease"}));
+  r = C.apply(r,{type:"trade",set:[0,1,2],to:1});
+  r = C.apply(r,{type:"place",amount:4,to:0});
+  r = C.apply(C.apply(r,{type:"cease"}),{type:"end"});
+  assert.equal(r.current,2);
+});
+
+test("Domination is immediate. A round limit ends after the last surviving player acts", () => {
+  const g = battle();
+  g.owners.fill(0);
+  g.owners[1] = 1;
+  const won = take(g,0,1);
+  assert.equal(won.phase,"over");
+  assert.equal(C.owned(won).length,42);
+  const timed = battle();
+  timed.limit = 1;
+  timed.current = 1;
+  timed.owners = timed.owners.map(p => p===2 ? 0 : p);
+  const end = C.apply(C.apply(timed,{type:"cease"}),{type:"end"});
+  assert.equal(end.phase,"over");
+  assert.equal(C.owned(end,0).length,28);
+});
+
+test("All four AI levels play legal games, including JSON round trips and card recycling", () => {
   let seed = 713;
   const random = () => ((seed = Math.imul(seed,1664525) + 1013904223 >>> 0) / 2**32);
-  for(let count=2; count<=4; count++) {
-    for(let skill=0; skill<4; skill++) {
-      const m = C.launch(count);
-      for(let step=0;step<count*15;step++) {
-        const player = step % count;
-        const plan = C.planTurn(m,player,skill,random);
-        assert.ok(plan);
-        C.command(m,player,plan.i,plan.boost,1+Math.floor(random()*6));
-        assert.ok(m.supply.every(x=>x>=0 && x<=4));
-        if(m.owners.every(x=>x===player)) break;
-      }
+  for (const count of [2,3,4]) for (let skill=0;skill<4;skill++) {
+    let g = C.create(count,40);
+    for (let i=0;i<6000 && g.phase!=="over";i++) {
+      assert.ok(C.valid(g,count),g.phase);
+      if (i%5===0) g = JSON.parse(JSON.stringify(g));
+      g = C.apply(g,C.prepare(g,C.ai(g,skill,random),random));
     }
+    assert.equal(g.phase,"over");
   }
+  const g = battle();
+  g.conquered = true;
+  g.discard = g.deck.splice(0);
+  const r = C.apply(g,C.prepare(g,{type:"cease"},random));
+  assert.equal(r.deck.length,43);
+  assert.equal(r.discard.length,0);
+  assert.ok(C.valid(r,3));
+  r.deck[0] = r.deck[1];
+  assert.ok(!C.valid(r,3));
 });
