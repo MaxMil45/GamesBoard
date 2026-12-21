@@ -1,7 +1,7 @@
 # Remaining work in priority order
 
-1. Validate private reconnect and lost-seat recovery in real living rooms. Check room recovery on physical devices and extend migration support for older saves.
-2. Balance economic and territorial matches with longer simulations. Explore loans, insolvency, diplomacy, campaigns and map sizes.
-3. Add simultaneous quiz submissions, private fleet deployment, broader reviewed packs and additional character sets.
-4. Build guided tutorials, tournaments, player statistics, music and ambient sound. Improve low-end graphics adaptation.
-5. Benchmark physical TVs and phones, evaluate WebSockets and server-side rules, and package a standalone Windows relay.
+1. Test on real hardware: a laptop on a TV over HDMI, phones joining through Play.cmd, and 3 m readability for every table. Tune the low-power path for weaker machines.
+2. Add 8 Guess Which portraits to reach the classic 24, then regenerate portraits-data.js.
+3. Strengthen opponents: Road of Life difficulty levels, longer Oligopoly and Risky Isles balance simulations.
+4. Support several phones per team (separate clue-giver and guesser seats in Codewords, simultaneous Battlefleet placement).
+5. Re-enable GitHub Actions on push once the browser checks are stable on CI, then decide on packaging (TV app or a lighter 2D app).

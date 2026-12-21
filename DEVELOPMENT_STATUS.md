@@ -1,20 +1,32 @@
-# Tabletop edition
+# Development status
 
-This build uses the original game IDs with new display names. The library opens on Oligopoly. Battlefleet adds a two-chart duel against a local opponent. Trivial Chase can now offer a choice of topics before presenting a question. See README.md for current names and modes.
+## 3D tabletop edition
 
-The automated workflow is manual only at the user's request. Earlier passing checks below predate the redesign. Browser automation that depends on old game names and sequences will need updates before re-enabling CI. Visual review used desktop Edge. No physical TV verification.
+All seven games now run on a shared Three.js tabletop (src/core/table3d) with classic rules. Each game keeps its editable names and numbers in its own board-data.js. Games without WebGL 2 fall back to a flat board. Display names are unchanged: Codewords, Trivial Chase, Oligopoly, The Road of Life, Risky Isles, Guess Which and Battlefleet.
 
-## Previous checkpoint
+| Game | Table | Modes | Computer |
+|---|---|---|---|
+| Oligopoly | 40-space capital-city board, dice, houses and hotels, card decks | 2–4 teams, multi-deed trades, last solvent or 12/24 rounds | 4 levels |
+| Trivial Chase | Six-spoke wheel, gem movers, rising question cards | 1–6 teams, optional timer | — |
+| Risky Isles | Natural Earth world map, 42 territories, dice tray | 2–4 teams plus a neutral army for two teams | 4 levels |
+| Codewords | 5×5 word cards, key stand, flip reveals | Two teams, optional co-op | — |
+| The Road of Life | 111-space winding road, spinner, peg cars, follow camera | 2–4 teams | 1 level |
+| Guess Which | Two hinged face trays | Solo or two teams, best of 1/3/5 | 3 levels |
+| Battlefleet | Upright shot board and flat fleet board, ships and pegs | Solo or two teams, optional salvo | 3 levels |
 
+Every game saves at version 2. Saves from the earlier flat versions show a "previous version" message instead of loading. Phones receive private information (Codewords key, Guess Which mystery face, Battlefleet fleet) through the existing relay and can hide it.
 
-The first integrated pass reached phase 18 review. Several phases remain partial. Scenic Route now has 17 branching events and tested choice previews. Saved matches keep the next random draw using an adapted Doot Games helper. Recent work adds seat release, atomic relay saves, per-game save validation and more reliable controller startup. The clean starting point was development at 7d2e569.
+## Verification
 
-All seven game loops are separate local scripts. The illustrated library, QR join, protected relay seats, controller recovery, strategy AI, expanded party rounds, life paths, deduction portraits and targeted sonar are integrated. ASSET_MANIFEST.md lists the runtime artwork. The TV remains authoritative with HTTP long polling and a single local autosave.
+At the time of the main-branch merge, 102 rule tests and 10 relay tests passed. The Edge browser checks passed: smoke across all seven games, six phone controllers, and one 3D check per tabletop game (WebGL, resume, previous-version save and flat fallback).
 
-42 JavaScript tests and 10 Python tests passed. Desktop Edge completed all games, checked four TV viewport sizes and exercised two, four, six and twelve phone contexts across separate runs. Local load samples were 54–66 ms. See docs/performance.md for limits.
+Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 
-Known limitations include one active room per server, no physical device verification and incomplete advanced modes. Imported saves have structural checks for all seven games. Only load trusted files. Bright Sparks is turn-based. Sonar uses generated fleets. Graphics selection uses device hints. AI is limited to the two strategy titles.
+## Known limitations
 
-To resume, fetch origin, branch from origin/development, run the README checks, then follow ROADMAP.md in order. Keep the private TV URL out of logs and commits.
-
-The next release adds dual-team deduction, tactical sonar, confirmation and odds on Crown Isles, Oligopoly property trading, trivia statistics and private clue controls. Settings now include remote-accessible imports, history and audio levels. Continue with simultaneous quiz submissions and private fleet deployment after device testing.
+- Guess Which has 16 portraits rather than the classic 24. More faces need new art in the same style.
+- Codewords and Battlefleet use one phone seat per team, so a team's clue-giver and guessers share a phone.
+- Codewords only rejects clues that exactly match a face-up word. Plurals and other forms are left to the table.
+- The Road of Life computer opponent has a single fixed strategy.
+- Battlefleet team placement is sequential. Salvo results show shot by shot.
+- Old shared sonar hunt and 7×7 duel modes were removed with the Battlefleet rebuild.
