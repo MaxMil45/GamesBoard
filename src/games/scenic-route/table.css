@@ -36,7 +36,8 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
   isolation: isolate;
 }
 .rl-stage, .rl-stage::after { position: absolute; inset: 0; }
-.rl-stage { inset: 0 17.8%; }
+/* The table fills the screen behind the side panels; the scene framing keeps the road between them. */
+.rl-stage { inset: 0; }
 .rl-stage {
   display: grid;
   place-items: center;

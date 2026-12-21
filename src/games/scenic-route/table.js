@@ -193,7 +193,7 @@ function roadPlan(ctx, layout) {
 
 function roadTable(colors, onPick, onLost, onSpin) {
   const R = GamesBoardRoad, { spaces, kinds } = R, layout = R.layout(), T = TableThree;
-  const kit = GamesBoardTable.createScene(onLost, { width:17.6, height:12.5, yaw:0, elevation:1.0, zoom:1 });
+  const kit = GamesBoardTable.createScene(onLost, { width:27.4, height:12.5, yaw:0, elevation:1.0, zoom:1 });
   if (!kit) return null;
   try {
     return build();
@@ -578,6 +578,8 @@ function roadTable(colors, onPick, onLost, onSpin) {
           time += 1250;
         } else if (event.hop !== undefined) {
           const to = layout[event.hop], origin = from, far = Math.hypot(to.x - origin.x, to.z - origin.z) > .9;
+          // The camera rides along with the moving car so the spaces it crosses are readable on a TV.
+          path.push({ start:time, run:() => view(to) });
           const length = far ? 420 : 125;
           path.push({ start:time, duration:length, tick:t => {
             piece.position.set(origin.x + (to.x - origin.x) * t, .1 + (far ? .55 : .3) * Math.sin(Math.PI * t), origin.z + (to.z - origin.z) * t);
@@ -587,7 +589,6 @@ function roadTable(colors, onPick, onLost, onSpin) {
           time += length;
         }
       }
-      if (close) preset(false);
       const fired = new Set();
       animate(piece, Math.max(1, time), t => {
         const now = t * time;
@@ -599,7 +600,11 @@ function roadTable(colors, onPick, onLost, onSpin) {
           }
           if (part.tick) part.tick(Math.min(1, (now - part.start) / part.duration));
         });
-        if (t === 1) done();
+        if (t === 1) {
+          // Settle back to the viewer's chosen framing: overview, or close up on where the car stopped.
+          if (path.some(part => part.run && !part.duration)) view(close ? from : null);
+          done();
+        }
       });
     }
     return { canvas:kit.canvas, dispose:kit.dispose, preset, update, play, layout };
