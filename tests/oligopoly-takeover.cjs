@@ -39,19 +39,21 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await page.goto(URL);
     const roll = () => page.getByRole("button", {name:"Roll dice", exact:true}).click();
 
-    // Camera: close up on the active piece by default, follow the move, and keep an Overview choice.
+    // Camera: close up on the active piece by default, looking in across its space from that side,
+    // follow the move, and keep an Overview choice.
     const camera = () => page.evaluate(() => __oligopolyTable.cameraState());
     const near = (cam, i) => {
       return page.evaluate(([cam, i]) => {
-        const p = __oligopolyTable.points[i];
-        return Math.hypot(cam.aimX - p.x, cam.aimZ - p.z) < .5 && Math.abs(cam.x) <= 5.5 && Math.abs(cam.z) <= 5.5;
+        const table = __oligopolyTable, {point, yaw} = table.follow(table.points[i]);
+        const turned = Math.abs(Math.atan2(Math.sin(cam.yaw - yaw), Math.cos(cam.yaw - yaw))) < .05;
+        return Math.hypot(cam.aimX - point.x, cam.aimZ - point.z) < .5 && turned && Math.abs(cam.x) <= 15 && Math.abs(cam.z) <= 15;
       }, [cam, i]);
     };
     await setup(page, "", [2, 4]);
     // With every city built the first frame can take a while on the software renderer; wait for the close-up.
-    await page.waitForFunction(() => Math.abs(__oligopolyTable.cameraState().zoom - 4) < .05, null, {timeout:5000}).catch(() => {});
+    await page.waitForFunction(() => Math.abs(__oligopolyTable.cameraState().zoom - 6) < .05, null, {timeout:5000}).catch(() => {});
     let cam = await camera();
-    assert.ok(Math.abs(cam.zoom - 4) < .05, "close-up zoom " + cam.zoom);
+    assert.ok(Math.abs(cam.zoom - 6) < .05, "close-up zoom " + cam.zoom);
     assert.ok(await near(cam, 0), "starts on Start");
     await roll();
     await page.getByRole("button", {name:"End turn", exact:true}).waitFor({timeout:8000});

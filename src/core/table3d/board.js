@@ -1,6 +1,7 @@
 // The game supplies artwork, space data, player colours and selection behaviour.
 // Positions, camera, props and animation never enter the game's save payload.
 GamesBoardTable.createBoard = function (options) {
+  const DIE = options.diceScale || 1;
   const kit = GamesBoardTable.createScene(options.onLost, options.framing);
   if (!kit) return null;
   try {
@@ -58,10 +59,17 @@ GamesBoardTable.createBoard = function (options) {
     const props = options.decorate(kit);
     // Close-up roughly doubles the spaces on screen; the dice framing shows the roll and the piece together.
     const CLOSE = options.closeZoom || 2.1, DICE = 1.35;
-    let close = !!options.close, focus;
+    // options.follow(point) may aim a close view and turn it ({ point, yaw, elevation }) for each space.
+    const follow = options.follow || (point => ({ point }));
+    let close = !!options.close, focus, angles = {};
+    function closeUp(point, zoom = CLOSE) {
+      const { point:to = point, ...turn } = point ? follow(point) : {};
+      if (point) angles = turn;
+      view(point ? to : null, zoom, turn);
+    }
     function preset(zoom) {
       close = zoom;
-      view(close ? focus : null, CLOSE);
+      closeUp(close ? focus : null);
     }
     function update({ spaces, positions, active, highlight, values }) {
       tiles.forEach((render, i) => render(spaces[i], highlight === i));
@@ -89,17 +97,17 @@ GamesBoardTable.createBoard = function (options) {
         if (event.dice) {
           dice(event.dice, 620);
           const origin = from;
-          path.push({ start, run:() => view({ x:origin.x / 2, z:(origin.z + 2.36) / 2 }, DICE) });
+          path.push({ start, run:() => view({ x:origin.x / 2, z:(origin.z + 2.36 * DIE) / 2 }, DICE, angles) });
           start += 620;
         } else if (event.deck) {
           const flip = props.flip(event);
           path.push({ start, duration:1250, tick:flip });
           start += 1250;
         } else {
-          const to = options.tokenPoint(points[event.hop]), origin = from;
+          const to = options.tokenPoint(points[event.hop]), origin = from, space = points[event.hop];
           // The camera rides along with the piece so the spaces it crosses read large on a TV.
-          path.push({ start, run:() => view(to, CLOSE) });
-          landed = to;
+          path.push({ start, run:() => closeUp(space) });
+          landed = space;
           path.push({ start, duration:115, tick:t => piece.position.set(
             origin.x + (to.x - origin.x) * t, .04 + .33 * Math.sin(Math.PI * t),
             origin.z + (to.z - origin.z) * t) });
@@ -120,15 +128,16 @@ GamesBoardTable.createBoard = function (options) {
         }
         if (t === 1) {
           // Settle on the viewer's choice: close up where the piece stopped, or the whole board.
-          if (landed || path.some(part => part.run)) view(close ? landed || from : null, CLOSE);
+          if (landed || path.some(part => part.run)) closeUp(close ? landed || focus : null);
           done();
         }
       });
     }
-    if (close) view(points[0], CLOSE);
-    return { canvas:kit.canvas, dispose:kit.dispose, cameraState:kit.cameraState, points, preset, update, play };
+    if (close) closeUp(points[0]);
+    return { canvas:kit.canvas, dispose:kit.dispose, cameraState:kit.cameraState, points, follow, preset, update, play };
   }
 
+  // options.diceScale sizes the dice and their spot in the centre for a larger board.
   function makeDice({ scene, group, box, print, animate, pickable }) {
     const faces = [3, 4, 1, 6, 2, 5].map(n => print(128, 128, ctx => {
       ctx.fillStyle = "#fff6d7";
@@ -147,7 +156,8 @@ GamesBoardTable.createBoard = function (options) {
       }
     }));
     const dice = [-1, 1].map(sign => {
-      const pivot = group(scene, sign * .53, .465, 2.36 + sign * .1);
+      const pivot = group(scene, sign * .53 * DIE, .465 * DIE, (2.36 + sign * .1) * DIE);
+      pivot.scale.setScalar(DIE);
       pivot.rotation.y = sign * .32;
       const die = box(pivot, faces, .84, .84, .84, 0, 0, 0, .12);
       pickable(die, () => options.onDice?.());

@@ -128,20 +128,26 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     return limit > 0 ? Math.max(-limit, Math.min(limit, value)) : 0;
   }
   let aim = { x:0, z:0 };
-  function view(point, zoomTo = 2) {
+  // `angles` may give a close view its own { yaw, elevation }, to look across the board from any side.
+  // Such a view is aimed by the caller and is not clamped to the board.
+  function view(point, zoomTo = 2, angles = {}) {
     const to = new T.Vector3(point?.x || 0, 0, point?.z || 0), from = target.clone();
     aim = { x:to.x, z:to.z };
-    if (point && framing.bounds && canvas.clientWidth) {
+    if (point && framing.bounds && canvas.clientWidth && angles.yaw === undefined) {
       const width = canvas.clientWidth, height = canvas.clientHeight, perUnit = fit(width, height) * zoomTo;
       const panel = (framing.margin || 0) * width / perUnit;
       to.x = clampToBoard(to.x, width / 2 / perUnit, panel);
       to.z = clampToBoard(to.z, height / 2 / perUnit / Math.sin(.8), 0);
     }
     const angle = yaw, height = elevation, size = zoom;
+    // Turn the short way round, so following a piece round a corner swings by a quarter turn.
+    const goal = point ? angles.yaw ?? 0 : overview.yaw;
+    const turn = ((goal - angle) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const tilt = point ? angles.elevation ?? .8 : overview.elevation;
     animate(camera, 420, t => {
       const k = t * t * (3 - 2 * t);
-      yaw = angle + ((point ? 0 : overview.yaw) - angle) * k;
-      elevation = height + ((point ? .8 : overview.elevation) - height) * k;
+      yaw = angle + turn * k;
+      elevation = height + (tilt - height) * k;
       zoom = size + ((point ? zoomTo : overview.zoom) - size) * k;
       target.lerpVectors(from, to, k);
       position();
@@ -177,7 +183,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     drag.moved = true;
     canvas.style.cursor = "grabbing";
-    yaw = clamp(drag.yaw - dx * .006, -1.45, 1.45);
+    yaw = drag.yaw + clamp(-dx * .006, -1.45, 1.45);
     elevation = clamp(drag.elevation + dy * .005, .38, 1.52);
     position();
   };
@@ -214,7 +220,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (!context.isContextLost()) renderer.forceContextLoss();
   }
   // Where the camera settled, and the point it was asked to frame before staying over the board.
-  const cameraState = () => ({ zoom, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
+  const cameraState = () => ({ zoom, yaw, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
   return { scene, canvas, animate, invalidate, group, box, disc, decal, mesh, print, paint,
     pickable, view, cameraState, dispose };
 };

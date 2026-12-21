@@ -159,3 +159,12 @@ The owner asked for every space to be much bigger and for each city to have its 
   - Cairo: a camel, a spice stall, an obelisk.
 - **Takeover:** shows the same scene.
 - **Other cities:** the other 18 get a landmark and a scene together.
+
+## Addendum, 2026-12-21: city beside the track (owner request)
+
+The owner asked for spaces with room to breathe, made really bigger rather than just zoomed in, and chose "city beside the track" over keeping scenes on the spaces.
+
+- The board is 30 units across with 3.6-deep spaces and a 3.2-deep plot ring just inside them. Pieces, dice and cards keep their real size, so the spaces and cities are larger compared with everything on them.
+- A space is a clean printed slab that reads upright from outside its side: the colour band on the inner edge, the name, then the price by the outer edge. House pips (or hubs held) sit on the band.
+- Each city and hub stands on its own raised plot with its ground and scene, turned to face out. Other spaces and the four inner corners get small parks.
+- The close camera stands low outside the active space's side and looks in across it to the plot, turning by a quarter at each corner. Overview is unchanged.
