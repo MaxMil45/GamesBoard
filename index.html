@@ -713,6 +713,12 @@
         return;
       }
       if (e.target.matches?.("input,textarea,select")) return;
+      // Backspace and TV-remote Back return to the main menu (the match stays saved for Continue).
+      if (["Backspace", "BrowserBack", "GoBack"].includes(e.key)) {
+        e.preventDefault();
+        if (game >= 0) home();
+        return;
+      }
       if (e.repeat && e.key === "Enter") {
         e.preventDefault();
         return;

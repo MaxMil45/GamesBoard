@@ -46,6 +46,13 @@ main:is(
 main[data-table]:not([data-table=""]) footer {
   margin-top: 1.8vh;
 }
+/* The floating title bar sits over the header; let clicks reach the Library button underneath. */
+main[data-table]:not([data-table=""]) > header + .row {
+  pointer-events: none;
+}
+main[data-table]:not([data-table=""]) > header + .row :is(button, a, input) {
+  pointer-events: auto;
+}
 main[data-table="sparks"] header + .row + .row,
 main[data-table="route"] header + .row + .row {
   justify-content: start;
