@@ -55,11 +55,11 @@
     for (let i = 0; i < 7; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
-        if (i === 0 || i === 1 || i === 5) document.body.classList.add("reduced-motion");
+        if (i === 0 || i === 1 || i === 5 || i === 6) document.body.classList.add("reduced-motion");
         if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         if (i === 3) document.body.classList.add("reduced-motion");
-        start(i > 0 && i < 5 ? 4 : 1);
+        start(i > 0 && i < 5 ? 4 : i === 6 ? 2 : 1);
         let height = document
           .querySelector("footer")
           .getBoundingClientRect().bottom;
@@ -110,6 +110,13 @@
             const right = s.match.question.line.split("|")[2];
             (b.find(x => x.innerText.includes(right)) || b[0]).click();
           }
+          else if (i === 6) {
+            const press = pattern => b.find(x => pattern.test(x.innerText));
+            if (s.match.phase === "place") {
+              if (!GamesBoardFleet.fleetComplete(s.match.sides[s.match.placing].ships)) press(/^Shuffle$/).click();
+              else press(/^(Ready|Start battle)/).click();
+            } else b.find(x => x.matches(".bf-cell")).click();
+          }
           else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
           else if (i === 5) {
             if (j === 0) (b.find(x => x.innerText === "Hat?") || b[0]).click();
@@ -134,6 +141,8 @@
     assert.match(await page.locator(".shelf small").innerText(),/previous version of Guess Which/);
     await page.evaluate(() => resumeMatchSnapshot({game:3,version:1}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version of The Road of Life/);
+    await page.evaluate(() => resumeMatchSnapshot({game:6,version:1}));
+    assert.match(await page.locator(".shelf small").innerText(),/previous version of Battlefleet/);
     await page.evaluate(() => {
       intro(3);
       start(2);

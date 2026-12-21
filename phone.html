@@ -23,9 +23,16 @@
   .hit {background:#146456}
   .miss {background:#783452}
   #pad {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-  #pad.sonar {grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-  #pad.sonar button {padding:0;font-size:14px;min-height:44px}
-  #pad.sonar button:nth-child(n+50) {grid-column:1/-1}
+  #pad.fleet {grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
+  #pad.fleet button {padding:0;font-size:11px;min-height:34px;border-radius:7px}
+  #pad.fleet button:not(.bf-cell) {grid-column:1/-1;font-size:16px;min-height:48px}
+  #pad.fleet button.bf-cell.miss {background:#e9f1f8;color:#1d3350;opacity:1}
+  #pad.fleet button.bf-cell.hit {background:#d8392f;color:#fff;opacity:1}
+  #pad.fleet button.bf-cell.sunk {background:#5c1612;color:#ffb3ac}
+  .bf-map {display:grid;grid-template-columns:1.2em repeat(10,1fr);gap:2px;margin:6px 0}
+  .bf-map b {font-size:10px;color:#9fd6f7;text-align:center}
+  .bf-map i {aspect-ratio:1;background:#17426b;border-radius:3px}
+  .bf-map .c-S {background:#aab8c6}.bf-map .c-H {background:#e0392f}.bf-map .c-M {background:#f5f7fa}.bf-map .c-K {background:#5a1814}
   #pad.words {grid-template-columns:repeat(3,minmax(0,1fr))}
   #pad.words button {font-size:15px;padding:6px}
   #pad.quiz {grid-template-columns:1fr}
@@ -216,11 +223,29 @@
     const isCodewords = data.title === "Codewords";
     const isGuessWhich = data.title === "Guess Which";
     privacyKind = isGuessWhich ? "mystery" : "clues";
-    const hasPrivate = data.secret.length > 0 || (isGuessWhich && Boolean(data.dashboard));
+    const fleet = data.title === "Battlefleet" && data.dashboard && typeof data.dashboard === "object" ? data.dashboard : null;
+    const hasPrivate = data.secret.length > 0 || (isGuessWhich && Boolean(data.dashboard)) || Boolean(fleet);
     privacy.hidden = !hasPrivate;
-    privateInfo.textContent = !isCodewords && data.dashboard ? data.dashboard : "";
+    privateInfo.textContent = !isCodewords && typeof data.dashboard === "string" ? data.dashboard : "";
     statusNote.textContent = isCodewords && data.dashboard ? data.dashboard : "";
-    if (data.secret.length) {
+    if (fleet) {
+      setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
+      const map = document.createElement("div");
+      map.className = "bf-map";
+      map.append(document.createElement("i"));
+      for (let c = 1; c <= 10; c++) map.append(Object.assign(document.createElement("b"), {textContent: c}));
+      fleet.rows.forEach((line, r) => {
+        map.append(Object.assign(document.createElement("b"), {textContent: "ABCDEFGHIJ"[r]}));
+        for (const ch of line) {
+          const square = document.createElement("i");
+          square.className = "c-" + ch.replace(/[^SHMK.]/g, ".");
+          map.append(square);
+        }
+      });
+      const note = document.createElement("strong");
+      note.textContent = fleet.note;
+      privateInfo.append(map, note);
+    } else if (data.secret.length) {
       setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
       privateInfo.textContent = "Secret targets · " + data.secret.join(" · ");
       if (data.danger?.length) {
@@ -245,7 +270,7 @@
       clueWord.value = "";
     }
     activeClueSubmit = null;
-    box.className = data.title === "Battlefleet" && data.controls.length >= 49 ? "sonar" :
+    box.className = data.title === "Battlefleet" && data.controls.length >= 100 ? "fleet" :
       data.title === "Trivial Chase" ? "quiz" : data.controls.length > 10 ? "words" : "";
     for (const c of data.controls) {
       const b = document.createElement("button");

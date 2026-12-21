@@ -211,6 +211,7 @@
   <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
   <link rel="stylesheet" href="src/games/word-orbit/table.css" />
   <link rel="stylesheet" href="src/games/odd-one-in/table.css" />
+  <link rel="stylesheet" href="src/games/sonar-sweep/table.css" />
   <main></main>
   <script src="src/vendor/lucide.js"></script>
   <script src="src/core/tabletop.js"></script>
@@ -223,6 +224,7 @@
   <script src="src/games/odd-one-in/board-data.js"></script>
   <script src="src/games/odd-one-in/portraits-data.js"></script>
   <script src="src/games/odd-one-in/engine.js"></script>
+  <script src="src/games/sonar-sweep/board-data.js"></script>
   <script src="src/games/sonar-sweep/engine.js"></script>
   <script src="src/vendor/doot-random.js"></script>
   <script src="src/vendor/qrcode.js"></script>
@@ -249,7 +251,7 @@
   <script src="src/games/scenic-route/play.js"></script>
   <script src="src/games/odd-one-in/table.js"></script>
   <script src="src/games/odd-one-in/play.js"></script>
-  <script src="src/games/sonar-sweep/duel.js"></script>
+  <script src="src/games/sonar-sweep/table.js"></script>
   <script src="src/games/sonar-sweep/play.js"></script>
   <script>
     const $ = document.querySelector("main"),
@@ -384,9 +386,9 @@
     }
     games.push([
       "Battlefleet",
-      "Naval tactics · 1+ players",
+      "Naval tactics · 1–2 teams",
       "#8ee6ee",
-      "In a duel, reposition your ships before firing. The Captain fires back after each shot. Sink all three ships first. For a cooperative hunt, choose a shot limit and scan one row.",
+      "Place a fleet of five ships on a 10×10 grid, then take turns calling shots at your rival. A white peg is a miss, a red peg is a hit. Sink all five enemy ships first. Play the Computer, or two teams with private fleets on their phones.",
     ]);
     function intro(i) {
       selectedGame = game = i;
@@ -422,25 +424,7 @@
                       btn("Cooperative", () => start(1)),
                   )
                 : i === 6
-                  ? row(btn("Fleet duel · vs Captain", () => start(1,true), "primary")) +
-                    row(
-                      [
-                        ["Easy · 30 shots", 30],
-                        ["Standard · 22 shots", 22],
-                        ["Expert · 16 shots", 16],
-                      ]
-                        .map(([label, shots]) =>
-                          btn(
-                            label,
-                            () => {
-                              seaShots = shots;
-                              start(1);
-                            },
-                            "",
-                          ),
-                        )
-                        .join(""),
-                    )
+                  ? seaSetup()
                   : i === 1
                     ? row(
                         btn("Solo", () => start(1), "primary") +
@@ -860,6 +844,9 @@
       }
       if (game === 5 && !s.completed && s.match && s.match.phase !== "over") {
         state.dashboards = guessWhichDashboards(s.match);
+      }
+      if (game === 6 && s.match && !s.completed) {
+        state.dashboards = seaDashboards(s.match);
       }
       let save =
         game >= 0 && Number.isInteger(s.step) && !s.completed

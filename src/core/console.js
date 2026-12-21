@@ -8,7 +8,7 @@
   "sonar",
   "world",
 ];
-const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "5–10"];
+const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "10–25"];
 const pitches = [
   "Give a one-word clue and a number across a 5×5 grid. Uncover all your team's agents first and dodge the Blackout card.",
   "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
@@ -16,7 +16,7 @@ const pitches = [
   "Spin and drive one winding road: college or career, Pay Days, a wedding, a house, children, a risky fork and a retirement gamble. Most wealth wins.",
   "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
   "Two facing trays of 16 characters. Ask yes/no trait questions, flip down ruled-out faces and name the mystery face first.",
-  "Trade salvos with the Captain or hunt three ships together using sonar.",
+  "Place five ships on a 10×10 grid and trade shots. A red peg is a hit, white is a miss. Sink the whole enemy fleet to win.",
 ];
 function readData(key, fallback) {
   try {
@@ -247,7 +247,7 @@ function joinRoom() {
   refresh();
 }
 function saveVersion(id) {
-  return [0,1,2,3,4,5].includes(id) ? 2 : 1;
+  return [0,1,2,3,4,5,6].includes(id) ? 2 : 1;
 }
 function previousVersion(save) {
   return save?.version === 1 && saveVersion(save.game) === 2;
@@ -304,19 +304,8 @@ function validGameState(id, data, teams) {
       return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match,teams);
     case 5:
       return GamesBoardOdd.valid(data.match, teams);
-    case 6: {
-      const {fleet,shots,seaShots} = data;
-      if (data.placement && (!data.solo || data.step !== 0 ||
-          typeof data.placement.horizontal !== "boolean" || !unique(data.placement.cells) ||
-          ![0,4,7].includes(data.placement.cells.length) || !data.placement.cells.every(range(49)))) return false;
-      return fleet?.width===7 && fleet.size===49 && list(fleet.ships,9,range(49)) &&
-        unique(fleet.ships) && list(fleet.lengths,3,(n,i)=>n===4-i) &&
-        [16,22,30].includes(seaShots) && unique(shots) &&
-        (data.solo ? list(data.homeFleet?.ships,9,range(49)) && unique(data.homeFleet.ships) &&
-          list(data.strikes,shots.length,range(49)) && unique(data.strikes) : shots.length<seaShots) &&
-        shots.every(range(49)) && (fleet.abilities?.sonar===1 ||
-          (fleet.abilities?.sonar===0 && list(data.pulse,1,range(7))));
-    }
+    case 6:
+      return GamesBoardFleet.valid(data.match, teams);
     default: return false;
   }
 }
