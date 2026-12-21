@@ -62,8 +62,8 @@ main:has(.op-scene) > .row + .row, main:has(.op-scene) > footer { display: none;
 }
 .op-left, .op-right {
   position: absolute;
-  inset: 4% auto 4% 1.6%;
-  width: 19.8%;
+  inset: 4% auto 4% 1.4%;
+  width: 16.6%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
