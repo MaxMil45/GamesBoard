@@ -23,34 +23,45 @@ globalThis.GamesBoardLandmarks = (() => {
       box(stage, color, thick, thick, 2 * r, -r, y, 0), box(stage, color, thick, thick, 2 * r, r, y, 0)];
   }
 
-  const iron = "#6b4a35", bronze = "#8a6142", stone = "#c9b48f", ruby = "#a22f47", lamp = "#ffd27a";
+  // A shallow arch on each face, at half-width r: a crown beam with two sloping haunches.
+  function arches(stage, color, r) {
+    const out = [], slope = .6, t = .03;
+    for (const s of [-1, 1]) {
+      out.push(box(stage, color, .22, t, t, 0, .3, s * r), box(stage, color, t, t, .22, s * r, .3, 0));
+      for (const h of [-1, 1]) {
+        out.push(box(stage, color, .23, t, t, h * .205, .235, s * r, [0, 0, -h * slope]));
+        out.push(box(stage, color, t, t, .23, s * r, .235, h * .205, [h * slope, 0, 0]));
+      }
+    }
+    return out;
+  }
+
+  const iron ="#6b4a35", bronze = "#8a6142", stone = "#c9b48f", ruby = "#a22f47", lamp = "#ffd27a";
   const eiffel = [
     // Stage 0: stone footings, four splayed legs and the great arches.
     ...[-1, 1].flatMap(sx => [-1, 1].map(sz => disc(0, stone, .1, .05, sx * .42, .025, sz * .42, .09, 8))),
-    ...legs(0, iron, .42, .26, .03, .58, .085),
-    ...ring(0, bronze, .33, .3),
-    box(0, bronze, .5, .05, .03, 0, .46, -.29), box(0, bronze, .5, .05, .03, 0, .46, .29),
-    box(0, bronze, .03, .05, .5, -.29, .46, 0), box(0, bronze, .03, .05, .5, .29, .46, 0),
+    ...legs(0, iron, .42, .25, .03, .41, .08),
+    ...arches(0, bronze, .3),
     // Stage 1: the first platform deck.
-    box(1, bronze, .62, .07, .62, 0, .615, 0),
-    ...ring(1, iron, .3, .67, .025),
+    box(1, bronze, .56, .06, .56, 0, .43, 0),
+    ...ring(1, iron, .27, .48, .025),
     // Stage 2: the second leg section and platform.
-    ...legs(2, iron, .24, .15, .65, 1.06, .065),
-    ...ring(2, bronze, .2, .86),
-    box(2, bronze, .38, .06, .38, 0, 1.09, 0),
-    // Stage 3: the long upper shaft with cross braces.
-    ...legs(3, iron, .14, .055, 1.12, 1.76, .045),
-    ...ring(3, bronze, .115, 1.3, .022), ...ring(3, bronze, .085, 1.52, .02),
+    ...legs(2, iron, .22, .14, .46, .86, .06),
+    ...ring(2, bronze, .18, .66),
+    box(2, bronze, .34, .05, .34, 0, .885, 0),
+    // Stage 3: the long, slender upper shaft with cross braces.
+    ...legs(3, iron, .13, .05, .91, 1.87, .042),
+    ...ring(3, bronze, .105, 1.15, .022), ...ring(3, bronze, .08, 1.45, .02), ...ring(3, bronze, .06, 1.7, .018),
     // Stage 4: the top platform and lantern.
-    box(4, bronze, .18, .05, .18, 0, 1.79, 0),
-    box(4, iron, .1, .13, .1, 0, 1.88, 0),
-    disc(4, iron, .065, .06, 0, 1.975, 0, .02, 8),
+    box(4, bronze, .16, .05, .16, 0, 1.89, 0),
+    box(4, iron, .09, .12, .09, 0, 1.975, 0),
+    disc(4, iron, .06, .05, 0, 2.06, 0, .018, 8),
     // Stage 5: antenna, a Ruby pennant and lamps on each platform.
-    disc(5, iron, .014, .36, 0, 2.18, 0, .008, 6),
-    box(5, ruby, .12, .07, .012, .065, 2.24, 0),
+    disc(5, iron, .013, .3, 0, 2.24, 0, .007, 6),
+    box(5, ruby, .12, .07, .012, .065, 2.29, 0),
     ...[-1, 1].flatMap(sx => [-1, 1].flatMap(sz => [
-      glow(lamp, .028, .04, sx * .29, .67, sz * .29), glow(lamp, .022, .035, sx * .18, 1.13, sz * .18)])),
-    glow(lamp, .03, .05, 0, 2.03, 0),
+      glow(lamp, .026, .04, sx * .26, .48, sz * .26), glow(lamp, .02, .035, sx * .16, .91, sz * .16)])),
+    glow(lamp, .028, .05, 0, 2.1, 0),
   ];
 
   const landmarks = { 39: eiffel };

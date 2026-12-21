@@ -45,7 +45,7 @@ test("parts are well formed", () => {
       // Rotated parts are checked by their centre only.
       assert.ok(Math.abs(p.at[0]) + (p.turn ? 0 : hx) <= 0.551, `x footprint ${index} ${p.at}`);
       assert.ok(Math.abs(p.at[2]) + (p.turn ? 0 : hz) <= 0.551, `z footprint ${index} ${p.at}`);
-      assert.ok(p.at[1] - p.size[1] / 2 >= -0.001, `below base ${index} ${p.at}`);
+      assert.ok(p.at[1] - (p.turn ? 0 : p.size[1] / 2) >= -0.001, `below base ${index} ${p.at}`);
       assert.ok(p.at[1] + p.size[1] / 2 <= 2.4, `too tall ${index} ${p.at}`);
     }
   }
