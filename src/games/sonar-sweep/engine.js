@@ -1,199 +1,443 @@
-function createFleet(shipLengths = [4, 3, 2], size = 49) {
-  const width = Math.sqrt(size);
-  if (
-    size < 1 ||
-    !Number.isInteger(width) ||
-    shipLengths.some((length) => !Number.isInteger(length) || length < 1)
-  )
-    throw new RangeError("Invalid fleet configuration");
-  return {
-    size,
-    width,
-    lengths: [...shipLengths],
-    ships: [],
-    shots: [],
-    abilities: { sonar: 1 },
-  };
-}
+// Pure rules for Battlefleet: the classic two-player naval battle. No DOM, no randomness of its own.
+// Every function that needs chance takes a `random()` that returns [0, 1).
+//
+// State (plain JSON, saved as-is):
+//   mode      "ai" (side 1 is the computer) or "teams"
+//   level     computer skill 0 easy, 1 normal, 2 hard
+//   salvo     true: each turn fires as many shots as you have ships afloat
+//   phase     "place" | "battle" | "over"
+//   placing   side placing ships (teams mode places one side after the other)
+//   current   side firing now, starter the side that fired first, left shots still to fire this turn
+//   sides     [{ships:[null | {cells:[...]}]}, ...] in the fleet order of BattlefleetData.ships
+//   history   [[side, cell], ...] every shot in order; shots are never stored twice
+//   winner    -1 until the battle is over
+// Cells are row * 10 + column. Rows are letters A-J down the grid, columns are numbers 1-10 across.
+globalThis.GamesBoardFleet = (() => {
+  const D = globalThis.BattlefleetData;
+  const SIZE = D.size;
+  const CELLS = D.cells;
+  const SHIPS = D.ships;
+  const other = side => 1 - side;
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const isCell = value => Number.isInteger(value) && value >= 0 && value < CELLS;
+  const row = cell => Math.floor(cell / SIZE);
+  const col = cell => cell % SIZE;
+  const inside = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+  const label = cell => D.letters[row(cell)] + (col(cell) + 1);
+  const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
 
-function placeShip(fleet, start, length, horizontal, occupied = new Set()) {
-  if (
-    !Number.isInteger(start) ||
-    start < 0 ||
-    start >= fleet.size ||
-    !Number.isInteger(length) ||
-    length < 1
-  )
-    throw new RangeError("Invalid ship placement");
-  const step = horizontal ? 1 : fleet.width;
-  const cells = Array.from({ length }, (_, index) => start + index * step);
-  if (
-    cells.some((cell) => cell >= fleet.size || occupied.has(cell)) ||
-    (horizontal &&
-      cells.some(
-        (cell) =>
-          Math.floor(cell / fleet.width) !==
-          Math.floor(start / fleet.width),
-      ))
-  )
-    throw new RangeError("Invalid ship placement");
-  return cells;
-}
+  // "b7" -> 16, anything else -> -1
+  function parse(text) {
+    const match = /^([A-Za-z])\s*(\d{1,2})$/.exec(String(text).trim());
+    if (!match) return -1;
+    const r = D.letters.indexOf(match[1].toUpperCase());
+    const c = Number(match[2]) - 1;
+    return r >= 0 && inside(r, c) ? r * SIZE + c : -1;
+  }
 
-function placeFleet(fleet, shipLengths = fleet.lengths, random = Math.random) {
-  if (fleet.ships.length) return fleet;
-  const occupied = new Set();
-  for (const length of shipLengths) {
-    const candidates = [];
-    for (let start = 0; start < fleet.size; start++) {
+  // ---- Placement ---------------------------------------------------------------------------
+
+  // Cells a ship of `length` would cover when its first (top or left) cell is `cell`, or null off the grid.
+  function footprint(cell, length, horizontal) {
+    if (!isCell(cell) || !Number.isInteger(length) || length < 1) return null;
+    if (horizontal ? col(cell) + length > SIZE : row(cell) + length > SIZE) return null;
+    return Array.from({ length }, (_, k) => cell + k * (horizontal ? 1 : SIZE));
+  }
+
+  function occupancy(ships, skip = -1) {
+    const grid = new Array(CELLS).fill(-1);
+    ships.forEach((ship, k) => {
+      if (ship && k !== skip) for (const cell of ship.cells) grid[cell] = k;
+    });
+    return grid;
+  }
+
+  // Ships may touch each other but never overlap. Re-placing a ship ignores its own old position.
+  function canPlace(ships, k, cell, horizontal) {
+    if (!Number.isInteger(k) || k < 0 || k >= SHIPS.length) return { ok: false, reason: "Unknown ship" };
+    if (typeof horizontal !== "boolean") return { ok: false, reason: "Choose across or down" };
+    const cells = footprint(cell, SHIPS[k].length, horizontal);
+    if (!cells) return { ok: false, reason: "The " + SHIPS[k].name + " would hang off the grid" };
+    const taken = occupancy(ships, k);
+    const clash = cells.find(c => taken[c] >= 0);
+    if (clash !== undefined) return { ok: false, reason: "That overlaps the " + SHIPS[taken[clash]].name };
+    return { ok: true, cells };
+  }
+
+  const emptyFleet = () => SHIPS.map(() => null);
+  const fleetComplete = ships => ships.length === SHIPS.length && ships.every(Boolean);
+
+  function randomFleet(random = Math.random) {
+    const ships = emptyFleet();
+    SHIPS.forEach((_, k) => {
+      const options = [];
       for (const horizontal of [true, false]) {
-        try {
-          candidates.push(
-            placeShip(fleet, start, length, horizontal, occupied),
-          );
-        } catch (error) {
-          if (!(error instanceof RangeError)) throw error;
+        for (let cell = 0; cell < CELLS; cell++) {
+          const check = canPlace(ships, k, cell, horizontal);
+          if (check.ok) options.push(check.cells);
+        }
+      }
+      ships[k] = { cells: pick(options, random) };
+    });
+    return ships;
+  }
+
+  // Shape check used by saves: right lengths, straight lines, on the grid, no overlaps.
+  function fleetOk(ships, complete) {
+    if (!Array.isArray(ships) || ships.length !== SHIPS.length) return false;
+    const seen = new Set();
+    for (let k = 0; k < SHIPS.length; k++) {
+      const ship = ships[k];
+      if (ship === null) {
+        if (complete) return false;
+        continue;
+      }
+      if (!ship || !Array.isArray(ship.cells) || ship.cells.length !== SHIPS[k].length) return false;
+      if (!ship.cells.every(isCell)) return false;
+      const horizontal = ship.cells[1] - ship.cells[0] === 1;
+      const expected = footprint(ship.cells[0], SHIPS[k].length, horizontal);
+      if (!expected || expected.some((c, i) => c !== ship.cells[i])) return false;
+      for (const cell of ship.cells) {
+        if (seen.has(cell)) return false;
+        seen.add(cell);
+      }
+    }
+    return true;
+  }
+
+  // ---- Shots and results -------------------------------------------------------------------
+
+  const shotsOf = (state, side) => state.history.filter(entry => entry[0] === side).map(entry => entry[1]);
+
+  // What a shot by `shooter` at `cell` does to the other side's fleet. `fired` are the shooter's earlier shots.
+  function resolve(state, shooter, cell, fired = shotsOf(state, shooter)) {
+    const ships = state.sides[other(shooter)].ships;
+    const k = ships.findIndex(ship => ship && ship.cells.includes(cell));
+    if (k < 0) return { result: "miss", ship: -1, name: "", cells: [] };
+    const set = new Set(fired);
+    set.add(cell);
+    const sunk = ships[k].cells.every(c => set.has(c));
+    return {
+      result: sunk ? "sunk" : "hit",
+      ship: k,
+      name: SHIPS[k].name,
+      cells: sunk ? ships[k].cells.slice() : [],
+    };
+  }
+
+  // Per ship: how many times it has been hit and whether it has sunk (by shots from the other side).
+  function fleetStatus(state, side) {
+    const incoming = new Set(shotsOf(state, other(side)));
+    return SHIPS.map((def, index) => {
+      const ship = state.sides[side].ships[index];
+      const hits = ship ? ship.cells.filter(c => incoming.has(c)).length : 0;
+      return {
+        index,
+        id: def.id,
+        name: def.name,
+        length: def.length,
+        placed: Boolean(ship),
+        cells: ship ? ship.cells.slice() : [],
+        hits,
+        sunk: Boolean(ship) && hits === def.length,
+      };
+    });
+  }
+
+  const afloat = (state, side) => fleetStatus(state, side).filter(s => s.placed && !s.sunk).length;
+  const defeated = (state, side) => {
+    const fleet = fleetStatus(state, side);
+    return fleet.every(s => s.placed) && fleet.every(s => s.sunk);
+  };
+
+  // Shots to fire this turn: one, or in the salvo variant one per ship still afloat.
+  function volleySize(state, side) {
+    if (!state.salvo) return 1;
+    return Math.max(1, Math.min(afloat(state, side), CELLS - shotsOf(state, side).length));
+  }
+
+  // The shooter's tracking grid: 0 unknown, 1 miss, 2 hit on a ship still afloat, 3 part of a sunk ship.
+  function targetView(state, shooter) {
+    const view = new Array(CELLS).fill(0);
+    const fired = shotsOf(state, shooter);
+    const status = fleetStatus(state, other(shooter));
+    const sunkCells = new Set(status.filter(s => s.sunk).flatMap(s => s.cells));
+    const shipCells = new Set(status.flatMap(s => s.cells));
+    for (const cell of fired) view[cell] = sunkCells.has(cell) ? 3 : shipCells.has(cell) ? 2 : 1;
+    return view;
+  }
+
+  // Ten strings for a phone: . water, S ship, H hit, M enemy miss, K sunk ship.
+  function fleetRows(state, side) {
+    const incoming = new Set(shotsOf(state, other(side)));
+    const status = fleetStatus(state, side);
+    const grid = new Array(CELLS).fill(".");
+    for (const ship of status) {
+      for (const cell of ship.cells) grid[cell] = ship.sunk ? "K" : incoming.has(cell) ? "H" : "S";
+    }
+    for (const cell of incoming) if (grid[cell] === ".") grid[cell] = "M";
+    return Array.from({ length: SIZE }, (_, r) => grid.slice(r * SIZE, r * SIZE + SIZE).join(""));
+  }
+
+  function counts(state, side) {
+    const view = targetView(state, side);
+    const shots = shotsOf(state, side).length;
+    const hits = view.filter(v => v >= 2).length;
+    return { shots, hits, misses: shots - hits };
+  }
+
+  function resultText(event) {
+    if (!event || event.type !== "shot") return "";
+    if (event.result === "sunk") return label(event.cell) + " · Sunk the " + event.name + "!";
+    return label(event.cell) + " · " + (event.result === "hit" ? "Hit!" : "Miss");
+  }
+
+  // ---- Game flow ---------------------------------------------------------------------------
+
+  function create(options = {}) {
+    const random = options.random || Math.random;
+    const mode = options.mode === "teams" ? "teams" : "ai";
+    const level = [0, 1, 2].includes(options.level) ? options.level : 1;
+    return {
+      mode,
+      level,
+      salvo: Boolean(options.salvo),
+      phase: "place",
+      placing: 0,
+      current: 0,
+      starter: options.starter === 0 || options.starter === 1 ? options.starter : random() < 0.5 ? 0 : 1,
+      left: 0,
+      sides: [{ ships: emptyFleet() }, { ships: mode === "ai" ? randomFleet(random) : emptyFleet() }],
+      history: [],
+      winner: -1,
+    };
+  }
+
+  // Returns {state, events}. A rejected action returns the same state and one {type:"invalid"} event.
+  function apply(state, action) {
+    const reject = reason => ({ state, events: [{ type: "invalid", reason }] });
+    if (!action || typeof action !== "object") return reject("Unknown action");
+    const g = clone(state);
+    const events = [];
+
+    if (action.type === "place" || action.type === "unplace" || action.type === "shuffle" ||
+        action.type === "clear" || action.type === "ready") {
+      if (g.phase !== "place") return reject("Ships can only be placed before the battle");
+      const side = g.placing;
+      const ships = g.sides[side].ships;
+      if (action.type === "place") {
+        const check = canPlace(ships, action.ship, action.cell, action.horizontal);
+        if (!check.ok) return reject(check.reason);
+        ships[action.ship] = { cells: check.cells };
+        events.push({ type: "placed", side, ship: action.ship });
+      } else if (action.type === "unplace") {
+        if (!Number.isInteger(action.ship) || !ships[action.ship]) return reject("That ship is not on the grid");
+        ships[action.ship] = null;
+      } else if (action.type === "shuffle") {
+        const fleet = action.fleet;
+        if (!fleetOk(fleet, true)) return reject("That is not a legal fleet");
+        g.sides[side].ships = clone(fleet);
+        events.push({ type: "shuffled", side });
+      } else if (action.type === "clear") {
+        g.sides[side].ships = emptyFleet();
+      } else {
+        if (!fleetComplete(ships)) return reject("Place all " + SHIPS.length + " ships first");
+        if (g.mode === "teams" && side === 0) {
+          g.placing = 1;
+          events.push({ type: "handoff", side: 1 });
+        } else {
+          g.phase = "battle";
+          g.current = g.starter;
+          g.left = volleySize(g, g.current);
+          events.push({ type: "start", side: g.current, shots: g.left });
+        }
+      }
+      return { state: g, events };
+    }
+
+    if (action.type === "fire") {
+      if (g.phase !== "battle") return reject("The battle is not under way");
+      if (!isCell(action.cell)) return reject("That is not a square on the grid");
+      const side = g.current;
+      const fired = shotsOf(g, side);
+      if (fired.includes(action.cell)) return reject(label(action.cell) + " has already been fired at");
+      const res = resolve(g, side, action.cell, fired);
+      g.history.push([side, action.cell]);
+      events.push({ type: "shot", side, cell: action.cell, result: res.result, ship: res.ship, name: res.name, cells: res.cells });
+      if (res.result === "sunk" && defeated(g, other(side))) {
+        g.phase = "over";
+        g.winner = side;
+        g.left = 0;
+        events.push({ type: "win", side });
+      } else if (--g.left <= 0) {
+        g.current = other(side);
+        g.left = volleySize(g, g.current);
+        events.push({ type: "turn", side: g.current, shots: g.left });
+      }
+      return { state: g, events };
+    }
+    return reject("Unknown action");
+  }
+
+  // ---- Computer opponent -------------------------------------------------------------------
+  // The computer only reads what a human would see on a tracking grid: misses, hits, and which
+  // ships have been announced as sunk. It never looks at the unsunk part of the enemy fleet.
+
+  const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+  function huntTarget(view, open, hits, random) {
+    if (hits.length) {
+      const wounded = new Set(hits);
+      const along = [];
+      const beside = [];
+      for (const hit of hits) {
+        for (const [dr, dc] of DIRECTIONS) {
+          const r = row(hit) + dr;
+          const c = col(hit) + dc;
+          if (!inside(r, c) || view[r * SIZE + c] !== 0) continue;
+          const behindR = row(hit) - dr;
+          const behindC = col(hit) - dc;
+          const inLine = inside(behindR, behindC) && wounded.has(behindR * SIZE + behindC);
+          (inLine ? along : beside).push(r * SIZE + c);
+        }
+      }
+      if (along.length) return pick(along, random);
+      if (beside.length) return pick(beside, random);
+    }
+    const checker = open.filter(cell => (row(cell) + col(cell)) % 2 === 0);
+    return pick(checker.length ? checker : open, random);
+  }
+
+  // Counts every way the remaining ships could still lie and fires at the busiest square.
+  function density(view, lengths, targeting) {
+    const heat = new Array(CELLS).fill(0);
+    for (const length of lengths) {
+      for (const horizontal of [true, false]) {
+        for (let start = 0; start < CELLS; start++) {
+          const cells = footprint(start, length, horizontal);
+          if (!cells) continue;
+          let covered = 0;
+          let fits = true;
+          for (const cell of cells) {
+            if (view[cell] === 1 || view[cell] === 3) {
+              fits = false;
+              break;
+            }
+            if (view[cell] === 2) covered++;
+          }
+          if (!fits || (targeting && !covered)) continue;
+          const weight = targeting ? 4 ** (covered - 1) : 1;
+          for (const cell of cells) if (view[cell] === 0) heat[cell] += weight;
         }
       }
     }
-    if (!candidates.length) throw new RangeError("Fleet cannot fit on map");
-    const cells = candidates[Math.floor(random() * candidates.length)];
-    for (const cell of cells) {
-      occupied.add(cell);
-      fleet.ships.push(cell);
+    return heat;
+  }
+
+  function probability(view, lengths, open, hits, random) {
+    let targeting = hits.length > 0;
+    let heat = density(view, lengths, targeting);
+    if (targeting && !open.some(cell => heat[cell] > 0)) {
+      targeting = false;
+      heat = density(view, lengths, false);
     }
+    let candidates = open;
+    if (!targeting && lengths.length) {
+      // Parity: the smallest ship still afloat must cover one square of every lattice of that spacing.
+      const step = Math.min(...lengths);
+      const mass = new Array(step).fill(0);
+      for (const cell of open) mass[(row(cell) + col(cell)) % step] += heat[cell];
+      const best = mass.indexOf(Math.max(...mass));
+      const lattice = open.filter(cell => (row(cell) + col(cell)) % step === best);
+      if (lattice.length) candidates = lattice;
+    }
+    const top = Math.max(...candidates.map(cell => heat[cell]));
+    return pick(candidates.filter(cell => heat[cell] === top), random);
   }
-  return fleet;
-}
 
-function useSonar(fleet, row) {
-  if (!Number.isInteger(row) || row < 0 || row >= fleet.width)
-    throw new RangeError("Invalid sonar row");
-  if (fleet.abilities.sonar < 1)
-    throw new RangeError("Sonar ability already used");
-  fleet.abilities.sonar--;
-  return fleet.ships.filter(
-    (cell) => Math.floor(cell / fleet.width) === row,
-  ).length;
-}
-
-const SHIP_NAMES = ["Carrier", "Cruiser", "Patrol"];
-
-function shipRoster(fleet, shots = []) {
-  const shotSet = new Set(shots);
-  let offset = 0;
-  return fleet.lengths.map((length, index) => {
-    const cells = fleet.ships.slice(offset, offset + length);
-    offset += length;
-    const hits = cells.filter((cell) => shotSet.has(cell)).length;
-    return {
-      index,
-      name: SHIP_NAMES[index] || "Ship " + (index + 1),
-      length,
-      cells,
-      hits,
-      remaining: length - hits,
-      sunk: hits === length,
-    };
-  });
-}
-
-function evaluateShot(fleet, shots, cell) {
-  const roster = shipRoster(fleet, shots.includes(cell) ? shots : [...shots, cell]);
-  const ship = roster.find((entry) => entry.cells.includes(cell));
-  if (!ship) {
-    return {
-      cell,
-      hit: false,
-      sunk: false,
-      shipName: null,
-      shipIndex: -1,
-      shipLength: 0,
-      shipCells: [],
-    };
+  // Cell the computer fires at for `side`, or -1 if nothing is left to shoot at.
+  function chooseShot(state, side, random = Math.random, level = state.level) {
+    const view = targetView(state, side);
+    const open = [];
+    const hits = [];
+    view.forEach((value, cell) => {
+      if (value === 0) open.push(cell);
+      else if (value === 2) hits.push(cell);
+    });
+    if (!open.length) return -1;
+    if (level <= 0) return pick(open, random);
+    if (level === 1) return huntTarget(view, open, hits, random);
+    const lengths = fleetStatus(state, other(side)).filter(s => !s.sunk).map(s => s.length);
+    return probability(view, lengths, open, hits, random);
   }
-  return {
-    cell,
-    hit: true,
-    sunk: ship.sunk,
-    shipName: ship.name,
-    shipIndex: ship.index,
-    shipLength: ship.length,
-    shipCells: ship.cells,
-  };
-}
 
-function rowRecon(fleet, row, shots = []) {
-  if (!Number.isInteger(row) || row < 0 || row >= fleet.width)
-    throw new RangeError("Invalid sonar row");
-  const shotSet = new Set(shots);
-  const split = Math.floor(fleet.width / 2);
-  const cells = fleet.ships.filter(
-    (cell) => Math.floor(cell / fleet.width) === row,
-  );
-  const unhit = cells.filter((cell) => !shotSet.has(cell));
-  const west = unhit.filter((cell) => cell % fleet.width < split).length;
-  const east = unhit.length - west;
+  // ---- Saves -------------------------------------------------------------------------------
+
+  function valid(state, teams) {
+    if (!state || typeof state !== "object") return false;
+    const { mode, level, salvo, phase, placing, current, starter, left, winner, history, sides } = state;
+    if (mode === "ai" ? teams !== 1 : mode === "teams" ? teams !== 2 : true) return false;
+    if (![0, 1, 2].includes(level) || typeof salvo !== "boolean") return false;
+    if (!["place", "battle", "over"].includes(phase)) return false;
+    if (![0, 1].includes(placing) || ![0, 1].includes(current) || ![0, 1].includes(starter)) return false;
+    if (!Number.isInteger(left) || left < 0 || left > SHIPS.length) return false;
+    if (!Array.isArray(sides) || sides.length !== 2 || !sides.every(side => side && fleetOk(side.ships, false))) return false;
+    if (!Array.isArray(history) || history.length > 2 * CELLS) return false;
+    const seen = new Set();
+    for (const entry of history) {
+      if (!Array.isArray(entry) || entry.length !== 2 || (entry[0] !== 0 && entry[0] !== 1) || !isCell(entry[1])) return false;
+      const key = entry[0] * CELLS + entry[1];
+      if (seen.has(key)) return false;
+      seen.add(key);
+    }
+    const complete = sides.map(side => fleetComplete(side.ships));
+    if (phase === "place") {
+      if (history.length || winner !== -1 || left !== 0) return false;
+      if (mode === "ai") return placing === 0 && complete[1];
+      return placing === 0 ? sides[1].ships.every(ship => ship === null) : complete[0];
+    }
+    if (!complete[0] || !complete[1]) return false;
+    const beaten = [defeated(state, 0), defeated(state, 1)];
+    if (phase === "battle") {
+      if (winner !== -1 || beaten[0] || beaten[1] || left < 1 || left > volleySize(state, current)) return false;
+      if (!salvo) {
+        const first = shotsOf(state, starter).length;
+        const second = shotsOf(state, other(starter)).length;
+        if (first !== second + (current === starter ? 0 : 1)) return false;
+      }
+      return true;
+    }
+    return (winner === 0 || winner === 1) && beaten[other(winner)] && !beaten[winner] && left === 0;
+  }
+
   return {
+    size: SIZE,
+    cells: CELLS,
+    ships: SHIPS,
+    label,
+    parse,
     row,
-    total: cells.length,
-    found: cells.length - unhit.length,
-    remaining: unhit.length,
-    west,
-    east,
-    clear: unhit.length === 0,
+    col,
+    footprint,
+    canPlace,
+    occupancy,
+    emptyFleet,
+    fleetComplete,
+    randomFleet,
+    fleetOk,
+    shotsOf,
+    resolve,
+    fleetStatus,
+    afloat,
+    defeated,
+    volleySize,
+    targetView,
+    fleetRows,
+    counts,
+    resultText,
+    create,
+    apply,
+    chooseShot,
+    valid,
   };
-}
-
-function tacticalRecon(fleet, shots = []) {
-  const shotSet = new Set(shots);
-  const roster = shipRoster(fleet, shots);
-  const sunkSet = new Set(roster.filter((s) => s.sunk).flatMap((s) => s.cells));
-  const unhit = fleet.ships.filter((cell) => !shotSet.has(cell));
-  const activeHits = shots.filter(
-    (cell) => fleet.ships.includes(cell) && !sunkSet.has(cell),
-  );
-  let bearing = null;
-  if (activeHits.length >= 2) {
-    const sameRow = activeHits.every(
-      (c) => Math.floor(c / fleet.width) === Math.floor(activeHits[0] / fleet.width),
-    );
-    const sameCol = activeHits.every(
-      (c) => c % fleet.width === activeHits[0] % fleet.width,
-    );
-    if (sameRow) bearing = "Horizontal";
-    else if (sameCol) bearing = "Vertical";
-  }
-  const last = shots.length ? shots[shots.length - 1] : undefined;
-  const lastShot = last === undefined ? null : evaluateShot(fleet, shots, last);
-  let nearestDistance = null;
-  if (last !== undefined && unhit.length) {
-    const lr = Math.floor(last / fleet.width);
-    const lc = last % fleet.width;
-    nearestDistance = Math.min(
-      ...unhit.map(
-        (c) => Math.abs(Math.floor(c / fleet.width) - lr) + Math.abs((c % fleet.width) - lc),
-      ),
-    );
-  }
-  return {
-    roster,
-    sunkCount: roster.filter((s) => s.sunk).length,
-    sunkCells: [...sunkSet],
-    activeHits,
-    bearing,
-    lastShot,
-    nearestDistance,
-  };
-}
-
-globalThis.GamesBoardSonar = {
-  createFleet,
-  placeShip,
-  placeFleet,
-  useSonar,
-  shipRoster,
-  evaluateShot,
-  rowRecon,
-  tacticalRecon,
-};
+})();

@@ -1,57 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import "../src/games/sonar-sweep/engine.js";
 import "../src/games/odd-one-in/engine.js";
 import "../src/games/bright-sparks/engine.js";
 
-const S = globalThis.GamesBoardSonar;
 const O = globalThis.GamesBoardOdd;
 const Q = globalThis.GamesBoardQuiz;
 
 const copy = (arr) => [...arr];
-
-test("Sonar Sweep provides ship-specific sinking feedback and live tactical/row recon", () => {
-  const fleet = S.createFleet([4, 3, 2], 49);
-  // Place Carrier on row 0 (0,1,2,3), Cruiser on row 2 (14,15,16), Patrol vertically on col 6 (20,27)
-  fleet.ships = [0, 1, 2, 3, 14, 15, 16, 20, 27];
-
-  // Scan row 0: 4 ship cells total (3 in cols 1-3, 1 in cols 4-7)
-  assert.equal(S.useSonar(fleet, 0), 4);
-  const initialRow = S.rowRecon(fleet, 0, []);
-  assert.deepEqual(initialRow, {
-    row: 0,
-    total: 4,
-    found: 0,
-    remaining: 4,
-    west: 3,
-    east: 1,
-    clear: false,
-  });
-
-  // Fire a miss at cell 7 (row 1, col 0): Manhattan distance to cell 0 is 1
-  const shots = [7];
-  const missRecon = S.tacticalRecon(fleet, shots);
-  assert.equal(missRecon.lastShot.hit, false);
-  assert.equal(missRecon.nearestDistance, 1);
-
-  // Hit two cells of Carrier horizontally
-  shots.push(0, 1);
-  const hitRecon = S.tacticalRecon(fleet, shots);
-  assert.equal(hitRecon.lastShot.hit, true);
-  assert.equal(hitRecon.lastShot.sunk, false);
-  assert.equal(hitRecon.lastShot.shipName, "Carrier");
-  assert.equal(hitRecon.bearing, "Horizontal");
-  assert.equal(S.rowRecon(fleet, 0, shots).remaining, 2);
-
-  // Sink Carrier and verify row 0 becomes clear
-  shots.push(2, 3);
-  const sunkRecon = S.tacticalRecon(fleet, shots);
-  assert.equal(sunkRecon.lastShot.sunk, true);
-  assert.equal(sunkRecon.lastShot.shipName, "Carrier");
-  assert.equal(sunkRecon.sunkCount, 1);
-  assert.equal(sunkRecon.activeHits.length, 0);
-  assert.equal(S.rowRecon(fleet, 0, shots).clear, true);
-});
 
 test("Odd One In two-team duel runs fair independent puzzles, alternates turns and serializes cleanly", () => {
   const rolls = [0.0, 0.99, 0.25, 0.75]; // secrets: R1 T0=0, T1=15; R2 T0=4, T1=12

@@ -1,5 +1,11 @@
 # Changelog
 
+## Battlefleet rebuild
+
+- Rebuilt Battlefleet as the classic two-player naval battle: five ships on a 10×10 grid, single alternating shots, hit/miss/sunk results, optional Salvo, and a Computer at three levels.
+- Added a two-team mode with private fleets on each team's phone, a 3D table with an upright shot board, a flat fleet board, miniature ships, pegs, splash, hit flash and a sinking animation, and a flat fallback.
+- Removed the shared sonar hunt and the 7×7 duel. Saves from the previous version now show a "previous version" message.
+
 ## Tabletop edition
 
 - Renamed all seven games while keeping their save identifiers.
