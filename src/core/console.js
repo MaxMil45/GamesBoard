@@ -13,7 +13,7 @@ const pitches = [
   "Give a one-word clue and a number across a 5×5 grid. Uncover all your team's agents first and dodge the Blackout card.",
   "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
   "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
-  "Chart a life from your first big decision to retirement. What will you leave behind?",
+  "Spin and drive one winding road: college or career, Pay Days, a wedding, a house, children, a risky fork and a retirement gamble. Most wealth wins.",
   "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
   "Sixteen suspects, one secret identity. Narrow the field with clever questions.",
   "Trade salvos with the Captain or hunt three ships together using sonar.",
@@ -247,7 +247,7 @@ function joinRoom() {
   refresh();
 }
 function saveVersion(id) {
-  return [0,1,2,4].includes(id) ? 2 : 1;
+  return [0,1,2,3,4].includes(id) ? 2 : 1;
 }
 function previousVersion(save) {
   return save?.version === 1 && saveVersion(save.game) === 2;
@@ -299,8 +299,7 @@ function validGameState(id, data, teams) {
     case 2:
       return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams);
     case 3:
-      return data.step < teams*6 && ["cash","career","happiness","legacy","experience"].every(k=>stats(data.life?.[k])) &&
-        list(data.route,6,range(2)) && list(data.paths,teams,path=>Array.isArray(path) && path.every(x=>typeof x==="string"));
+      return GamesBoardRoad.valid(data.match, teams) && (!data.solo || teams === 2);
     case 4:
       return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match,teams);
     case 5: {

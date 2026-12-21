@@ -58,6 +58,7 @@
         if (i === 0 || i === 1) document.body.classList.add("reduced-motion");
         if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
+        if (i === 3) document.body.classList.add("reduced-motion");
         start(i > 0 && i < 5 ? 4 : 1);
         let height = document
           .querySelector("footer")
@@ -120,17 +121,19 @@
     assert.match(await page.locator(".shelf small").innerText(),/previous version of Risky Isles/);
     await page.evaluate(() => resumeMatchSnapshot({game:0,version:1}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version of Codewords/);
+    await page.evaluate(() => resumeMatchSnapshot({game:3,version:1}));
+    assert.match(await page.locator(".shelf small").innerText(),/previous version of The Road of Life/);
     await page.evaluate(() => {
       intro(3);
       start(2);
     });
-    await page.getByRole("button", { name: /Study/ }).click();
+    await page.getByRole("button", { name: /College · borrow/ }).click();
     await page.reload();
     await page.getByRole("button", { name: /Game night settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
-    assert.match(await page.locator("main").innerText(), /Team 1 · 9/);
-    await page.getByRole("button", { name: /Study/ }).click();
-    assert.match(await page.locator("main").innerText(), /Career 2/);
+    assert.match(await page.locator("main").innerText(), /Team 1\s+£10,000/);
+    await page.getByRole("button", { name: "Spin the wheel", exact: true }).click();
+    assert.match(await page.locator("main").innerText(), /Loans 3/);
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
       intro(1);
@@ -214,7 +217,7 @@
           response.url().endsWith("/save") &&
           response.request().method() === "POST",
       );
-      await page.getByRole("button", { name: /Study/ }).click();
+      await page.getByRole("button", { name: /College · borrow/ }).click();
       await savedSnapshot;
       await page.evaluate(() =>
         localStorage.removeItem("gamesboard:last-match"),
@@ -224,11 +227,11 @@
         let snapshot = JSON.parse(
           localStorage.getItem("gamesboard:last-match") || "null",
         );
-        return snapshot?.payload?.life?.career?.[0] === 2;
+        return snapshot?.payload?.match?.players?.[0]?.loans === 3;
       });
       await page.getByRole("button", { name: /Game night settings/ }).click();
       await page.getByRole("button", { name: /Resume snapshot/ }).click();
-      assert.match(await page.locator("main").innerText(), /Team 1 · 9/);
+      assert.match(await page.locator("main").innerText(), /Team 1\s+£10,000/);
       await page.evaluate(() => home());
       let a = await browser.newPage(),
         b = await browser.newPage();

@@ -1,599 +1,371 @@
-const CHAPTERS = [
-  [
-    { id: "study", name: "Study", cost: 2, label: "Study<br>−2 coins · +2 career · +2 experience" },
-    { id: "work", name: "Start work", cost: 0, label: "Start work<br>+3 coins · +1 career" },
-    { id: "travel", name: "See the world", cost: 2, label: "See the world<br>−2 coins · +3 happiness · +1 experience" },
-  ],
-  [
-    { id: "promotion", name: "Seek promotion", cost: 0, label: "Seek promotion<br>+coins from career · +1 career" },
-    { id: "save", name: "Save steadily", cost: 0, label: "Save steadily<br>+2 coins" },
-    { id: "travel", name: "Take a trip", cost: 2, label: "Take a trip<br>−2 coins · +3 happiness · +1 experience" },
-  ],
-  [
-    { id: "home", name: "Buy a home", cost: 4, label: "Buy a home<br>−4 coins · +3 legacy · +1 happiness" },
-    { id: "invest", name: "Invest", cost: 3, label: "Invest<br>−3 coins · +5 legacy" },
-    { id: "work", name: "Work overtime", cost: 0, label: "Work overtime<br>+3 coins · +1 career" },
-  ],
-  [
-    { id: "family", name: "Grow your family", cost: 2, label: "Grow your family<br>−2 coins · +3 happiness · +2 legacy" },
-    { id: "career", name: "Build a business", cost: 2, label: "Build a business<br>−2 coins · +2 career · +2 legacy" },
-    { id: "rest", name: "Take a slower pace", cost: 0, label: "Take a slower pace<br>+2 happiness" },
-  ],
-  [
-    { id: "invest", name: "Grow investments", cost: 3, label: "Grow investments<br>−3 coins · +5 legacy" },
-    { id: "travel", name: "Make a memory", cost: 2, label: "Make a memory<br>−2 coins · +3 happiness · +1 experience" },
-    { id: "save", name: "Prepare for later", cost: 0, label: "Prepare for later<br>+2 coins" },
-  ],
-  [
-    { id: "retire", name: "Retire early", cost: 0, label: "Retire early<br>+2 happiness · +1 legacy" },
-    { id: "mentor", name: "Mentor someone", cost: 0, label: "Mentor someone<br>+2 happiness · +2 legacy" },
-    { id: "work", name: "One last project", cost: 0, label: "One last project<br>+3 coins · +1 career" },
-  ],
-];
-
-const STAT_KEYS = ["cash", "career", "experience", "happiness", "legacy"];
-
-const LIFE_EVENTS = [
-  // Chapter 0: Setting out (2 route variants; Study is untouched so Team 1 scores 9)
-  {
-    id: "open_road",
-    chapter: 0,
-    tag: "Fresh start",
-    title: "The world opens up",
-    summary: "Five coins in hand. Your first step shapes the opportunities ahead.",
-    featured: 1,
-    mods: {
-      work: { note: "Signing bonus", cash: 1, happiness: 2 },
-      travel: { note: "Youth grant", experience: 1 },
-    },
-  },
-  {
-    id: "college_letter",
-    chapter: 0,
-    tag: "New horizons",
-    title: "A letter from college",
-    summary: "Scholarships, apprenticeships, and rail passes all beckon at once.",
-    featured: 2,
-    mods: {
-      work: { note: "Trade mentor", experience: 1, happiness: 1 },
-      travel: { note: "Rail pass", happiness: 2, legacy: 1 },
-    },
-  },
-
-  // Chapter 1: Finding your footing (3 branches from Chapter 0)
-  {
-    id: "graduate_track",
-    chapter: 1,
-    tag: "From Study",
-    title: "Fast-track offer",
-    summary: "Your studies caught a recruiter's eye—new doors open early.",
-    mods: {
-      promotion: { note: "Graduate tier", happiness: 1, legacy: 1 },
-      save: { note: "Alumni stipend", cash: 2, legacy: 2 },
-      travel: { note: "Research trip", career: 1, happiness: 1 },
-    },
-  },
-  {
-    id: "first_payday",
-    chapter: 1,
-    tag: "From Start work",
-    title: "Rising through the ranks",
-    summary: "Starting early built a solid nest egg and workplace trust.",
-    mods: {
-      promotion: { note: "Early lead", career: 1, happiness: 1 },
-      save: { note: "Employer match", cash: 3, happiness: 2 },
-      travel: { note: "Paid leave", costDelta: -1, happiness: 2 },
-    },
-  },
-  {
-    id: "postcards_home",
-    chapter: 1,
-    tag: "From Travel",
-    title: "Stories from the road",
-    summary: "Your travels sparked connections and a knack for adapting.",
-    mods: {
-      promotion: { note: "Global role", cash: 2, experience: 1 },
-      save: { note: "Travel column", cash: 2, experience: 1, happiness: 1 },
-      travel: { note: "Second horizon", experience: 1, happiness: 1 },
-    },
-  },
-
-  // Chapter 2: Putting down roots (3 branches from Chapter 1)
-  {
-    id: "cottage_market",
-    chapter: 2,
-    tag: "From Saving",
-    title: "A cottage for sale",
-    summary: "Steady savings put prime property and early stakes within reach.",
-    mods: {
-      home: { note: "Buyer's market", costDelta: -1, happiness: 3, legacy: 2 },
-      invest: { note: "Seed round", legacy: 2, experience: 1 },
-      work: { note: "Lead contract", cash: 2, legacy: 2 },
-    },
-  },
-  {
-    id: "boom_town",
-    chapter: 2,
-    tag: "From Promotion",
-    title: "A growing company",
-    summary: "Career momentum brings relocation grants and equity offers.",
-    mods: {
-      home: { note: "Relocation aid", costDelta: -1, happiness: 2, legacy: 3 },
-      invest: { note: "Company shares", career: 1, legacy: 1 },
-      work: { note: "Executive sprint", cash: 2, career: 1 },
-    },
-  },
-  {
-    id: "nomad_crossroads",
-    chapter: 2,
-    tag: "From Travel",
-    title: "Roots or wings?",
-    summary: "Life on the move taught you to spot hidden value everywhere.",
-    mods: {
-      home: { note: "Fixer-upper", costDelta: -1, experience: 2, happiness: 2 },
-      invest: { note: "Artisan co-op", costDelta: -1, happiness: 2 },
-      work: { note: "Remote studio", cash: 2, experience: 1 },
-    },
-  },
-
-  // Chapter 3: Midlife turning point (3 branches from Chapter 2)
-  {
-    id: "open_hearth",
-    chapter: 3,
-    tag: "From Home",
-    title: "Making a home",
-    summary: "A place of your own turns every gathering into a milestone.",
-    mods: {
-      family: { note: "Full table", happiness: 3, legacy: 3 },
-      career: { note: "Home workshop", costDelta: -1, cash: 2, legacy: 2 },
-      rest: { note: "Garden summer", happiness: 3, legacy: 2 },
-    },
-  },
-  {
-    id: "venture_call",
-    chapter: 3,
-    tag: "From Investing",
-    title: "Dividends & ambition",
-    summary: "Your portfolio gives you the freedom to back a bold next step.",
-    mods: {
-      family: { note: "Family trust", cash: 2, legacy: 2 },
-      career: { note: "Backed founder", legacy: 2, experience: 1 },
-      rest: { note: "Sabbatical yield", cash: 3, happiness: 1, legacy: 2 },
-    },
-  },
-  {
-    id: "change_of_pace",
-    chapter: 3,
-    tag: "From Overtime",
-    title: "A change of pace",
-    summary: "Years of steady hustle invite you to choose what matters most.",
-    mods: {
-      family: { note: "Reunion year", experience: 1, happiness: 2 },
-      career: { note: "Solo practice", career: 1, happiness: 1 },
-      rest: { note: "Deep recharge", happiness: 2, experience: 1 },
-    },
-  },
-
-  // Chapter 4: The long view (3 branches from Chapter 3)
-  {
-    id: "family_horizon",
-    chapter: 4,
-    tag: "From Family",
-    title: "A shared horizon",
-    summary: "Family support makes big dreams and lasting plans sweeter.",
-    mods: {
-      invest: { note: "Legacy fund", legacy: 3, happiness: 2 },
-      travel: { note: "Family voyage", happiness: 3, legacy: 2 },
-      save: { note: "Rainy-day nest", cash: 4, happiness: 2, legacy: 1 },
-    },
-  },
-  {
-    id: "founder_wave",
-    chapter: 4,
-    tag: "From Business",
-    title: "Expansion year",
-    summary: "Your business reputation opens new markets and strong cashflow.",
-    mods: {
-      invest: { note: "Reinvest profits", costDelta: -1, legacy: 2, career: 1 },
-      travel: { note: "Global summit", career: 1, experience: 1 },
-      save: { note: "Profit share", cash: 4, legacy: 2 },
-    },
-  },
-  {
-    id: "second_wind",
-    chapter: 4,
-    tag: "From Slower pace",
-    title: "A ticket around the world",
-    summary: "With fresh energy and clear eyes, you plan for the decades ahead.",
-    mods: {
-      invest: { note: "Green bonds", happiness: 2, legacy: 2 },
-      travel: { note: "Bucket list", experience: 1, happiness: 2 },
-      save: { note: "Simple living", cash: 3, experience: 1, happiness: 1 },
-    },
-  },
-
-  // Chapter 5: Finale & legacy (3 branches from overall trajectory)
-  {
-    id: "golden_coast",
-    chapter: 5,
-    tag: "Rich in Experience",
-    title: "Life after work",
-    summary: "A lifetime of rich experiences makes your final chapter glow.",
-    mods: {
-      retire: { note: "Golden memories", legacy: 2 },
-      mentor: { note: "Storyteller", happiness: 2, legacy: 1 },
-      work: { note: "Travel memoir", experience: 1, legacy: 2 },
-    },
-  },
-  {
-    id: "corner_office",
-    chapter: 5,
-    tag: "Career Peak",
-    title: "Passing the torch",
-    summary: "Peers look to your career—whether you mentor, consult, or step back.",
-    mods: {
-      retire: { note: "Board emeritus", legacy: 3 },
-      mentor: { note: "Next generation", legacy: 3 },
-      work: { note: "Flagship finale", cash: 2, career: 1, legacy: 3 },
-    },
-  },
-  {
-    id: "full_circle",
-    chapter: 5,
-    tag: "Balanced Journey",
-    title: "Your next adventure",
-    summary: "Your steady choices leave every final door wide open.",
-    mods: {
-      retire: { note: "Peaceful years", happiness: 1, legacy: 2 },
-      mentor: { note: "Community pillar", happiness: 2, legacy: 2 },
-      work: { note: "Encore project", cash: 2, career: 1, legacy: 3 },
-    },
-  },
-];
-
-const ACTION_NAMES = {
-  study: "Study",
-  work: "Work",
-  travel: "Travel",
-  promotion: "Promotion",
-  save: "Save",
-  home: "Home",
-  invest: "Invest",
-  family: "Family",
-  career: "Business",
-  rest: "Rest",
-  retire: "Retire",
-  mentor: "Mentor",
-};
-
-function createLifeState(playerCount) {
-  return {
-    cash: Array(playerCount).fill(5),
-    happiness: Array(playerCount).fill(0),
-    experience: Array(playerCount).fill(0),
-    career: Array(playerCount).fill(0),
-    legacy: Array(playerCount).fill(0),
+// The Road of Life rules. The board and cards live in board-data.js. Saves hold only
+// indexes and counts. apply() copies its input and takes the spinner result in the
+// action, so the same actions always replay to the same game.
+globalThis.GamesBoardRoad = (() => {
+  const D = RoadOfLifeData;
+  const { spaces, careers, houses, lanes, kinds, laneStart, route, loanUnit, loanRepay } = D;
+  const phases = ["fork","career","spin","road","house","lawsuit","swap","retire","end"];
+  const deckSizes = { action:D.actions.length, risky:D.risky.length };
+  const degreeIds = careers.flatMap((c,i) => c.degree ? [i] : []);
+  const plainIds = careers.flatMap((c,i) => c.degree ? [] : [i]);
+  const check = ok => {
+    if (!ok) throw new RangeError("Illegal Road of Life action");
   };
-}
+  const money = n => "£" + Math.abs(n).toLocaleString("en-GB");
+  const name = i => "Team " + (i + 1);
 
-function lifeOptions(chapter) {
-  if (!Number.isInteger(chapter) || chapter < 0 || chapter >= CHAPTERS.length)
-    throw new RangeError("Invalid life chapter");
-  return CHAPTERS[chapter].map((choice) => ({ ...choice }));
-}
-
-function lifeEvents() {
-  return LIFE_EVENTS.map((ev) => ({
-    ...ev,
-    mods: Object.fromEntries(
-      Object.entries(ev.mods).map(([k, v]) => [k, { ...v }]),
-    ),
-  }));
-}
-
-function baseActionDelta(state, player, action) {
-  const delta = { cash: 0, career: 0, experience: 0, happiness: 0, legacy: 0 };
-  switch (action) {
-    case "study":
-      delta.career += 2;
-      delta.experience += 2;
-      break;
-    case "work":
-      delta.cash += 3;
-      delta.career += 1;
-      break;
-    case "promotion":
-      delta.cash += 2 + state.career[player];
-      delta.career += 1;
-      break;
-    case "save":
-      delta.cash += 2;
-      break;
-    case "travel":
-      delta.happiness += 3;
-      delta.experience += 1;
-      break;
-    case "home":
-      delta.legacy += 3;
-      delta.happiness += 1;
-      break;
-    case "invest":
-      delta.legacy += 5;
-      break;
-    case "family":
-      delta.happiness += 3;
-      delta.legacy += 2;
-      break;
-    case "career":
-      delta.career += 2;
-      delta.legacy += 2;
-      break;
-    case "rest":
-      delta.happiness += 2;
-      break;
-    case "retire":
-      delta.happiness += 2;
-      delta.legacy += 1;
-      break;
-    case "mentor":
-      delta.happiness += 2;
-      delta.legacy += 2;
-      break;
+  const salary = p => p.career === null ? 0 : careers[p.career].salary + p.raise;
+  const sale = p => p.house === null ? 0 : Math.max(0, houses[p.house].sale + p.houseMod);
+  const homeBonus = p => p.home ? p.home.bonus + p.home.arrival : 0;
+  function breakdown(g, i) {
+    const p = g.players[i];
+    const parts = { cash:p.cash, house:sale(p), children:p.kids * D.childBonus,
+      retirement:homeBonus(p), loans:-p.loans * loanRepay };
+    return { ...parts, total:Object.values(parts).reduce((a,b) => a + b, 0) };
   }
-  return delta;
-}
+  const worth = (g, i) => breakdown(g, i).total;
+  const finalScores = g => g.players.map((_, i) => worth(g, i));
+  const actor = g => g.current;
+  const passengers = p => p.kids + (p.spouse ? 1 : 0);
 
-function chooseLifeAction(state, player, action, chapter) {
-  if (!Number.isInteger(player) || player < 0 || player >= state.cash.length)
-    throw new RangeError("Invalid player");
-  const choice = lifeOptions(chapter).find((item) => item.id === action);
-  if (!choice) {
-    if (CHAPTERS.some((options) => options.some((item) => item.id === action)))
-      throw new RangeError("Action unavailable in this chapter");
-    throw new RangeError("Unknown life action");
+  function create(count, order = {}) {
+    check(Number.isInteger(count) && count >= 2 && count <= 4);
+    const fresh = (key, ids) => order[key]?.slice() ?? ids;
+    const players = Array.from({length:count}, () => ({ pos:0, cash:D.startCash, loans:0,
+      career:null, raise:0, choice:null, started:false, kids:0, spouse:false,
+      house:null, houseMod:0, home:null }));
+    return { players, current:0, round:1, phase:"fork", spin:1, retired:0, offer:null, card:null,
+      decks:{ action:fresh("action", D.actions.map((_, i) => i)), risky:fresh("risky", D.risky.map((_, i) => i)),
+        degree:fresh("degree", degreeIds), plain:fresh("plain", plainIds), house:fresh("house", houses.map((_, i) => i)) },
+      log:[] };
   }
+  const log = (g, message) => {
+    g.log = [...g.log.slice(-4), message];
+  };
+  const others = (g, id = g.current) => g.players.flatMap((p, i) => i !== id && !p.home ? [i] : []);
 
-  const cost = choice.cost || 0;
-  if (state.cash[player] < cost) throw new RangeError("Not enough coins");
-  state.cash[player] -= cost;
-
-  const delta = baseActionDelta(state, player, action);
-  for (const key of STAT_KEYS) {
-    state[key][player] += delta[key];
-  }
-  return state;
-}
-
-function lifeScore(state, player) {
-  return (
-    Math.floor(state.cash[player] / 2) +
-    state.happiness[player] +
-    state.experience[player] * 2 +
-    state.career[player] * 2 +
-    state.legacy[player]
-  );
-}
-
-function findEvent(id) {
-  return LIFE_EVENTS.find((ev) => ev.id === id);
-}
-
-function selectLifeEvent(state, player, chapter, routeBit = 0, path = []) {
-  if (!Number.isInteger(chapter) || chapter < 0 || chapter >= CHAPTERS.length)
-    throw new RangeError("Invalid life chapter");
-  if (!Number.isInteger(player) || player < 0 || player >= state.cash.length)
-    throw new RangeError("Invalid player");
-  const bit = routeBit ? 1 : 0;
-  const history = Array.isArray(path) ? path : [];
-
-  switch (chapter) {
-    case 0:
-      return findEvent(bit === 0 ? "open_road" : "college_letter");
-    case 1:
-      if (history[0] === "study") return findEvent("graduate_track");
-      if (history[0] === "work") return findEvent("first_payday");
-      if (history[0] === "travel") return findEvent("postcards_home");
-      return findEvent(bit === 0 ? "first_payday" : "postcards_home");
-    case 2:
-      if (history[1] === "save") return findEvent("cottage_market");
-      if (history[1] === "promotion") return findEvent("boom_town");
-      if (history[1] === "travel") return findEvent("nomad_crossroads");
-      if (state.cash[player] >= 8) return findEvent("cottage_market");
-      return findEvent(bit === 0 ? "boom_town" : "nomad_crossroads");
-    case 3:
-      if (history[2] === "home" || history.includes("home"))
-        return findEvent("open_hearth");
-      if (history[2] === "invest" || history.includes("invest"))
-        return findEvent("venture_call");
-      return findEvent("change_of_pace");
-    case 4:
-      if (history[3] === "family" || history.includes("family"))
-        return findEvent("family_horizon");
-      if (history[3] === "career" || history.includes("career"))
-        return findEvent("founder_wave");
-      return findEvent("second_wind");
-    case 5: {
-      const exp = state.experience[player];
-      const car = state.career[player];
-      if (exp >= 4 && (exp >= car || bit === 1))
-        return findEvent("golden_coast");
-      if (car >= 5 || history.includes("career"))
-        return findEvent("corner_office");
-      return findEvent("full_circle");
+  // A team that cannot pay takes bank loans in blocks. Each is repaid with interest at the end.
+  function pay(g, from, amount, to = -1) {
+    const p = g.players[from];
+    let borrowed = 0;
+    while (p.cash < amount) {
+      p.cash += loanUnit;
+      p.loans++;
+      borrowed++;
     }
-    default:
-      throw new RangeError("Invalid life chapter");
+    p.cash -= amount;
+    if (to >= 0) g.players[to].cash += amount;
+    if (borrowed) log(g, name(from) + " borrowed " + money(borrowed * loanUnit) + " from the bank");
   }
-}
-
-function previewLifeChoice(state, player, action, chapter, routeBit = 0, path = []) {
-  if (!Number.isInteger(player) || player < 0 || player >= state.cash.length)
-    throw new RangeError("Invalid player");
-  const options = lifeOptions(chapter);
-  const index = options.findIndex((item) => item.id === action);
-  if (index < 0) {
-    if (CHAPTERS.some((list) => list.some((item) => item.id === action)))
-      throw new RangeError("Action unavailable in this chapter");
-    throw new RangeError("Unknown life action");
+  function advance(g) {
+    g.offer = null;
+    if (g.players.every(p => p.home)) {
+      g.phase = "over";
+      return;
+    }
+    do {
+      g.current = (g.current + 1) % g.players.length;
+      if (!g.current) g.round++;
+    } while (g.players[g.current].home);
+    g.phase = g.players[g.current].started ? "spin" : "fork";
   }
-
-  const choice = options[index];
-  const bit = routeBit ? 1 : 0;
-  const history = Array.isArray(path) ? path : [];
-  const event = selectLifeEvent(state, player, chapter, bit, history);
-  const mod = (event.mods && event.mods[action]) || {};
-  const spotlightIndex = chapter === 0 ? event.featured : bit === 0 ? 1 : 2;
-  const isSpotlight = index === spotlightIndex;
-  const cost = Math.max(0, (choice.cost || 0) + (mod.costDelta || 0));
-  const affordable = state.cash[player] >= cost;
-
-  const delta = baseActionDelta(state, player, action);
-  for (const key of STAT_KEYS) {
-    if (mod[key]) delta[key] += mod[key];
+  function deal(g, deck, count) {
+    return g.decks[deck].splice(0, count);
+  }
+  function giveBack(g, deck, cards) {
+    g.decks[deck].push(...cards);
   }
 
-  const notes = [];
-  if (mod.note) notes.push(mod.note);
-  if (mod.costDelta < 0) notes.push("−" + Math.abs(mod.costDelta) + " coin discount");
-
-  if (chapter > 0 && isSpotlight) {
-    delta.happiness += 2;
-    notes.push("Spotlight +2 happiness");
-  }
-
-  if (chapter === 5) {
-    if (action === "mentor") {
-      const bonus = Math.floor(state.career[player] / 2);
-      if (bonus > 0) {
-        delta.legacy += bonus;
-        notes.push("+" + bonus + " legacy from career");
+  function draw(g, deck, events) {
+    const list = deck === "risky" ? D.risky : D.actions, p = g.players[g.current];
+    const id = g.decks[deck].shift(), card = list[id];
+    g.decks[deck].push(id);
+    g.card = { deck, id };
+    events.push({ deck, id });
+    log(g, card.text);
+    if (card.cash > 0) p.cash += card.cash;
+    else if (card.cash < 0) pay(g, g.current, -card.cash);
+    if (card.each) {
+      for (const other of others(g)) {
+        if (card.each > 0) pay(g, other, card.each, g.current);
+        else pay(g, g.current, -card.each, other);
       }
-    } else if (action === "retire") {
-      const bonus = state.experience[player];
-      if (bonus > 0) {
-        delta.happiness += bonus;
-        notes.push("+" + bonus + " happiness from experience");
+    }
+    if (card.house && p.house !== null) p.houseMod = Math.max(-houses[p.house].sale, p.houseMod + card.house);
+    if (card.raise && p.career !== null) p.raise += card.raise;
+  }
+  function land(g, events) {
+    const p = g.players[g.current], sp = spaces[p.pos];
+    g.phase = "end";
+    switch (sp.kind) {
+      case "action": case "risky": return draw(g, sp.kind, events);
+      case "baby": case "twins":
+        p.kids += sp.kind === "baby" ? 1 : 2;
+        return log(g, name(g.current) + (sp.kind === "baby" ? " welcomed a baby" : " welcomed twins"));
+      case "lawsuit":
+        if (others(g).length) g.phase = "lawsuit";
+        return;
+      case "trade":
+        if (p.career !== null && others(g).some(i => g.players[i].career !== null)) g.phase = "swap";
+        return;
+      case "grad":
+        g.offer = { kind:"career", deck:"degree", cards:deal(g, "degree", 2), after:"end" };
+        g.phase = "career";
+        return;
+      case "marriage": {
+        p.spouse = true;
+        const guests = others(g);
+        for (const other of guests) pay(g, other, D.giftPerTeam, g.current);
+        return log(g, name(g.current) + " got married and received " + money(guests.length * D.giftPerTeam) + " in gifts");
       }
-    } else if (action === "work" && history.includes("home")) {
-      delta.cash += 3;
-      notes.push("+3 coins from home");
+      case "house":
+        g.offer = { kind:"house", cards:deal(g, "house", 3) };
+        g.phase = "house";
+        return;
+      case "fork": g.phase = "road"; return;
+      case "retire": g.phase = "retire"; return;
+    }
+  }
+  function move(g, steps, events) {
+    const p = g.players[g.current];
+    for (let i = 0; i < steps; i++) {
+      const here = spaces[p.pos];
+      const to = here.next.length > 1 ? here.next.find(n => spaces[n].lane === p.choice) : here.next[0];
+      check(to !== undefined);
+      p.pos = to;
+      events.push({ hop:to });
+      const sp = spaces[to];
+      if (sp.kind === "payday") {
+        p.cash += salary(p);
+        log(g, name(g.current) + " collected " + money(salary(p)) + " on Pay Day");
+      }
+      if (kinds[sp.kind].stop) break;
+    }
+    land(g, events);
+  }
+
+  function retireBonus(dest, spin) {
+    const choice = D.retirement[dest];
+    return choice.bonus ?? choice.spin.find(([upTo]) => spin <= upTo)[1];
+  }
+  function apply(state, action) {
+    const g = structuredClone(state), events = [], id = g.current, p = g.players[id], { type } = action;
+    check(g.phase !== "over" && phases.includes(g.phase));
+    const target = (ok = () => true) => {
+      check(others(g).includes(action.target) && ok(g.players[action.target]));
+      return action.target;
+    };
+    switch (g.phase) {
+      case "fork":
+        check(type === "start" && ["college","career"].includes(action.lane));
+        p.started = true;
+        p.choice = action.lane;
+        if (action.lane === "college") {
+          p.loans += D.tuitionLoans;
+          log(g, name(id) + " enrolled and borrowed " + money(D.tuitionLoans * loanUnit) + " for tuition");
+          g.phase = "spin";
+        } else {
+          g.offer = { kind:"career", deck:"plain", cards:deal(g, "plain", 2), after:"spin" };
+          g.phase = "career";
+        }
+        break;
+      case "career": {
+        const { cards, deck, after } = g.offer;
+        check(type === "career" && cards.includes(action.card));
+        p.career = action.card;
+        giveBack(g, deck, cards.filter(c => c !== action.card));
+        log(g, name(id) + " became a " + careers[p.career].name + " on " + money(salary(p)));
+        g.offer = null;
+        g.phase = after;
+        break;
+      }
+      case "spin":
+        check(type === "spin" && Number.isInteger(action.spin) && action.spin >= 1 && action.spin <= 10);
+        g.spin = action.spin;
+        events.push({ spin:g.spin });
+        log(g, name(id) + " spun " + g.spin);
+        move(g, g.spin, events);
+        break;
+      case "road":
+        check(type === "road" && lanes[spaces[p.pos].lane].next.includes(action.lane));
+        p.choice = action.lane;
+        log(g, name(id) + " took the " + lanes[action.lane].title.toLowerCase());
+        g.phase = "end";
+        break;
+      case "house": {
+        const { cards } = g.offer;
+        check(type === "house" && cards.includes(action.card));
+        const house = houses[action.card];
+        pay(g, id, house.price);
+        p.house = action.card;
+        p.houseMod = 0;
+        giveBack(g, "house", cards.filter(c => c !== action.card));
+        log(g, name(id) + " bought the " + house.name.toLowerCase() + " for " + money(house.price));
+        g.offer = null;
+        g.phase = "end";
+        break;
+      }
+      case "lawsuit": {
+        check(type === "sue");
+        const to = target();
+        pay(g, to, D.lawsuit, id);
+        log(g, name(id) + " won " + money(D.lawsuit) + " from " + name(to));
+        g.phase = "end";
+        break;
+      }
+      case "swap":
+        if (type === "keep") log(g, name(id) + " kept their career");
+        else {
+          check(type === "swap");
+          const to = target(o => o.career !== null), other = g.players[to];
+          [p.career, other.career] = [other.career, p.career];
+          [p.raise, other.raise] = [other.raise, p.raise];
+          log(g, name(id) + " traded careers with " + name(to));
+        }
+        g.phase = "end";
+        break;
+      case "retire": {
+        check(type === "retire" && [0, 1].includes(action.dest) &&
+          (action.dest === 0 || (Number.isInteger(action.spin) && action.spin >= 1 && action.spin <= 10)));
+        if (action.dest) {
+          g.spin = action.spin;
+          events.push({ spin:g.spin });
+        }
+        const home = spaces[laneStart[["meadow","summit"][action.dest]]];
+        p.pos = home.id;
+        events.push({ hop:home.id });
+        p.home = { dest:action.dest, order:g.retired,
+          bonus:retireBonus(action.dest, action.spin), arrival:D.arrivalBonus[Math.min(g.retired, D.arrivalBonus.length - 1)] };
+        g.retired++;
+        log(g, name(id) + " retired to " + D.retirement[action.dest].name + " for " + money(homeBonus(p)));
+        g.phase = "end";
+        break;
+      }
+      default:
+        check(type === "end");
+        advance(g);
+    }
+    if (g.phase === "end" && type !== "end") g.offer = null;
+    return { state:g, events };
+  }
+
+  // A fixed, sensible player: college first, safe roads when ahead, bold ones when behind.
+  function ai(g) {
+    const id = g.current, p = g.players[id];
+    const rivals = g.players.flatMap((_, i) => i !== id ? [worth(g, i)] : []);
+    const behind = Math.max(...rivals) - worth(g, id);
+    switch (g.phase) {
+      case "fork": return { type:"start", lane:"college" };
+      case "career":
+        return { type:"career", card:[...g.offer.cards].sort((a,b) => careers[b].salary - careers[a].salary)[0] };
+      case "road": return { type:"road", lane:behind > 120000 ? "risky" : "family" };
+      case "house": {
+        const net = c => houses[c].sale - houses[c].price -
+          Math.ceil(Math.max(0, houses[c].price - p.cash) / loanUnit) * (loanRepay - loanUnit);
+        const best = [...g.offer.cards].sort((a,b) => net(b) - net(a) || houses[a].price - houses[b].price)[0];
+        return { type:"house", card:best };
+      }
+      case "lawsuit":
+        return { type:"sue", target:others(g).sort((a,b) => g.players[b].cash - g.players[a].cash)[0] };
+      case "swap": {
+        const best = others(g).filter(i => g.players[i].career !== null)
+          .sort((a,b) => salary(g.players[b]) - salary(g.players[a]))[0];
+        return best !== undefined && salary(g.players[best]) >= salary(p) + 8000 ?
+          { type:"swap", target:best } : { type:"keep" };
+      }
+      case "retire": return { type:"retire", dest:behind > 100000 ? 1 : 0 };
+      case "end": return { type:"end" };
+      default: return { type:"spin" };
     }
   }
 
-  const netCash = delta.cash - cost;
-  const nextCash = state.cash[player] + netCash;
-  const currentScore = lifeScore(state, player);
-  const projectedScore =
-    Math.floor(Math.max(0, nextCash) / 2) +
-    (state.happiness[player] + delta.happiness) +
-    (state.experience[player] + delta.experience) * 2 +
-    (state.career[player] + delta.career) * 2 +
-    (state.legacy[player] + delta.legacy);
+  // Smooth the authored route and drop each lane's spaces evenly along it.
+  function layout() {
+    const result = new Array(spaces.length);
+    for (const [lane, points] of Object.entries(route)) {
+      const n = lanes[lane].spaces.length, first = laneStart[lane];
+      if (points.length === 1) {
+        result[first] = { x:points[0][0], z:points[0][1], angle:0 };
+        continue;
+      }
+      const curve = [];
+      let total = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        const [p0, p1, p2, p3] = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]];
+        for (let t = 0; t < 1 + (i === points.length - 2 ? 1e-9 : 0); t += 1 / 20) {
+          const at = k => .5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t +
+            (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t ** 3);
+          const x = at(0), z = at(1), prev = curve[curve.length - 1];
+          if (prev) total += Math.hypot(x - prev.x, z - prev.z);
+          curve.push({ x, z, s:total });
+        }
+      }
+      for (let k = 0; k < n; k++) {
+        const s = total * (k + 1) / n;
+        let j = 1;
+        while (j < curve.length - 1 && curve[j].s < s) j++;
+        const a = curve[j - 1], b = curve[j], f = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0;
+        result[first + k] = { x:a.x + (b.x - a.x) * f, z:a.z + (b.z - a.z) * f, angle:Math.atan2(b.z - a.z, b.x - a.x) };
+      }
+    }
+    result[0].angle = Math.atan2(result[laneStart.career].z - result[0].z, result[laneStart.career].x - result[0].x);
+    return result;
+  }
 
-  return {
-    id: choice.id,
-    name: choice.name,
-    index,
-    eventId: event.id,
-    cost,
-    baseCost: choice.cost || 0,
-    affordable,
-    isSpotlight,
-    delta,
-    netCash,
-    scoreDelta: projectedScore - currentScore,
-    projectedScore,
-    notes,
-  };
-}
-
-function lifeChapterView(state, player, chapter, routeBit = 0, path = []) {
-  const bit = routeBit ? 1 : 0;
-  const event = selectLifeEvent(state, player, chapter, bit, path);
-  const choices = lifeOptions(chapter).map((choice) =>
-    previewLifeChoice(state, player, choice.id, chapter, bit, path),
-  );
-  return { event, choices };
-}
-
-function applyLifeTurn(state, player, action, chapter, routeBit = 0, path = []) {
-  const preview = previewLifeChoice(state, player, action, chapter, routeBit, path);
-  if (!preview.affordable) throw new RangeError("Not enough coins");
-
-  state.cash[player] = state.cash[player] - preview.cost + preview.delta.cash;
-  state.career[player] += preview.delta.career;
-  state.experience[player] += preview.delta.experience;
-  state.happiness[player] += preview.delta.happiness;
-  state.legacy[player] += preview.delta.legacy;
-
-  if (Array.isArray(path)) path.push(action);
-
-  const totalScore = lifeScore(state, player);
-  return {
-    ...preview,
-    totalScore,
-  };
-}
-
-function lifeArchetype(state, player, path = []) {
-  const history = Array.isArray(path) ? path : [];
-  const cashPts = Math.floor(state.cash[player] / 2);
-  const careerPts = state.career[player] * 2;
-  const expPts = state.experience[player] * 2;
-  const hapPts = state.happiness[player];
-  const legPts = state.legacy[player];
-
-  if (history.includes("career") && careerPts >= expPts) return "Founder";
-  if (history.includes("home") && history.includes("family")) return "Homesteader";
-  if (expPts >= careerPts && expPts >= legPts && state.experience[player] >= 4)
-    return "Trailblazer";
-  if (careerPts >= expPts && careerPts >= legPts && state.career[player] >= 5)
-    return "Executive";
-  if (legPts >= careerPts && legPts >= expPts) return "Patron";
-  if (hapPts >= legPts && hapPts >= careerPts) return "Free Spirit";
-  if (cashPts >= 6) return "Saver";
-  return "Balanced Life";
-}
-
-function lifeBreakdown(state, player, path = []) {
-  if (!Number.isInteger(player) || player < 0 || player >= state.cash.length)
-    throw new RangeError("Invalid player");
-  const history = Array.isArray(path) ? path : [];
-  const cash = state.cash[player];
-  const career = state.career[player];
-  const experience = state.experience[player];
-  const happiness = state.happiness[player];
-  const legacy = state.legacy[player];
-
-  const points = {
-    cash: Math.floor(cash / 2),
-    career: career * 2,
-    experience: experience * 2,
-    happiness,
-    legacy,
-  };
-  const total = lifeScore(state, player);
-  const archetype = lifeArchetype(state, player, history);
-  const pathNames = history.map((id) => ACTION_NAMES[id] || id);
-
-  return {
-    archetype,
-    stats: { cash, career, experience, happiness, legacy },
-    points,
-    total,
-    pathNames,
-  };
-}
-
-globalThis.GamesBoardLife = {
-  createLifeState,
-  lifeOptions,
-  lifeEvents,
-  chooseLifeAction,
-  lifeScore,
-  selectLifeEvent,
-  previewLifeChoice,
-  lifeChapterView,
-  applyLifeTurn,
-  lifeBreakdown,
-};
+  function valid(g, count) {
+    const int = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n < max;
+    const list = (xs, n, fn) => Array.isArray(xs) && xs.length === n && xs.every(fn);
+    const whole = (xs, ids) => Array.isArray(xs) && xs.length === ids.length && new Set(xs).size === xs.length &&
+      xs.every(x => ids.includes(x));
+    if (!g || !Number.isInteger(count) || count < 2 || count > 4 || !phases.includes(g.phase) ||
+        !int(g.current, count) || !int(g.round) || !g.round || !int(g.spin, 11) || !g.spin ||
+        !int(g.retired, count + 1) || !Array.isArray(g.log) || g.log.length > 5 ||
+        !g.log.every(x => typeof x === "string" && x.length < 300) ||
+        !list(g.players, count, p => p && int(p.pos, spaces.length) && int(p.cash) && int(p.loans, 400) &&
+          (p.career === null || int(p.career, careers.length)) && int(p.raise, 1e6) &&
+          (p.choice === null || Object.hasOwn(lanes, p.choice)) && typeof p.started === "boolean" &&
+          int(p.kids, 40) && typeof p.spouse === "boolean" && (p.house === null || int(p.house, houses.length)) &&
+          Number.isInteger(p.houseMod) && Math.abs(p.houseMod) < 1e6 &&
+          (!p.started ? p.pos === 0 && p.career === null && !p.home : true) &&
+          (p.home === null || (spaces[p.pos].kind === "home" && spaces[p.pos].dest === p.home.dest &&
+            int(p.home.order, count) && int(p.home.bonus) && int(p.home.arrival)))) ||
+        g.players.filter(p => p.home).length !== g.retired || (g.players[g.current].home && g.phase !== "end")) return false;
+    for (const key of ["career","house"]) {
+      const held = g.players.map(p => p[key]).filter(x => x !== null);
+      if (new Set(held).size !== held.length) return false;
+    }
+    for (const [key, size] of Object.entries(deckSizes)) {
+      if (!whole(g.decks?.[key], Array.from({length:size}, (_, i) => i))) return false;
+    }
+    const offer = g.offer;
+    if (offer && (!["career","house"].includes(offer.kind) || !list(offer.cards, offer.kind === "house" ? 3 : 2, x => int(x)))) return false;
+    for (const [deck, ids, field] of [["degree", degreeIds, "career"], ["plain", plainIds, "career"],
+        ["house", houses.map((_, i) => i), "house"]]) {
+      const mine = g.players.map(p => p[field]).filter(x => x !== null && ids.includes(x));
+      const offered = offer && (offer.kind === "house" ? deck === "house" : offer.deck === deck) ? offer.cards : [];
+      if (!whole([...(Array.isArray(g.decks?.[deck]) ? g.decks[deck] : [null]), ...mine, ...offered], ids)) return false;
+    }
+    const p = g.players[g.current], here = spaces[p.pos];
+    const needsOffer = g.phase === "career" || g.phase === "house";
+    if (needsOffer !== !!offer || (offer && (offer.kind === "house") !== (g.phase === "house"))) return false;
+    switch (g.phase) {
+      case "fork": return !p.started && p.pos === 0;
+      case "career":
+        return ["spin","end"].includes(offer.after) &&
+          (offer.after === "spin" ? p.started && p.pos === 0 && p.career === null && offer.deck === "plain"
+            : here.kind === "grad" && offer.deck === "degree") &&
+          offer.cards.every(c => (offer.deck === "degree" ? degreeIds : plainIds).includes(c)) &&
+          !offer.cards.includes(p.career) && new Set(offer.cards).size === offer.cards.length;
+      case "house": return here.kind === "house" && new Set(offer.cards).size === 3;
+      case "road": return here.kind === "fork";
+      case "lawsuit": return here.kind === "lawsuit";
+      case "swap": return here.kind === "trade";
+      case "retire": return here.kind === "retire";
+      case "spin":
+        return p.started && (here.next.length < 2 || lanes[p.choice] && here.next.some(n => spaces[n].lane === p.choice));
+      default: return true;
+    }
+  }
+  return { create, apply, valid, ai, actor, layout, salary, sale, breakdown, worth, finalScores,
+    passengers, retireBonus, others, ...D };
+})();

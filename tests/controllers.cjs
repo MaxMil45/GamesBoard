@@ -81,6 +81,19 @@ server.stderr.pipe(process.stderr);
     await phones[0].getByText('Attack with 3 dice',{exact:true}).waitFor();
     assert.deepEqual(await tv.evaluate(()=>[turn,s.match.last.attack.length,s.match.last.defence.length]),[0,3,2]);
     console.log('Risky Isles controller attack and defence passed');
+    // The Road of Life: start choice, a spin and the hand-over to the next seat.
+    await tv.evaluate(()=>{
+      document.body.classList.add('reduced-motion');
+      intro(3);
+      start(2);
+    });
+    await press(0,'College · borrow £60,000');
+    await press(0,'Spin the wheel');
+    await press(0,'End turn');
+    await phones[1].locator('#pad').getByRole('button',{name:'College · borrow £60,000',exact:true}).waitFor();
+    await phones[0].locator('#private').filter({hasText:'3 loans'}).waitFor();
+    assert.deepEqual(await tv.evaluate(()=>[s.match.players[0].loans,s.match.current,s.match.players[0].pos>0]),[3,1,true]);
+    console.log('Road of Life controller start, spin and turn handoff passed');
     await tv.evaluate(()=>{
       document.body.classList.add('reduced-motion');
       localStorage.setItem('gamesboard:codewords-starter','0');

@@ -207,6 +207,7 @@
   <link rel="stylesheet" href="src/games/word-orbit/party.css" />
   <link rel="stylesheet" href="src/core/tabletop.css" />
   <link rel="stylesheet" href="src/games/harbour-street/table.css" />
+  <link rel="stylesheet" href="src/games/scenic-route/table.css" />
   <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
   <link rel="stylesheet" href="src/games/word-orbit/table.css" />
   <main></main>
@@ -214,6 +215,7 @@
   <script src="src/core/tabletop.js"></script>
   <script src="src/games/harbour-street/board-data.js"></script>
   <script src="src/games/harbour-street/engine.js"></script>
+  <script src="src/games/scenic-route/board-data.js"></script>
   <script src="src/games/scenic-route/engine.js"></script>
   <script src="src/games/crown-isles/board-data.js"></script>
   <script src="src/games/crown-isles/engine.js"></script>
@@ -240,6 +242,7 @@
   <script src="src/games/crown-isles/map.js"></script>
   <script src="src/games/crown-isles/table.js"></script>
   <script src="src/games/crown-isles/play.js"></script>
+  <script src="src/games/scenic-route/table.js"></script>
   <script src="src/games/scenic-route/play.js"></script>
   <script src="src/games/odd-one-in/play.js"></script>
   <script src="src/games/sonar-sweep/duel.js"></script>
@@ -305,9 +308,9 @@
       ],
       [
         "The Road of Life",
-        "Life choices · 2–4 teams",
+        "Life path · 2–4 teams",
         "#ff9b91",
-        "Shape six chapters of your life through education, careers, travel, housing, family, investing and retirement. Balance cash, happiness, experience, career and legacy.",
+        "Spin 1–10 and drive your car along one winding road. Choose college or a career, collect your salary on every Pay Day, marry, buy a house, add children and pick a family or risky road. Borrow when short, retire to Meadow Cottage or the Summit Estate, and finish with the most wealth.",
       ],
       [
         "Risky Isles",
@@ -462,6 +465,8 @@
                     : row(btn("Start game", () => start(1), "primary") + btn("2-Team Duel", () => start(2)))) +
               ([2, 4].includes(i)
                 ? strategySetup(i)
+                : i === 3
+                  ? lifeSetup()
                 : i === 1
                   ? quizSettings()
                   : i === 0
@@ -525,7 +530,7 @@
               '">' +
               player(i) +
               " · " +
-              (game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > 6 ? "Champion · 6/6 gems" : x + "/6 gems") : x) +
+              (game === 3 ? "£" + x.toLocaleString("en-GB") : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > 6 ? "Champion · 6/6 gems" : x + "/6 gems") : x) +
               "</b>",
           )
           .join(""),
@@ -831,6 +836,15 @@
             "£" + p.cash + " cash · " + H.board[space].name + " · " +
             (names.join(", ") || "No deeds yet") +
             (i === turn ? " · " + ($.querySelector(".op-prompt")?.innerText || "") : "");
+        });
+      }
+      if (game === 3 && s.match && !s.completed) {
+        const Road = GamesBoardRoad;
+        s.match.players.forEach((p, i) => {
+          state.dashboards[i + 1] = p.home ? "Retired · " + Road.retirement[p.home.dest].name :
+            "£" + p.cash.toLocaleString("en-GB") + " cash · " + (p.career === null ? "No career" : Road.careers[p.career].name) +
+            " · " + (p.house === null ? "No house" : Road.houses[p.house].name) + " · " + p.loans + " loans · " + Road.passengers(p) + " passengers" +
+            (i === turn ? " · " + ($.querySelector(".rl-prompt")?.innerText || "") : "");
         });
       }
       if (game === 4 && s.match && !s.completed) {
