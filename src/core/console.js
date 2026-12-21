@@ -15,7 +15,7 @@ const pitches = [
   "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
   "Chart a life from your first big decision to retirement. What will you leave behind?",
   "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
-  "Sixteen suspects, one secret identity. Narrow the field with clever questions.",
+  "Two facing trays of 16 characters. Ask yes/no trait questions, flip down ruled-out faces and name the mystery face first.",
   "Trade salvos with the Captain or hunt three ships together using sonar.",
 ];
 function readData(key, fallback) {
@@ -247,7 +247,7 @@ function joinRoom() {
   refresh();
 }
 function saveVersion(id) {
-  return [0,1,2,4].includes(id) ? 2 : 1;
+  return [0,1,2,4,5].includes(id) ? 2 : 1;
 }
 function previousVersion(save) {
   return save?.version === 1 && saveVersion(save.game) === 2;
@@ -303,18 +303,8 @@ function validGameState(id, data, teams) {
         list(data.route,6,range(2)) && list(data.paths,teams,path=>Array.isArray(path) && path.every(x=>typeof x==="string"));
     case 4:
       return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match,teams);
-    case 5: {
-      const validPuzzle = d => range(16)(d?.secret) && unique(d.asked) &&
-        d.asked.every(k => GamesBoardOdd.features.includes(k) &&
-          d.answers?.[k] === GamesBoardOdd.characterFeatures(d.secret)[k]);
-      if (!list(data.list,16,range(16)) || !unique(data.list) || !validPuzzle(data.deduction)) return false;
-      const duel = data.duel;
-      if (!duel) return teams === 1;
-      return teams === 2 && duel.count === 16 && duel.rounds === 2 &&
-        range(2)(duel.turn) && range(2)(duel.round) && list(duel.scores,2,range(11)) &&
-        list(duel.puzzles,2,validPuzzle) && !duel.puzzles[duel.turn].done &&
-        list(duel.history,duel.round,r=>list(r,2,e=>range(6)(e?.points) && range(5)(e.asked)));
-    }
+    case 5:
+      return GamesBoardOdd.valid(data.match, teams);
     case 6: {
       const {fleet,shots,seaShots} = data;
       if (data.placement && (!data.solo || data.step !== 0 ||

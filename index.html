@@ -209,6 +209,7 @@
   <link rel="stylesheet" href="src/games/harbour-street/table.css" />
   <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
   <link rel="stylesheet" href="src/games/word-orbit/table.css" />
+  <link rel="stylesheet" href="src/games/odd-one-in/table.css" />
   <main></main>
   <script src="src/vendor/lucide.js"></script>
   <script src="src/core/tabletop.js"></script>
@@ -217,6 +218,8 @@
   <script src="src/games/scenic-route/engine.js"></script>
   <script src="src/games/crown-isles/board-data.js"></script>
   <script src="src/games/crown-isles/engine.js"></script>
+  <script src="src/games/odd-one-in/board-data.js"></script>
+  <script src="src/games/odd-one-in/portraits-data.js"></script>
   <script src="src/games/odd-one-in/engine.js"></script>
   <script src="src/games/sonar-sweep/engine.js"></script>
   <script src="src/vendor/doot-random.js"></script>
@@ -241,6 +244,7 @@
   <script src="src/games/crown-isles/table.js"></script>
   <script src="src/games/crown-isles/play.js"></script>
   <script src="src/games/scenic-route/play.js"></script>
+  <script src="src/games/odd-one-in/table.js"></script>
   <script src="src/games/odd-one-in/play.js"></script>
   <script src="src/games/sonar-sweep/duel.js"></script>
   <script src="src/games/sonar-sweep/play.js"></script>
@@ -317,9 +321,9 @@
       ],
       [
         "Guess Which",
-        "Deduction · 1+ players",
+        "Face deduction · 1–2 sides",
         "#f1a6d4",
-        "Ask about hats, glasses, smiles and beards. A turban counts as a hat, a hairband does not. Guess early for more points or use all four questions. In a duel, teams alternate turns over two rounds.",
+        "Two facing trays of 16 portraits. Each side holds a secret mystery face. Ask one yes/no trait question per turn to flip down ruled-out faces, or use your turn to name the opponent's mystery face — right wins the round, wrong loses immediately.",
       ],
     ];
     function matchSnapshot() {
@@ -459,14 +463,18 @@
                           )
                           .join(""),
                       )
-                    : row(btn("Start game", () => start(1), "primary") + btn("2-Team Duel", () => start(2)))) +
+                    : i === 5
+                      ? row(btn("Solo vs Computer", () => start(1, true), "primary") + btn("2-Team Duel", () => start(2)))
+                      : row(btn("Start game", () => start(1), "primary") + btn("2-Team Duel", () => start(2)))) +
               ([2, 4].includes(i)
                 ? strategySetup(i)
                 : i === 1
                   ? quizSettings()
                   : i === 0
                     ? orbitSettings()
-                    : "") +
+                    : i === 5
+                      ? guessWhichSettings()
+                      : "") +
               row(
                 btn(
                   symbol("star") + (favourite ? " Favourite" : " Add favourite"),
@@ -770,7 +778,7 @@
       let controls = [];
       $.querySelectorAll("button").forEach((b, i) => {
         if (b.closest("[data-tv], .tv-only, header") || b.hidden) return;
-        if (game === 0 && s.peek) return;
+        if ((game === 0 || game === 5) && s.peek) return;
         controls.push({
           i,
           label: (
@@ -835,6 +843,9 @@
       }
       if (game === 4 && s.match && !s.completed) {
         state.dashboards = islesDashboards(s.match);
+      }
+      if (game === 5 && !s.completed && s.match && s.match.phase !== "over") {
+        state.dashboards = guessWhichDashboards(s.match);
       }
       let save =
         game >= 0 && Number.isInteger(s.step) && !s.completed

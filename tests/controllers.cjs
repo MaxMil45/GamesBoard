@@ -125,6 +125,31 @@ server.stderr.pipe(process.stderr);
     await phones[1].locator('#private').getByText(/Secret targets/).waitFor();
     assert.equal(await phones[0].locator('#private').innerText(),'');
     console.log('Codewords controller clues, validation, privacy and turn handoff passed');
+    // Guess Which: each team phone privately displays its own mystery face and never the opponent's.
+    await tv.evaluate(()=>{
+      document.body.classList.add('reduced-motion');
+      localStorage.setItem('gamesboard:gw-bestof','1');
+      localStorage.setItem('gamesboard:gw-autoflip','1');
+      localStorage.setItem('gamesboard:gw-pickmode','deal');
+      intro(5);
+      start(2);
+    });
+    const gwSecrets = await tv.evaluate(()=>[
+      GuessWhichData.characters[s.match.sides[0].secret].name,
+      GuessWhichData.characters[s.match.sides[1].secret].name,
+    ]);
+    await phones[0].locator('#private').filter({hasText:'Your mystery face · '+gwSecrets[0]}).waitFor();
+    await phones[1].locator('#private').filter({hasText:'Your mystery face · '+gwSecrets[1]}).waitFor();
+    assert(!((await phones[0].locator('#private').innerText()).includes(gwSecrets[1])));
+    assert(!((await phones[1].locator('#private').innerText()).includes(gwSecrets[0])));
+    await phones[0].getByRole('button',{name:'Hide mystery'}).click();
+    assert(await phones[0].locator('#private').isHidden());
+    await phones[0].getByRole('button',{name:'Show mystery'}).click();
+    assert(!(await phones[0].locator('#private').isHidden()));
+    await press(0,'Hat?');
+    await tv.waitForFunction(()=>s.match.current===1);
+    await phones[1].locator('#pad').getByRole('button',{name:'Glasses?',exact:true}).waitFor();
+    console.log('Guess Which private mystery cards and turn handoff passed');
     await tv.evaluate(()=>{intro(6);start(1)});
     await phones[0].getByText('A1',{exact:true}).waitFor();
     await capture(phones[0],'sonar');

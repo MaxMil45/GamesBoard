@@ -55,7 +55,7 @@
     for (let i = 0; i < 7; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
-        if (i === 0 || i === 1) document.body.classList.add("reduced-motion");
+        if (i === 0 || i === 1 || i === 5) document.body.classList.add("reduced-motion");
         if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         start(i > 0 && i < 5 ? 4 : 1);
@@ -110,6 +110,15 @@
             (b.find(x => x.innerText.includes(right)) || b[0]).click();
           }
           else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
+          else if (i === 5) {
+            if (j === 0) (b.find(x => x.innerText === "Hat?") || b[0]).click();
+            else if (s.guessMode) {
+              const targetName = GuessWhichData.characters[s.match.sides[1 - s.match.current].secret].name;
+              (b.find(x => x.innerText === targetName) || b[0]).click();
+            } else {
+              (b.find(x => x.innerText === "Guess a face") || b[0]).click();
+            }
+          }
           else b[i === 0 ? 1 : 0].click();
         }
         throw Error("Stuck " + i);
@@ -120,6 +129,8 @@
     assert.match(await page.locator(".shelf small").innerText(),/previous version of Risky Isles/);
     await page.evaluate(() => resumeMatchSnapshot({game:0,version:1}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version of Codewords/);
+    await page.evaluate(() => resumeMatchSnapshot({game:5,version:1}));
+    assert.match(await page.locator(".shelf small").innerText(),/previous version of Guess Which/);
     await page.evaluate(() => {
       intro(3);
       start(2);
@@ -144,22 +155,24 @@
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), /Correct!|Not quite!|Gem earned!|Roll the die/);
     await page.evaluate(() => {
+      document.body.classList.add("reduced-motion");
+      localStorage.setItem("gamesboard:gw-bestof", "1");
+      localStorage.setItem("gamesboard:gw-autoflip", "1");
+      localStorage.setItem("gamesboard:gw-pickmode", "deal");
       intro(5);
-      start(1);
+      start(1, true);
     });
-    await page.getByRole("button", { name: "Hat?" }).click();
+    await page.getByRole("button", { name: "Hat?", exact: true }).click();
     await page.reload();
     await page.getByRole("button", { name: /Game night settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
-    assert.match(await page.locator("main").innerText(), /Hat\? (Yes|No)/);
-    await page.getByRole("button", { name: "Glasses?" }).click();
-    await page.getByRole("button", { name: "Smiling?" }).click();
-    await page.getByRole("button", { name: "Beard?" }).click();
-    const secretPosition = await page.evaluate(
-      () => s.list.indexOf(s.deduction.secret) + 1,
+    assert.match(await page.locator("main").innerText(), /Hat · (Yes|No)/);
+    const aiSecretName = await page.evaluate(
+      () => GuessWhichData.characters[s.match.sides[1].secret].name,
     );
-    await page.getByRole("button", { name: "Face " + secretPosition, exact: true }).click();
-    assert.match(await page.locator("main").innerText(), /You found me!/);
+    await page.getByRole("button", { name: "Guess a face", exact: true }).click();
+    await page.locator(".gw-face-grid").getByRole("button", { name: aiSecretName, exact: true }).click();
+    assert.match(await page.locator("main").innerText(), /You win!/);
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
       localStorage.setItem("gamesboard:codewords-starter", "0");
@@ -187,20 +200,30 @@
     const lossWord = await page.evaluate(() => s.match.board[s.match.key.indexOf("loss")]);
     await page.locator(".cw-card-picker").getByText(lossWord, { exact: true }).click();
     assert.match(await page.locator("main").innerText(), /Blackout/i);
-    await page.evaluate(() => intro(5));
+    await page.evaluate(() => {
+      document.body.classList.add("reduced-motion");
+      localStorage.setItem("gamesboard:gw-bestof", "3");
+      localStorage.setItem("gamesboard:gw-autoflip", "1");
+      localStorage.setItem("gamesboard:gw-pickmode", "deal");
+      intro(5);
+    });
     await page.getByRole("button", { name: "2-Team Duel" }).click();
-    await page.getByRole("button", { name: "Hat?" }).click();
+    await page.getByRole("button", { name: "Hat?", exact: true }).click();
     await page.reload();
     await page.getByRole("button", { name: /Continue · Guess Which/ }).click();
     assert.equal(await page.evaluate(() => turn), 1);
-    for (let round = 0; round < 4; round++) {
-      const position = await page.evaluate(() => {
-        if (!validSave(matchSnapshot())) throw Error("Invalid duel save");
-        return s.list.indexOf(s.deduction.secret) + 1;
+    // Win Round 1 and Round 2 as Team 2 via correct guesses in Best of 3
+    for (let r = 0; r < 2; r++) {
+      if (r === 1) {
+        await page.getByRole("button", { name: "Start Round 2", exact: true }).click();
+      }
+      const targetName = await page.evaluate(() => {
+        if (!validSave(matchSnapshot())) throw Error("Invalid Guess Which duel save");
+        return GuessWhichData.characters[s.match.sides[1 - s.match.current].secret].name;
       });
-      await page.getByRole("button",{name:"Face " + position,exact:true}).click();
+      await page.getByRole("button", { name: "Guess a face", exact: true }).click();
+      await page.locator(".gw-face-grid").getByRole("button", { name: targetName, exact: true }).click();
     }
-    assert.deepEqual(await page.evaluate(() => score), [9,10]);
     assert.equal(await page.getByText("Play again",{exact:true}).count(),1);
     if (process.argv[2]) {
       let base = new URL("./", process.argv[2]).href;

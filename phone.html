@@ -134,9 +134,10 @@
       activeClueSubmit();
     }
   };
+  let privacyKind = "clues";
   function setCluesHidden(hidden) {
     privateInfo.hidden = hidden;
-    privacy.textContent = hidden ? "Show clues" : "Hide clues";
+    privacy.textContent = (hidden ? "Show " : "Hide ") + privacyKind;
     privacy.setAttribute("aria-expanded", String(!hidden));
   }
   privacy.onclick = () => {
@@ -213,7 +214,10 @@
     msg.textContent = !n ? "Watching · choose a team to play" :
       data.seat ? (data.seat === n ? "Your turn" : "Team " + data.seat + " to play") : "Follow the TV";
     const isCodewords = data.title === "Codewords";
-    privacy.hidden = !data.secret.length;
+    const isGuessWhich = data.title === "Guess Which";
+    privacyKind = isGuessWhich ? "mystery" : "clues";
+    const hasPrivate = data.secret.length > 0 || (isGuessWhich && Boolean(data.dashboard));
+    privacy.hidden = !hasPrivate;
     privateInfo.textContent = !isCodewords && data.dashboard ? data.dashboard : "";
     statusNote.textContent = isCodewords && data.dashboard ? data.dashboard : "";
     if (data.secret.length) {
@@ -229,6 +233,8 @@
         rival.textContent = "Opponent · " + data.rivals.join(" · ");
         privateInfo.append(rival);
       }
+    } else if (hasPrivate) {
+      setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
     } else setCluesHidden(false);
     if (data.clueInput) {
       clueEntry.hidden = false;
