@@ -1,166 +1,366 @@
-function createCampaign(playerCount, size = 20) {
-  if (!Number.isInteger(playerCount) || playerCount < 1)
-    throw new RangeError("Invalid player count");
-  if (!Number.isInteger(size) || size < 1 || size % 5 !== 0)
-    throw new RangeError("Invalid map size");
-  return {
-    owners: Array(size).fill(-1),
-    armies: Array(size).fill(0),
-    playerCount,
-    width: 5,
-  };
-}
-
-function attackBonus(campaign, player, island) {
-  if (!Number.isInteger(island) || island < 0 || island >= campaign.owners.length)
-    throw new RangeError("Invalid island");
-  const adjacent = [-campaign.width, campaign.width];
-  if (island % campaign.width > 0) adjacent.push(-1);
-  if (island % campaign.width < campaign.width - 1) adjacent.push(1);
-  const allies = adjacent.filter(
-    (offset) => campaign.owners[island + offset] === player,
-  ).length;
-  const region = Math.floor(island / campaign.width);
-  const regional = campaign.owners.filter(
-    (owner, position) =>
-      owner === player && Math.floor(position / campaign.width) === region,
-  ).length >= 3
-    ? 1
-    : 0;
-  return allies + regional;
-}
-
-function resolveIslandAction(campaign, player, island, roll) {
-  if (!Number.isInteger(player) || player < 0 || player >= campaign.playerCount)
-    throw new RangeError("Invalid player");
-  if (!Number.isInteger(roll) || roll < 1 || roll > 6)
-    throw new RangeError("Invalid roll");
-  const owner = campaign.owners[island];
-  if (owner === player) throw new RangeError("Cannot claim an owned island");
-  const bonus = attackBonus(campaign, player, island);
-  const won = owner < 0 || roll + bonus >= 4;
-  if (won) {
-    campaign.owners[island] = player;
-    campaign.armies[island] = Math.max(1, campaign.armies[island] + 1);
+// State contains only plain data. The caller supplies shuffled orders and rolls.
+globalThis.GamesBoardIsles = (() => {
+  const { territories, continents, cards, startingArmies, tradeValues, tradeIncrement } = RiskyIslesData;
+  const ids = territories.map(t => t.id);
+  const between = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
+  const site = x => between(x,0,ids.length-1);
+  const owned = (g,p = g.current) => ids.filter(i => g.owners[i] === p);
+  const enemies = (g,i) => territories[i].neighbours.filter(j => g.owners[i] !== g.owners[j]);
+  const border = (g,i) => enemies(g,i).length > 0;
+  const actor = g => g.phase === "defend" ? g.owners[g.battle.to] : g.current;
+  const controls = (g,c,p) => c.ids.every(i => g.owners[i] === p);
+  const permutation = (a,n) => Array.isArray(a) && a.length === n && new Set(a).size === n &&
+    a.every(i => between(i,0,n-1));
+  function check(ok) {
+    if (!ok) throw new RangeError("Illegal Risky Isles action");
   }
-  return { won, bonus };
-}
-
-globalThis.GamesBoardIsles = {
-  createCampaign,
-  attackBonus,
-  resolveIslandAction,
-};
-
-(() => {
-  const names = ["Northwatch", "Haven", "Pine", "Skerry", "Frost",
-    "Salt", "Orchid", "Cairn", "Mist", "Dawn",
-    "Shell", "Gale", "Oak", "Coral", "Tide",
-    "Westgate", "Pearl", "Reed", "Beacon", "Sunfall"];
-  const ports = [2, 6, 13, 17];
-  function launch(count) {
-    if (![2, 3, 4].includes(count)) throw new RangeError("Invalid fleet count");
-    const map = createCampaign(count);
-    map.capitals = [0, 19, 4, 15].slice(0, count);
-    map.supply = Array(count).fill(2);
-    map.capitals.forEach((island, player) => {
-      map.owners[island] = player;
-      map.armies[island] = 2;
+  function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i)) {
+    check(between(count,2,4) && between(limit,0,1000) && permutation(deal,ids.length) &&
+      permutation(deck,cards.length));
+    const owners = [], reserve = Array(count).fill(startingArmies[count]);
+    deal.forEach((id,i) => {
+      owners[id] = i % count;
+      reserve[i%count]--;
     });
-    return map;
+    return { current:0, phase:"setup", round:1, limit, owners, armies:ids.map(() => 1), reserve,
+      hands:reserve.map(() => []), deck:deck.slice(), discard:[], trades:0, pool:0,
+      conquered:false, forced:false, battle:null, last:null, log:[] };
   }
-  function lanes(map, i) {
-    return [i - 1, i + 1, i - map.width, i + map.width].filter(j =>
-      j >= 0 && j < map.owners.length &&
-      (Math.abs(j - i) === map.width || Math.floor(i / map.width) === Math.floor(j / map.width)));
+
+  function reinforcements(g,p = g.current) {
+    const base = Math.max(3, Math.floor(owned(g,p).length/3));
+    return base + continents.reduce((sum,c) => sum + (controls(g,c,p) ? c.bonus : 0),0);
   }
-  function points(map, player) {
-    let total = 0;
-    for (let i = 0; i < map.owners.length; i += map.width) {
-      const region = map.owners.slice(i, i + map.width).filter(owner => owner === player);
-      total += region.length + (region.length >= 3 ? 2 : 0);
+  function connected(g,from,to) {
+    if (!site(from) || g.owners[from] !== g.current) return [];
+    const paths = new Map([[from,[from]]]);
+    for (const [i,path] of paths) for (const j of territories[i].neighbours) {
+      if (g.owners[j] !== g.current || paths.has(j)) continue;
+      if (j === to) return [...path,j];
+      paths.set(j,[...path,j]);
     }
-    for (const i of [...map.capitals, ...ports])
-      if (map.owners[i] === player) total++;
-    return total;
+    return to == null ? [...paths.keys()].slice(1) : [];
   }
-  function preview(map, player, i, boost = false) {
-    if (!Number.isInteger(i) || i < 0 || i >= map.owners.length ||
-        !Number.isInteger(player) || player < 0 || player >= map.playerCount)
-      throw new RangeError("Unknown territory or player");
-    const owner = map.owners[i];
-    const supply = map.supply[player];
-    const adj = lanes(map, i);
-    const allies = adj.filter(j => map.owners[j] === player).length;
-    const linked = allies > 0;
-    const region = Math.floor(i / map.width);
-    const regional = map.owners.filter(
-      (o, pos) => o === player && Math.floor(pos / map.width) === region,
-    ).length >= 3 ? 1 : 0;
-    if (owner === player)
-      return {
-        action: "Fortify", allowed: !boost && map.armies[i] < 3 && supply > 0, cost: 1,
-        linked, allies, regional, route: "Own",
-      };
-    const exile = !map.owners.includes(player);
-    if (owner < 0)
-      return {
-        action: "Claim", allowed: !boost && (linked || exile || supply >= 3),
-        cost: linked || exile ? 0 : 3,
-        linked, allies, regional,
-        route: linked ? "Adjacent" : exile ? "Exile" : "Landing",
-      };
-    const cost = boost ? 2 : 0;
-    const baseBonus = attackBonus(map, player, i);
-    const bonus = baseBonus + cost;
-    const target = 3 + map.armies[i];
-    const rawNeeded = target - bonus;
-    const needed = rawNeeded > 6 ? null : Math.max(1, rawNeeded);
-    const escortChance = Math.round(Math.min(6, Math.max(0, 7 - target + baseBonus + 2)) * 100 / 6);
-    return {
-      action: "Attack", allowed: (linked || exile) && supply >= cost, bonus, target, cost,
-      chance: Math.round(Math.min(6, Math.max(0, 7 - target + bonus)) * 100 / 6),
-      needed, escortChance, linked, allies, regional,
-      route: linked ? "Adjacent" : exile ? "Exile" : "Blocked",
-    };
+  function tradeValue(n) {
+    return tradeValues[n] ?? tradeValues.at(-1) + (n - tradeValues.length + 1) * tradeIncrement;
   }
-  function command(map, player, i, boost, die) {
-    const plan = preview(map, player, i, boost);
-    if (!plan.allowed || !Number.isInteger(die) || die < 1 || die > 6)
-      throw new RangeError("Invalid command");
-    map.supply[player] -= plan.cost;
-    const won = plan.action !== "Attack" || die + plan.bonus >= plan.target;
-    if (plan.action === "Fortify") map.armies[i] = 3;
-    else if (won) {
-      map.owners[i] = player;
-      map.armies[i] = 1;
-    } else map.armies[i] = Math.max(1, map.armies[i] - 1);
-    map.supply[player] = Math.min(4, map.supply[player] + 1 +
-      Number(ports.some(j => map.owners[j] === player)));
-    return { ...plan, won };
+  function validSet(set) {
+    if (!Array.isArray(set) || set.length !== 3 || new Set(set).size !== 3 ||
+        set.some(i => !between(i,0,cards.length-1))) return false;
+    const suits = set.map(i => cards[i].suit).filter(s => s !== "Wild");
+    return new Set(suits).size === 1 || new Set(suits).size === suits.length;
   }
-  function planTurn(map, player, skill, random = Math.random) {
-    let best = -Infinity;
-    let move;
-    for (const i of map.owners.keys()) {
-      for (const boost of [false, true]) {
-        const p = preview(map, player, i, boost);
-        if (!p.allowed) continue;
-        // Value gains and denied points including region swings.
-        const owner = map.owners[i];
-        const gain = m => points(m, player) - (owner < 0 ? 0 : points(m, owner));
-        const future = { ...map, owners: map.owners.slice() };
-        future.owners[i] = player;
-        const benefit = p.action === "Fortify" ? 0.4 : gain(future) - gain(map);
-        const utility = benefit * (p.chance ?? 100) / 100 - p.cost * 0.09 +
-          (ports.includes(i) ? 0.22 : 0) + random() * [20, 3, 1, 0.2][skill];
-        if (utility > best) {
-          best = utility;
-          move = { i, boost };
-        }
+  function sets(hand) {
+    const result = [];
+    for (let i=0; i<hand.length; i++) for (let j=i+1; j<hand.length; j++)
+      for (let k=j+1; k<hand.length; k++) {
+        const set = [hand[i],hand[j],hand[k]];
+        if (validSet(set)) result.push(set);
       }
+    return result;
+  }
+  function matches(g,set) {
+    return set.map(i => cards[i].territory).filter(i => g.owners[i] === g.current);
+  }
+
+  const dice = (a,n) => Array.isArray(a) && between(a.length,1,n) && a.every(d => between(d,1,6));
+  function combat(attack,defence) {
+    check(dice(attack,3) && dice(defence,2));
+    const high = a => a.slice().sort((x,y) => y-x);
+    const a = high(attack), d = high(defence);
+    let lost = 0, killed = 0;
+    for (let i=0; i<Math.min(a.length,d.length); i++) {
+      if (a[i] > d[i]) killed++;
+      else lost++;
+    }
+    return { attack:a, defence:d, lost, killed };
+  }
+  // Enumerate each dice combination once, shared by the HUD and computer players.
+  const cache = new Map();
+  function odds(a,d) {
+    check(between(a,1,3) && between(d,1,2));
+    const key = 10*a+d;
+    if (!cache.has(key)) {
+      let hits = 0, losses = 0, kills = 0;
+      const total = 6**(a+d);
+      for (let n=0; n<total; n++) {
+        const roll = Array.from({length:a+d},(_,i) => 1+Math.floor(n/6**i)%6);
+        const {lost,killed} = combat(roll.slice(0,a),roll.slice(a));
+        if (killed) hits++;
+        losses += lost;
+        kills += killed;
+      }
+      cache.set(key,{ hit:hits/total, losses:losses/total, kills:kills/total });
+    }
+    return cache.get(key);
+  }
+  const attackDice = (g,i) => Math.min(3,g.armies[i]-1);
+  const defenceDice = (g,i) => Math.min(2,g.armies[i]);
+  function legalAttack(g,from,to,count) {
+    return site(from) && site(to) && g.owners[from] === g.current &&
+      enemies(g,from).includes(to) && between(count,1,attackDice(g,from));
+  }
+  function begin(g) {
+    g.phase = "reinforce";
+    g.pool = reinforcements(g);
+    g.conquered = false;
+  }
+  function endTurn(g) {
+    do {
+      g.current = (g.current+1)%g.hands.length;
+      if (!g.current && g.limit && g.round === g.limit) {
+        g.phase = "over";
+        return;
+      }
+      if (!g.current) g.round++;
+    } while (!g.owners.includes(g.current));
+    begin(g);
+  }
+  function resolve(g,attack,defence) {
+    const {from,to,count} = g.battle;
+    check(attack?.length === count && dice(defence,defenceDice(g,to)));
+    const result = combat(attack,defence);
+    g.last = { from, to, ...result };
+    g.battle = null;
+    g.phase = "attack";
+    g.armies[from] -= result.lost;
+    g.armies[to] -= result.killed;
+    if (g.armies[to]) return;
+    // Move the compulsory minimum now, so no save ever has an empty territory.
+    const defeated = g.owners[to];
+    g.owners[to] = g.current;
+    g.armies[from] -= count;
+    g.armies[to] = count;
+    g.conquered = true;
+    g.log.unshift("T" + (g.current+1) + " took " + territories[to].name);
+    const hand = g.hands[g.current];
+    if (!g.owners.includes(defeated)) {
+      hand.push(...g.hands[defeated]);
+      g.hands[defeated] = [];
+      g.log.unshift("T" + (defeated+1) + " eliminated");
+      if (g.owners.every(p => p === g.current)) {
+        g.phase = "over";
+        return;
+      }
+      g.forced = hand.length >= 6;
+    }
+    if (g.armies[from] > 1) g.phase = "advance";
+    else if (g.forced) g.phase = "reinforce";
+  }
+  function apply(state,action) {
+    const g = structuredClone(state);
+    const { type, from, to, amount, count, set } = action;
+    const p = g.current, hand = g.hands[p];
+    switch (type) {
+      case "deploy": {
+        check(g.phase === "setup" && Array.isArray(action.places) &&
+          between(action.places.length,1,g.reserve[p]) && action.places.every(i => site(i) && g.owners[i] === p));
+        for (const i of action.places) g.armies[i]++;
+        g.reserve[p] -= action.places.length;
+        if (g.reserve.some(Boolean)) {
+          do g.current = (g.current+1)%g.hands.length;
+          while (!g.reserve[g.current]);
+        } else {
+          g.current = 0;
+          begin(g);
+        }
+        break;
+      }
+      case "trade": {
+        check(g.phase === "reinforce" && validSet(set) && set.every(i => hand.includes(i)));
+        check(!g.forced || hand.length >= 5);
+        const options = matches(g,set);
+        if (options.length) {
+          check(options.includes(to));
+          g.armies[to] += 2;
+        }
+        g.hands[p] = hand.filter(i => !set.includes(i));
+        g.discard.push(...set);
+        const bonus = tradeValue(g.trades++);
+        g.pool += bonus;
+        g.log.unshift("T" + (p+1) + " traded for +" + bonus);
+        break;
+      }
+      case "place":
+        check(g.phase === "reinforce" && hand.length < 5 && site(to) &&
+          g.owners[to] === p && between(amount,1,g.pool));
+        g.armies[to] += amount;
+        g.pool -= amount;
+        if (!g.pool) {
+          g.forced = false;
+          g.phase = "attack";
+        }
+        break;
+      case "attack":
+        check(g.phase === "attack" && legalAttack(g,from,to,count));
+        g.battle = {from,to,count};
+        if (g.armies[to] === 1) resolve(g,action.attack,action.defence);
+        else g.phase = "defend";
+        break;
+      case "defend":
+        check(g.phase === "defend");
+        resolve(g,action.attack,action.defence);
+        break;
+      case "advance": {
+        const origin = g.last?.from;
+        check(g.phase === "advance" && between(amount,0,g.armies[origin]-1));
+        g.armies[origin] -= amount;
+        g.armies[g.last.to] += amount;
+        g.phase = g.forced ? "reinforce" : "attack";
+        break;
+      }
+      case "cease":
+        check(g.phase === "attack");
+        if (g.conquered) {
+          if (!g.deck.length) {
+            check(Array.isArray(action.recycle) && action.recycle.length === g.discard.length &&
+              new Set(action.recycle).size === g.discard.length && action.recycle.every(i => g.discard.includes(i)));
+            g.deck = action.recycle.slice();
+            g.discard = [];
+          }
+          hand.push(g.deck.pop());
+          g.log.unshift("T" + (p+1) + " drew a card");
+        }
+        g.phase = "fortify";
+        break;
+      case "fortify":
+        check(g.phase === "fortify" && connected(g,from).includes(to) &&
+          between(amount,1,g.armies[from]-1));
+        g.armies[from] -= amount;
+        g.armies[to] += amount;
+        g.log.unshift("T" + (p+1) + " moved " + amount + " to " + territories[to].name);
+        endTurn(g);
+        break;
+      case "end":
+        check(g.phase === "fortify");
+        endTurn(g);
+        break;
+      default: check(false);
+    }
+    g.log.length = Math.min(g.log.length,4);
+    return g;
+  }
+
+  // Take randomness only when the action is committed, never during previews.
+  function prepare(g,move,random) {
+    const roll = n => Array.from({length:n},() => 1+Math.floor(random()*6));
+    if (move.type === "attack" && g.armies[move.to] === 1)
+      return { ...move, attack:roll(move.count), defence:roll(1) };
+    if (move.type === "defend") {
+      check(between(move.count,1,defenceDice(g,g.battle.to)));
+      return { ...move, attack:roll(g.battle.count), defence:roll(move.count) };
+    }
+    if (move.type === "cease" && g.conquered && !g.deck.length) {
+      const recycle = g.discard.slice();
+      for (let i=recycle.length-1; i>0; i--) {
+        const j = Math.floor(random()*(i+1));
+        [recycle[i],recycle[j]] = [recycle[j],recycle[i]];
+      }
+      return { ...move, recycle };
     }
     return move;
   }
-  Object.assign(GamesBoardIsles, { launch, lanes, points, preview, command, planTurn, names, ports });
+
+
+  function ai(g,skill,random = Math.random) {
+    const p = g.current, hand = g.hands[p], mine = owned(g);
+    const noise = [7,3,1,.25][skill];
+    const region = i => continents[territories[i].continent];
+    const pressure = i => Math.max(0,...enemies(g,i).map(j => g.armies[j]));
+    const value = i => {
+      const c = region(i), missing = c.ids.filter(j => g.owners[j] !== p).length;
+      return c.bonus/(1+missing)**2 + (missing === 1 ? 3 : 0);
+    };
+    function best(list,score) {
+      let top = -Infinity, choice;
+      for (const item of list) {
+        const v = score(item) + random()*noise;
+        if (v > top) { top = v; choice = item; }
+      }
+      return choice;
+    }
+    const priority = i => value(i) + Math.min(4,pressure(i)-g.armies[i])*.6 +
+      Math.max(0,...enemies(g,i).map(j => value(j)));
+    const front = mine.filter(i => border(g,i));
+    switch (g.phase) {
+      case "setup": {
+        const places = [], copy = structuredClone(g);
+        for (let n=0; n<g.reserve[p]; n++) {
+          const i = best(front,j => priority(j) - copy.armies[j]*.8);
+          places.push(i);
+          copy.armies[i]++;
+        }
+        return {type:"deploy",places};
+      }
+      case "reinforce": {
+        const options = sets(hand);
+        if (options.length && (hand.length >= 5 || (!g.forced && (skill < 2 || g.trades >= 4 ||
+            mine.length < 7 || (hand.length === 4 && random() < .6))))) {
+          const set = best(options,s => (matches(g,s).length ? 3 : 0) -
+            s.filter(i => cards[i].suit === "Wild").length);
+          return {type:"trade",set,to:best(matches(g,set),priority)};
+        }
+        const to = best(front,i => priority(i) + (g.pool >= 3 ? Math.min(3,g.armies[i]) : 0));
+        return {type:"place",to,amount:Math.min(g.pool,skill > 1 ? 5 : 3)};
+      }
+      case "attack": {
+        const moves = [];
+        for (const from of front) for (const to of enemies(g,from)) {
+          const count = attackDice(g,from);
+          if (!count) continue;
+          const {hit,kills,losses} = odds(count,defenceDice(g,to));
+          const edge = g.armies[from]-1-g.armies[to];
+          const finish = owned(g,g.owners[to]).length === 1;
+          const reward = value(to) + (controls(g,region(to),g.owners[to]) ? 3 : 0) +
+            (finish ? 3+g.hands[g.owners[to]].length : 0);
+          const rating = edge*.55 + (kills-losses)*3 + hit + reward;
+          if (rating > (g.conquered ? 1.7 : .15) + skill*.12 && (count >= 2 || !g.conquered || finish))
+            moves.push({type:"attack",from,to,count,rating});
+        }
+        return best(moves,m => m.rating) || {type:"cease"};
+      }
+      case "defend": return {type:"defend",count:defenceDice(g,g.battle.to)};
+      case "advance": {
+        const {from,to} = g.last;
+        const leave = border(g,from) && controls(g,region(from),p) ? Math.min(pressure(from),3) : 1;
+        return {type:"advance",amount:border(g,to) ? Math.max(0,g.armies[from]-leave) : 0};
+      }
+      case "fortify": {
+        const origins = mine.filter(i => g.armies[i]>1 && !border(g,i));
+        const from = best(origins,i => g.armies[i]);
+        if (from === undefined) return {type:"end"};
+        const to = best(connected(g,from).filter(i => border(g,i)),priority);
+        return {type:"fortify",from,to,amount:g.armies[from]-1};
+      }
+    }
+  }
+
+  function valid(g,n) {
+    const integer = x => between(x,0,1000000);
+    const list = (a,size,fn) => Array.isArray(a) && a.length === size && a.every(fn);
+    if (!g || !between(n,2,4) || !between(g.current,0,n-1) ||
+        !["setup","reinforce","attack","defend","advance","fortify"].includes(g.phase) ||
+        !between(g.limit,0,1000) || !between(g.round,1,g.limit || 1000000) ||
+        !list(g.owners,ids.length,x => between(x,0,n-1)) || !g.owners.includes(g.current) ||
+        new Set(g.owners).size < 2 || !list(g.armies,ids.length,x => integer(x) && x>0) ||
+        !list(g.reserve,n,integer) || !list(g.hands,n,Array.isArray) ||
+        !Array.isArray(g.deck) || !Array.isArray(g.discard) ||
+        !permutation([...g.deck,...g.discard,...g.hands.flat()],cards.length) ||
+        !integer(g.trades) || !integer(g.pool) || typeof g.conquered !== "boolean" ||
+        typeof g.forced !== "boolean" || !Array.isArray(g.log) || g.log.length > 4 ||
+        !g.log.every(line => typeof line === "string" && line.length < 160)) return false;
+    const b = g.battle, r = g.last;
+    if (g.phase === "defend" ? (!b || !legalAttack(g,b.from,b.to,b.count) ||
+        g.armies[b.to] < 2) : b !== null) return false;
+    if (r !== null && (!site(r?.from) || !territories[r.from].neighbours.includes(r.to) ||
+        !dice(r.attack,3) || !dice(r.defence,2) || !integer(r.lost) || !integer(r.killed))) return false;
+    if (g.phase === "advance" && (!r || !g.conquered || g.owners[r.from] !== g.current ||
+        g.owners[r.to] !== g.current || g.armies[r.from] < 2)) return false;
+    if (g.phase === "setup") return g.reserve[g.current] > 0 && !g.pool && !g.last &&
+      g.reserve.every((x,i) => owned(g,i).reduce((sum,j) => sum+g.armies[j],x) === startingArmies[n]);
+    return !g.reserve.some(Boolean) && (g.phase === "reinforce" ?
+      g.pool > 0 || g.hands[g.current].length >= 5 : g.pool === 0);
+  }
+  return { ...RiskyIslesData, create, apply, prepare, ai, valid, actor, connected, owned, enemies,
+    reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, attackDice, defenceDice };
 })();

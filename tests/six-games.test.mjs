@@ -1,56 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import "../src/games/crown-isles/engine.js";
 import "../src/games/sonar-sweep/engine.js";
 import "../src/games/odd-one-in/engine.js";
 import "../src/games/word-orbit/engine.js";
 import "../src/games/bright-sparks/engine.js";
 
-const C = globalThis.GamesBoardIsles;
 const S = globalThis.GamesBoardSonar;
 const O = globalThis.GamesBoardOdd;
 const W = globalThis.GamesBoardOrbit;
 const Q = globalThis.GamesBoardQuiz;
 
 const copy = (arr) => [...arr];
-
-test("Crown Isles preview reports adjacent routes, distant landings and exact combat odds", () => {
-  const m = C.launch(2);
-  // Island 1 is adjacent to Team 0's capital at 0
-  const adjClaim = C.preview(m, 0, 1, false);
-  assert.equal(adjClaim.action, "Claim");
-  assert.equal(adjClaim.route, "Adjacent");
-  assert.equal(adjClaim.linked, true);
-  assert.equal(adjClaim.cost, 0);
-
-  // Island 10 is distant; needs 3 supplies (Team 0 starts with 2)
-  const landingBlocked = C.preview(m, 0, 10, false);
-  assert.equal(landingBlocked.route, "Landing");
-  assert.equal(landingBlocked.allowed, false);
-  assert.equal(landingBlocked.cost, 3);
-
-  m.supply[0] = 3;
-  const landingAllowed = C.preview(m, 0, 10, false);
-  assert.equal(landingAllowed.allowed, true);
-
-  // Enemy fortified island adjacent to Team 0
-  m.owners[1] = 1;
-  m.armies[1] = 3; // target = 6
-  const atk = C.preview(m, 0, 1, false);
-  assert.equal(atk.action, "Attack");
-  assert.equal(atk.route, "Adjacent");
-  assert.equal(atk.allies, 1);
-  assert.equal(atk.regional, 0);
-  assert.equal(atk.target, 6);
-  assert.equal(atk.bonus, 1);
-  assert.equal(atk.needed, 5); // 5+ on d6 -> 2/6 = 33%
-  assert.equal(atk.chance, 33);
-  assert.equal(atk.escortChance, 67); // with +2 escort: 3+ -> 4/6 = 67%
-
-  const atkBoost = C.preview(m, 0, 1, true);
-  assert.equal(atkBoost.needed, 3);
-  assert.equal(atkBoost.chance, 67);
-});
 
 test("Sonar Sweep provides ship-specific sinking feedback and live tactical/row recon", () => {
   const fleet = S.createFleet([4, 3, 2], 49);

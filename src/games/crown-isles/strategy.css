@@ -1,696 +1,227 @@
-/* Crown Isles team banners */
-.team-1 { --banner: #eadcb8; --banner-deep: #b9a473; --banner-ink: #1a242b; }
-.team0  { --banner: #6fdcc5; --banner-deep: #248a78; --banner-ink: #0c2623; }
-.team1  { --banner: #ffa285; --banner-deep: #c45437; --banner-ink: #2b120b; }
-.team2  { --banner: #dca8ff; --banner-deep: #824db5; --banner-ink: #1f0e30; }
-.team3  { --banner: #ffdc62; --banner-deep: #b8841c; --banner-ink: #291c04; }
-
-/* Give tabletop screens generous breathing room while staying within 1280x720..4K */
-main:has(.command) {
-  margin: 1.4vh auto 1.2vh;
-  width: 93%;
-  max-width: 168vh;
-}
-main:has(.command) > header {
-  margin-bottom: 0.7vh;
-}
-main:has(.command) > .row:nth-of-type(1) {
+main[data-table="isles"]:has(.ri-game) {
+  width: 100%;
+  max-width: none;
   margin: 0;
-  font-size: 0.86em;
+  background: #0c1c2b;
+  font-size: clamp(13px,min(1.08vw,1.92vh),40px);
 }
-main:has(.command) > .row:nth-of-type(1) h2 {
+main[data-table="isles"]:has(.ri-game) > header {
   margin: 0;
-  font-size: 1.32em;
+  padding: 0 1.6vw;
+  height: 7.5vh;
+  min-height: 3.25em;
+  border-bottom: 1px solid #e0be7859;
 }
-main:has(.command) > .row:nth-of-type(2) {
-  margin: 0.2vh 0 0.55vh;
-  font-size: 0.78em;
-  opacity: 0.92;
-}
-main:has(.command) > footer {
-  margin-top: 0.8vh;
-  font-size: 0.74em;
-}
-
-.command {
-  font-size: clamp(12px, min(1.06vw, 1.88vh), 44px);
-  margin-top: 0.25em;
-}
-
-/* =========================================================================
-   CROWN ISLES · HANDCRAFTED CARTOGRAPHIC ARCHIPELAGO MAP & ADMIRALTY DESK
-   ========================================================================= */
-
-.command.ci-tabletop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16.8em, 20.5em);
-  gap: 0.72em;
-  align-items: stretch;
-}
-
-/* Mahogany & Brass Nautical Chart Table Frame */
-.archipelago-frame {
-  padding: 0.48em;
-  border-radius: 0.9em;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 224, 176, 0.03) 0,
-      rgba(255, 224, 176, 0.03) 2px,
-      transparent 2px,
-      transparent 10px
-    ),
-    linear-gradient(150deg, #4b311e 0%, #2a1a10 55%, #1c110a 100%);
-  border: 2px solid #c99d55;
-  box-shadow:
-    inset 0 0 0 1.5px rgba(255, 232, 178, 0.22),
-    0 16px 36px rgba(2, 8, 20, 0.62);
-  display: flex;
-  align-items: center;
+main:has(.ri-game) > header + .row {
+  position: absolute;
+  height: max(7.5vh,3.25em);
+  inset: 0 25% auto;
   justify-content: center;
-}
-
-.archipelago {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1000 / 600;
-  border-radius: 0.55em;
-  overflow: hidden;
-  background: #0a2d41;
-  box-shadow: inset 0 0 22px rgba(3, 14, 24, 0.72);
-}
-
-.crown-chart-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
   pointer-events: none;
 }
-
-/* Cartographic SVG Layers */
-.chart-lat-line {
-  stroke: #d9f3f5;
-  stroke-opacity: 0.16;
-  stroke-width: 1;
-  stroke-dasharray: 4 7;
+main[data-table="isles"]:has(.ri-game) > header + .row h2 {
+  font: 1.68em Atlas,Georgia,serif;
+  margin: 0;
+  color: #ffedcf;
 }
-.chart-reg-tint {
-  fill: var(--banner);
-  fill-opacity: 0.07;
+main:has(.ri-game) .active { color: #eccb91; border-left: 1px solid #fff4; padding-left: 1em; }
+main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
+.ri-game {
+  display: grid;
+  grid-template-columns: 1fr 22em;
+  grid-template-areas: "board rail";
+  height: 92.5vh;
+  min-height: 35em;
+  color: #faf4e5;
 }
-.chart-reg-label {
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.13em;
-  fill: #e8e0c2;
-  fill-opacity: 0.5;
-}
-.chart-reg-label.owned {
-  fill: var(--banner);
-  fill-opacity: 0.9;
-}
-
-/* Drawn Sea-Lane Adjacency Routes */
-.sea-lane {
-  fill: none;
-  stroke: #d6f6f2;
-  stroke-opacity: 0.42;
-  stroke-width: 1.85;
-  stroke-dasharray: 5 6;
-  stroke-linecap: round;
-}
-.sea-lane-live {
-  stroke: #f6e7b8;
-  stroke-opacity: 0.66;
-  stroke-width: 2.15;
-}
-.sea-lane-glow {
-  fill: none;
-  stroke-width: 8;
-  stroke-opacity: 0.28;
-  stroke-linecap: round;
-}
-.sea-lane-glow.is-attack { stroke: #ff6e54; }
-.sea-lane-glow.is-claim  { stroke: #ffe27a; }
-
-.sea-lane-active {
-  fill: none;
-  stroke-width: 3.1;
-  stroke-dasharray: 8 5;
-  stroke-linecap: round;
-}
-.sea-lane-active.is-attack { stroke: #ff8c73; }
-.sea-lane-active.is-claim  { stroke: #ffe685; }
-
-.sea-lane-landing-glow {
-  fill: none;
-  stroke: #ffd86e;
-  stroke-width: 7;
-  stroke-opacity: 0.22;
-  stroke-linecap: round;
-}
-.sea-lane-landing {
-  fill: none;
-  stroke: #ffe58a;
-  stroke-width: 2.6;
-  stroke-dasharray: 9 6;
-  stroke-linecap: round;
-}
-
-/* Island Silhouettes, Coastal Shoals & Topographic Relief */
-.svg-island {
-  color: var(--banner);
-  transition: opacity 0.18s ease, filter 0.18s ease;
-}
-.svg-island.is-calm {
-  opacity: 0.88;
-}
-.isle-shoal-outer {
-  fill: none;
-  stroke: #66d8de;
-  stroke-opacity: 0.17;
-  stroke-width: 14;
-  stroke-linejoin: round;
-}
-.isle-shoal-inner {
-  fill: none;
-  stroke: #c4f6f2;
-  stroke-opacity: 0.34;
-  stroke-width: 5.5;
-  stroke-linejoin: round;
-}
-.isle-cliff {
-  fill: #0b2432;
-  fill-opacity: 0.62;
-}
-.isle-land {
-  stroke: #fdf1c8;
-  stroke-width: 2.1;
-  stroke-linejoin: round;
-}
-.isle-texture {
-  pointer-events: none;
-}
-.isle-ridge {
-  fill: #ffffff;
-  fill-opacity: 0.16;
-  stroke: #223836;
-  stroke-opacity: 0.22;
-  stroke-width: 1;
-}
-.isle-islets {
-  fill: #e3d6ad;
-  fill-opacity: 0.78;
-  stroke: #0c2c3c;
-  stroke-width: 0.8;
-}
-.isle-terrain-ink {
-  fill: none;
-  stroke: #243b3b;
-  stroke-opacity: 0.36;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.isle-terrain-trees {
-  fill: #1b3d35;
-  fill-opacity: 0.32;
-}
-
-/* Cartographic State Highlights on SVG Islands */
-.isle-aura-claim {
-  fill: none;
-  stroke: #9bf7e2;
-  stroke-opacity: 0.72;
-  stroke-width: 5.5;
-}
-.isle-aura-attack {
-  fill: none;
-  stroke: #ff7e66;
-  stroke-opacity: 0.85;
-  stroke-width: 6.5;
-}
-.isle-aura-landing {
-  fill: none;
-  stroke: #ffd970;
-  stroke-opacity: 0.82;
-  stroke-width: 6;
-  stroke-dasharray: 8 5;
-}
-.isle-aura-ally {
-  fill: none;
-  stroke: #8ffae0;
-  stroke-opacity: 0.95;
-  stroke-width: 8;
-}
-.isle-aura-selected {
-  fill: none;
-  stroke: #ffe070;
-  stroke-opacity: 1;
-  stroke-width: 9.5;
-}
-.isle-aura-selected.is-attack {
-  stroke: #ff7c61;
-}
-.isle-latest-ring {
-  fill: none;
-  stroke: #fff6cf;
-  stroke-opacity: 0.75;
-  stroke-width: 2.5;
-  stroke-dasharray: 4 4;
-}
-
-/* Interactive Accessible Island Overlay Nodes */
-.island-layer {
-  position: absolute;
-  inset: 0;
-}
-
-.archipelago .outpost {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: 15.6%;
+.ri-board {
+  grid-area: board;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
   min-width: 0;
-  padding: 0.24em 0.26em;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.16em;
-  background: transparent;
-  border: 0;
-  border-radius: 0.7em;
-  box-shadow: none;
-  color: #fffaf0;
-  line-height: 1.1;
-  text-align: center;
-  transition: transform 0.14s ease, filter 0.14s ease;
+  background: #122e40;
 }
-
-.archipelago .outpost:hover:not(:disabled),
-.archipelago .outpost:focus:not(:disabled) {
-  transform: translate(-50%, -54%) scale(1.06);
-  outline: none;
-  z-index: 6;
-}
-.archipelago .outpost:focus-visible:not(:disabled) .outpost-top,
-.archipelago .outpost:focus:not(:disabled) .outpost-top {
-  box-shadow:
-    0 0 0 2.5px #ffe27a,
-    0 0 14px rgba(255, 226, 122, 0.85),
-    0 3px 8px rgba(0, 0, 0, 0.55);
-}
-.archipelago .outpost:disabled {
-  opacity: 1;
-  cursor: default;
-}
-.archipelago .outpost.selected {
-  z-index: 7;
-  transform: translate(-50%, -55%) scale(1.08);
-}
-
-.outpost-top {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.24em;
-  padding: 0.14em 0.44em;
-  border-radius: 0.36em;
-  background: rgba(12, 26, 39, 0.86);
-  border: 1.5px solid rgba(248, 227, 174, 0.62);
-  box-shadow: 0 2px 6px rgba(4, 12, 20, 0.58);
-  max-width: 100%;
-}
-.archipelago .outpost.is-locked .outpost-top {
-  background: rgba(12, 26, 39, 0.74);
-  border-color: rgba(210, 225, 232, 0.32);
-}
-.archipelago .outpost.selected .outpost-top {
-  background: #1a2d42;
-  border-color: #ffe070;
-  box-shadow: 0 0 0 2px #ffe070, 0 0 16px rgba(255, 224, 112, 0.75);
-}
-.archipelago .outpost.act-attack.selected .outpost-top {
-  border-color: #ff856b;
-  box-shadow: 0 0 0 2px #ff856b, 0 0 16px rgba(255, 120, 92, 0.8);
-}
-.archipelago .outpost.allyLink .outpost-top {
-  border-color: #88f7dd;
-  box-shadow: 0 0 0 1.5px #88f7dd, 0 0 12px rgba(136, 247, 221, 0.6);
-}
-
-/* Embossed Army Counter Token on Map */
-.army-counter {
-  flex: none;
-  display: inline-grid;
+.ri-stage {
+  container-type: size;
+  position: relative;
+  display: grid;
   place-items: center;
-  width: 1.48em;
-  height: 1.48em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 28%, #ffffffc8 0%, var(--banner) 45%, var(--banner-deep) 100%);
-  color: var(--banner-ink);
-  border: 1.5px solid #fff8e2;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-.army-counter em {
-  font-style: normal;
-  font-size: 0.78em;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.island-name {
-  font-size: 0.76em;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #fff9ea;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-}
-
-.outpost-sub {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.22em;
-  flex-wrap: nowrap;
-}
-
-.island-owner {
-  padding: 0.08em 0.36em;
-  border-radius: 99px;
-  font-size: 0.62em;
-  font-weight: 800;
-  background: rgba(11, 25, 38, 0.86);
-  color: var(--banner);
-  border: 1px solid var(--banner-deep);
-  white-space: nowrap;
-}
-
-.island-hint {
-  padding: 0.1em 0.44em;
-  border-radius: 99px;
-  font-size: 0.64em;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
-}
-.hint-claim {
-  background: linear-gradient(180deg, #9af7dc 0%, #4dc3a7 100%);
-  color: #0b2621;
-  border: 1px solid #dffff5;
-}
-.hint-sail {
-  background: linear-gradient(180deg, #ffe796 0%, #dfb044 100%);
-  color: #261905;
-  border: 1px solid #fff6d0;
-}
-.hint-fortify {
-  background: linear-gradient(180deg, #ffe58c 0%, #d9a73c 100%);
-  color: #241804;
-  border: 1px solid #fff4c9;
-}
-.hint-attack {
-  background: linear-gradient(180deg, #ff8b70 0%, #d44432 100%);
-  color: #fff9f5;
-  border: 1px solid #ffd0c4;
-}
-.island-muted {
-  display: none;
-}
-
-/* Admiralty Command Ledger Sidebar */
-.ci-ledger {
-  display: flex;
-  flex-direction: column;
-  gap: 0.44em;
-  padding: 0.7em 0.8em;
-  border-radius: 0.85em;
-  background:
-    linear-gradient(175deg, #162c42 0%, #0e1e2f 58%, #0a1624 100%);
-  border: 2px solid #c99d55;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 236, 185, 0.18),
-    0 14px 32px rgba(2, 8, 20, 0.56);
-  color: #f3f7fc;
-}
-
-.ci-ledger-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45em;
-  padding-bottom: 0.42em;
-  border-bottom: 1px solid rgba(226, 193, 126, 0.28);
-}
-.ci-eyebrow {
-  display: block;
-  font-size: 0.62em;
-  font-weight: 800;
-  letter-spacing: 0.11em;
-  color: #e6c67e;
-  text-transform: uppercase;
-}
-.ci-ledger-head b {
-  font-size: 1.08em;
-  color: #fff8e8;
-}
-.ci-dir {
-  padding: 0.18em 0.52em;
-  border-radius: 99px;
-  font-size: 0.72em;
-  font-weight: 800;
-  color: #ffe399;
-  background: rgba(255, 224, 134, 0.12);
-  border: 1px solid rgba(255, 224, 134, 0.36);
-  white-space: nowrap;
-}
-
-.dispatch {
-  padding: 0.48em 0.6em;
-  border-radius: 0.46em;
-  background: linear-gradient(180deg, rgba(255, 240, 202, 0.12), rgba(255, 232, 180, 0.06));
-  border-left: 3px solid #e7c06a;
-  color: #ffe8b3;
-  font-size: 0.84em;
-  line-height: 1.28;
-}
-
-/* Selected Island Tactical Orders Card */
-.preview-card {
-  display: grid;
-  gap: 0.36em;
-  padding: 0.62em 0.7em;
-  border-radius: 0.56em;
-  background: linear-gradient(180deg, #1d3c56 0%, #13293d 100%);
-  border: 1.5px solid #e9c779;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.35);
-  font-size: 0.88em;
-}
-.preview-card.act-attack {
-  border-color: #ff8c73;
-  background: linear-gradient(180deg, #322436 0%, #1a1b2d 100%);
-}
-.preview-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.4em;
-  flex-wrap: wrap;
-}
-.preview-head b {
-  font-size: 1.06em;
-  color: #fff8e6;
-}
-.preview-head span {
-  font-size: 0.76em;
-  color: #ffd982;
-  font-weight: 700;
-}
-.preview-route {
-  color: #cfe3f4;
-  font-size: 0.84em;
-}
-.odds-meter {
-  display: grid;
-  gap: 0.22em;
-  padding: 0.36em 0.48em;
-  border-radius: 0.38em;
-  background: rgba(8, 16, 28, 0.45);
-}
-.odds-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.86em;
-}
-.odds-head b {
-  color: #ffdf82;
-}
-.odds-track {
-  height: 0.46em;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
-.odds-track i {
-  display: block;
+.ri-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 4vw #0413238c;
+  pointer-events: none;
+}
+.ri-stage canvas {
+  position: absolute;
   height: 100%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #ff795e 0%, #ffcf64 55%, #7de5c7 100%);
+  width: 100%;
+  touch-action: none;
+  cursor: grab;
 }
-.odds-parts,
-.escort-tip {
-  color: #d6e6f5;
-  font-size: 0.78em;
+.ri-stage canvas.ri-flat {
+  border: .25em solid #bb894d;
+  width: min(97%,175cqh);
+  height: auto;
+  cursor: pointer;
+  touch-action: auto;
 }
-.escort-tip b {
-  color: #9bf7dc;
-}
-.odds-fortify {
-  font-size: 0.88em;
-  color: #ffe294;
-}
-.preview-card .row {
-  margin-top: 0.18em;
-  gap: 0.38em;
-  justify-content: stretch;
-}
-.preview-card button {
-  flex: 1;
-  padding: 0.42em 0.58em;
-  font-size: 0.86em;
-}
-
-/* Supply Depot & Escort */
-.ci-supply-box {
-  display: grid;
-  gap: 0.4em;
-  padding: 0.55em 0.62em;
-  border-radius: 0.52em;
-  background: rgba(8, 20, 32, 0.56);
-  border: 1px solid rgba(219, 189, 128, 0.28);
-}
-.ci-supply-head {
+.ri-tools, .ri-kicker, .ri-steps, .ri-team, .ri-duel, .ri-adjust, .ri-ledger, .ri-result > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4em;
+  gap: .6em;
 }
-.ci-supply-head b {
-  font-size: 0.88em;
-  color: #f4efe0;
+.ri-tools {
+  justify-content: end;
+  font-size: .85em;
+  padding: .55em 1.55em;
+  background: #102534;
+  color: #c4dae2;
 }
-.sup-pips {
-  display: flex;
-  gap: 0.26em;
-}
-.sup-pip {
-  width: 0.92em;
-  height: 0.54em;
-  border-radius: 0.18em;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(235, 204, 136, 0.36);
-}
-.sup-pip.filled {
-  background: linear-gradient(180deg, #ffe58e 0%, #d49c34 100%);
-  border-color: #fff4cc;
-  box-shadow: 0 0 6px rgba(255, 217, 110, 0.5);
-}
-.ci-supply-box button {
-  padding: 0.45em 0.6em;
-  font-size: 0.86em;
-  width: 100%;
-}
-
-/* Regional Control Mini-Tracker */
-.ci-regions {
-  display: grid;
-  gap: 0.26em;
-  padding: 0.48em 0.58em;
-  border-radius: 0.5em;
-  background: rgba(8, 20, 32, 0.45);
-  border: 1px solid rgba(196, 224, 232, 0.16);
-}
-.reg-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 3.5em;
-  align-items: center;
-  gap: 0.35em;
-  font-size: 0.73em;
-  color: #cfe0ee;
-}
-.reg-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.reg-dots {
-  display: flex;
-  gap: 0.2em;
-}
-.reg-dot {
-  width: 0.56em;
-  height: 0.56em;
-  border-radius: 50%;
-  background: rgba(234, 220, 184, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-}
-.reg-dot:not(.team-1) {
-  background: var(--banner);
-  border-color: #fff8e2;
-}
-.reg-tag {
-  text-align: right;
-  font-weight: 800;
-  color: #8ca5ba;
-  white-space: nowrap;
-}
-.reg-row.has-control .reg-tag {
-  color: var(--banner);
-}
-
-.ci-legend {
-  margin-top: auto;
-  padding-top: 0.25em;
-  border-top: 1px solid rgba(226, 193, 126, 0.2);
-}
-.ci-legend small {
-  display: block;
-  color: #bdd1e4;
-  font-size: 0.69em;
+.ri-tools span { margin-right: auto; }
+.ri-game button {
+  background: #254859;
+  font-size: .94em;
+  padding: .56em .55em;
+  border-radius: .45em;
   line-height: 1.24;
 }
-.ci-legend b {
-  color: #ffe399;
+.ri-game button.primary, .ri-game button.ri-chosen {
+  background: linear-gradient(#ffe3a1,#ecb661);
+  color: #142636;
+  font-weight: 800;
+  font-size: 1.02em;
 }
-
-/* Subtle Arrival Animations */
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.low-power) .justMoved {
-    animation: arrival 0.32s ease-out;
-  }
+.ri-game button:focus, .ri-game button:hover {
+  outline: .11em solid #ffe5a8;
+  outline-offset: -.06em;
+  transform: none;
 }
-@keyframes arrival {
-  from { filter: brightness(1.45); }
+.ri-tools button { padding: .45em .9em; }
+.ri-rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: .85em;
+  padding: 1.05em;
+  border-left: 1px solid #ecbd745c;
+  background: linear-gradient(160deg,#183546,#0a1928);
+  overflow: auto;
+  scrollbar-width: thin;
 }
-
-/* High-Contrast Accessibility Overrides */
-body.high-contrast .archipelago-frame,
-body.high-contrast .ci-ledger,
-body.high-contrast .preview-card {
-  background: #000 !important;
-  border-color: #fff !important;
+.ri-kicker {
+  font-size: .78em;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: .085em;
+  color: #f2ce8b;
 }
-
-/* Portrait / Narrow Screen Adaptation */
-@media (max-aspect-ratio: 1/1) {
-  .command.ci-tabletop {
-    grid-template-columns: 1fr;
-  }
-  .archipelago .outpost {
-    width: 19%;
-    font-size: clamp(9px, 2.1vw, 15px);
-  }
+.ri-kicker span { color: #ccdee4; letter-spacing: .04em; }
+.ri-steps {
+  gap: .18em;
+  font-weight: 650;
+  color: #a4c0cb;
+  font-size: .88em;
+}
+.ri-steps span {
+  flex: 1;
+  text-align: center;
+  padding-bottom: .67em;
+  border-bottom: .18em solid #ffffff30;
+}
+.ri-steps span.ri-current { color: #ffde98; border-color: currentColor; }
+.ri-orders, .ri-hand, .ri-result {
+  padding: .86em;
+  border: 1px solid #fff2d429;
+  border-radius: .73em;
+  background: #06192894;
+}
+.ri-orders { border-top: .26em solid var(--team); }
+.ri-orders .ri-kicker { color: var(--team); }
+.ri-orders h2 {
+  font: 1.84em/1.14 Atlas,Georgia,serif;
+  color: #fff3d8;
+  margin: .37em 0 .24em;
+}
+.ri-prompt { font-size: .96em; line-height: 1.42; color: #cedfe7; }
+.ri-controls, .ri-list { display: grid; gap: .47em; }
+.ri-controls:not(:empty) { margin-top: 1em; }
+.ri-list {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  max-height: 26vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: .16em;
+}
+.ri-list button { font-size: .81em; overflow-wrap: anywhere; }
+.ri-duel { gap: .32em; }
+.ri-duel div {
+  flex: 1;
+  padding: .6em .2em;
+  text-align: center;
+  border-radius: .38em;
+  color: var(--team);
+  background: color-mix(in srgb,var(--team) 14%,#0a1c2c);
+  font-size: .91em;
+}
+.ri-duel span { display: block; font-size: .88em; color: #fff6e3; }
+.ri-duel strong { color: #ffd479; }
+.ri-adjust { gap: .38em; }
+.ri-adjust b { min-width: 1.8em; font-size: 1.25em; text-align: center; }
+.ri-adjust button { flex: 1; font-size: .86em; }
+.ri-adjust button.ri-selected { background: #ffdf961a; color: #ffe2a7; box-shadow: inset 0 0 0 2px #edc17a; }
+.ri-result > div + div { margin-top: .48em; font-size: .88em; }
+.ri-result span { min-width: 5em; }
+.ri-result b {
+  text-align: center;
+  width: 1.65em;
+  line-height: 1.65em;
+  background: #b43842;
+  border-radius: .27em;
+  color: #fff;
+}
+.ri-result > div:last-child b { background: #fff3d6; color: #192c39; }
+.ri-result em { font-style: normal; font-weight: 700; margin-left: auto; }
+.ri-hand { margin-top: auto; }
+.ri-hand > div + div { display: flex; gap: .42em; margin-top: .76em; flex-wrap: wrap; }
+.ri-hand > div + div div {
+  flex: 1;
+  color: #122a3b;
+  background: linear-gradient(140deg,#fff7da,#e5c990);
+  box-shadow: inset 0 0 0 .2em #ffeecb, inset 0 0 0 .28em #946726;
+  border-radius: .32em;
+  text-align: center;
+  font: .84em Signal,sans-serif;
+  padding: .65em .4em;
+  overflow-wrap: anywhere;
+}
+.ri-hand b { display: block; font: 1.85em "Segoe UI Symbol",serif; }
+.ri-log, .ri-hand small { font-size: .85em; line-height: 1.38; color: #bbd3df; }
+.ri-ledger { padding: .75em 1em; background: #0e2030; }
+.ri-team {
+  flex: 1;
+  border-left: .28em solid var(--team);
+  background: #172e40;
+  font-size: .9em;
+  border-radius: .45em;
+  padding: .7em .82em;
+  flex-wrap: wrap;
+}
+.ri-team.ri-active { box-shadow: inset 0 0 0 1px var(--team); background: color-mix(in srgb,var(--team) 15%,#122638); }
+.ri-team b, .ri-team strong { color: var(--team); white-space: nowrap; }
+.ri-team strong { font-size: 1.2em; }
+.ri-team span { font-size: .9em; color: #d0e0ea; }
+.high-contrast .ri-rail, .high-contrast .ri-orders { background: #000; }
+@media (max-aspect-ratio: 4/3), (max-width: 900px) {
+  main:has(.ri-game) > header + .row { position: static; }
+  .ri-game { display: flex; flex-direction: column; height: auto; }
+  .ri-board { order: -1; }
+  .ri-stage { height: 56vw; }
+  .ri-ledger { flex-wrap: wrap; }
+  .ri-team { flex-basis: 42%; }
+  .ri-rail { overflow: visible; }
 }

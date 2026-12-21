@@ -56,6 +56,7 @@
       let result = await page.evaluate((i) => {
         intro(i);
         if (i === 1) document.body.classList.add("reduced-motion");
+        if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         start(i > 0 && i < 5 ? 4 : 1);
         let height = document
@@ -100,6 +101,8 @@
       }, i);
       console.log(result);
     }
+    await page.evaluate(() => resumeMatchSnapshot({game:4,version:1}));
+    assert.match(await page.locator(".shelf small").innerText(),/previous version of Risky Isles/);
     await page.evaluate(() => {
       intro(3);
       start(2);

@@ -11,13 +11,6 @@ vm.runInNewContext(
 );
 const { createLifeState, chooseLifeAction, lifeOptions, lifeScore } =
   lifeContext.GamesBoardLife;
-const islesContext = {};
-vm.runInNewContext(
-  readFileSync(new URL("../src/games/crown-isles/engine.js", import.meta.url), "utf8"),
-  islesContext,
-);
-const { createCampaign, resolveIslandAction, attackBonus } =
-  islesContext.GamesBoardIsles;
 const oddContext = {};
 vm.runInNewContext(
   readFileSync(new URL("../src/games/odd-one-in/engine.js", import.meta.url), "utf8"),
@@ -73,22 +66,6 @@ test("Scenic Route weighs career, experience, happiness and legacy", () => {
   chooseLifeAction(life, 0, "study", 0);
   chooseLifeAction(life, 0, "travel", 1);
   assert.equal(lifeScore(life, 0), 13);
-});
-
-test("Crown Isles captures an owned island on a successful roll", () => {
-  const campaign = createCampaign(2);
-  assert.equal(resolveIslandAction(campaign, 1, 3, 5).won, true);
-  assert.equal(campaign.owners[3], 1);
-});
-
-test("Crown Isles adds edge-safe allies and a region-control bonus", () => {
-  const campaign = createCampaign(2);
-  campaign.owners[0] = 0;
-  campaign.owners[1] = 0;
-  campaign.owners[2] = 0;
-  campaign.owners[4] = 0;
-  assert.equal(attackBonus(campaign, 0, 3), 3);
-  assert.equal(attackBonus(campaign, 0, 5), 1);
 });
 
 test("Odd One In records and answers a feature question once", () => {
