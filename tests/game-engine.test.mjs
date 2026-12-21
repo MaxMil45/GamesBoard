@@ -4,13 +4,6 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { shuffle, nextPlayer, highestScoringPlayers } from "../src/core/game-engine.js";
 
-const lifeContext = {};
-vm.runInNewContext(
-  readFileSync(new URL("../src/games/scenic-route/engine.js", import.meta.url), "utf8"),
-  lifeContext,
-);
-const { createLifeState, chooseLifeAction, lifeOptions, lifeScore } =
-  lifeContext.GamesBoardLife;
 const oddContext = {};
 vm.runInNewContext(
   readFileSync(new URL("../src/games/odd-one-in/engine.js", import.meta.url), "utf8"),
@@ -40,32 +33,6 @@ test("nextPlayer wraps through a team table", () => {
 
 test("highestScoringPlayers returns every tied winner", () => {
   assert.deepEqual(highestScoringPlayers([5, 7, 7, 2]), [1, 2]);
-});
-
-test("Scenic Route choices update cash and happiness", () => {
-  const life = createLifeState(2);
-  chooseLifeAction(life, 0, "study", 0);
-  assert.deepEqual(
-    [life.cash[0], life.experience[0], life.career[0]],
-    [3, 2, 2],
-  );
-  assert.throws(() => chooseLifeAction(life, 0, "unknown", 0), /Unknown/);
-  assert.throws(() => chooseLifeAction(life, 0, "home", 0), /chapter/);
-});
-
-test("Scenic Route offers chapter-specific options and rejects unaffordable housing", () => {
-  const life = createLifeState(1);
-  assert.equal(lifeOptions(0).length, 3);
-  assert.notDeepEqual(lifeOptions(0), lifeOptions(5));
-  life.cash[0] = 3;
-  assert.throws(() => chooseLifeAction(life, 0, "home", 2), /Not enough coins/);
-});
-
-test("Scenic Route weighs career, experience, happiness and legacy", () => {
-  const life = createLifeState(1);
-  chooseLifeAction(life, 0, "study", 0);
-  chooseLifeAction(life, 0, "travel", 1);
-  assert.equal(lifeScore(life, 0), 13);
 });
 
 test("Odd One In records and answers a feature question once", () => {

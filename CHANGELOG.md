@@ -1,5 +1,10 @@
 # Changelog
 
+## The Road of Life rebuild
+
+- Rebuilt The Road of Life as a classic life-path board game: spinner, college or career start, Pay Days, wedding, house, family or risky fork, babies, lawsuits, career trades, bank loans and a two-way retirement choice.
+- Added a 3D winding road with a physical spinner, peg-seat cars and team mats, a flat fallback, a computer opponent and phone controls. Earlier chapter-based saves show a previous-version message.
+
 ## Tabletop edition
 
 - Renamed all seven games while keeping their save identifiers.

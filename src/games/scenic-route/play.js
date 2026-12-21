@@ -1,135 +1,191 @@
-﻿function formatLifeDeltas(choice) {
-  const parts = [];
-  if (choice.delta.cash > 0)
-    parts.push("+" + choice.delta.cash + (choice.delta.cash === 1 ? " coin" : " coins"));
-  if (choice.delta.career > 0) parts.push("+" + choice.delta.career + " career");
-  if (choice.delta.experience > 0) parts.push("+" + choice.delta.experience + " exp");
-  if (choice.delta.happiness > 0) parts.push("+" + choice.delta.happiness + " happiness");
-  if (choice.delta.legacy > 0) parts.push("+" + choice.delta.legacy + " legacy");
-  return parts.join(" · ");
-}
-
-function formatLifeCost(choice) {
-  if (choice.cost === 0) return "Free";
-  const unit = choice.cost === 1 ? " coin" : " coins";
-  if (!choice.affordable) return "Need " + choice.cost + unit;
-  if (choice.cost < choice.baseCost)
-    return "−" + choice.cost + unit + " (was " + choice.baseCost + ")";
-  return "−" + choice.cost + unit;
-}
-
-function formatLifeBreakdown(L, state, paths, count) {
-  return Array.from({ length: count }, (_, i) => {
-    const info = L.lifeBreakdown(state, i, paths[i]);
-    const p = info.points;
-    const summary =
-      "Cash " +
-      p.cash +
-      " · Career " +
-      p.career +
-      " · Exp " +
-      p.experience +
-      " · Happiness " +
-      p.happiness +
-      " · Legacy " +
-      p.legacy;
-    const journey = info.pathNames.length ? " · " + info.pathNames.join(" → ") : "";
-    return (
-      "<small><b>" +
-      player(i) +
-      " · " +
-      info.archetype +
-      "</b> — " +
-      summary +
-      journey +
-      "</small><br>"
-    );
-  }).join("");
+// Controls, phone controller buttons and the HUD for The Road of Life.
+// The rules are in engine.js and every name and amount is in board-data.js.
+function lifeSetup() {
+  return row(btn("Play against AI · 2 teams", () => start(2, true)));
 }
 
 function life() {
-  const L = GamesBoardLife,
-    state = (s.life ||= L.createLifeState(teams));
-  s.route ||= Array.from({ length: 6 }, () => rand(2));
-  s.paths ||= Array.from({ length: teams }, () => []);
-
-  function play() {
-    actions = [];
-    const chapter = Math.floor(s.step / teams),
-      path = s.paths[turn],
-      view = L.lifeChapterView(state, turn, chapter, s.route[chapter], path),
-      ev = view.event;
-
-    function choose(choice) {
-      L.applyLifeTurn(state, turn, choice.id, chapter, s.route[chapter], path);
-      score[turn] = L.lifeScore(state, turn);
-      next();
-      if (++s.step === 6 * teams) {
-        finish(formatLifeBreakdown(L, state, s.paths, teams));
-      } else {
-        play();
-      }
-    }
-
-    const journeyText = path.length
-      ? L.lifeBreakdown(state, turn, path).pathNames.join(" → ")
-      : "2 coins = 1 pt · Career & experience count double · Earlier choices unlock later events.";
-
-    draw(
-      routeMap(chapter) + panel(
-        "<div class=tag>CHAPTER " +
-          (chapter + 1) +
-          " / 6 · " +
-          ev.tag.toUpperCase() +
-          "</div><h2>" +
-          ev.title +
-          "</h2><small>" +
-          ev.summary +
-          "</small>" +
-          row(
-            ["cash", "career", "experience", "happiness", "legacy"]
-              .map(
-                (k) =>
-                  "<b>" +
-                  k[0].toUpperCase() +
-                  k.slice(1) +
-                  " " +
-                  state[k][turn] +
-                  "</b>",
-              )
-              .join(""),
-          ) +
-          grid(
-            3,
-            view.choices
-              .map((c) => {
-                const pts = (c.scoreDelta >= 0 ? "+" : "") + c.scoreDelta + " pts";
-                const tag = c.notes.length ? " · " + c.notes.join(" · ") : "";
-                const label =
-                  "<b>" +
-                  c.name +
-                  "</b><br>" +
-                  formatLifeCost(c) +
-                  " · " +
-                  pts +
-                  "<br>" +
-                  formatLifeDeltas(c) +
-                  (tag ? "<br><small>" + tag.slice(3) + "</small>" : "");
-                return btn(
-                  label,
-                  () => choose(c),
-                  c.isSpotlight ? "primary" : "",
-                  !c.affordable,
-                );
-              })
-              .join(""),
-            "journey",
-          ) +
-          "<small>" +
-          journeyText +
-          "</small>",
-      ),
-    );
+  const R = GamesBoardRoad, session = s;
+  const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c"].slice(0, teams);
+  if (!s.match) {
+    s.match = R.create(teams, { action:shuffle(R.actions.map((_, i) => i)), risky:shuffle(R.risky.map((_, i) => i)),
+      degree:shuffle(R.careers.flatMap((c, i) => c.degree ? [i] : [])),
+      plain:shuffle(R.careers.flatMap((c, i) => c.degree ? [] : [i])),
+      house:shuffle(R.houses.map((_, i) => i)) });
   }
-  play();
+  let g = s.match, table, timeout, busy = false, picked = g.players[g.current].pos;
+  const current = () => g.players[g.current];
+  const automated = () => s.solo && g.current === 1;
+  const money = n => (n < 0 ? "−" : "") + "£" + Math.abs(n).toLocaleString("en-GB");
+  const describe = {
+    start:"Choose college, with a tuition loan and better careers later, or start working now.",
+    payday:"Collect your salary when you pass or land here.",
+    action:"Draw an action card. You might collect or pay.",
+    risky:"Draw a risky card: bigger wins and bigger losses.",
+    baby:"A baby joins your car. Each child is worth " + money(R.childBonus) + " at the end.",
+    twins:"Twins join your car. That is two children.",
+    lawsuit:"Sue another team and collect " + money(R.lawsuit) + " from them.",
+    trade:"Swap career cards with another team, or keep your own.",
+    grad:"Stop here. Pick a degree career from two cards.",
+    marriage:"Stop here. Get married and collect a " + money(R.giftPerTeam) + " gift from each other team.",
+    house:"Stop here. Buy one of three houses.",
+    fork:"Stop here. Choose the family road or the risky road.",
+    retire:"Stop here. Choose Meadow Cottage or Summit Estate.",
+    home:"A retirement home.",
+  };
+  const lifetime = new MutationObserver(() => {
+    if (s !== session || !table.canvas.isConnected) {
+      lifetime.disconnect();
+      clearTimeout(timeout);
+      table.dispose();
+    }
+  });
+  function fallback() {
+    lifetime.disconnect();
+    table?.dispose();
+    table = null;
+    busy = false;
+    if (s === session) render();
+  }
+  try {
+    table = roadTable(colors, inspect, fallback, () => {
+      if (!busy && !automated() && g.phase === "spin") act({ type:"spin" });
+    });
+    if (table) lifetime.observe($, { childList:true });
+  } catch (error) {
+    console.warn("The Road of Life is using the flat board", error);
+  }
+
+  function act(action) {
+    if (busy || s !== session) return;
+    if (action.type === "spin" || (action.type === "retire" && action.dest === 1)) action.spin = rand(10) + 1;
+    const mover = g.current, result = R.apply(g, action);
+    g = s.match = result.state;
+    picked = g.players[g.current].pos;
+    s.step++;
+    if (table && result.events.length) {
+      busy = true;
+      render();
+      table.play(result.events, mover, () => {
+        busy = false;
+        if (s === session) render();
+      });
+    } else render();
+  }
+  const command = (label, type, data = {}, primary = false, disabled = false) =>
+    btn(label, () => act({ type, ...data }), primary ? "primary" : "", disabled);
+  function inspect(index) {
+    if (s !== session) return;
+    picked = index;
+    const info = $.querySelector(".rl-inspect"), sp = R.spaces[index];
+    if (!info) return;
+    info.innerHTML = `<b>${R.kinds[sp.kind].name}</b><span>${describe[sp.kind]}</span>`;
+    table?.update(view());
+  }
+  const view = () => ({ players:g.players, current:g.current, highlight:picked, spin:g.spin });
+  const careerLine = p => p.career === null ? "No career yet" : R.careers[p.career].name + " · " + money(R.salary(p)) + " Pay Day";
+
+  function ledger(p, i) {
+    const crew = [`<i style="background:${colors[i]}" title="Driver"></i>`,
+      ...(p.spouse ? ['<i style="background:#ffd45c" title="Spouse"></i>'] : []),
+      ...Array.from({length:p.kids}, (_, k) => `<i style="background:${k % 2 ? "#ff88c0" : "#5ab6ff"}" title="Child"></i>`)].join("");
+    return `<div class="rl-player ${i === g.current ? "rl-active" : ""}" style="--team:${colors[i]}">
+      <div><b>${player(i)}</b><strong>${money(p.cash)}</strong></div>
+      <span>${p.home ? "Retired · " + R.retirement[p.home.dest].name : careerLine(p)}</span>
+      <span>${p.house === null ? "No house" : R.houses[p.house].name + " · sells " + money(R.sale(p))}</span>
+      <span>${p.loans ? "Loans " + p.loans + " · owe " + money(p.loans * R.loanRepay) : "No loans"}</span>
+      <div class="rl-crew"><em>${R.passengers(p) + 1} in car</em>${crew}</div></div>`;
+  }
+
+  function panelContent() {
+    const p = current(), b = R.spaces[p.pos];
+    if (busy) return ["On the road", "Following " + player(g.current), " "];
+    if (automated()) return ["AI turn", "Choosing a move…", " "];
+    const last = g.log.at(-1) || "";
+    const others = R.others(g);
+    switch (g.phase) {
+      case "fork":
+        return ["Choose your start", "Go to college and borrow " + money(R.tuitionLoans * R.loanUnit) + " for tuition, or start a career today.",
+          command("College · borrow " + money(R.tuitionLoans * R.loanUnit), "start", { lane:"college" }, true) +
+          command("Career now · pick a job", "start", { lane:"career" })];
+      case "career":
+        return [g.offer.deck === "degree" ? "Graduation" : "Choose a career", "Pick one of two career cards. You earn the salary on every Pay Day.",
+          g.offer.cards.map(c => command(R.careers[c].name + " · " + money(R.careers[c].salary), "career", { card:c }, true)).join("")];
+      case "road":
+        return ["Fork in the road", "Family road: babies and steady Pay Days. Risky road: big card wins and losses.",
+          command("Family road", "road", { lane:"family" }, true) + command("Risky road", "road", { lane:"risky" })];
+      case "house":
+        return ["Buy a house", "You must buy one. Anything you cannot pay today becomes a bank loan.",
+          g.offer.cards.map(c => command(R.houses[c].name + " · pay " + money(R.houses[c].price) + " · sells " + money(R.houses[c].sale),
+            "house", { card:c }, true)).join("")];
+      case "lawsuit":
+        return ["Lawsuit", "Sue one team and collect " + money(R.lawsuit) + ".",
+          others.map(i => command("Sue " + player(i) + " · " + money(g.players[i].cash), "sue", { target:i }, true)).join("")];
+      case "swap":
+        return ["Trade careers", "Swap career cards with another team, or keep yours.",
+          others.filter(i => g.players[i].career !== null).map(i => command("Trade with " + player(i) + " · " +
+            R.careers[g.players[i].career].name + " " + money(R.salary(g.players[i])), "swap", { target:i })).join("") +
+          command("Keep my career", "keep", {}, true)];
+      case "retire":
+        return ["Retire", "Choose where to retire. Meadow Cottage is safe. Summit Estate depends on a spin.",
+          command(R.retirement[0].name + " · safe " + money(R.retirement[0].bonus), "retire", { dest:0 }, true) +
+          command(R.retirement[1].name + " · spin for " + R.retirement[1].note.replace("Spin · ", ""), "retire", { dest:1 })];
+      case "end":
+        return [R.kinds[b.kind].name, last, command("End turn", "end", {}, true)];
+      default:
+        return ["Spin the wheel", "Spin 1–10 and drive that many spaces. You must stop at every stop sign. " +
+          (p.career === null ? "No Pay Day yet." : "Pay Day collects " + money(R.salary(p)) + "."),
+          command("Spin the wheel", "spin", {}, true)];
+    }
+  }
+
+  function render() {
+    clearTimeout(timeout);
+    actions = [];
+    turn = g.current;
+    score = g.players.map(p => p.cash);
+    if (g.phase === "over") {
+      score = R.finalScores(g);
+      return finish(g.players.map((p, i) => {
+        const t = R.breakdown(g, i);
+        return `<small><b>${player(i)}</b> · cash ${money(t.cash)} + house ${money(t.house)} + children ${money(t.children)} + retirement ${money(t.retirement)} − loans ${money(-t.loans)} = <b>${money(t.total)}</b></small><br>`;
+      }).join(""));
+    }
+    const [title, prompt, controls] = panelContent(), p = current(), b = R.spaces[p.pos];
+    const log = g.log.slice(-3).reverse().map(entry => `<div>${safeText(entry)}</div>`).join("");
+    draw(`<section class="rl-scene">
+      <div class="rl-stage"></div>
+      <aside class="rl-right">
+        <section class="rl-panel rl-action" style="--band:${R.kinds[b.kind].color}">
+          <div class="rl-label">${player(turn)} · ${money(p.cash)} cash · Round ${g.round}</div>
+          <h2>${title}</h2>
+          <div class="rl-prompt" aria-live="polite">${prompt}</div>
+          <div class="rl-controls">${controls}</div>
+        </section>
+        <section class="rl-panel rl-history"><div class="rl-label">Turn log</div>${log || "Spin the wheel to begin."}</section>
+        <section class="rl-panel rl-camera" data-tv>
+          <div class="rl-inspect" aria-live="polite"><b>${busy ? "Driving…" : "On the table"}</b>
+            <span>${table ? "Drag to orbit · Scroll to zoom" : "Flat board"} · Select a space to inspect</span></div>
+          ${table ? `<div class="rl-grid">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}
+        </section>
+      </aside>
+      <aside class="rl-left">
+        <section class="rl-panel">
+          <div class="rl-label">Teams</div>
+          ${g.players.map(ledger).join("")}
+          <div class="rl-bank">Loans are ${money(R.loanUnit)} each and repaid at ${money(R.loanRepay)}.</div>
+        </section>
+      </aside>
+    </section>`);
+    const stage = $.querySelector(".rl-stage");
+    if (table) {
+      table.canvas.setAttribute("aria-label", "The Road of Life board. Drag to orbit or select a space to inspect.");
+      stage.append(table.canvas);
+      if (!busy) table.update(view());
+    } else stage.append(roadFlat(g, colors, inspect, picked));
+    if (!busy && automated()) timeout = setTimeout(() => {
+      if (s === session) act(R.ai(g));
+    }, 650);
+  }
+  render();
 }
