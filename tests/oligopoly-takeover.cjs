@@ -70,6 +70,43 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await takeover(page).waitFor({state:"detached", timeout:4500});
     console.log("Rent passed");
 
+    // Rent text is this turn's payment: exact when paid, "owes" when short, none when mortgaged.
+    await setup(page, "g.players[0].pos = 36; g.log = ['Paid £99 rent to T1'];" + ownSet(39, 1, 1), [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    assert.match(await takeover(page).innerText(), /Paid £210 rent/);
+    await inTakeover(page, "Continue").click();
+    await setup(page, "g.players[0].pos = 36; g.log = ['Paid £99 rent to T1'];" + ownSet(39, 1, 0) +
+      "g.deeds[39].mortgaged = true;", [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    const mortgaged = await takeover(page).innerText();
+    assert.doesNotMatch(mortgaged, /£99/);
+    assert.match(mortgaged, /mortgaged/i);
+    await inTakeover(page, "Continue").click();
+    await setup(page, "g.players[0].pos = 36; g.players[0].cash = 100;" + ownSet(39, 1, 1) + ownSet(5, 0, 0), [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    assert.match(await takeover(page).innerText(), /Owes? £210 rent/i);
+    await inTakeover(page, "Continue").click();
+    console.log("Rent text passed");
+
+    // Short of cash: the buy takeover can step back to the board to mortgage, then buy.
+    await setup(page, "g.players[0].pos = 36; g.players[0].cash = 300;" + ownSet(5, 0, 0), [1, 2]);
+    await roll();
+    await takeover(page).waitFor({timeout:8000});
+    assert.equal(await inTakeover(page, "Buy £420").isDisabled(), true);
+    // Arrow keys stay inside the takeover instead of wandering to buttons hidden beneath it.
+    for (const key of ["ArrowLeft", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"]) {
+      await page.keyboard.press(key);
+      assert.ok(await page.evaluate(() => !!document.activeElement.closest(".op-takeover")), "focus left the takeover on " + key);
+    }
+    await inTakeover(page, "Back to board").click();
+    await takeover(page).waitFor({state:"detached", timeout:3000});
+    await page.locator(".op-action").getByRole("button", {name:"Mortgage", exact:true}).waitFor();
+    assert.equal((await phoneLabels(page)).filter(l => l === "Buy £420").length, 1);
+    console.log("Back to board passed");
+
     // Card: Fortune card 2 sends the piece on to Paris, which opens the takeover too.
     await setup(page, "g.players[0].pos = 32; g.decks.Fortune = [2, ...g.decks.Fortune.filter(i => i !== 2)];", [1, 2]);
     await roll();

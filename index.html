@@ -740,7 +740,7 @@
         best = Infinity,
         target;
       for (let b of (
-        $.querySelector(".settings-overlay") || $
+        $.querySelector(".settings-overlay, .op-takeover") || $
       ).querySelectorAll("button:enabled,input:not([hidden])")) {
         let t = b.getBoundingClientRect(),
           x = t.left + t.width / 2 - r.left - r.width / 2,

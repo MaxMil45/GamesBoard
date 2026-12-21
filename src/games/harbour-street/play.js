@@ -65,7 +65,7 @@ function oligopoly() {
   function act(action) {
     if (busy || s !== session) return;
     if (action.type === "roll") action.dice = [rand(6)+1, rand(6)+1];
-    const mover = g.current, from = g.players[mover].pos, auto = automated(), result = H.apply(g,action);
+    const mover = g.current, from = g.players[mover].pos, auto = automated(), before = g.log, result = H.apply(g,action);
     menu = draft = null;
     takeover = null;
     g = s.match = result.state;
@@ -75,22 +75,30 @@ function oligopoly() {
       render();
       table.play(result.events,mover,() => {
         busy = false;
-        takeover = landing(action,mover,from,auto);
+        takeover = landing(action,mover,from,auto,before);
         if (s === session) render();
       });
     } else {
-      takeover = landing(action,mover,from,auto);
+      takeover = landing(action,mover,from,auto,before);
       render();
     }
   }
   // A roll that ends on a landmark city, or a house built on one, takes over the screen.
-  function landing(action, mover, from, auto) {
+  function landing(action, mover, from, auto, before) {
     if (action.type === "build") return GamesBoardLandmarks.has(action.index) ? { index:action.index, kind:"grow" } : null;
     const index = g.players[mover].pos;
     if (action.type !== "roll" || index === from || !GamesBoardLandmarks.has(index)) return null;
     const owner = g.deeds[index].owner;
     const kind = auto ? "ai" : g.phase === "buy" && g.current === mover ? "buy" : owner === mover ? "own" : "rent";
-    return { index, kind };
+    return { index, kind, fresh:freshLog(before, g.log) };
+  }
+  // The log keeps its last five lines, so this turn's lines are the ones past the old tail.
+  function freshLog(before, after) {
+    for (let k = 0; k <= after.length; k++) {
+      const kept = after.slice(0, after.length - k);
+      if (kept.every((line, i) => line === before[before.length - kept.length + i])) return after.slice(after.length - k);
+    }
+    return after;
   }
   function closeTakeover() {
     takeover = null;
@@ -101,10 +109,17 @@ function oligopoly() {
     const total = H.board.filter(c => c.set === b.set).length;
     const held = d.owner >= 0 ? H.board.filter(c => c.set === b.set && g.deeds[c.index].owner === d.owner).length : 0;
     const status = d.owner < 0 ? "Available" : held + " of " + total + " owned by " + player(d.owner);
-    const paid = kind === "rent" && g.log.slice(-3).reverse().find(entry => /rent/i.test(entry));
-    const prompt = paid ? safeText(paid) : describe(b);
+    let prompt = describe(b);
+    if (kind === "rent") {
+      const paid = takeover.fresh.find(entry => /^Paid .*rent/i.test(entry));
+      const owed = g.debt && g.debt.creditor === d.owner ? g.debt : null;
+      prompt = d.mortgaged ? "Mortgaged · No rent due" :
+        owed ? "Owes " + money(owed.amount) + " rent to " + player(owed.creditor) : paid ? safeText(paid) : prompt;
+    }
+    // "Back to board" lets a short team mortgage or trade first; the normal panel then offers Buy and Auction.
     const controls = kind === "buy" ?
-      command("Buy " + money(b.price),"buy",{},true,current().cash < b.price) + command("Auction","auction") :
+      command("Buy " + money(b.price),"buy",{},true,current().cash < b.price) + command("Auction","auction") +
+        btn("Back to board",closeTakeover) :
       btn("Continue",closeTakeover,"primary");
     return `<section class="op-takeover op-take-${kind}" style="--band:${color(b)}">
       <img src="src/art/oligopoly/${index}.webp" alt="" onerror="this.remove()">
