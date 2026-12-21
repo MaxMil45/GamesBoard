@@ -4,7 +4,7 @@ import "../src/games/harbour-street/board-data.js";
 import "../src/games/harbour-street/landmarks.js";
 
 const L = GamesBoardLandmarks;
-const PILOT = [39];
+const PILOT = [11, 33, 37, 39];
 const SHAPES = ["box", "disc", "glow"];
 const top = (parts, n) => Math.max(...parts.filter(p => p.stage <= n).map(p => p.at[1] + p.size[1] / 2));
 

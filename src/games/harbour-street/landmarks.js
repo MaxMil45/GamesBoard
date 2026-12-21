@@ -64,7 +64,80 @@ globalThis.GamesBoardLandmarks = (() => {
     glow(lamp, .028, .05, 0, 2.1, 0),
   ];
 
-  const landmarks = { 39: eiffel };
+  // Cairo: the Pyramids of Giza. Each house lays more stepped courses on the great pyramid.
+  const sand = "#d9b26f", sandstone = "#c29a58", amethyst = "#9670d6", gold = "#ffcf5a", palm = "#4f8a3c";
+  // Courses i0..i1 (inclusive) of a stepped pyramid with `n` courses, base half-width b, course height h.
+  function courses(stage, x, z, b, n, h, i0, i1) {
+    const out = [];
+    for (let i = i0; i <= i1; i++) {
+      const w = 2 * b * (1 - i / n);
+      out.push(box(stage, i % 2 ? sandstone : sand, w, h, w, x, h * (i + .5), z));
+    }
+    return out;
+  }
+  const palmTree = (stage, x, z) => [disc(stage, "#7a5634", .018, .3, x, .15, z, .014, 6),
+    disc(stage, palm, .09, .05, x, .31, z, .02, 7)];
+  const giza = [
+    box(0, "#e8cf96", 1.08, .02, 1.04, 0, .01, 0),
+    ...courses(0, -.12, .05, .35, 10, .1, 0, 2), ...courses(0, .33, -.28, .15, 5, .06, 0, 1),
+    ...courses(1, -.12, .05, .35, 10, .1, 3, 4), ...courses(1, .33, -.28, .15, 5, .06, 2, 4),
+    ...courses(2, -.12, .05, .35, 10, .1, 5, 6), ...courses(2, .36, .3, .11, 4, .055, 0, 3),
+    ...courses(3, -.12, .05, .35, 10, .1, 7, 8), ...palmTree(3, .12, .46), ...palmTree(3, -.44, -.42),
+    ...courses(4, -.12, .05, .35, 10, .1, 9, 9), ...palmTree(4, .44, .02),
+    disc(5, "#5b4633", .012, .9, .3, .45, -.47, .012, 6),
+    box(5, amethyst, .16, .1, .012, .38, .83, -.47),
+    glow(gold, .035, .06, -.12, 1.03, .05),
+    glow(lamp, .02, .03, .33, .31, -.28), glow(lamp, .018, .03, .36, .23, .3),
+  ];
+
+  // Rome: the Colosseum as a ring of arched bays. It starts as a broken arc and closes as it grows.
+  const travertine = "#e3d3b4", shade = "#7a6449", sapphire = "#397bcd", arena = "#cdb184";
+  const BAYS = 16, R = .45;
+  function storey(stage, y, h, from, to, attic = false) {
+    const out = [];
+    for (let i = from; i < to; i++) {
+      const a = (i + .5) / BAYS * 2 * Math.PI, x = R * Math.sin(a), z = R * Math.cos(a);
+      out.push(box(stage, travertine, .18, h, .05, x, y + h / 2, z, [0, a, 0]));
+      if (!attic) out.push(box(stage, shade, .085, h * .62, .02, x * 1.06, y + h * .4, z * 1.06, [0, a, 0]));
+    }
+    return out;
+  }
+  const colosseum = [
+    disc(0, arena, .4, .03, 0, .015, 0, .4, 20),
+    ...storey(0, 0, .2, 0, 9),
+    ...storey(1, 0, .2, 9, BAYS), disc(1, "#b89c72", .4, .1, 0, .08, 0, .25, 20),
+    ...storey(2, .2, .2, 0, BAYS), disc(2, "#a88e66", .43, .16, 0, .25, 0, .3, 20),
+    ...storey(3, .4, .2, 0, BAYS),
+    ...storey(4, .6, .14, 0, 9, true),
+    ...storey(5, .6, .14, 9, BAYS, true),
+    ...[0, 2, 4, 6, 8, 10, 12, 14].map(i => {
+      const a = (i + .5) / BAYS * 2 * Math.PI;
+      return disc(5, "#5b4633", .01, .12, R * Math.sin(a), .8, R * Math.cos(a), .01, 5);
+    }),
+    disc(5, "#5b4633", .012, .3, 0, .89, R, .012, 6),
+    box(5, sapphire, .15, .09, .012, .08, .98, R),
+    ...[1, 5, 9, 13].map(i => {
+      const a = (i + .5) / BAYS * 2 * Math.PI;
+      return glow("#ffa64a", .025, .04, R * 1.08 * Math.sin(a), .22, R * 1.08 * Math.cos(a));
+    }),
+  ];
+
+  // Tokyo: a lattice tower in international orange and white bands with two observation decks.
+  const orange = "#e8562a", white = "#f2efe8", glass = "#3d5f7a";
+  const tokyo = [
+    ...legs(0, orange, .4, .27, 0, .46, .075), ...ring(0, white, .33, .24), ...ring(0, orange, .27, .45, .035),
+    ...legs(1, white, .26, .18, .46, .8, .06), ...ring(1, orange, .22, .63),
+    box(2, white, .38, .08, .38, 0, .84, 0), box(2, glass, .34, .07, .34, 0, .915, 0), box(2, orange, .38, .03, .38, 0, .965, 0),
+    ...legs(3, orange, .15, .09, .98, 1.4, .05), ...ring(3, white, .12, 1.18, .025),
+    box(4, white, .16, .06, .16, 0, 1.43, 0), box(4, glass, .14, .05, .14, 0, 1.485, 0),
+    ...legs(4, white, .075, .035, 1.51, 1.82, .035),
+    disc(5, orange, .022, .5, 0, 2.07, 0, .009, 8), disc(5, white, .03, .08, 0, 1.92, 0, .03, 8),
+    glow("#ff3b30", .025, .04, 0, 2.33, 0),
+    ...[-1, 1].flatMap(sx => [-1, 1].map(sz => glow("#ff3b30", .02, .03, sx * .19, .99, sz * .19))),
+    glow(lamp, .02, .03, 0, 1.52, .07),
+  ];
+
+  const landmarks = { 11: giza, 33: colosseum, 37: tokyo, 39: eiffel };
   const has = index => !!landmarks[index];
   const parts = index => landmarks[index] || [];
   const stage = level => Math.max(0, Math.min(5, level | 0));
