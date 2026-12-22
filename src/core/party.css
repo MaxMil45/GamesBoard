@@ -11,5 +11,34 @@ header .help-open { margin-left: auto; margin-right: .5em; }
 .confetti i { position: absolute; top: -4vh; width: .9vmin; height: 1.8vmin; min-width: 6px; min-height: 12px; border-radius: 2px; animation: confetti-fall linear both; }
 @keyframes confetti-fall { to { transform: translate(var(--sway), 110vh) rotate(900deg) rotateY(720deg); } }
 /* The result fills the screen and the winner is readable from the sofa. */
-.result:not(:has(.op-result)) { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; }
-.result:not(:has(.op-result)) .panel h2:first-child { font-size: clamp(1.8rem, 4.5vw, 5rem); color: #ffd98a; margin-block: .2em .4em; }
+.result:not(:has(.op-result)) { min-height: 70vh; margin-top: 0; padding-block: 1.6vh; display: flex; flex-direction: column; justify-content: center; }
+.result:not(:has(.op-result)) > h1 { font-size: clamp(1.3rem, 3.6vh, 3rem); margin: .1em 0; }
+.result:not(:has(.op-result)) .panel h2:first-child { font-size: clamp(1.8rem, min(4.5vw, 7.4vh), 5rem); line-height: 1.1; color: #ffd98a; margin-block: .15em .3em; }
+.result .panel h2:empty { display: none; }
+.result .panel p { margin-block: .35em; }
+
+/* A big call on the TV. It keeps to the upper part and dims only what is right behind the words. */
+.callout { position: fixed; inset: 13vh 0 auto; z-index: 19; display: grid; justify-items: center; gap: .1em; pointer-events: none; text-align: center; animation: callout-in var(--ms) both; }
+.callout::before { content: ""; position: absolute; inset: -45% 12%; background: radial-gradient(closest-side, #030b14d0 35%, transparent); }
+.callout.minor::before { inset: -45% 30%; }
+.callout.minor strong { font-size: clamp(2.2rem, 5vw, 6rem); }
+.callout.minor span { font-size: clamp(1rem, 1.6vw, 2rem); }
+.callout > * { position: relative; }
+.callout strong { font-size: clamp(2rem, var(--fit), 11rem); line-height: 1; font-weight: 900; color: var(--ink); text-shadow: 0 .05em 0 #0009, 0 0 .5em color-mix(in srgb, var(--ink) 55%, transparent); }
+.callout span { font-size: clamp(1.2rem, 2.4vw, 3rem); font-weight: 750; color: #fff; text-shadow: 0 .08em .3em #000; }
+@keyframes callout-in { 0% { opacity: 0; transform: scale(1.7); } 12% { opacity: 1; transform: scale(.96); } 18%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.04); } }
+/* Table talk sent from the phones. */
+.cheers { position: fixed; inset: 0; z-index: 18; overflow: hidden; pointer-events: none; }
+.cheers div { position: absolute; bottom: 5vh; display: grid; justify-items: center; animation: cheer-up 2.8s ease-out both; }
+.cheers i { font-size: clamp(2.6rem, 5vw, 6rem); font-style: normal; line-height: 1.1; }
+.cheers b { padding: .1em .6em; border-radius: 99px; background: var(--team); color: #0b1d25; font-size: clamp(.9rem, 1.2vw, 1.6rem); letter-spacing: 0; }
+@keyframes cheer-up { 0% { opacity: 0; transform: translateY(3vh) scale(.4); } 12% { opacity: 1; transform: scale(1.15); } 22%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34vh); } }
+.reduced-motion :is(.callout, .cheers div) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .callout, .cheers div { animation: none; } }
+/* Who is ahead tonight. */
+.tonight { display: flex; flex-wrap: wrap; align-items: center; gap: .5em 1em; margin: .8em 0 0; }
+.tonight > b { color: #ffd98a; }
+.tonight ol { display: flex; flex-wrap: wrap; gap: .5em; margin: 0; padding: 0; list-style: none; }
+.tonight li { display: flex; gap: .7em; padding: .4em .9em; border-radius: 99px; background: #ffffff17; }
+.tonight li.top { background: #ffd98a; color: #14272e; font-weight: 800; }
+.result .row.again { justify-content: flex-start; margin-top: .8em; }

@@ -148,15 +148,18 @@ function fleetShipFlat(ctx, ship, at, cs) {
 }
 
 // Flat canvas used when WebGL is unavailable. `spec` is the same description the 3D table paints from.
-function fleetFlat(spec, onPick) {
+function fleetFlat(spec, onPick, canvas = document.createElement("canvas")) {
   const u = 126;
   const gap = 44;
   const bw = BF.size * u;
   const bh = BF_TOTAL_H * u;
   const boards = spec.boards;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(boards.length * bw + (boards.length + 1) * gap);
-  canvas.height = Math.round(bh + 2 * gap);
+  const width = Math.round(boards.length * bw + (boards.length + 1) * gap);
+  const height = Math.round(bh + 2 * gap);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
   canvas.setAttribute("aria-label", "Battlefleet flat ocean boards. Select a square to place or fire.");
   const ctx = canvas.getContext("2d");
   const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
@@ -223,7 +226,7 @@ function battlefleetTable(mode, onCell, onLost) {
     throw error;
   }
 
-  function build({ scene, box, disc, group, decal, mesh, paint, print, animate, pickable, invalidate }) {
+  function build({ scene, box, disc, group, decal, mesh, paint, print, animate, pickable, invalidate, shake }) {
     const cs = BF.cs;
     const cellX = c => (c - 4.5) * cs;
     const cellZ = r => (r - 4.5) * cs;
@@ -281,6 +284,12 @@ function battlefleetTable(mode, onCell, onLost) {
       sub: "#34414f",
     };
 
+    const shipGeos = new Map();
+    const shipGeo = (key, make) => {
+      if (!shipGeos.has(key)) shipGeos.set(key, make());
+      return shipGeos.get(key);
+    };
+
     // ---- Miniature ships. Built along local +x with the bow at +x, sitting on y = 0. ----
     function buildShip(parent, k, tint) {
       const length = D.ships[k].length * cs - 0.1;
@@ -296,8 +305,9 @@ function battlefleetTable(mode, onCell, onLost) {
         // Submarine: a rounded cylinder hull, conning tower and periscope.
         const hull = disc(body, shipPalette.sub, 0.17, length * 0.8, 0, 0.14, 0, 0.17, 18);
         hull.rotation.z = Math.PI / 2;
+        const capGeo = shipGeo("sub-cap", () => new T.DodecahedronGeometry(0.17, 0));
         for (const side of [-1, 1]) {
-          const cap = mesh(body, new T.DodecahedronGeometry(0.17, 0), shipPalette.sub, side * length * 0.4, 0.14, 0);
+          const cap = mesh(body, capGeo, shipPalette.sub, side * length * 0.4, 0.14, 0);
           cap.scale.set(1.2, 1, 1);
         }
         box(body, shipPalette.hull, 0.3, 0.2, 0.14, length * 0.04, 0.3, 0, 0.03);
@@ -314,9 +324,9 @@ function battlefleetTable(mode, onCell, onLost) {
       const bowScale = bowLen / (1.5 * R);
       const bow = group(body, length * 0.24 + 0.5 * R * bowScale, 0.095, 0);
       bow.rotation.y = Math.PI / 2;
-      const prism = mesh(bow, new T.CylinderGeometry(R, R, 0.17, 3), shipPalette.hull, 0, 0, 0);
+      const prism = mesh(bow, shipGeo("bow-hull-" + beam, () => new T.CylinderGeometry(R, R, 0.17, 3)), shipPalette.hull, 0, 0, 0);
       prism.scale.z = bowScale;
-      const stripe = mesh(bow, new T.CylinderGeometry(R * 1.01, R * 1.01, 0.045, 3), shipPalette.boot, 0, -0.065, 0);
+      const stripe = mesh(bow, shipGeo("bow-boot-" + beam, () => new T.CylinderGeometry(R * 1.01, R * 1.01, 0.045, 3)), shipPalette.boot, 0, -0.065, 0);
       stripe.scale.z = bowScale;
       box(body, shipPalette.deck, hullLen - 0.04, 0.02, beam * 0.86, -length * 0.13, 0.19, 0);
 
@@ -445,7 +455,13 @@ function battlefleetTable(mode, onCell, onLost) {
       const ringMat = glow("#e9f6ff", "#7fb8e8");
       const dropMat = glow("#dff1ff", "#7fb8e8");
       const sparkMat = glow("#ffb347", "#ff6a00");
+      const shell = group(pivot);
+      disc(shell, "#d4a84f", 0.055, 0.28, 0, 0.22, 0, 0.055, 12);
+      disc(shell, "#5a636e", 0.015, 0.14, 0, 0.03, 0, 0.055, 12);
+      shell.visible = false;
+      shell.traverse(o => { o.castShadow = false; });
       board.fx = {
+        shell,
         flash: mesh(pivot, new T.DodecahedronGeometry(0.3, 0), flashMat, 0, 0.2, 0),
         ring: mesh(pivot, new T.CylinderGeometry(0.5, 0.5, 0.02, 32), ringMat, 0, 0.04, 0),
         drops: Array.from({ length: 7 }, () => mesh(pivot, new T.DodecahedronGeometry(0.05, 0), dropMat, 0, 0, 0)),
@@ -572,13 +588,16 @@ function battlefleetTable(mode, onCell, onLost) {
       invalidate();
     }
 
-    // Peg drop, splash or flash, then (for a sinking) the ship appears and goes under.
-    function playShot(event, finalState, specsNow, done) {
+    // Neutral shell drop, peg reveal + splash or flash on impact, then (for a sinking) the ship goes under.
+    // `landed` is called once, at the moment the shell comes down.
+    function playShot(event, finalState, landed, done) {
       const board = boards[mode === "ai" ? (event.side === 0 ? 0 : 1) : event.side];
       const kind = event.result === "miss" ? "miss" : "hit";
       const p = cellPos(event.cell);
       const peg = addPeg(board, event.cell, kind);
-      peg.peg.position.y = 2;
+      peg.peg.visible = false;
+      peg.peg.position.y = 0;
+      let down = false;
       const fx = board.fx;
       const sunk = event.result === "sunk";
       let entry = null;
@@ -586,19 +605,36 @@ function battlefleetTable(mode, onCell, onLost) {
         const side = mode === "ai" ? (event.side === 0 ? 1 : 0) : 1 - event.side;
         entry = placeShip(board, event.ship, event.cells, false, side, board.kind === "lid" ? 0.35 : 0);
         entry.animating = true;
-        entry.model.root.visible = false;
+        if (board.kind === "lid") entry.model.root.visible = false;
       }
-      const drop = 520;
-      const impact = 480;
+      const drop = 850;
+      const impact = 520;
       const total = drop + impact + (sunk ? 1100 : 0);
+      fx.shell.visible = false;
       for (const m of [fx.flash, fx.ring, ...fx.drops, ...fx.sparks]) m.visible = false;
       const seeds = fx.drops.map((_, i) => ({ a: (i / fx.drops.length) * Math.PI * 2 + 0.4, v: 1.6 + (i % 3) * 0.5 }));
       animate(board, total, t => {
         const ms = t * total;
         if (ms < drop) {
           const k = ms / drop;
-          peg.peg.position.y = 2 * (1 - k * k);
-        } else peg.peg.position.y = 0;
+          fx.shell.visible = true;
+          fx.shell.position.set(p.x, 3.4 * (1 - k * k), p.z);
+          // A ring closes on the square while everyone waits.
+          fx.ring.visible = true;
+          fx.ring.position.set(p.x, 0.05, p.z);
+          fx.ring.scale.set(2.6 - 2 * k, 1, 2.6 - 2 * k);
+          fx.mats.ringMat.opacity = 0.35 * k;
+        } else {
+          fx.shell.visible = false;
+          peg.peg.visible = true;
+          peg.peg.position.y = 0;
+          if (!down) {
+            down = true;
+            fx.ring.visible = false;
+            landed();
+            if (kind === "hit") shake(sunk ? 0.3 : 0.14, sunk ? 700 : 380);
+          }
+        }
         if (ms >= drop && ms < drop + impact) {
           const k = (ms - drop) / impact;
           if (kind === "hit") {
@@ -635,6 +671,8 @@ function battlefleetTable(mode, onCell, onLost) {
           sinkPose(entry, k);
         }
         if (t === 1) {
+          fx.shell.visible = false;
+          peg.peg.visible = true;
           peg.peg.position.y = 0;
           for (const m of [fx.flash, fx.ring, ...fx.drops, ...fx.sparks]) m.visible = false;
           if (entry) {
@@ -648,6 +686,12 @@ function battlefleetTable(mode, onCell, onLost) {
       });
     }
 
-    return { canvas: kit.canvas, dispose: kit.dispose, update, playShot };
+    function dispose() {
+      kit.dispose();
+      shipGeos.forEach(geo => geo.dispose());
+      shipGeos.clear();
+    }
+
+    return { canvas: kit.canvas, dispose, update, playShot };
   }
 }

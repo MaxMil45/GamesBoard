@@ -56,6 +56,11 @@ main:has(.bf-scene) > footer {
   display: grid;
   place-items: center;
 }
+/* The table melts into the page instead of stopping at a line beside the panels. */
+.bf-stage canvas:not([aria-label*="flat"]) {
+  mask-image: linear-gradient(90deg, #000 93%, transparent), linear-gradient(transparent, #000 5%, #000 95%, transparent);
+  mask-composite: intersect;
+}
 .bf-stage canvas {
   position: absolute;
   width: 100%;
@@ -423,7 +428,7 @@ main:has(.bf-scene) > footer {
 }
 .bf-map.bf-mini {
   grid-template-columns: repeat(10, 1fr);
-  width: 14em;
+  width: min(14em, 24vh);
 }
 .bf-reveals {
   display: flex;

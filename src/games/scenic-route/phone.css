@@ -1,0 +1,37 @@
+/* The Road of Life on a phone: the choice on top, then your own money, job, home and family. */
+.road {display:flex;flex-direction:column;gap:14px;padding-bottom:40px}
+.road.mine {margin:-10px -16px 0;padding:10px 16px 40px;background:linear-gradient(color-mix(in srgb,var(--me) 40%,transparent),transparent 340px)}
+.road h2 {font-size:30px;overflow-wrap:anywhere}
+.road p {margin:0;color:#d5e4e6}
+.road .moves {position:static;display:grid;gap:12px;margin:0;padding:0;background:none}
+.road .moves:empty {display:none}
+.road .primary {min-height:64px;font-size:20px}
+.road .life-cards {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.road .life-card {display:grid;align-content:start;justify-items:center;gap:4px;min-height:150px;padding:14px 8px;border-radius:18px;background:#fffdf7;color:#14272e;border-top:9px solid var(--tint,#8aa4ab);text-align:center}
+.road .life-card i {font:normal 44px/1.15 system-ui,sans-serif}
+.road .life-card b {font:20px/1.15 Harbour,sans-serif}
+.road .life-card small {color:#3f565e;font-size:15px}
+.road .list {grid-template-columns:1fr}
+.road .list .life-card {grid-template-columns:52px minmax(0,1fr);justify-items:start;align-items:center;min-height:76px;padding:8px 14px;border-top:0;border-left:9px solid var(--tint,#8aa4ab);text-align:left}
+.road .list i {grid-row:span 2;font-size:36px}
+.road .spin {justify-self:center;display:grid;place-items:center;width:min(230px,60vw);min-height:0;aspect-ratio:1;padding:0;border:8px solid #fff3cf;border-radius:50%;background:conic-gradient(#e4572e 0 10%,#f2c230 0 20%,#4cb86a 0 30%,#3b6fd6 0 40%,#8a4fd0 0 50%,#1fb5b0 0 60%,#ff6fa8 0 70%,#f58c3a 0 80%,#69c7ff 0 90%,#c4282d 0);touch-action:none}
+.road .spin b {display:grid;place-items:center;width:46%;aspect-ratio:1;border-radius:50%;background:#14272e;color:#fff;font:24px Harbour,sans-serif}
+.road .spin:disabled {opacity:1}
+.road .going {animation:road-spin .5s linear infinite}
+@keyframes road-spin {to {transform:rotate(360deg)}}
+.road .drawn {padding:14px 16px;border-radius:16px;background:#fffdf7;border-left:9px solid #2f9e6a}
+.road .drawn.bad {border-color:#c4282d}
+.road .drawn small {color:#3f565e;font-weight:700}
+.road .drawn p {color:#14272e;font-size:18px;font-weight:650}
+.road .purse {display:grid;padding:14px 16px;border-radius:18px;background:var(--card);border-left:7px solid var(--me)}
+.road .purse strong {font:38px/1.15 Harbour,sans-serif}
+.road .purse span {color:var(--soft)}
+.road .facts {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.road .fact {display:grid;align-content:start;padding:10px 12px;border-radius:14px;background:var(--card)}
+.road .fact i {font:normal 26px/1.3 system-ui,sans-serif}
+.road .fact b {overflow-wrap:anywhere}
+.road .label {margin:4px 0 -6px}
+.road .rival {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:10px 14px;border-radius:12px;background:var(--card);border-left:7px solid var(--tint)}
+.road .rival small {grid-column:1/-1}
+.road .now {box-shadow:0 0 0 2px var(--tint)}
+@media (prefers-reduced-motion:reduce) {.road .going {animation:none}}

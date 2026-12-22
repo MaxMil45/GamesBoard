@@ -25,7 +25,7 @@ server.stderr.pipe(process.stderr);
     assert.equal(await tv.locator('dialog b').textContent(),base);
     assert.equal(await tv.locator('dialog svg').count(),1);
     await tv.getByRole('button',{name:'Back to board'}).click();
-    const count=Number(process.env.GAMESBOARD_PHONES || 6);
+    const count=6;
     const phones=await Promise.all(Array.from({length:count},async(_,i)=>{
       const viewport=[{width:360,height:800},{width:390,height:844},{width:430,height:932}][i%3];
       const page=await browser.newPage({viewport});
@@ -44,6 +44,21 @@ server.stderr.pipe(process.stderr);
     const getLobby=()=>tv.evaluate(()=>fetch('lobby').then(res=>res.json()));
     await tv.waitForFunction(async n=>(await (await fetch('lobby')).json()).ready===n,count);
     assert.equal((await getLobby()).ready,count);
+    // Table talk reaches the TV from any seat, even with no game on, and the tray stays shut until asked for.
+    await tv.waitForFunction(()=>phoneNames[1]==='Ben');
+    assert.equal(await phones[1].locator('#cheer').isVisible(),false);
+    await phones[1].getByRole('button',{name:'Table talk'}).click();
+    assert(await phones[1].evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await capture(phones[1],'table-talk');
+    await phones[1].getByRole('button',{name:'On fire'}).click();
+    await tv.locator('.cheers').getByText('Ben',{exact:true}).waitFor();
+    await capture(tv,'table-talk-tv');
+    await phones[1].getByRole('button',{name:'Table talk'}).click();
+    // In Codewords the team that is playing cannot pull faces, but the other team can.
+    await tv.evaluate(()=>{document.querySelector('.cheers').remove();localStorage.setItem('gamesboard:codewords-starter','0');intro(0);start(2);cheered(1,3);});
+    assert.equal(await tv.locator('.cheers div').count(),0);
+    await tv.evaluate(()=>cheered(2,3));
+    assert.equal(await tv.locator('.cheers div').count(),1);
     // A 2 + 3 reaches the first hub. Check the phone seat follows bids and offers.
     await tv.evaluate(()=>{intro(2);start(2);const real=nextGameRandom,dice=[.2,.4];nextGameRandom=x=>dice.length?dice.shift():real(x);});
     const hub = await tv.evaluate(()=>GamesBoardHarbour.board[5].name);
@@ -164,69 +179,128 @@ server.stderr.pipe(process.stderr);
       // Pin the spin so it lands on a plain space before graduation.
       s.randomState=2;
     });
-    await press(0,'College · borrow £60,000');
+    const road = (i,name) => phones[i].locator('.road').getByRole('button',{name});
+    await road(0,/College/).waitFor();
+    await capture(phones[0],'road-start');
+    assert.equal(await phones[1].locator('.road .life-card').count(),0);
+    await road(0,/College/).click();
     // A redraw that lands while a finger is down waits for it to lift, so the tap is not lost.
-    const wheel = phones[0].locator('#pad').getByRole('button',{name:'Spin the wheel',exact:true});
+    const wheel = road(0,'Spin the wheel');
     await wheel.waitFor();
+    await capture(phones[0],'road-spin');
     const held = await wheel.elementHandle();
     await wheel.hover();
     await phones[0].mouse.down();
-    await tv.evaluate(()=>broadcast());
+    await tv.evaluate(()=>{s.match.log.push('A change');broadcast();});
     await phones[0].waitForTimeout(700);
     assert(await held.evaluate(node=>node.isConnected));
     await phones[0].mouse.up();
-    await press(0,'End turn');
-    await phones[1].locator('#pad').getByRole('button',{name:'College · borrow £60,000',exact:true}).waitFor();
+    await road(0,'End turn').waitFor();
+    await capture(phones[0],'road-card');
+    // An order from an earlier step, or from a team that is not playing, changes nothing.
+    await tv.evaluate(()=>{companion.act(0,'go',[s.step-1,0]);companion.act(1,'go',[s.step,0]);});
+    assert.equal(await tv.evaluate(()=>s.match.current),0);
+    await road(0,'End turn').click();
+    await road(1,/College/).waitFor();
     // Tuition is three loans. The card drawn on the way is random and can cost a fourth, so ask the TV.
     const loans = await tv.evaluate(()=>s.match.players[0].loans);
     assert(loans>=3);
-    await phones[0].locator('#private').filter({hasText:loans+' loans'}).waitFor();
+    await phones[0].locator('.road .fact').filter({hasText:loans+' loans'}).waitFor();
     assert.deepEqual(await tv.evaluate(()=>[s.match.current,s.match.players[0].pos>0]),[1,true]);
-    console.log('Road of Life controller start, spin and turn handoff passed');
+    // A flick spins the wheel too, and every other choice has its own cards.
+    await road(1,/College/).click();
+    const dial = await road(1,'Spin the wheel').boundingBox();
+    await phones[1].mouse.move(dial.x+dial.width/2,dial.y+dial.height/2);
+    await phones[1].mouse.down();
+    await phones[1].mouse.move(dial.x+dial.width/2+80,dial.y+dial.height/2+20,{steps:4});
+    await phones[1].mouse.up();
+    await tv.waitForFunction(()=>s.match.players[1].pos>0);
+    const at = (phase,change) => tv.evaluate(([phase,change])=>{
+      const R=GamesBoardRoad,m=R.create(2);
+      Object.assign(m,{phase},change);
+      Object.assign(m.players[0],{started:true,choice:'career',career:9,pos:R.laneStart.road1});
+      Object.assign(m.players[1],{started:true,choice:'career',career:10});
+      s={match:m,step:4,randomState:5};life();
+    },[phase,change]);
+    await at('house',{offer:{kind:'house',cards:[0,1,2]}});
+    await road(0,/Terraced cottage/).waitFor();
+    await capture(phones[0],'road-house');
+    await road(0,/Terraced cottage/).click();
+    await tv.waitForFunction(()=>s.match.players[0].house===1);
+    await at('swap',{});
+    await road(0,/Take Ben’s job/).click();
+    await tv.waitForFunction(()=>s.match.players[0].career===10);
+    await at('lawsuit',{});
+    await road(0,/Ben/).click();
+    await tv.waitForFunction(()=>s.match.players[0].cash===60000);
+    await tv.locator('.rl-history').getByText('Ana won £50,000 from Ben').waitFor();
+    console.log('Road of Life phone choices, spin, flick and turn handoff passed');
+    // Codewords: seats 1, 3 and 5 against 2, 4 and 6. One phone on each team takes the key, and no other phone is sent it.
     await tv.evaluate(()=>{
       document.body.classList.add('reduced-motion');
       localStorage.setItem('gamesboard:codewords-starter','0');
+      localStorage.removeItem('gamesboard:confirm');
       intro(0);
       start(2);
     });
-    await phones[0].locator('#private').getByText(/Secret targets/).waitFor();
-    const avoid = await tv.evaluate(()=>'Avoid · '+s.match.board[s.match.key.indexOf('loss')]);
-    assert.equal(await phones[0].locator('#private strong').innerText(),avoid);
-    await capture(phones[0],'clues');
-    await phones[0].getByRole('button',{name:'Hide clues'}).click();
-    assert(await phones[0].locator('#private').isHidden());
-    // Clue validation rejects a visible board word from the phone
+    const spy = (i,name) => phones[i].locator('.codewords').getByRole('button',{name,exact:typeof name==='string'});
+    const roles = i => tv.evaluate(i=>companion.view(i).roles.filter(role=>role!==null).length,i);
+    await spy(2,'I’ll give the clues').waitFor();
+    assert.deepEqual(await Promise.all([0,1,2,3].map(roles)),[0,0,0,0]);
+    await capture(phones[2],'codewords-lead');
+    await spy(2,'I’ll give the clues').click();
+    await phones[2].getByLabel('Your clue').waitFor();
+    await phones[0].getByText('Cy is thinking of a clue').waitFor();
+    await spy(3,'I’ll give the clues').click();
+    await tv.waitForFunction(()=>s.givers[1]);
+    assert.deepEqual(await Promise.all([0,1,2,3].map(roles)),[0,0,25,25]);
+    await tv.locator('.cw-action').getByText('Cy').first().waitFor();
+    assert.equal(await tv.locator('#cw-clue-word').count(),0);
+    // A word on the board is turned down on the clue-giver's phone alone.
     const boardWord = await tv.evaluate(()=>s.match.board[0]);
-    await phones[0].locator('#clue-word').fill(boardWord);
-    await press(0,'Give clue');
-    await phones[0].locator('#status-note').filter({hasText:/still visible on the board/i}).waitFor();
-    // Valid clue submitted from phone starts guessing phase
+    await phones[2].getByLabel('Your clue').fill(boardWord.split(' ')[0]);
+    await spy(2,'Give clue').click();
+    await phones[2].getByText(/still visible on the board/).waitFor();
+    assert.equal(await tv.getByText(/still visible on the board/).count(),0);
     const validClue = await tv.evaluate(()=>
       ['SIGNAL','VOYAGE','BEACON','CIPHER'].find(w=>!s.match.board.some(b=>b.toLowerCase()===w.toLowerCase())));
-    await phones[0].locator('#clue-word').fill(validClue);
-    await press(0,'Give clue');
+    await phones[2].getByLabel('Your clue').fill(validClue);
+    // Typing survives a redraw.
+    await tv.evaluate(()=>broadcast());
+    await phones[2].waitForTimeout(300);
+    assert.equal(await phones[2].getByLabel('Your clue').inputValue(),validClue);
+    await spy(2,'No limit').click();
+    await capture(phones[2],'codewords-clue');
+    await spy(2,'Give clue').click();
     await tv.waitForFunction(()=>s.match.phase==='guess');
-    const firstTarget = await tv.evaluate(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft[0]);
-    await press(0,firstTarget);
+    // The clue-giver and the other team cannot touch the cards. Either guesser can.
+    const [first,second] = await tv.evaluate(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft);
+    assert.deepEqual(await tv.evaluate(()=>[0,1,2,3,4].map(i=>companion.open(i).join())),['guess,stop','','','','guess,stop']);
+    await spy(0,first).click();
+    await capture(phones[0],'codewords-guess');
+    await spy(0,'Reveal '+first).click();
     await tv.waitForFunction(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft.length===8);
-    const remaining = await tv.evaluate(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft);
-    assert.equal(remaining.length,8);
-    await phones[0].waitForFunction(words=>
-      document.querySelector('#private').firstChild?.textContent === 'Secret targets · '+words.join(' · '), remaining);
-    assert(await phones[0].locator('#private').isHidden());
+    await spy(4,second).click();
+    await spy(4,'Reveal '+second).click();
+    await tv.waitForFunction(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft.length===7);
+    assert.equal(await roles(0),2);
     await phones[0].reload();
-    await phones[0].getByRole('button',{name:'Show clues'}).click();
-    await Promise.all(phones.slice(1).map(async p=>{
-      await p.getByText('Codewords',{exact:true}).first().waitFor();
-      assert.equal(await p.locator('#private').innerText(),'');
-    }));
-    await phones[0].getByText(/Secret targets/).waitFor();
-    assert.equal(await phones[0].locator('#private strong').innerText(),avoid);
-    // Ending guessing hands the turn and private key to Team 2
-    await press(0,'End guessing');
-    await phones[1].locator('#private').getByText(/Secret targets/).waitFor();
-    assert.equal(await phones[0].locator('#private').innerText(),'');
-    console.log('Codewords controller clues, validation, privacy and turn handoff passed');
+    await spy(0,'End guessing').click();
+    await phones[3].getByLabel('Your clue').waitFor();
+    // Buttons on the TV's page are out of reach, so no phone can press for the other team.
+    assert.equal(await phones[0].evaluate(()=>fetch('state?seat=1',{headers:{'X-Player':localStorage.getItem('gamesboard-token')}}).then(r=>r.json()).then(v=>v.controls.length)),0);
+    // A clue-giver who leaves the table can be replaced by a teammate.
+    await tv.evaluate(()=>{const {4:gone,...rest}=lobbyPlayers;seatsChanged(rest);});
+    await phones[1].getByText(/Dee has left the table/).waitFor();
+    // Everyone on the winning side has won, and each name goes on tonight's score.
+    await tv.evaluate(()=>{GamesBoardParty.resetNight();const m=s.match;m.phase='guess';m.current=0;m.clue={word:'Zephyr',number:9,team:0};m.guessesMax=10;m.guessesUsed=0;
+      const left=m.key.flatMap((role,i)=>role===0&&!m.revealed[i]?[i]:[]);left.slice(1).forEach(i=>m.revealed[i]=true);words();companion.act(0,'guess',[s.step,left[0]]);});
+    await tv.waitForFunction(()=>s.completed);
+    assert.deepEqual(await tv.evaluate(()=>s.winners),[1,3,5]);
+    for (const n of [0,2,4]) await phones[n].getByText('You win! 🏆').waitFor();
+    await phones[1].locator('#night').getByText('👑 Cy').waitFor();
+    await capture(phones[1],'tonight');
+    console.log('Codewords team phones, private key, clues, guesses and shared wins passed');
     // Guess Which: every phone has its own secret face, question box and board, and never learns the other face.
     await tv.evaluate(()=>{
       for (const key of Object.keys(localStorage)) if (key.startsWith('gamesboard:gw-')) localStorage.removeItem(key);
@@ -300,7 +374,7 @@ server.stderr.pipe(process.stderr);
     await tv.evaluate(i=>companion.act(i,'fire',1),1-target);
     assert.equal(await tv.evaluate(()=>s.match.history.length),1);
     assert.equal(await tv.evaluate(()=>[0,1].some(i=>JSON.stringify(companion.view(i)).includes(JSON.stringify(GamesBoardFleet.fleetRows(s.match,1-i))))),false);
-    assert.equal(await phones[2].locator('#private').innerText(),'');
+    assert.equal(await phones[2].locator('.chart').count(),0);
     console.log('Battlefleet private fleets and phone firing passed');
     // You Know: private hands, a race to catch a silent player, and a doubted Wild Draw Four.
     const dealCards=(hands,top)=>tv.evaluate(([hands,top])=>{
@@ -395,12 +469,11 @@ server.stderr.pipe(process.stderr);
     await tv.getByRole('button',{name:'Release',exact:true}).first().click();
     await tv.getByRole('button',{name:'Confirm release'}).click();
     await phones[0].waitForFunction(()=>document.body.dataset.seat==='0');
-    assert.equal(await phones[0].locator('#private').innerText(),'');
     await phones[1].locator('#edit').click();
     await phones[1].locator('#seats [data-seat="1"]:enabled').click({timeout:20000});
     await phones[1].locator('#join').click();
     await tv.waitForFunction(()=>phoneNames[0]==='Ben');
-    console.log(count,'controllers, private clue recovery and shared shot passed');
+    console.log(count,'controllers, seat release and shared shots passed');
   } finally {
     await browser?.close();
     server.kill();

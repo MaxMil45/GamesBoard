@@ -49,5 +49,12 @@ function oligopolyLandmarkStage(onLost) {
       if (grow && t >= .5) main.set(level, mortgaged);
     });
   }
-  return { canvas:kit.canvas, show, dispose:kit.dispose };
+  function stop() {
+    if (kit.stop) kit.stop();
+    else {
+      kit.animate("turn", 0, () => {});
+      kit.animate("rise", 0, () => {});
+    }
+  }
+  return { canvas:kit.canvas, show, stop, dispose:kit.dispose };
 }

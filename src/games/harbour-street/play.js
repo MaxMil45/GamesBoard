@@ -178,7 +178,11 @@ function oligopoly() {
     const news = sets.length ? sets.join(" · ") : said(/bankruptcy|accepted the trade|declined the trade| won | went unsold/) ||
       auto && (said(/ bought |Mortgaged|Redeemed|Sold|Released/) ||
         brisk() && said(/^Paid|^Sent to|built$/));
-    if (sets.length) sfx("set");
+    if (sets.length) {
+      sfx("set");
+      const gained = i => whole(g, i).filter(name => !whole(before, i).includes(name)), owner = g.players.findIndex((_, i) => gained(i).length);
+      GamesBoardParty.callout(gained(owner)[0] + " set!", player(owner) + " owns every one", colors[owner], { ms:2200 });
+    }
     else if (said(/^Sent to/)) sfx("lock");
     else if (said(/bankruptcy|declined/)) sfx("pay");
     else if (before.auction && fresh.length) sfx("gavel");
@@ -186,7 +190,8 @@ function oligopoly() {
     else if (action.type === "build") sfx("build");
     else if (["buy","accept","sell","clear","mortgage"].includes(action.type)) sfx("coins");
     else if (said(/^Paid/)) sfx("pay");
-    if (news) announce(named(news), "op-toast", 2600);
+    // A set that changed hands in a trade still needs its line. A simple purchase has had its big call.
+    if (news && !(sets.length === 1 && action.type === "buy")) announce(named(news), "op-toast", 2600);
   }
   // A roll that ends on a deed, a house built, or a hub bought, takes over the screen.
   function landing(action, mover, from, auto, fresh) {
@@ -330,11 +335,11 @@ function oligopoly() {
   // What each phone shows. It is its own screen, not a copy of the TV: this team's cash, deeds and chances.
   const plain = html => String(html).replace(/<br>/g,"\n").replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").trim();
   let panel = ["","",""];
-  function deedFacts(b, id) {
-    const d = g.deeds[b.index], peers = kin(b);
-    return { index:b.index, free:H.tradable(g,d.owner).includes(b), name:b.name, country:b.country || "", color:color(b), group:b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility",
-      price:b.price, level:d.level, mortgaged:d.mortgaged, rent:b.kind === "utility" ? 0 : H.rent(g,b.index), loan:H.loan(b), cost:b.cost || 0,
-      held:peers.filter(c => c.index !== b.index && g.deeds[c.index].owner === id).length, total:peers.length,
+  function deedFacts(b, id, state = g) {
+    const d = state.deeds[b.index], peers = kin(b);
+    return { index:b.index, free:H.tradable(state,d.owner).includes(b), name:b.name, country:b.country || "", color:color(b), group:b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility",
+      price:b.price, level:d.level, mortgaged:d.mortgaged, rent:b.kind === "utility" ? 0 : H.rent(state,b.index), loan:H.loan(b), cost:b.cost || 0,
+      held:peers.filter(c => c.index !== b.index && state.deeds[c.index].owner === id).length, total:peers.length,
       table:b.kind === "station" ? H.stationRents.map((r,i) => [(i + 1) + (i ? " hubs" : " hub"),money(r)]) :
         b.kind === "utility" ? H.utilityRates.map((r,i) => [i ? "Both utilities" : "One utility","dice × " + r]) :
         b.rents.map((r,i) => [["Rent","1 house","2 houses","3 houses","4 houses","Hotel"][i],money(r)]) };
@@ -391,18 +396,18 @@ function oligopoly() {
     view(i) {
       const view = busy ? past : g, p = view.players[i], a = !busy && g.auction, active = H.actor(view);
       const buying = !busy && g.phase === "buy" && i === g.current, o = !busy && g.offer, from = o && H.proposer(g,o);
-      const side = list => list.map(n => deedFacts(H.board[n],i));
+      const side = list => list.map(n => deedFacts(H.board[n],i,view));
       return { kind:"oligopoly", cash:p.cash, worth:H.worth(view,i), out:p.out, place:H.board[p.pos].name, locked:p.cell > 0, keys:p.cards.length,
         color:colors[i], piece:pieces[i], active:player(active), mine:active === i && !a, title:plain(panel[0]), prompt:plain(panel[1]),
-        deeds:H.owned(g,i).map(b => deedFacts(b,i)), rivals:view.players.flatMap((r,j) => j === i ? [] :
-          [{ seat:j, name:player(j), piece:pieces[j], color:colors[j], cash:r.cash, out:r.out, deeds:H.owned(g,j).map(b => deedFacts(b,i)) }]),
-        asking:!!asks[i], lapsed:lapsed[i] === s.step, trades:H.mayOffer(g,i),
+        deeds:H.owned(view,i).map(b => deedFacts(b,i,view)), rivals:view.players.flatMap((r,j) => j === i ? [] :
+          [{ seat:j, name:player(j), piece:pieces[j], color:colors[j], cash:r.cash, out:r.out, deeds:H.owned(view,j).map(b => deedFacts(b,i,view)) }]),
+        asking:!!asks[i], lapsed:lapsed[i] === s.step, trades:H.mayOffer(view,i),
         offer:o && (o.to === i || from === i) ? { mine:from === i, other:player(from === i ? o.to : from),
           get:side(from === i ? o.takes : o.gives), give:side(from === i ? o.gives : o.takes),
-          cash:from === i ? -o.cash : o.cash, fee:H.transferFee(g,from === i ? o.takes : o.gives),
+          cash:from === i ? -o.cash : o.cash, fee:H.transferFee(view,from === i ? o.takes : o.gives),
           sets:completed(i,o) } : null,
-        buying:buying ? deedFacts(H.board[p.pos],i) : null, news:plain(named(view.log.at(-1) || "")),
-        sale:a ? { deed:deedFacts(H.board[a.lots[0]],i), bid:a.bid, steps:STEPS, leading:a.leader === i, passed:a.passed.includes(i),
+        buying:buying ? deedFacts(H.board[p.pos],i,view) : null, news:plain(named(view.log.at(-1) || "")),
+        sale:a ? { deed:deedFacts(H.board[a.lots[0]],i,view), bid:a.bid, steps:STEPS, leading:a.leader === i, passed:a.passed.includes(i),
           leader:a.bid ? player(a.leader) : "", color:a.bid ? colors[a.leader] : "", left:sale ? Math.round(sale.ends - performance.now()) : 0, total:sale?.total || 1 } : null };
     },
   };
@@ -605,7 +610,10 @@ function oligopoly() {
     } else if (g.phase === "buy") {
       controls = command("Buy " + money(b.price),"buy",{},true,p.cash < b.price) + command("Auction","auction");
     } else {
-      if (p.cell) prompt = "In " + b.name + " · " + (4-p.cell) + " attempts left";
+      if (p.cell) {
+        const left = 4 - p.cell;
+        prompt = "In " + b.name + " · " + left + (left === 1 ? " attempt left" : " attempts left");
+      }
       controls = command(g.doubles ? "Next roll" : "End turn","end",{},true);
     }
     let links = "";
@@ -766,9 +774,12 @@ function oligopoly() {
         return;
       }
       stagedLot = takeover.index;
-    } else if (sheet || Array.isArray(menu) || held) {
-      const places = [...$.querySelectorAll(sheet ? ".op-sheet button:enabled" : ".op-action .op-controls button:enabled")];
-      (places.find(x => x.innerText.replace("✓ ","").trim() === held) || places[0])?.focus();
+    } else {
+      cityStage?.stop?.();
+      if (sheet || Array.isArray(menu) || held) {
+        const places = [...$.querySelectorAll(sheet ? ".op-sheet button:enabled" : ".op-action .op-controls button:enabled")];
+        (places.find(x => x.innerText.replace("✓ ","").trim() === held) || places[0])?.focus();
+      }
     }
     if (!busy && automated() && !stranded()) timeout = setTimeout(() => {
       if (s === session) act(H.ai(g,prefs.skill));
@@ -783,11 +794,25 @@ function oligopolyFlat(g, colors, inspect, highlight) {
   canvas.setAttribute("aria-label","Oligopoly flat board. Select a space to inspect.");
   const ctx = canvas.getContext("2d"), points = GamesBoardTable.squareLoop(40);
   oligopolyPlan(ctx);
-  ctx.fillStyle = "#ffedc9";
-  ctx.font = "bold 76px Georgia";
-  ctx.fillText(g.dice.join("  +  "),768,1100);
-  ctx.font = "bold 58px Georgia";
-  ctx.fillText(H.board[highlight].name,768,577);
+  const pill = (text, y, size) => {
+    ctx.save();
+    ctx.font = "bold " + size + "px Georgia";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const w = Math.min(720, ctx.measureText(text).width + 64), h = size + 28;
+    ctx.fillStyle = "#08202bd8";
+    ctx.strokeStyle = "#e3b972";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(768 - w / 2, y - h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffedc9";
+    ctx.fillText(text, 768, y + 2, w - 32);
+    ctx.restore();
+  };
+  pill(H.board[highlight].name, 378, 46);
+  pill(g.dice[0] + " + " + g.dice[1] + " = " + (g.dice[0] + g.dice[1]), 960, 56);
   const scale = 1536 / 10.8;
   points.forEach(({x,z,w,d},i) => {
     ctx.save();
@@ -811,10 +836,14 @@ function oligopolyFlat(g, colors, inspect, highlight) {
   });
   g.players.forEach((p,i) => {
     if (p.out) return;
-    const {col,row} = points[p.pos];
+    const pt = points[p.pos];
+    const mates = g.players.flatMap((q,j) => !q.out && q.pos === p.pos ? [j] : []);
+    const slot = mates.indexOf(i);
+    const cols = Math.min(2, mates.length), rows = Math.ceil(mates.length / 2);
+    const ox = cols > 1 ? ((slot % 2) - .5) * Math.min(36, pt.w * scale * .36) : 0;
+    const oy = rows > 1 ? (Math.floor(slot / 2) - .5) * Math.min(36, pt.d * scale * .36) : 0;
     ctx.beginPath();
-    ctx.arc(768+(col-5)*102+(i%2-.5)*33,
-      768+(row-5)*102+(Math.floor(i/2)-.5)*33,16,0,Math.PI*2);
+    ctx.arc(768 + pt.x * scale + ox, 768 + pt.z * scale + oy, 16, 0, Math.PI*2);
     ctx.fillStyle = colors[i];
     ctx.fill();
     ctx.strokeStyle = i === g.current ? "#ffdf80" : "#102433";

@@ -249,31 +249,146 @@ globalThis.GamesBoardRoad = (() => {
     return { state:g, events };
   }
 
-  // A fixed, sensible player: college first, safe roads when ahead, bold ones when behind.
-  function ai(g) {
+  // Four AI skill levels: 0 Beginner, 1 Casual, 2 Experienced, 3 Expert.
+  // Deterministic given state `g` (unless a custom `random` is passed) so replays match identically.
+  function ai(g, skill = 1, random) {
+    const tier = Math.max(0, Math.min(3, skill ?? 1));
     const id = g.current, p = g.players[id];
+    let seed = (Math.imul(g.round + 1, 2654435761) ^ Math.imul(id + 3, 2246822519) ^
+      Math.imul(p.pos + 7, 3266489917) ^ Math.imul(g.spin + 11, 668265263) ^ Math.imul(p.cash + 13, 374761393)) >>> 0;
+    const rng = random || (() => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32));
     const rivals = g.players.flatMap((_, i) => i !== id ? [worth(g, i)] : []);
-    const behind = Math.max(...rivals) - worth(g, id);
+    const topRival = rivals.length ? Math.max(...rivals) : 0;
+    const behind = topRival - worth(g, id);
+    const remainingPayDays = (pos, choice) => {
+      let cur = pos, count = 0;
+      for (let guard = 0; guard < spaces.length; guard++) {
+        const sp = spaces[cur];
+        if (!sp.next.length) break;
+        const next = sp.next.length > 1 ? (sp.next.find(n => spaces[n].lane === choice) ?? sp.next[0]) : sp.next[0];
+        if (spaces[next].kind === "payday") count++;
+        cur = next;
+      }
+      return count;
+    };
+    const houseNet = c => houses[c].sale - houses[c].price -
+      Math.ceil(Math.max(0, houses[c].price - p.cash) / loanUnit) * (loanRepay - loanUnit);
     switch (g.phase) {
-      case "fork": return { type:"start", lane:"college" };
-      case "career":
-        return { type:"career", card:[...g.offer.cards].sort((a,b) => careers[b].salary - careers[a].salary)[0] };
-      case "road": return { type:"road", lane:behind > 120000 ? "risky" : "family" };
+      case "fork": {
+        if (tier === 0) return { type:"start", lane:rng() < .5 ? "college" : "career" };
+        if (tier === 1) return { type:"start", lane:rng() < .75 ? "college" : "career" };
+        return { type:"start", lane:"college" };
+      }
+      case "career": {
+        const sorted = [...g.offer.cards].sort((a, b) => careers[b].salary - careers[a].salary);
+        const card = tier === 0 && sorted.length > 1 && rng() < .45 ? sorted[1] : sorted[0];
+        return { type:"career", card };
+      }
+      case "road": {
+        if (tier === 0) return { type:"road", lane:rng() < .5 ? "family" : "risky" };
+        if (tier === 1) return { type:"road", lane:"family" };
+        if (tier === 2) return { type:"road", lane:behind > 100000 ? "risky" : "family" };
+        // Expert: dynamic EV comparing Family (babies + mild cards) vs Risky (shorter path for arrival bonus + higher mean risky cards, penalized if low cash risks 25% loans).
+        const familyPay = remainingPayDays(laneStart.family, "family");
+        const riskyPay = remainingPayDays(laneStart.risky, "risky");
+        const payDiff = (riskyPay - familyPay) * salary(p);
+        const cashRiskPenalty = p.cash < 50000 ? 18000 : p.cash < 80000 ? 6000 : 0;
+        const arrivalEdge = g.players.some((q, i) => i !== id && !q.home && q.pos >= p.pos - 8) ? 14000 : 4000;
+        // Family averages ~0.8 kids (+24k) + mild action EV (~+8k); Risky averages higher card EV (~+26k) + lawsuit/swap (~+16k) + shorter path arrival bonus.
+        const familyEV = 32000;
+        const riskyEV = 42000 + payDiff + arrivalEdge - cashRiskPenalty + (behind > 60000 ? 15000 : behind < -120000 ? -25000 : 0);
+        return { type:"road", lane:riskyEV > familyEV ? "risky" : "family" };
+      }
       case "house": {
-        const net = c => houses[c].sale - houses[c].price -
-          Math.ceil(Math.max(0, houses[c].price - p.cash) / loanUnit) * (loanRepay - loanUnit);
-        const best = [...g.offer.cards].sort((a,b) => net(b) - net(a) || houses[a].price - houses[b].price)[0];
+        if (tier === 0) {
+          const cards = g.offer.cards;
+          return { type:"house", card:cards[Math.floor(rng() * cards.length)] };
+        }
+        if (tier === 1) {
+          const affordable = g.offer.cards.filter(c => houses[c].price <= p.cash);
+          const pick = affordable.length
+            ? [...affordable].sort((a, b) => houses[b].sale - houses[a].sale)[0]
+            : [...g.offer.cards].sort((a, b) => houses[a].price - houses[b].price)[0];
+          return { type:"house", card:pick };
+        }
+        if (tier === 2) {
+          const best = [...g.offer.cards].sort((a, b) => houseNet(b) - houseNet(a) || houses[a].price - houses[b].price)[0];
+          return { type:"house", card:best };
+        }
+        // Expert: exact net value + cash-buffer awareness (avoids leaving £0 cash when near-tied so future bills don't force 25% loans).
+        const score = c => {
+          const needed = Math.max(0, houses[c].price - p.cash);
+          const loans = Math.ceil(needed / loanUnit);
+          const cashAfter = p.cash + loans * loanUnit - houses[c].price;
+          return houseNet(c) + Math.min(cashAfter, 40000) * .12;
+        };
+        const best = [...g.offer.cards].sort((a, b) => score(b) - score(a) || houses[a].price - houses[b].price)[0];
         return { type:"house", card:best };
       }
-      case "lawsuit":
-        return { type:"sue", target:others(g).sort((a,b) => g.players[b].cash - g.players[a].cash)[0] };
-      case "swap": {
-        const best = others(g).filter(i => g.players[i].career !== null)
-          .sort((a,b) => salary(g.players[b]) - salary(g.players[a]))[0];
-        return best !== undefined && salary(g.players[best]) >= salary(p) + 8000 ?
-          { type:"swap", target:best } : { type:"keep" };
+      case "lawsuit": {
+        const list = others(g);
+        if (tier === 0) return { type:"sue", target:list[Math.floor(rng() * list.length)] };
+        if (tier === 1) return { type:"sue", target:[...list].sort((a, b) => g.players[b].cash - g.players[a].cash)[0] };
+        if (tier === 2) return { type:"sue", target:[...list].sort((a, b) => worth(g, b) - worth(g, a))[0] };
+        // Expert: target highest net worth rival, with extra priority when suing forces them into 25%-interest bank loans.
+        const sueScore = i => {
+          const forcedLoans = Math.ceil(Math.max(0, D.lawsuit - g.players[i].cash) / loanUnit);
+          return worth(g, i) + forcedLoans * (loanRepay - loanUnit) * 3;
+        };
+        return { type:"sue", target:[...list].sort((a, b) => sueScore(b) - sueScore(a))[0] };
       }
-      case "retire": return { type:"retire", dest:behind > 100000 ? 1 : 0 };
+      case "swap": {
+        const candidates = others(g).filter(i => g.players[i].career !== null);
+        if (!candidates.length) return { type:"keep" };
+        if (tier === 0) {
+          if (rng() < .4) return { type:"swap", target:candidates[Math.floor(rng() * candidates.length)] };
+          return { type:"keep" };
+        }
+        if (tier === 1) {
+          const best = [...candidates].sort((a, b) => salary(g.players[b]) - salary(g.players[a]))[0];
+          return salary(g.players[best]) >= salary(p) + 10000 ? { type:"swap", target:best } : { type:"keep" };
+        }
+        if (tier === 2) {
+          const best = [...candidates].sort((a, b) => salary(g.players[b]) - salary(g.players[a]))[0];
+          return salary(g.players[best]) > salary(p) ? { type:"swap", target:best } : { type:"keep" };
+        }
+        // Expert: swap for any strictly higher salary, favoring taking the top career from the leading rival.
+        const better = candidates.filter(i => salary(g.players[i]) > salary(p));
+        if (!better.length) return { type:"keep" };
+        const best = better.sort((a, b) =>
+          (salary(g.players[b]) + (worth(g, b) >= topRival ? 8000 : 0)) -
+          (salary(g.players[a]) + (worth(g, a) >= topRival ? 8000 : 0)) || worth(g, b) - worth(g, a))[0];
+        return { type:"swap", target:best };
+      }
+      case "retire": {
+        if (tier === 0) return { type:"retire", dest:rng() < .5 ? 0 : 1 };
+        if (tier === 1) return { type:"retire", dest:0 };
+        const arrival = D.arrivalBonus[Math.min(g.retired, D.arrivalBonus.length - 1)];
+        const mySafe = worth(g, id) + D.retirement[0].bonus + arrival;
+        if (tier === 2) {
+          // Experienced: Summit Estate has higher EV (£183k vs £150k) unless comfortably ahead.
+          const retiredRivals = g.players.flatMap((q, i) => i !== id && q.home ? [worth(g, i)] : []);
+          const beatsRetired = !retiredRivals.length || mySafe > Math.max(...retiredRivals);
+          const comfortableLead = beatsRetired && -behind > 120000;
+          return { type:"retire", dest:comfortableLead ? 0 : 1 };
+        }
+        // Expert: game-theoretic retirement.
+        const activeRivals = g.players.flatMap((q, i) => i !== id && !q.home ? [i] : []);
+        const retiredRivals = g.players.flatMap((q, i) => i !== id && q.home ? [worth(g, i)] : []);
+        const maxRetired = retiredRivals.length ? Math.max(...retiredRivals) : -Infinity;
+        // If Meadow Cottage already loses to a retired rival, Summit Estate is strictly required.
+        if (mySafe <= maxRetired) return { type:"retire", dest:1 };
+        // If everyone else already retired and Meadow Cottage guarantees 1st place, lock it in!
+        if (!activeRivals.length) return { type:"retire", dest:0 };
+        // Estimate active rivals' expected final net worth.
+        const nextArrival = D.arrivalBonus[Math.min(g.retired + 1, D.arrivalBonus.length - 1)];
+        const maxExpected = Math.max(maxRetired, ...activeRivals.map(i => {
+          const q = g.players[i];
+          const days = remainingPayDays(q.pos, q.choice || "family");
+          return worth(g, i) + days * salary(q) + 170000 + nextArrival;
+        }));
+        return { type:"retire", dest:mySafe - maxExpected > 90000 ? 0 : 1 };
+      }
       case "end": return { type:"end" };
       default: return { type:"spin" };
     }

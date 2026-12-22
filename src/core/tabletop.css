@@ -87,9 +87,7 @@ main header + .row + .row b:nth-child(4):before {
   background-color: #ecdb60 !important;
 }
 body:has([data-table="sparks"]):before {
-  background:
-    linear-gradient(#06052288, #0f062045),
-    url(../art/studio.webp) center 58% / cover;
+  background: radial-gradient(circle at 50% 35%, #231a4e, #0d0a24 72%);
 }
 .sparks {
   display: grid;
@@ -188,7 +186,7 @@ body:has([data-table="sonar"]):before {
 .chart .ocean {
   grid-area: 2/2;
   margin: 0;
-  background: url(../art/chart.webp) center/cover;
+  background: linear-gradient(180deg, #0d3a4b, #07222e);
   gap: 0;
   grid-template-rows: repeat(7, 1fr);
   border: 1px solid #bccbc5;
@@ -277,9 +275,7 @@ body:has([data-table="sonar"]):before {
   padding: 0.45em 0.12em;
 }
 body:has([data-table="orbit"]):before {
-  background:
-    linear-gradient(#05092378, #09052077),
-    url(../art/cosmos.webp) center/cover;
+  background: radial-gradient(circle at 50% 35%, #162c38, #09141b 75%);
 }
 .orbit {
   width: 92%;
@@ -339,7 +335,7 @@ body:has([data-table="route"]):before {
     var(--back) center/cover;
 }
 .route-map {
-  background: url(../art/valley.webp) center 52% / cover;
+  background: linear-gradient(180deg, #35523b, #233829);
   border: 0.22em solid #f8e3bd;
   box-shadow: 0 0.32em 0.5em #23140d80;
   overflow: hidden;
@@ -466,6 +462,11 @@ body:has([data-table="route"]):before {
   --lettering: Signal, sans-serif;
   --title-color: #d5fcfb;
   --ink: #114958;
+}
+[data-game="7"] {
+  --lettering: Harbour, sans-serif;
+  --title-color: #ffe8a3;
+  --ink: #3b2a6b;
 }
 :is(.hero, .intro, .result) h1,
 main[data-table]:not([data-table=""]) header + .row h2 {
@@ -610,7 +611,7 @@ main[data-table]:not([data-table=""]) header + .row h2 {
   background:
     linear-gradient(90deg, #a4ebfe66 1px, transparent 1px) 0 0/14.285714% 100%,
     linear-gradient(#a4ebfe66 1px, transparent 1px) 0 0/100% 14.285714%,
-    url(../art/chart.webp) center/cover;
+    linear-gradient(180deg, #0d3a4b, #07222e);
 }
 .home-waters svg {
   position: absolute;
@@ -723,7 +724,7 @@ header .logo {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -68%);
-  background: url(../art/islands.webp) var(--sx) var(--sy) / 300% 300% no-repeat;
+  background: radial-gradient(ellipse at 50% 60%, #4b7049, #1d3627 70%, transparent 72%);
   filter: drop-shadow(0 0.22em 0.12em #011824b3);
 }
 .archipelago .outpost:not(.is-capital, .is-port)::before {

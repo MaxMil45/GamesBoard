@@ -69,3 +69,5 @@ main:has(.op-scene) header .lobby-status, main[data-table]:not([data-table=""]) 
   .setup h1 { font-size: 3em; }
   .seats { grid-template-columns: 1fr 1fr; }
 }
+.lobby-night { margin-top: .7em; font-size: .9em; color: #d9d3e8; }
+.lobby-night b { color: #ffd98a; }

@@ -1,0 +1,12 @@
+# Exclude development-only tooling, source data and tests from `git archive` portable builds.
+.github export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+docs export-ignore
+tests export-ignore
+tools export-ignore
+smoke.cjs export-ignore
+package.json export-ignore
+package-lock.json export-ignore
+src/vendor/naturalearth export-ignore
+src/games/crown-isles/build-map.py export-ignore

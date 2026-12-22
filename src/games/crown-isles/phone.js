@@ -316,10 +316,11 @@ const islesPhone = (() => {
     const max = C.attackDice(g, from), fall = Math.round(C.conquest(g.armies[from], g.armies[to]) * 100);
     const chance = make("div", "chance", make("i"), make("b", "", fall + "% to take it"));
     chance.style.setProperty("--win", fall + "%");
-    const some = g.armies[from] > 4 ? button("Keep 3 back", "", () => order("blitz", from, to, 3)) : null;
-    return ["Attack " + name(to), "Auto-attack keeps rolling until it falls or you run out.", [from, to],
-      [duel(from, to), chance, button("⚔ Auto-attack", "blitz big", () => order("blitz", from, to, 1)),
-        make("div", some ? "two" : "", button("Roll once", "", () => order("attack", from, to, max)), some), rolled(), make("div", "two", back, done)]];
+    const allowBlitz = d.quick || (d.players.length === 2 && g.owners[to] === 2) || g.armies[to] === 1;
+    const some = allowBlitz && g.armies[from] > 4 ? button("Keep 3 back", "", () => order("blitz", from, to, 3)) : null;
+    return ["Attack " + name(to), allowBlitz ? "Auto-attack keeps rolling until it falls or you run out." : "Defender chooses their dice after each roll.", [from, to],
+      [duel(from, to), chance, allowBlitz ? button("⚔ Auto-attack", "blitz big", () => order("blitz", from, to, 1)) : null,
+        make("div", some ? "two" : "", button("Roll once", allowBlitz ? "" : "primary big", () => order("attack", from, to, max)), some), rolled(), make("div", "two", back, done)]];
   }
   function handBox() {
     if (d.out || ["claim","setup"].includes(d.phase)) return [];

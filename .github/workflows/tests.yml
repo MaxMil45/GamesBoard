@@ -20,3 +20,5 @@ jobs:
       - run: npm ci
       - run: npm run smoke
       - run: npm run controllers
+      - run: npm run game-night
+      - run: npm run oligopoly

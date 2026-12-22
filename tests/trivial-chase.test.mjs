@@ -306,3 +306,12 @@ test("a roll offers at most three topics, all different, and always the best one
   delete old.goal;
   assert.ok(T.valid(old, 2) && T.goal(old) === 6);
 });
+
+test("Turn 1 from the Hub breaks equal-value category ties fairly across all 6 topics", () => {
+  const seen = new Set();
+  for (let d = 1; d <= 5; d++) {
+    const g = act(T.create(2), "roll", { die: d });
+    for (const c of T.choices(g)) seen.add(c.topic);
+  }
+  assert.equal(seen.size, 6, "Expected all 6 categories to appear across Turn-1 Hub rolls, got " + [...seen]);
+});

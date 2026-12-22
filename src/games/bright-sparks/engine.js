@@ -514,12 +514,16 @@ globalThis.GamesBoardTrivial = (() => {
   function choices(g) {
     const { board } = data(), p = g.players[g.current], home = ready(g);
     const wanted = home ? [0] : board.filter(s => s.kind === "hq" && !p.tokens.includes(s.category)).map(s => s.index);
+    const top = g.decks?.[0]?.at(-1) || "";
+    let salt = (g.round * 31 + g.current * 17 + g.die * 13 + (g.stats?.length || 0) * 7) >>> 0;
+    for (let i = 0; i < Math.min(top.length, 24); i++) salt = (Math.imul(salt, 33) + top.charCodeAt(i)) >>> 0;
+    const tie = to => (Math.imul(to + 1, 2654435761) ^ salt) >>> 0;
     const ranked = reachable(p.pos, g.die).map(target => {
       const space = board[target.to], gap = distance(target.to, wanted), prize = gap === 0;
       const fresh = space.category >= 0 && !p.tokens.includes(space.category) ? 1 : 0;
       return { ...target, prize, gap, topic: space.kind === "hub" ? "hub" : space.kind === "rollAgain" ? "roll" : space.category,
         value: (prize ? 100 : 0) - gap * 2 + fresh };
-    }).sort((a, b) => b.value - a.value || a.to - b.to);
+    }).sort((a, b) => b.value - a.value || tie(a.to) - tie(b.to));
     const picked = [];
     for (const target of ranked) if (picked.length < 3 && !picked.some(other => other.topic === target.topic)) picked.push(target);
     return picked;

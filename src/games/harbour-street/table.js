@@ -210,6 +210,7 @@ function oligopolyWorld(ctx) {
 function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
   const H = GamesBoardHarbour;
   const landmarks = new Map(), stands = {};
+  let mortgagedMat;
   // A big board: wide printed spaces on the track, and each space's city on its own plot just
   // inside it. Corners are squares as deep as a space and its plot together, like a real board's,
   // so no two plots ever share ground. The centre keeps the dice, the card decks and the skyline.
@@ -358,14 +359,18 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       };
     }
     // The owner's colour runs along the outer edge, clear from across a room. A red sash marks a mortgage.
-    const plate = box(front,"#ffffff",along*.94,.09,.3,0,.17,depth/2-.17,.03);
-    const bond = group(front);
-    box(bond,"#d63a34",along*.8,.05,.34,0,.19,.02,.02).rotation.y = .5;
-    decal(bond,print(420,80,ctx => {
-      ctx.fillStyle = "#d63a34"; ctx.fillRect(0,0,420,80);
-      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = "bold 50px Arial"; ctx.fillText("MORTGAGED",210,43,390);
-    }),along*.76,.3,0,.22,.02).rotation.z = .5;
+    let plate = null, bond = null;
+    if (b.price) {
+      plate = box(front,"#ffffff",along*.94,.09,.3,0,.17,depth/2-.17,.03);
+      bond = group(front);
+      box(bond,"#d63a34",along*.8,.05,.34,0,.19,.02,.02).rotation.y = .5;
+      mortgagedMat ||= print(420,80,ctx => {
+        ctx.fillStyle = "#d63a34"; ctx.fillRect(0,0,420,80);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "bold 50px Arial"; ctx.fillText("MORTGAGED",210,43,390);
+      });
+      decal(bond,mortgagedMat,along*.76,.3,0,.22,.02).rotation.z = .5;
+    }
     // The plot beside the space: a raised block holding the city, hub or civic scene.
     const plot = group(front, 0, -.04, -depth / 2 - PLOT / 2), pw = along - .06, pd = PLOT - .1;
     const slab = box(plot, "#cfc6b4", pw, .1, pd, 0, .05, 0, .03);
@@ -398,10 +403,12 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
     return (state, current) => {
       root.position.y = current ? .115 : .04;
       edge.material = paint(current ? "#ffb000" : "#a87d47");
-      plate.visible = state.owner >= 0;
-      if (plate.visible) plate.material = paint(colors[state.owner]);
-      bond.visible = state.mortgaged;
-      mat.color.setScalar(state.mortgaged ? .5 : 1);
+      if (plate) {
+        plate.visible = state.owner >= 0;
+        if (plate.visible) plate.material = paint(colors[state.owner]);
+        bond.visible = state.mortgaged;
+        mat.color.setScalar(state.mortgaged ? .5 : 1);
+      }
       landmark.set(city ? state.stage ?? state.level : 0, state.mortgaged);
       if (!city) return;
       const count = hub ? state.hubs || 0 : state.level;

@@ -27,6 +27,7 @@ class RelayTests(unittest.TestCase):
         server.state = {}
         server.move = None
         server.acts.clear()
+        server.cheered.clear()
         self.host = {"X-Host": server.HOST_KEY}
         self.player = {"X-Player": "a" * 32}
         self.other = {"X-Player": "b" * 32}
@@ -60,6 +61,21 @@ class RelayTests(unittest.TestCase):
         self.post("lobby", self.join, self.other)
         self.rejected(409, self.post, "release", seat, self.host)
         self.assertEqual(self.get("lobby")[1]["ready"], 1)
+
+    def test_table_talk(self):
+        self.post("lobby", self.join, self.player)
+        cheer = {"seat": 1, "kind": "cheer", "value": 2}
+        self.rejected(403, self.post, "acts", cheer, self.other)
+        for bad in (6, -1, "1", None, [1]):
+            self.rejected(400, self.post, "acts", dict(cheer, value=bad), self.player)
+        # Open to everyone at any time, but only so often.
+        self.post("acts", cheer, self.player)
+        self.assertEqual(self.get("acts", self.host)[1], [cheer])
+        self.rejected(429, self.post, "acts", cheer, self.player)
+        server.cheered.clear()
+        self.post("acts", cheer, self.player)
+        server.cheered.clear()
+        self.rejected(429, self.post, "acts", cheer, self.player)
 
     def test_disk_recovery(self):
         from tempfile import TemporaryDirectory
@@ -140,10 +156,12 @@ class RelayTests(unittest.TestCase):
         self.rejected(409, self.post, "acts", dict(seat=1, kind="pass"), self.player)
         self.rejected(400, self.post, "acts", dict(second, value=-5), self.player)
         self.rejected(400, self.post, "acts", dict(second, value="9"), self.player)
-        for bad in ([1, -1], [1, "2"], [[1]], [True], [1] * 65):
+        for bad in ([1, -1], [1, "2"], [[1]], [True], [1] * 97):
             self.rejected(400, self.post, "acts", dict(second, value=bad), self.player)
         self.assertEqual(self.get("acts", self.host)[1], [first, second])
         self.assertEqual(self.get("acts", self.host)[0], 204)
+        self.post("acts", dict(second, value=[1] * 96), self.player)
+        self.assertEqual(len(self.get("acts", self.host)[1][0]["value"]), 96)
         for _ in range(3):
             self.post("acts", dict(second, value=[1, 0, 50, 3]), self.player)
         self.rejected(429, self.post, "acts", second, self.player)
@@ -152,20 +170,17 @@ class RelayTests(unittest.TestCase):
     def test_turn_privacy_and_duplicate_moves(self):
         self.post("lobby", self.join, self.player)
         self.post("lobby", dict(self.join, seat=2), self.other)
-        view = dict(id=1, title="Game", seat=2, secretSeat=2, secret=["Key"], danger=["Star"],
-                    dashboards={"1": "cash"}, controls=[
+        view = dict(id=1, title="Game", seat=2,
+                    dashboards={"1": "cash", "2": "key"}, controls=[
                         dict(i=0, label="Bid", off=False), dict(i=1, label="Pass", off=True)])
         self.post("state", view, self.host)
         for headers in (self.player, None):
             public = self.get("state?seat=2", headers)[1]
-            self.assertEqual(public["secret"], [])
-            self.assertEqual(public["danger"], [])
+            self.assertIsNone(public["dashboard"])
             self.assertEqual(public["controls"], [])
         self.assertEqual(self.get("state?seat=1", self.player)[1]["dashboard"], "cash")
         private = self.get("state?seat=2", self.other)[1]
-        self.assertEqual(private["secret"], ["Key"])
-        self.assertEqual(private["danger"], ["Star"])
-        self.assertIsNone(private["dashboard"])
+        self.assertEqual(private["dashboard"], "key")
         action = dict(id=1, i=0, seat=2)
         self.rejected(403, self.post, "moves", action, self.player)
         self.rejected(409, self.post, "moves", dict(action, seat=1), self.player)
@@ -196,6 +211,103 @@ class RelayTests(unittest.TestCase):
         self.post("state", dict(view, id=4, since=4), self.host)
         self.assertEqual(self.get("moves", self.host)[0], 204)
         self.rejected(409, self.post, "moves", dict(id=3, i=0, seat=1), self.player)
+
+    def test_spectator_control_isolation(self):
+        spectator = {"X-Player": "c" * 32}
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=2), self.other)
+        self.post("lobby", dict(self.join, seat=3, name="Watcher"), spectator)
+        view = dict(
+            id=1, title="Oligopoly", seat=0, seats=2,
+            dashboards={"1": "p1", "3": "leak"},
+            controls=[dict(i=0, label="Roll", off=False)],
+        )
+        self.post("state", view, self.host)
+        p1 = self.get("state?seat=1", self.player)[1]
+        self.assertEqual(len(p1["controls"]), 1)
+        self.assertEqual(p1["seats"], 2)
+        p3 = self.get("state?seat=3", spectator)[1]
+        self.assertEqual(p3["controls"], [])
+        self.assertIsNone(p3["dashboard"])
+        self.assertEqual(p3["seats"], 2)
+        self.rejected(403, self.post, "moves", dict(id=1, i=0, seat=3), spectator)
+        self.assertEqual(self.post("moves", dict(id=1, i=0, seat=2), self.other), 204)
+
+    def test_tonights_score_reaches_everyone(self):
+        self.post("lobby", self.join, self.player)
+        view = dict(id=1, title="GamesBoard", seat=0, controls=[], night=[["Ana", 2], ["Ben", 0]])
+        self.post("state", view, self.host)
+        self.assertEqual(self.get("state?seat=1", self.player)[1]["night"], [["Ana", 2], ["Ben", 0]])
+        self.assertEqual(self.get("state?seat=0")[1]["night"], [["Ana", 2], ["Ben", 0]])
+        for bad in ("Ana", [["Ana"]], [["Ana", "2"]], [["Ana", -1]], [["x" * 41, 1]], [["Ana", 1]] * 13):
+            self.rejected(400, self.post, "state", dict(view, id=2, night=bad), self.host)
+
+    def test_blocked_seats_reported_in_lobby(self):
+        self.post("lobby", self.join, self.player)
+        seat = self.get("seats", self.host)[1][0]
+        self.post("release", seat, self.host)
+        by_query = self.get("lobby?token=" + self.player["X-Player"])[1]
+        self.assertEqual(by_query["blocked"], [1])
+        by_header = self.get("lobby", {"X-GamesBoard-Token": self.player["X-Player"]})[1]
+        self.assertEqual(by_header["blocked"], [1])
+        by_other = self.get("lobby?token=" + self.other["X-Player"])[1]
+        self.assertEqual(by_other["blocked"], [])
+        no_token = self.get("lobby")[1]
+        self.assertNotIn("blocked", no_token)
+
+    def test_winners_and_no_cheer_forwarding(self):
+        self.post("lobby", self.join, self.player)
+        view = dict(
+            id=1, title="Codewords", seat=1, seats=2,
+            controls=[], noCheer=[1], winners=[],
+        )
+        self.post("state", view, self.host)
+        got = self.get("state?seat=1", self.player)[1]
+        self.assertEqual(got["noCheer"], [1])
+        self.assertEqual(got["winners"], [])
+        self.post("state", dict(view, id=2, seats=0, completed=True, headline="Ana wins!", winners=[1], noCheer=[]), self.host)
+        end_view = self.get("state?seat=1", self.player)[1]
+        self.assertEqual(end_view["winners"], [1])
+        self.assertEqual(end_view["noCheer"], [])
+        self.rejected(400, self.post, "state", dict(view, id=3, winners=[True]), self.host)
+        self.rejected(400, self.post, "state", dict(view, id=4, noCheer=[99]), self.host)
+
+    def test_seat_switch_clears_pending_move(self):
+        self.post("lobby", self.join, self.player)
+        view = dict(id=1, title="Game", seat=0, seats=2, controls=[dict(i=0, label="Go", off=False)])
+        self.post("state", view, self.host)
+        self.post("moves", dict(id=1, i=0, seat=1), self.player)
+        # Switch from seat 1 to seat 2 before TV consumes move.
+        self.post("lobby", dict(self.join, seat=2), self.player)
+        self.assertEqual(self.get("moves", self.host)[0], 204)
+
+    def test_malformed_json_and_bool_as_int_rejected(self):
+        req = urllib.request.Request(
+            self.base + "lobby",
+            data=b"{bad json",
+            headers={"Content-Type": "application/json", **self.player},
+            method="POST",
+        )
+        self.rejected(400, urllib.request.urlopen, req)
+        self.rejected(400, self.post, "lobby", dict(self.join, seat=True), self.player)
+        self.rejected(400, self.post, "lobby", dict(self.join, badge=False), self.player)
+        self.rejected(400, self.post, "state", dict(id=True, title="Bad", seat=0, controls=[]), self.host)
+        self.rejected(400, self.post, "state", dict(id=1, title="Bad", seat=0, seats=True, controls=[]), self.host)
+        self.post("lobby", self.join, self.player)
+        self.post("state", dict(id=1, title="Game", seat=1, controls=[dict(i=0, label="Go", off=False)]), self.host)
+        self.rejected(403, self.post, "moves", dict(id=1, i=0, seat=True), self.player)
+        self.rejected(409, self.post, "moves", dict(id=1, i=False, seat=1), self.player)
+
+    def test_local_addresses_filters_link_local(self):
+        from unittest.mock import patch
+        with patch("socket.gethostbyname_ex", return_value=("host", [], ["169.254.12.34", "127.0.0.1", "10.0.0.5", "192.168.1.42"])):
+            with patch("socket.socket") as mock_sock:
+                mock_sock.return_value.__enter__.return_value.getsockname.return_value = ("10.0.0.5", 12345)
+                addrs = server.local_addresses()
+        self.assertNotIn("169.254.12.34", addrs)
+        self.assertNotIn("127.0.0.1", addrs)
+        self.assertEqual(addrs[0], "10.0.0.5")
+        self.assertIn("192.168.1.42", addrs)
 
 
 if __name__ == "__main__":

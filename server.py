@@ -8,7 +8,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Condition
+from threading import Condition, Lock
 from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
@@ -23,9 +23,12 @@ ASSETS = {
     ".woff2": "font/woff2",
 }
 changed = Condition()
+save_lock = Lock()
+count_lock = Lock()
 state = {}
 state_time = 0
 move = None
+cheered = {}  # When each phone last sent a cheer, so table talk cannot flood the TV.
 acts = []  # Simultaneous actions such as auction bids, oldest first.
 moves_taken = 0  # Numbers each accepted move, so the TV can say which one it has handled.
 started = time.monotonic()
@@ -50,21 +53,29 @@ def load_save(path):
     return None
 
 
+def flush_save():
+    with save_lock:
+        with changed:
+            path, record = save_path, room_save
+        if path is None:
+            return
+        try:
+            if record is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                temp = path.with_suffix(".tmp")
+                temp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+                temp.replace(path)
+        except (OSError, UnicodeError):
+            print("Unable to update the disk save. Check folder permissions and free space.")
+
+
 def store_save(record):
     global room_save
-    room_save = record
-    if save_path is None:
-        return
-    try:
-        if record is None:
-            save_path.unlink(missing_ok=True)
-        else:
-            save_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            temp = save_path.with_suffix(".tmp")
-            temp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-            temp.replace(save_path)
-    except (OSError, UnicodeError):
-        print("Unable to update the disk save. Check folder permissions and free space.")
+    with changed:
+        room_save = record
+    flush_save()
 
 
 def active_players():
@@ -77,10 +88,21 @@ def active_players():
 
 def valid_state(data):
     controls = data.get("controls")
+    seats = data.get("seats", 0)
     if not (isinstance(controls, list) and len(controls) <= 150 and
             type(data.get("id")) is int and type(data.get("since", 0)) is int and isinstance(data.get("title"), str)
             and len(data["title"]) <= 80 and type(data.get("seat")) is int
-            and 0 <= data["seat"] <= 12):
+            and 0 <= data["seat"] <= 12 and type(seats) is int and 0 <= seats <= 12):
+        return False
+    for key in ("winners", "noCheer"):
+        if key in data:
+            items = data[key]
+            if not (isinstance(items, list) and len(items) <= 12 and all(type(n) is int and 1 <= n <= 12 for n in items)):
+                return False
+    night = data.get("night", [])
+    if not (isinstance(night, list) and len(night) <= 12 and all(
+            isinstance(row, list) and len(row) == 2 and isinstance(row[0], str) and len(row[0]) <= 40
+            and type(row[1]) is int and row[1] >= 0 for row in night)):
         return False
     # "open" lists what each seat may do right now, whoever's turn it is.
     allowed = data.get("open", {})
@@ -107,16 +129,16 @@ class Relay(BaseHTTPRequestHandler):
 
     def reply(self, value=None, status=200, mime="application/json"):
         body = b"" if value is None else value if isinstance(value, bytes) else json.dumps(value).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
         try:
+            self.send_response(status)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
             self.wfile.write(body)
-        except ConnectionError:
+        except (ConnectionError, TimeoutError, BrokenPipeError):
             pass  # A controller can cancel a long poll when changing seats.
 
     def host(self):
@@ -129,12 +151,14 @@ class Relay(BaseHTTPRequestHandler):
 
     def do_GET(self):
         global request_count
-        request_count += 1
+        with count_lock:
+            request_count += 1
+            requests_seen = request_count
         url = urlsplit(self.path)
         if url.path == ROOM + "health":
             return self.reply({
                 "ok": True, "room": ROOM.strip("/"), "players": 12,
-                "uptime": round(time.monotonic() - started), "requests": request_count,
+                "uptime": round(time.monotonic() - started), "requests": requests_seen,
             })
         if url.path in (ROOM, ROOM + "tv"):
             page = "phone.html" if url.path == ROOM else "index.html"
@@ -170,16 +194,25 @@ class Relay(BaseHTTPRequestHandler):
                           "online": str(n) in active} for n, p in sorted(lobby.items())]
             return self.reply(seats)
         if url.path == ROOM + "lobby":
+            token = (query.get("token", [""])[0] or self.headers.get("X-GamesBoard-Token")
+                     or self.headers.get("X-Player") or "")
             with changed:
                 active = active_players()
-            return self.reply({
+                held = sorted(lobby)
+                blocked = sorted(s for s, t in released if token and t == token)
+            payload = {
                 "room": ROOM.strip("/"), "players": active,
                 "ready": sum(player["ready"] for player in active.values()),
                 # Seats kept for a phone that dropped off are not free, though nobody is there.
-                "held": sorted(lobby),
-            })
+                "held": held,
+            }
+            if token:
+                payload["blocked"] = blocked
+            return self.reply(payload)
         if url.path == ROOM + "save":
-            return self.reply(room_save)
+            with changed:
+                saved = room_save
+            return self.reply(saved)
         if url.path == ROOM + "state":
             try:
                 seat = int(query.get("seat", ["0"])[0])
@@ -195,20 +228,21 @@ class Relay(BaseHTTPRequestHandler):
                 view = None
                 if fresh:
                     owner = self.owns(seat)
+                    active_seats = state.get("seats", 0)
+                    playing = not active_seats or seat <= active_seats
                     view = {k: state[k] for k in ("title", "seat", "id")}
+                    view["seats"] = active_seats
                     view["headline"] = str(state.get("headline", ""))[:200]
                     # Lets a phone that reconnects place a running clock correctly.
                     view["age"] = round((time.monotonic() - state_time) * 1000)
-                    view["controls"] = state["controls"] if owner and state["seat"] in (0, seat) else []
-                    clue_seat = state.get("secretSeat", 1)
-                    can_see_clues = owner and seat == clue_seat
-                    view["secret"] = state.get("secret", []) if can_see_clues else []
-                    view["danger"] = state.get("danger", []) if can_see_clues else []
-                    if can_see_clues and state.get("rivals"):
-                        view["rivals"] = state.get("rivals", [])
-                    if owner and state["seat"] in (0, seat) and state.get("clueInput"):
-                        view["clueInput"] = state.get("clueInput")
-                    view["dashboard"] = state.get("dashboards", {}).get(str(seat)) if owner else None
+                    view["controls"] = state["controls"] if owner and playing and state["seat"] in (0, seat) else []
+                    # Tonight's score is for everyone, players and watchers alike.
+                    view["night"] = state.get("night", [])
+                    if "winners" in state:
+                        view["winners"] = state["winners"]
+                    if "noCheer" in state:
+                        view["noCheer"] = state["noCheer"]
+                    view["dashboard"] = state.get("dashboards", {}).get(str(seat)) if owner and playing else None
             return self.reply(view, 200 if view else 204)
         self.reply(status=404)
 
@@ -218,6 +252,7 @@ class Relay(BaseHTTPRequestHandler):
             return self.reply(status=403)
         if self.path in (ROOM + "state", ROOM + "save", ROOM + "release") and not self.host():
             return self.reply(status=403)
+        save_dirty = False
         try:
             length = int(self.headers["Content-Length"])
             if not 0 < length <= 524288:
@@ -226,29 +261,35 @@ class Relay(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError
             with changed:
-                status = self.update(data)
+                status, save_dirty = self.update(data)
+        except (ConnectionError, TimeoutError, BrokenPipeError):
+            return
         except (ValueError, TypeError, KeyError, RecursionError):
             status = 400
+        if save_dirty:
+            flush_save()
         self.reply(status=status)
 
     def update(self, data):
         global state, state_time, move, room_save, moves_taken
+        save_dirty = False
         if self.path == ROOM + "state":
             if not valid_state(data) or not isinstance(data.get("dashboards", {}), dict):
-                return 400
+                return 400, False
             if state and data["id"] <= state["id"]:
-                return 204 if state == data else 409
+                return (204 if state == data else 409), False
             # A redraw that leaves the buttons as they were must not swallow a tap still on its way.
             if move and (move["id"] < data.get("since", data["id"]) or data.get("ack") == move["n"]):
                 move = None
             state, state_time = data, time.monotonic()
             if state.get("completed") is True:
-                store_save(None)
+                room_save = None
+                save_dirty = True
             changed.notify_all()
         elif self.path == ROOM + "release":
             seat = data.get("seat")
             if type(seat) is not int or seat not in lobby or data.get("claim") != lobby[seat]["claim"]:
-                return 409
+                return 409, False
             released.add((seat, lobby.pop(seat)["token"]))
             if move and move["seat"] == seat:
                 move = None
@@ -262,15 +303,18 @@ class Relay(BaseHTTPRequestHandler):
                     not isinstance(name, str) or not 0 < len(name.strip()) <= 24 or
                     type(badge) is not int or not 0 <= badge < 6 or
                     len(token) != 32 or not token.isalnum()):
-                return 400
+                return 400, False
             # A heartbeat from the old phone must not reclaim a released seat.
             if (seat, token) in released:
-                return 403
+                return 403, False
             if seat in lobby and not self.owns(seat):
-                return 409
+                return 409, False
             for previous in list(lobby):
                 if previous != seat and self.owns(previous):
                     del lobby[previous]
+                    if move and move["seat"] == previous:
+                        move = None
+                        changed.notify_all()
             if seat:
                 lobby[seat] = {
                     "claim": lobby[seat]["claim"] if seat in lobby else secrets.token_hex(8),
@@ -279,43 +323,78 @@ class Relay(BaseHTTPRequestHandler):
                 }
         elif self.path == ROOM + "save":
             if not isinstance(data.get("payload"), dict):
-                return 400
-            store_save({"saved": time.time(), "payload": data["payload"]})
+                return 400, False
+            room_save = {"saved": time.time(), "payload": data["payload"]}
+            save_dirty = True
         elif self.path == ROOM + "moves":
             seat = data.get("seat")
             index = data.get("i")
             if type(seat) is not int or not self.owns(seat):
-                return 403
+                return 403, False
+            if state.get("seats", 0) > 0 and seat > state["seats"]:
+                return 403, False
             if (move or not state or type(data.get("id")) is not int
                     or not state.get("since", state["id"]) <= data["id"] <= state["id"]
                     or type(index) is not int or state["seat"] not in (0, seat)
                     or not any(c["i"] == index and not c["off"] for c in state["controls"])):
-                return 409
-            text = data.get("text")
-            if text is not None and (not isinstance(text, str) or len(text) > 40):
-                return 400
+                return 409, False
             moves_taken += 1
             move = {"i": index, "seat": seat, "id": data["id"], "n": moves_taken}
-            if text is not None:
-                move["text"] = text
             changed.notify_all()
         elif self.path == ROOM + "acts":
             seat, kind, value = data.get("seat"), data.get("kind"), data.get("value")
             if type(seat) is not int or not self.owns(seat):
-                return 403
+                return 403, False
             # A value is one whole number, or a short list of them for a trade.
             parts = value if isinstance(value, list) else [] if value is None else [value]
-            if len(parts) > 64 or not all(type(n) is int and 0 <= n < 10**8 for n in parts):
-                return 400
+            if len(parts) > 96 or not all(type(n) is int and 0 <= n < 10**8 for n in parts):
+                return 400, False
+            if kind == "cheer":
+                # Table talk is always open, whoever's turn it is, and never uses up a player's real actions.
+                if type(value) is not int or value > 5:
+                    return 400, False
+                now, token = time.monotonic(), lobby[seat]["token"]
+                if now - cheered.get(token, -1) < .7 or any(a["seat"] == seat and a["kind"] == kind for a in acts):
+                    return 429, False
+                cheered[token] = now
+                acts.append({"seat": seat, "kind": kind, "value": value})
+                changed.notify_all()
+                return 204, False
             if kind not in state.get("open", {}).get(str(seat), []):
-                return 409
-            if sum(act["seat"] == seat for act in acts) >= 3:
-                return 429
+                return 409, False
+            if sum(act["seat"] == seat and act["kind"] != "cheer" for act in acts) >= 3:
+                return 429, False
             acts.append({"seat": seat, "kind": kind, "value": value})
             changed.notify_all()
         else:
-            return 404
-        return 204
+            return 404, False
+        return 204, save_dirty
+
+
+def local_addresses():
+    primary = None
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 80))
+            candidate = probe.getsockname()[0]
+            addr = ipaddress.ip_address(candidate)
+            if addr.is_private and not addr.is_loopback and not addr.is_link_local:
+                primary = candidate
+    except (OSError, ValueError):
+        pass
+    try:
+        addresses = socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        addresses = []
+    ips = []
+    for ip in ([primary] if primary else []) + list(addresses):
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError:
+            continue
+        if addr.is_private and not addr.is_loopback and not addr.is_link_local:
+            ips.append(ip)
+    return sorted(set(ips), key=lambda ip: (ip != primary, not ip.startswith("192.168."), ip))
 
 
 def main():
@@ -330,17 +409,12 @@ def main():
     with server:
         save_path = Path.home() / ".gamesboard" / "match.json"
         room_save = load_save(save_path)
-        try:
-            addresses = socket.gethostbyname_ex(socket.gethostname())[2]
-        except OSError:
-            addresses = []
-        ips = [ip for ip in addresses if ipaddress.ip_address(ip).is_private
-               and not ipaddress.ip_address(ip).is_loopback]
+        ips = local_addresses()
         if not ips:
             print("No LAN found. Connect to home Wi-Fi and restart to use phones.")
             ips = ["127.0.0.1"]
         print("GamesBoard  |  Keep the TV link private. Press Ctrl+C to close the room.")
-        for i, address in enumerate(sorted(set(ips), key=lambda ip: not ip.startswith("192.168."))):
+        for i, address in enumerate(ips):
             base = f"http://{address}:8765{ROOM}"
             tv = f"{base}tv#{HOST_KEY}"
             print(f"TV or laptop: {tv}\nPhones:       {base}", flush=True)

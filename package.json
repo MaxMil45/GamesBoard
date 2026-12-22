@@ -7,7 +7,8 @@
     "controllers": "node tests/controllers.cjs",
     "oligopoly": "node tests/oligopoly.cjs && node tests/oligopoly-takeover.cjs && node tests/oligopoly-table.cjs",
     "smoke": "node smoke.cjs",
-    "monkey": "node tests/monkey.cjs"
+    "monkey": "node tests/monkey.cjs",
+    "game-night": "node tests/game-night.cjs"
   },
   "devDependencies": {
     "playwright": "^1.55.0"

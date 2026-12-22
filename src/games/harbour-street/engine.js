@@ -86,8 +86,8 @@ globalThis.GamesBoardHarbour = (() => {
     return Number.isInteger(from) && !!p && !p.out && !!other && !other.out && o.to !== from && Number.isInteger(o.to) &&
       o.gives.length + o.takes.length > 0 && holds(from, o.gives) && holds(o.to, o.takes) &&
       Number.isInteger(o.cash) && o.cash + transferFee(g, o.takes) <= p.cash && transferFee(g, o.gives) - o.cash <= other.cash &&
-      // Whoever owes money may only deal for cash.
-      (!g.debt || (from === g.current ? o.cash < 0 : o.to !== g.current || o.cash > 0));
+      // Whoever owes money may only deal for net positive cash after mortgage transfer fees.
+      (!g.debt || (from === g.current ? o.cash + transferFee(g, o.takes) < 0 : o.to !== g.current || o.cash - transferFee(g, o.gives) > 0));
   }
   // Any team may offer at any time between moves. One that is turned down out of turn waits for the next turn.
   const mayOffer = (g, id) => id === g.current || !g.refused?.includes(id);
@@ -433,7 +433,8 @@ globalThis.GamesBoardHarbour = (() => {
     if (g.offer) {
       const o = terms(g.offer), [them, me] = swing(g, proposer(g, o), o, skill);
       const score = me + o.cash - level.rival * (them - o.cash);
-      const affordable = o.cash >= 0 || p.cash + o.cash >= level.keep;
+      const netCash = o.cash - transferFee(g, o.gives);
+      const affordable = netCash >= 0 || p.cash + netCash >= level.keep;
       return { type:score >= 0 && affordable ? "accept" : "decline" };
     }
     if (g.auction) {

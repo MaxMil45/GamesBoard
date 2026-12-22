@@ -152,3 +152,70 @@ test("damaged and older saves are refused", () => {
   assert.equal(G.valid(null), false);
   assert.equal(G.valid(good, 1), false);
 });
+
+test("compound clauses, hair/facial colours, per-clause negation, straight hair and name edge cases", () => {
+  // Multi-subject clauses AND every matched subject
+  assert.equal(yes("Is the woman wearing glasses?"), names("Iris", "June", "Ruby", "Vera"));
+  assert.equal(yes("Does the man have a beard?"), names("Leo", "Finn", "Otis", "Felix", "Raj", "Pablo"));
+  assert.equal(yes("Does the woman have a beard?"), "");
+  assert.equal(yes("Do they have curly red hair?"), "Ada");
+  assert.equal(yes("Do they have long blonde hair?"), "Bea");
+  assert.equal(yes("Do they have short brown hair?"), "Hugo");
+  assert.equal(yes("Is the woman wearing a blue top?"), names("Iris", "Bea"));
+  assert.equal(yes("Does the woman with brown hair wear glasses?"), "Vera");
+
+  // Colour getters for hair styles, facial hair, and sunglasses
+  assert.equal(yes("black sunglasses"), names("Ruby", "Gus"));
+  assert.equal(yes("red sunglasses"), "");
+  assert.equal(yes("white moustache"), "Gus");
+  assert.equal(yes("ginger beard"), "Felix");
+  assert.equal(yes("grey beard"), "Finn");
+  assert.equal(yes("Do they have red lips?"), names("Ruby", "Wanda"));
+
+  // Colour given for a colourless subject defers (returns null) instead of ignoring the colour
+  for (const q of ["Do they have blue lipstick?", "Do they have a green necklace?", "Do they have blue freckles?"]) {
+    assert.equal(understand(q), null, q);
+  }
+
+  // Straight hair excludes curls, afro, and hairless/covered heads (Noor, Otis, Raj, Gus)
+  assert.equal(yes("Do they have straight brown hair?"), names("Tess", "Vera", "Hugo", "Pablo"));
+  const straight = understand("Is their hair straight?").yes.map(i => people[i].name);
+  for (const out of ["Ada", "June", "Leo", "Zoe", "Noor", "Otis", "Raj", "Gus"]) assert.ok(!straight.includes(out), out);
+  for (const ok of ["Mei", "Iris", "Bea", "Rose", "Tess", "Ruby", "Wanda", "Vera", "Finn", "Hugo", "Felix", "Ken", "Amir", "Max", "Pablo", "Cody"]) {
+    assert.ok(straight.includes(ok), ok);
+  }
+
+  // Unrecognized shape/size modifiers defer (return null)
+  for (const q of ["Do they have a tall hat?", "Do they have big glasses?", "Do they have a long beard?", "Are they wearing a striped shirt?"]) {
+    assert.equal(understand(q), null, q);
+  }
+
+  // Negation scoped per clause (and within single clause after gender)
+  assert.equal(yes("Do they have a beard and no glasses?"), names("Leo", "Finn", "Felix", "Raj", "Pablo"));
+  assert.equal(yes("Do they have a hat and no glasses?"), names("Mei", "Bea", "Tess", "Wanda", "Finn", "Hugo", "Raj", "Max"));
+  assert.equal(yes("Do they have no hat and a beard?"), names("Leo", "Otis", "Felix", "Pablo"));
+  assert.equal(yes("Is it a man with no beard?"), names("Hugo", "Ken", "Amir", "Gus", "Max", "Cody"));
+  assert.equal(understand("Do they not have blonde or ginger hair?").yes.length, 20);
+
+  // aboutName does not confuse indefinite article "a" in "have a vowel" with letter 'a'
+  assert.equal(understand("Does their name have a vowel?"), null);
+  assert.equal(understand("Does their name start with a vowel?"), null);
+  assert.equal(yes("Does their name have an a?"), names("Ada", "Amir", "Bea", "Wanda", "Vera", "Raj", "Max", "Pablo"));
+  assert.equal(yes("Does their name have the letter e in it?"), names("Mei", "Zoe", "Bea", "Rose", "June", "Tess", "Vera", "Leo", "Felix", "Ken"));
+
+  // Headscarf/turban edge cases (Noor and Raj are covered, not bald)
+  assert.equal(yes("Are they wearing a headscarf?"), "Noor");
+  assert.equal(yes("Are they wearing a turban?"), "Raj");
+  assert.ok(!understand("Are they bald?").yes.includes(id("Noor")));
+  assert.ok(!understand("Are they bald?").yes.includes(id("Raj")));
+
+  // Name guess patterns
+  assert.deepEqual(understand("It's Wanda"), { guess:id("Wanda") });
+  assert.deepEqual(understand("Is it called Wanda?"), { guess:id("Wanda") });
+});
+
+test("names from your own photos are understood, accents and all", () => {
+  const { named } = GuessWhichQuestions, crew = ["Isla", "Isabel", "Zoë", "José", "Itziar", "Mary-Jane", "Al"];
+  for (const [text, at] of [["Isla", 0], ["is it Isla?", 0], ["Is Isabel?", 1], ["zoë", 2], ["Is it Zoë?", 2], ["Are they called José?", 3], ["itziar", 4],
+    ["Is your person Mary-Jane?", 5], ["it's Al!", 6], ["Is it?", -1], ["", -1], ["Do they have a hat?", -1]]) assert.equal(named(text, crew), at, text);
+});

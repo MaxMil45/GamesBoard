@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="src/games/crown-isles/phone.css">
 <link rel="stylesheet" href="src/games/last-card/phone.css">
 <link rel="stylesheet" href="src/games/odd-one-in/phone.css">
+<link rel="stylesheet" href="src/games/word-orbit/phone.css">
+<link rel="stylesheet" href="src/games/scenic-route/phone.css">
 <link rel="stylesheet" href="src/core/party.css">
 <script src="src/core/party.js"></script>
 <script src="src/games/harbour-street/flags.js"></script>
@@ -45,30 +47,31 @@
   #notice {background:#7d2f2a;padding:10px 14px;border-radius:12px;color:#fff}
 
   /* Playing */
-  #strip {display:flex;align-items:center;gap:10px;margin-bottom:14px}
-  #strip b {font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #strip #face {font-size:26px}
-  #connection {margin-left:auto;color:#8fe3bd;font-size:13px;white-space:nowrap}
-  #edit {min-height:40px;padding:6px 12px;font-size:14px}
+  #strip {display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  #identity {min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #strip #face {font-size:26px;flex:none}
+  #cheer {display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+  #cheer button {padding:0;font-size:26px}
+  #connection {margin-left:auto;color:#8fe3bd;font-size:13px;white-space:nowrap;flex:none}
+  #rules,#talk,#edit {min-height:40px;height:40px;padding:0 12px;font-size:14px;flex:none;white-space:nowrap}
+  #rules,#talk {min-width:40px;padding:0 10px;font-size:17px}
+  #night ol {margin:0;padding:0;list-style:none}
+  #night li {display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card)}
+  #night li + li {margin-top:6px}
+  #night .top {background:var(--me);color:#0b1d25;font-weight:800}
+  .spectator {padding:18px;border-radius:18px;background:var(--card)}
   main > h2 {font-size:32px}
   #turn {margin:6px 0 12px;color:var(--soft)}
   .myturn #turn {color:var(--me);font-weight:750}
   #pad {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
   #pad .primary {grid-column:1/-1;min-height:64px;font-size:20px}
-  #pad.words .primary {grid-column:auto;min-height:52px;font-size:16px}
-  #pad.clue .cw-give-clue {grid-column:1/-1;min-height:64px;font-size:20px}
   #pad.words {grid-template-columns:repeat(3,minmax(0,1fr))}
   #pad.words button {font-size:15px;padding:6px}
+  #pad.words .primary {grid-column:auto;min-height:52px;font-size:16px}
   #pad.quiz {grid-template-columns:1fr}
   #pad.quiz button {min-height:66px}
   #pad .op-picked {background:#f7f4ea;color:#0b1d25}
-  #privacy {min-height:40px;font-size:14px}
-  #private {overflow-wrap:anywhere;margin:10px 0}
-  #private strong {display:block;color:#ffb8ae;margin-top:.45rem}
-  #private em {display:block;font-style:normal;color:#b8d7ff;margin-top:.35rem}
-  #private:not(:empty) {padding:14px;border-radius:14px;color:#ffe4ab;background:#3b3338;font-weight:650}
   #status-note:not(:empty) {display:block;margin:4px 0 8px}
-  #clue-word {width:100%;font-size:22px;background:#08161c;border:2px solid #35606f}
   input[type=checkbox] {width:22px;min-height:22px;vertical-align:middle;accent-color:#8fe3bd}
 
   /* Oligopoly: a wallet, not a remote */
@@ -193,6 +196,18 @@
   .rival button {min-height:44px;padding:6px 14px;font-size:15px}
 
   @media (max-height:600px) {#sale .price strong {font-size:56px}#bids button:first-child {min-height:70px;font-size:28px}#bids button {min-height:54px}}
+  @media (max-height:500px) {
+    body {padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+    #profile {gap:10px;padding-top:1vh}
+    #profile h1 {font-size:28px}
+    #strip {margin-bottom:8px}
+    main > h2 {font-size:24px}
+    button,input {min-height:42px;padding:6px 10px}
+    #pad .primary,#join {min-height:48px;font-size:18px}
+    .roll {min-height:84px;font-size:26px;margin-top:10px}
+    .fire {min-height:52px;font-size:20px}
+    .bridge {margin-bottom:8px}
+  }
   @media (prefers-reduced-motion:reduce) {#sale.lost {animation:none}}
 </style>
 <section id="profile">
@@ -202,19 +217,19 @@
   <div id="badges" aria-label="Choose a badge"></div>
   <div id="seats" aria-label="Choose a seat"></div>
   <button id="join" class="primary">Join</button>
+  <button id="watch" hidden>Watch the match</button>
   <label class="inline"><span>Vibrate on my turn</span><input id="buzz" type="checkbox"></label>
 </section>
 <div id="play" hidden>
-  <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="rules" hidden aria-label="How to play">?</button><button id="edit">Edit</button></div>
+  <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="rules" hidden aria-label="How to play">?</button><button id="talk" aria-label="Table talk" aria-expanded="false" aria-controls="cheer">😀</button><button id="edit">Edit</button></div>
+  <div id="cheer" role="group" aria-label="Send to the TV" hidden></div>
   <main>
     <h2>GamesBoard</h2>
     <p id="turn" aria-live="polite">Waiting for the TV…</p>
     <div id="game"></div>
     <small id="status-note" aria-live="polite"></small>
-    <button id="privacy" hidden aria-controls="private">Hide clues</button>
-    <p id="private"></p>
-    <div id="clue-entry" hidden><input id="clue-word" maxlength="20" autocomplete="off" placeholder="One-word clue" aria-label="One-word clue"></div>
     <div id="pad"></div>
+    <section id="night" aria-label="Tonight’s score" hidden></section>
     <div id="more"></div>
   </main>
 </div>
@@ -240,8 +255,9 @@
   el("buzz").onchange = () => localStorage.setItem("gamesboard-buzz", el("buzz").checked ? "yes" : "no");
   const buzz = pattern => { if (el("buzz").checked) navigator.vibrate?.(pattern); };
   let badge = Number(localStorage.getItem("gamesboard-badge") ?? Math.floor(Math.random() * 6)) || 0;
-  let wanted = mySeat, taken = {}, held = [], eager = false, chosen = false;
-  let joined = -1, last = "", busy = false, polling, queue = Promise.resolve();
+  let wanted = mySeat, taken = {}, held = [], blocked = [], lobbyLoaded = false, eager = false, chosen = false;
+  let joined = -1, last = "", busy = false, polling, queue = Promise.resolve(), seatSig = "", beating = false, beatAgain = false;
+  const withTimeout = (ms = 6000) => typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
   const badges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
   const myName = () => nameInput.value.trim() || "Player " + (wanted || mySeat || 1);
   function identity() {
@@ -250,17 +266,27 @@
     el("face").textContent = badges[badge];
     el("identity").textContent = myName();
     [...el("badges").children].forEach((b, i) => b.setAttribute("aria-pressed", i === badge));
-    el("seats").replaceChildren(...seatColors.map((color, i) => {
-      const b = document.createElement("button"), who = taken[i + 1], mine = i + 1 === mySeat;
-      b.dataset.seat = i + 1;
-      b.style.setProperty("--seat", color);
-      b.append("Seat " + (i + 1), Object.assign(document.createElement("small"), {textContent: mine ? "You" : who?.name || (held.includes(i + 1) ? "Away" : "Free")}));
-      b.disabled = held.includes(i + 1) && !mine;
-      b.setAttribute("aria-pressed", i + 1 === wanted);
-      b.onclick = () => { wanted = i + 1; chosen = true; identity(); };
-      return b;
-    }));
-    el("join").textContent = mySeat ? "Save" : "Join";
+    const sig = JSON.stringify([mySeat, wanted, held, blocked, seatColors.map((_, i) => taken[i + 1]?.name || "")]);
+    if (sig !== seatSig) {
+      seatSig = sig;
+      el("seats").replaceChildren(...seatColors.map((color, i) => {
+        const seat = i + 1, b = document.createElement("button"), who = taken[seat], mine = seat === mySeat;
+        const isBlocked = blocked.includes(seat) && !mine;
+        b.dataset.seat = seat;
+        b.style.setProperty("--seat", color);
+        b.append("Seat " + seat, Object.assign(document.createElement("small"), {
+          textContent: mine ? "You" : isBlocked ? "Released" : who?.name || (held.includes(seat) ? "Away" : "Free"),
+        }));
+        b.disabled = (held.includes(seat) || isBlocked) && !mine;
+        b.setAttribute("aria-pressed", seat === wanted);
+        b.onclick = () => { wanted = seat; chosen = true; identity(); };
+        return b;
+      }));
+    }
+    const full = lobbyLoaded && !mySeat && !wanted;
+    el("join").disabled = full;
+    el("join").textContent = full ? "All seats taken — tap Watch to follow" : mySeat ? "Save" : eager ? "Joining…" : "Join";
+    el("watch").hidden = !full;
   }
   function showProfile(open) {
     profile.hidden = !open;
@@ -279,6 +305,7 @@
   el("edit").onclick = () => { wanted = mySeat; identity(); showProfile(true); };
   nameInput.onkeydown = e => { if (e.key === "Enter") el("join").click(); };
   el("join").onclick = () => {
+    if (lobbyLoaded && !wanted) return;
     // A quick tap can beat the first reply from the TV. Join as soon as a free seat is known.
     eager = !wanted;
     if (eager) { el("join").textContent = "Joining…"; return; }
@@ -290,38 +317,29 @@
       mySeat = wanted;
     }
     showProfile(false);
-    heartbeat();
+    heartbeat(true);
   };
-  const privacy = el("privacy"), privateInfo = el("private");
-  const statusNote = el("status-note"), clueEntry = el("clue-entry"), clueWord = el("clue-word");
-  let activeClueSubmit = null;
-  clueWord.onkeydown = e => {
-    if (e.key === "Enter" && activeClueSubmit) {
-      e.preventDefault();
-      activeClueSubmit();
+  el("watch").onclick = () => {
+    localStorage.setItem("gamesboard-name", nameInput.value.trim());
+    localStorage.setItem("gamesboard-badge", badge);
+    el("notice").textContent = "";
+    eager = false;
+    if (mySeat) {
+      resetView();
+      mySeat = 0;
+      localStorage.removeItem(room);
     }
+    wanted = 0;
+    showProfile(false);
+    heartbeat(true);
   };
-  function setCluesHidden(hidden) {
-    privateInfo.hidden = hidden;
-    privacy.textContent = (hidden ? "Show " : "Hide ") + "clues";
-    privacy.setAttribute("aria-expanded", String(!hidden));
-  }
-  privacy.onclick = () => {
-    setCluesHidden(!privateInfo.hidden);
-    sessionStorage.setItem(room + ":privacy", privateInfo.hidden ? "hide" : "show");
-  };
+  const statusNote = el("status-note");
   function resetView() {
-    privacy.hidden = true;
-    setCluesHidden(false);
-    clueEntry.hidden = true;
-    clueWord.value = "";
-    activeClueSubmit = null;
     statusNote.textContent = "";
     joined = -1;
     polling?.abort();
     last = "";
     box.replaceChildren();
-    el("private").textContent = "";
   }
   function leaveSeat(notice) {
     resetView();
@@ -330,17 +348,25 @@
     localStorage.removeItem(room);
     el("notice").textContent = notice;
     showProfile(true);
-    heartbeat();
+    heartbeat(true);
   }
   let retry;
-  function heartbeat() {
+  function heartbeat(force = false) {
     clearTimeout(retry);
     identity();
+    if (beating) {
+      if (force) beatAgain = true;
+      return;
+    }
+    beating = true;
     queue = queue.then(async () => {
       const n = mySeat;
-      const result = await request("lobby", {seat:n, name:myName().slice(0,24), ready:n > 0, badge});
+      const result = await request("lobby", {seat:n, name:myName().slice(0,24), ready:n > 0, badge}, withTimeout());
       if (n !== mySeat) return;
-      if (result.status === 403) return leaveSeat("The host freed your seat. Choose another one.");
+      if (result.status === 403) {
+        if (n && !blocked.includes(n)) blocked = [...blocked, n];
+        return leaveSeat("The host freed your seat. Choose another one.");
+      }
       if (result.status === 409 && !chosen) {
         // Two phones were offered the same seat. This one quietly takes the next.
         eager = true;
@@ -356,11 +382,17 @@
         polling = new AbortController();
         poll(n, polling.signal);
       }
-      const lobby = await (await request("lobby")).json(), count = Object.keys(lobby.players).length;
+      const lobbyRes = await request("lobby?token=" + encodeURIComponent(token), null, withTimeout());
+      if (!lobbyRes.ok) throw Error();
+      const lobby = await lobbyRes.json(), count = Object.keys(lobby.players).length;
       taken = lobby.players;
       held = lobby.held;
+      blocked = Array.isArray(lobby.blocked) ? lobby.blocked : [];
+      lobbyLoaded = true;
+      const available = seat => !held.includes(seat) && !blocked.includes(seat);
       // Suggest the first free seat, so joining takes a name and one tap.
-      if (!mySeat && (!wanted || held.includes(wanted))) wanted = seatColors.findIndex((_, i) => !held.includes(i + 1)) + 1;
+      if (!mySeat && (!wanted || !available(wanted))) wanted = seatColors.findIndex((_, i) => available(i + 1)) + 1;
+      if (!mySeat && !wanted) eager = false;
       el("lobby-status").textContent = count ? count + (count === 1 ? " player is" : " players are") + " at the table." : "Your phone is your private screen.";
       identity();
       el("connection").textContent = "● Connected";
@@ -368,7 +400,13 @@
     }).catch(() => {
       el("connection").textContent = "Reconnecting…";
       clearTimeout(retry);
-      retry = setTimeout(heartbeat, 1200);
+      retry = setTimeout(() => heartbeat(true), 1200);
+    }).finally(() => {
+      beating = false;
+      if (beatAgain) {
+        beatAgain = false;
+        heartbeat(true);
+      }
     });
   }
 
@@ -383,11 +421,29 @@
   async function send(kind, value) {
     try {
       const res = await request("acts", {seat:mySeat, kind, value});
-      if (!res.ok && res.status !== 409) (el("call") || statusNote).textContent = "Not sent. Try again.";
+      if (!res.ok && res.status !== 409 && kind !== "cheer") (el("call") || statusNote).textContent = "Not sent. Try again.";
     } catch {
       (el("call") || statusNote).textContent = "Connection lost. Watch the TV.";
     }
   }
+  // Table talk: a cheer or a tease that floats across the TV, whoever's turn it is.
+  el("cheer").append(...GamesBoardParty.cheers.map(([icon, label], i) => {
+    const b = make("button", "", icon);
+    b.setAttribute("aria-label", label);
+    b.onclick = () => {
+      const all = el("cheer").querySelectorAll("button");
+      all.forEach(x => x.disabled = true);
+      setTimeout(() => all.forEach(x => x.disabled = false), 900);
+      buzz(15);
+      send("cheer", i);
+    };
+    return b;
+  }));
+  el("talk").onclick = () => {
+    const open = el("cheer").hidden;
+    el("cheer").hidden = !open;
+    el("talk").setAttribute("aria-expanded", open);
+  };
   let opened = "";
   function deedCard(d, full) {
     const open = full || opened === d.name;
@@ -619,13 +675,18 @@
         dragging = true;
         node.setPointerCapture(e.pointerId);
         const start = { ...ship }, x = e.clientX, y = e.clientY, box = node.getBoundingClientRect();
-        const grip = Math.min(ship.length - 1, Math.floor((ship.across ? (x - box.left) / box.width : (y - box.top) / box.height) * ship.length));
+        const grip = Math.max(0, Math.min(ship.length - 1, Math.floor((ship.across ? (x - box.left) / box.width : (y - box.top) / box.height) * ship.length)));
         let moved = false, shown = node;
         node.onpointermove = e => {
           if (!moved && Math.hypot(e.clientX - x, e.clientY - y) < 8) return;
           moved = true;
           const at = squareAt(grid, e);
-          if (at.row < -1 || at.row > 10) return;
+          if (at.row > 10) {
+            if (shown !== node) { shown.remove(); shown = node; node.style.opacity = 1; }
+            ship.cell = start.cell < 0 ? -1 : start.cell;
+            return;
+          }
+          if (at.row < -1) return;
           // The finger stays on the ship in the tray, so a copy is laid on the chart instead of moving it.
           if (shown === node && start.cell < 0) { shown = make("div", "ship"); grid.append(shown); node.style.opacity = 0; }
           shown.classList.add("held");
@@ -636,21 +697,30 @@
           shown.classList.toggle("bad", !free(ship, ship.cell, ship.across));
         };
         const drop = cancelled => {
+          if (!dragging) return;
           node.onpointermove = node.onpointerup = node.onpointercancel = null;
           dragging = false;
+          if (!node.isConnected) return;
           let ok = !cancelled;
+          const putBack = moved && start.cell < 0 && ship.cell < 0;
           if (ok && !moved && start.cell >= 0) {
             // Turn around the first square, sliding back onto the chart if the ship would hang off it.
             ship.across = !ship.across;
             const row = Math.min(Math.floor(ship.cell / 10), 10 - (ship.across ? 1 : ship.length)), col = Math.min(ship.cell % 10, 10 - (ship.across ? ship.length : 1));
             ship.cell = row * 10 + col;
-          } else if (ok && !moved) ship.cell = [...Array(100).keys()].find(c => free(ship, c, true));
+          } else if (ok && !moved) {
+            ship.cell = -1;
+            for (const across of [true, false]) {
+              const slot = [...Array(100).keys()].find(c => free(ship, c, across));
+              if (slot !== undefined) { ship.cell = slot; ship.across = across; break; }
+            }
+          }
           ok &&= ship.cell >= 0 && free(ship, ship.cell, ship.across);
           if (ok) settle(ship, k);
-          else buzz(120);
+          else if (!cancelled && !putBack) buzz(120);
           const next = waiting || d;
           drawFleet({ ...next, ships:next.ships.map((other, i) => i === k ? (ok ? ship : start) : other) });
-          if (!ok && !cancelled) el("game").querySelector(".say p").textContent = moved ? "Ships can’t overlap." : "No room to turn there.";
+          if (!ok && !cancelled && !putBack) el("game").querySelector(".say p").textContent = moved ? "Ships can’t overlap." : "No room to turn there.";
         };
         node.onpointerup = () => drop(false);
         node.onpointercancel = () => drop(true);
@@ -736,15 +806,22 @@
     isles:{ folder:"crown-isles", files:["board-data","engine","map","phone"], ready:() => islesPhone },
     know:{ folder:"last-card", files:["engine","cards","phone"], ready:() => KnowCards.ready.then(() => knowPhone) },
     faces:{ folder:"odd-one-in", files:["faces","questions","phone"], ready:() => facesPhone },
+    codewords:{ folder:"word-orbit", files:["board-data","phone"], ready:() => wordsPhone },
+    road:{ folder:"scenic-route", files:["board-data","engine","phone"], ready:() => roadPhone },
   };
   let screenNow = null;
   function drawScreen(d) {
     const own = screens[d.kind];
     screenNow = d;
     document.querySelector("main > h2").hidden = msg.hidden = true;
-    const load = file => new Promise((done, failed) => {
+    own.loaded ||= new Set();
+    const load = file => own.loaded.has(file) ? Promise.resolve() : new Promise((done, failed) => {
       const script = document.createElement("script");
-      Object.assign(script, { src:"src/games/" + own.folder + "/" + file + ".js", onload:done, onerror:failed });
+      Object.assign(script, {
+        src: "src/games/" + own.folder + "/" + file + ".js",
+        onload: () => { own.loaded.add(file); done(); },
+        onerror: e => { script.remove(); failed(e); },
+      });
       document.head.append(script);
     });
     own.wait ||= own.files.reduce((wait, file) => wait.then(() => load(file)), Promise.resolve()).then(own.ready);
@@ -753,8 +830,9 @@
       if (page.root.parentNode !== el("game")) el("game").replaceChildren(page.root);
       page.show(screenNow);
     }).catch(error => {
+      own.wait = null;
       console.warn("The game did not load", error);
-      statusNote.textContent = "The game did not load. Reload this page, or follow the TV.";
+      statusNote.textContent = "The game did not load. Retrying on the next update, or reload.";
     });
   }
   function drawSale(d) {
@@ -805,8 +883,16 @@
     tick();
     clockTimer = setInterval(tick, 80);
   }
+  // Tonight's wins, shown between games, on the result and to anyone watching.
+  function drawNight(data) {
+    const page = el("night"), list = Array.isArray(data.night) ? data.night : [], best = list[0]?.[1] || 0;
+    const quiet = data.seats > 0 && !data.headline && mySeat > 0 && mySeat <= data.seats;
+    page.hidden = !list.length || quiet;
+    page.replaceChildren(make("div", "label", "Tonight"), make("ol", "", ...list.map(([name, wins]) =>
+      make("li", best && wins === best ? "top" : "", make("span", "", (best && wins === best ? "👑 " : "") + name), make("b", "", wins + (wins === 1 ? " win" : " wins"))))));
+  }
   function render(data, n) {
-    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces"].includes(data.dashboard?.kind)) buzz(35);
+    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road"].includes(data.dashboard?.kind)) buzz(35);
     last = data.id;
     box.replaceChildren();
     const heading = document.querySelector("main > h2"), who = taken[data.seat]?.name;
@@ -817,9 +903,21 @@
       data.seat ? (data.seat === n ? "Your turn" : (who || "Team " + data.seat) + " to play") : "Follow the TV";
     gameTitle = data.title;
     el("rules").hidden = !GamesBoardParty.rules[gameTitle];
+    const quiet = Array.isArray(data.noCheer) && data.noCheer.includes(n);
+    const talkBtn = el("talk");
+    talkBtn.disabled = quiet;
+    talkBtn.title = quiet ? "Quiet during your turn in Codewords" : "Table talk";
+    talkBtn.setAttribute("aria-label", quiet ? "Quiet during your turn in Codewords" : "Table talk");
+    if (quiet && !el("cheer").hidden) {
+      el("cheer").hidden = true;
+      talkBtn.setAttribute("aria-expanded", "false");
+    }
     // The match is over: say who won, and celebrate on the winner's phone.
     if (data.headline) {
-      const me = taken[n]?.name, mine = !!me && (data.headline + " ").includes(me + " wins");
+      const me = taken[n]?.name;
+      const mine = Array.isArray(data.winners)
+        ? data.winners.includes(n)
+        : !!me && (data.headline + " ").includes(me + " wins");
       heading.textContent = mine ? "You win! 🏆" : data.headline;
       msg.textContent = mine ? data.headline : "Good game. Play again from the TV or your phone.";
       if (mine && cheered !== data.headline) {
@@ -828,6 +926,25 @@
       }
     }
     cheered = data.headline;
+    const watching = data.seats > 0 && (!n || n > data.seats) && !data.headline;
+    if (watching) {
+      screenNow = null;
+      dragging = false;
+      latest = null;
+      deal = null;
+      drawDeal(null);
+      drawSale({ sale:null });
+      clearInterval(clockTimer);
+      statusNote.textContent = "";
+      drawNight(data);
+      msg.textContent = "Watching the match";
+      el("game").replaceChildren(make("div", "say spectator",
+        make("h2", "", "Watching the match"),
+        make("p", "", data.seat ? (who || "Team " + data.seat) + " is playing now. Follow along on the TV." : "Follow along on the TV.")));
+      el("more").replaceChildren();
+      box.className = "";
+      return;
+    }
     // A ship being dragged keeps its page until it is dropped.
     const world = !!screens[data.dashboard?.kind];
     if (!world) screenNow = null;
@@ -855,35 +972,10 @@
     const fleet = data.dashboard?.kind === "fleet";
     if (fleet) drawFleet(data.dashboard);
     if (world) drawScreen(data.dashboard);
-    const isCodewords = data.title === "Codewords";
     if (!profile.hidden) el("sale").hidden = el("deal").hidden = true;
-    privacy.hidden = !data.secret.length;
-    privateInfo.textContent = !isCodewords && typeof data.dashboard === "string" ? data.dashboard : "";
-    statusNote.textContent = isCodewords && data.dashboard ? data.dashboard : "";
-    if (data.secret.length) {
-      setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
-      privateInfo.textContent = "Secret targets · " + data.secret.join(" · ");
-      if (data.danger?.length) {
-        const warning = document.createElement("strong");
-        warning.textContent = "Avoid · " + data.danger.join(" · ");
-        privateInfo.append(warning);
-      }
-      if (data.rivals?.length) {
-        const rival = document.createElement("em");
-        rival.textContent = "Opponent · " + data.rivals.join(" · ");
-        privateInfo.append(rival);
-      }
-    } else setCluesHidden(false);
-    if (data.clueInput) {
-      clueEntry.hidden = false;
-      clueWord.placeholder = data.clueInput.placeholder || "One-word clue";
-      clueWord.maxLength = data.clueInput.maxLength || 20;
-    } else {
-      clueEntry.hidden = true;
-      clueWord.value = "";
-    }
-    activeClueSubmit = null;
-    box.className = data.title === "Trivial Chase" ? "quiz" : data.clueInput ? "words clue" : data.controls.length > 10 && data.title !== "Oligopoly" ? "words" : "";
+    statusNote.textContent = "";
+    drawNight(data);
+    box.className = data.title === "Trivial Chase" ? "quiz" : data.controls.length > 10 && data.title !== "Oligopoly" ? "words" : "";
     for (const c of trivial || fleet || world ? [] : data.controls) {
       // Deeds and trades have their own place on the phone, so the TV's buttons for them are not needed here.
       if (data.dashboard?.kind === "oligopoly" && (data.dashboard.offer || ["My deeds","Trade"].includes(c.label))) continue;
@@ -895,11 +987,7 @@
         if (busy || joined !== n || data.id !== last) return;
         busy = true;
         try {
-          const payload = {id:data.id, i:c.i, seat:n};
-          if (data.clueInput && c.i === data.clueInput.submitIndex) {
-            payload.text = clueWord.value;
-          }
-          let res = await request("moves", payload);
+          const res = await request("moves", {id:data.id, i:c.i, seat:n});
           if (!res.ok && last === data.id) msg.textContent = "Move unavailable · check the TV";
         } catch {
           msg.textContent = "Connection interrupted · check the TV";
@@ -908,22 +996,26 @@
         }
       };
       b.onclick = sendMove;
-      if (data.clueInput && c.i === data.clueInput.submitIndex) activeClueSubmit = sendMove;
       box.append(b);
     }
   }
   // The page never changes under a finger: a button swapped out mid-tap would swallow the tap.
+  const pointers = new Set();
   let touching = null, lift = () => {};
-  addEventListener("pointerdown", () => {
+  addEventListener("pointerdown", e => {
+    pointers.add(e.pointerId);
     if (touching) return;
     touching = new Promise(done => {
       // A lift that never arrives must not freeze the phone.
-      const giveUp = setTimeout(() => lift(), 8000);
+      const giveUp = setTimeout(() => { pointers.clear(); lift(); }, 8000);
       lift = () => { clearTimeout(giveUp); touching = null; lift = () => {}; done(); };
     });
   }, true);
   // The tap itself is delivered straight after the finger lifts, so wait one turn.
-  for (const type of ["pointerup","pointercancel"]) addEventListener(type, () => setTimeout(() => lift()), true);
+  for (const type of ["pointerup","pointercancel"]) addEventListener(type, e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) setTimeout(() => { if (pointers.size === 0) lift(); });
+  }, true);
   async function poll(n, signal) {
     while (!signal.aborted) {
       try {
@@ -944,9 +1036,9 @@
     }
   }
   showProfile(!mySeat);
-  heartbeat();
-  setInterval(heartbeat, 5000);
+  heartbeat(true);
+  setInterval(() => heartbeat(false), 5000);
   // A phone that wakes up catches up at once.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(true); });
 </script>
 </html>

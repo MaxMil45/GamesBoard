@@ -61,7 +61,7 @@ main:has(.yk-scene) > .row + .row, main:has(.yk-scene) > footer { display: none;
 .yk-hand p { margin: 0; padding: .15em .8em; border-radius: .5em; background: #150f24e0; font-size: 1.15em; }
 .yk-moves, .yk-colors { display: flex; gap: .6em; justify-content: center; }
 .yk-moves button { background: #3a2d62; padding: .5em 1.1em; }
-.yk-hand > .primary { background: #ffd98a; color: #1c2140; }
+.yk-hand > .primary, .yk-moves .primary { background: #ffd98a; color: #1c2140; }
 .yk-moves .yk-shout { background: #ffd98a; color: #1c2140; font: 1.15em Harbour, sans-serif; }
 .yk-moves .yk-ink0 { background: #d8433b; }
 .yk-moves .yk-ink1 { background: #eaa51c; color: #1c2140; }
@@ -75,7 +75,7 @@ main:has(.yk-scene) > .row + .row, main:has(.yk-scene) > footer { display: none;
 .yk-cards .yk-card:focus { transform: translateY(-.8em); outline: none; }
 .yk-cards .yk-card:focus img { outline: .22em solid #ffd98a; outline-offset: .1em; border-radius: .65em; }
 .yk-flat { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5em; }
-.yk-flat ul { display: flex; gap: .7em; margin: 4em 0 0; padding: 0; list-style: none; }
+.yk-flat ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .7em; margin: 4em 0 0; padding: 0; list-style: none; }
 .yk-flat li { padding: .4em .9em; border-radius: .5em; border-left: .3em solid var(--team); background: #120d22; }
 .yk-flat li.now { background: #ffe9b0; color: #1c2140; }
 .yk-flat div { display: flex; align-items: center; gap: 2em; height: 45%; }

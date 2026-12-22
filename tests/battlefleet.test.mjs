@@ -451,3 +451,23 @@ test("private fleet rows show water, ships, hits, misses and sunk ships for one 
   assert.equal(mine[9][9], "M", "J10 is a miss in team 1 water");
   assert.equal(mine[4][9], "H", "E10 was hit");
 });
+
+test("targetView stays intact after winning and plain hits keep enemy ship cells hidden", () => {
+  let g = battle();
+  const hit = fire(g, at("A1"));
+  assert.equal(hit.events[0].result, "hit");
+  assert.deepEqual(hit.events[0].cells, []);
+  assert.equal(F.targetView(hit.state, 0)[at("A1")], 2);
+
+  // Finish the match and confirm targetView still reflects every shot in the "over" phase
+  const targets = FIXED.flatMap(s => s.cells);
+  const corner = [...Array(100).keys()].filter(c => !targets.includes(c));
+  g = battle();
+  for (const cell of targets) {
+    g = fire(g, cell).state;
+    if (g.phase === "battle") g = fire(g, corner.shift()).state;
+  }
+  assert.equal(g.phase, "over");
+  const finalView = F.targetView(g, g.current);
+  assert.equal(finalView.filter(v => v === 3).length, 17);
+});

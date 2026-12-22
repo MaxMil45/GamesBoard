@@ -14,11 +14,11 @@ globalThis.GuessWhichPhotos = (() => {
     localStorage.setItem(KEY, JSON.stringify(photos));
   }
   // A square from the middle, a little above centre, which is where faces tend to be.
-  function crop(source, size) {
+  function crop(source, size, quality = .82) {
     const canvas = document.createElement("canvas"), w = source.naturalWidth, h = source.naturalHeight, side = Math.min(w, h);
     canvas.width = canvas.height = size;
     canvas.getContext("2d").drawImage(source, (w - side) / 2, (h - side) * .3, side, side, 0, 0, size, size);
-    return canvas.toDataURL("image/jpeg", .82);
+    return canvas.toDataURL("image/jpeg", quality);
   }
   async function load(src) {
     const img = new Image();
@@ -37,7 +37,7 @@ globalThis.GuessWhichPhotos = (() => {
   // Tiny copies for the phones' own boards.
   const thumbs = new Map();
   async function shrink() {
-    await Promise.all(list().map(async ({ src }) => { if (!thumbs.has(src)) thumbs.set(src, crop(await load(src), 72)); }));
+    await Promise.all(list().map(async ({ src }) => { if (!thumbs.has(src)) thumbs.set(src, crop(await load(src), 64, .62)); }));
   }
 
   function studio(closed) {
@@ -54,11 +54,20 @@ globalThis.GuessWhichPhotos = (() => {
     const input = Object.assign(document.createElement("input"), { type:"file", accept:"image/*", multiple:true, hidden:true });
     const button = (label, fn, cls = "") => Object.assign(document.createElement("button"), { textContent:label, onclick:fn, className:cls });
     const keep = () => {
-      try {
-        save(photos.map(p => ({ ...p, name:tidy(p.name) || "Photo" })));
-      } catch {
-        photos.pop();
-        note.textContent = "This browser has no room for another photo.";
+      let dropped = false;
+      while (true) {
+        try {
+          save(photos.map(p => ({ ...p, name:tidy(p.name) || "Photo" })));
+          if (dropped) note.textContent = "This browser ran out of room, so some photos could not be saved.";
+          return;
+        } catch {
+          if (!photos.length) {
+            note.textContent = "This browser has no room to save photos.";
+            return;
+          }
+          photos.pop();
+          dropped = true;
+        }
       }
     };
     function paint() {

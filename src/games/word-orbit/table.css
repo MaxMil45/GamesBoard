@@ -331,7 +331,7 @@ main:has(.cw-scene) > footer {
 }
 .cw-num-grid {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(11, 1fr);
   gap: 0.24em;
 }
 .cw-scene .cw-num-grid button {

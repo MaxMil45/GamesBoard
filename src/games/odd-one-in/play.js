@@ -33,12 +33,27 @@ function faces() {
     s.match = G.create({ mode, difficulty:facesPick("difficulty"), bestOf:+facesPick("bestof"), autoFlip:facesPick("autoflip") === "1", pickMode:facesPick("pickmode"),
       photos:facesPick("deck") === "photos" ? GuessWhichPhotos.list().map(p => p.name) : [], random:gameRandom });
   }
-  let g = s.match, busy = false, timer, draft = "", target = null, hint = "", look = 0, shift = 0;
-  const solo = g.mode === "solo", photos = GuessWhichPhotos.list();
+  let g = s.match, shownView = g, busy = false, thumbsPending = false, draft = "", target = null, hint = "", look = 0, shift = 0;
+  const solo = g.mode === "solo", photos = GuessWhichPhotos.list(), timers = new Set();
   teams = g.teams;
   s.solo = solo;
   s.peek = false;
-  const later = (fn, ms) => { timer = setTimeout(() => { if (s === session && !s.completed) fn(); }, ms); };
+  const clearTimers = () => { timers.forEach(clearTimeout); timers.clear(); };
+  const later = (fn, ms) => {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      if (s === session && !s.completed) fn();
+    }, ms);
+    timers.add(id);
+    return id;
+  };
+  const lifetime = new MutationObserver(() => {
+    if (s !== session || s.completed) {
+      lifetime.disconnect();
+      clearTimers();
+    }
+  });
+  lifetime.observe($, { childList:true });
   const calm = () => document.body.matches(".low-power,.reduced-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const name = side => solo ? ["You", "Computer"][side] : player(side);
   const rival = side => solo && side === 1 ? "the computer" : name(side);
@@ -55,7 +70,7 @@ function faces() {
 
   function act(action) {
     if (busy || s !== session || s.completed) return;
-    clearTimeout(timer);
+    clearTimers();
     const before = g;
     let events;
     try {
@@ -74,8 +89,13 @@ function faces() {
     if (action.type === "ask") draft = "";
     if (action.type === "toggle") {
       sfx("card");
-      $.querySelectorAll(".gw-card")[action.face].classList.toggle("down", g.sides[g.current].flipped[action.face]);
-      $.querySelectorAll(".gw-left")[g.current].textContent = G.standing(g, g.current).length;
+      shownView = g;
+      const down = g.sides[g.current].flipped[action.face];
+      $.querySelectorAll(".gw-card")[action.face]?.classList.toggle("down", down);
+      const leftEl = $.querySelectorAll(".gw-left")[g.current];
+      if (leftEl) leftEl.textContent = G.standing(g, g.current).length;
+      $.querySelectorAll(".gw-mini")[g.current]?.children[action.face]?.classList.toggle("off", down);
+      if (typeof persistLocalSnapshot === "function") persistLocalSnapshot();
       return broadcast();
     }
     const event = type => events.find(e => e.type === type), ask = event("ask"), flip = event("flip"), guess = event("guess");
@@ -93,14 +113,20 @@ function faces() {
     later(() => {
       sound((ask ? ask.answer : guess.right) ? "hit" : "miss");
       sfx("gavel");
-      $.querySelector(".gw-show").classList.add("told");
+      $.querySelector(".gw-show")?.classList.add("told");
     }, ask ? 900 : 1700);
     later(() => {
       const ids = flip && (!solo || flip.side === 0) ? flip.ids : [];
-      $.querySelector(".gw-show").classList.add("gone");
+      $.querySelector(".gw-show")?.classList.add("gone");
       const cards = $.querySelectorAll(".gw-card");
-      ids.forEach((id, k) => later(() => { cards[id].classList.add("down"); if (k % 2 === 0) sfx("card"); }, k * 85));
-      later(() => { busy = false; render(); }, guess ? 60 : 400 + ids.length * 85 + (ids.length ? 350 : 0));
+      ids.forEach((id, k) => later(() => { cards[id]?.classList.add("down"); if (k % 2 === 0) sfx("card"); }, k * 85));
+      later(() => {
+        busy = false;
+        const needThumbs = thumbsPending;
+        thumbsPending = false;
+        render();
+        if (needThumbs && s === session && !s.completed) broadcast();
+      }, guess ? 60 : 400 + ids.length * 85 + (ids.length ? 350 : 0));
     }, ask ? 2350 : 4000);
   }
   const askShow = e => '<div class="gw-show" style="--team:' + facesTeams[e.side].color + '"><div class="gw-bubble"><small>' + name(e.side) + (name(e.side) === "You" ? " ask" : " asks") +
@@ -115,8 +141,8 @@ function faces() {
       hint = "Type a yes or no question first.";
       return render();
     }
-    const found = g.photos.length ? null : G.understand(typed), just = typed.toLowerCase().replace(/^(is it|is he|is she|are they)\s+|[?!. ]+$/g, "");
-    const named = g.photos.length ? G.names(g).findIndex(label => label.toLowerCase() === just) : found?.guess ?? -1;
+    const found = g.photos.length ? null : G.understand(typed);
+    const named = g.photos.length ? GuessWhichQuestions.named(typed, G.names(g)) : found?.guess ?? -1;
     if (named >= 0) {
       draft = "";
       target = named;
@@ -167,11 +193,11 @@ function faces() {
       act({ type:kind, face:value[1], yes:value[1] === 1 });
     },
     view(p) {
-      const side = g.sides[p], over = g.phase === "roundOver", q = g.last;
-      return { kind:"faces", mark:mark(), busy, solo, phase:g.phase, seat:p, current:g.current, actor:G.actor(g), names:[name(0), name(1)], round:g.round, bestOf:g.bestOf, scores:g.scores,
-        secret:side.secret, photos:g.photos.map((label, id) => ({ name:label, src:GuessWhichPhotos.thumb(photoOf(id)?.src) || "" })),
-        flipped:side.flipped, left:[0, 1].map(i => G.standing(g, i).length), asked:side.asked.slice(-6).map(({ text, answer }) => ({ text, answer })), ideas:p === g.current && g.phase === "ask" ? suggestions(p, 4) : [],
-        pending:g.pending, last:q && { side:q.side, text:q.text, answer:q.answer, out:q.out }, hint:p === g.current ? hint : "", guess:over ? g.guess : null };
+      const v = shownView, side = v.sides[p], over = v.phase === "roundOver", q = v.last;
+      return { kind:"faces", mark:v.round * 1000 + v.sides[0].asked.length + v.sides[1].asked.length, busy, solo, phase:v.phase, seat:p, current:v.current, actor:G.actor(v), names:[name(0), name(1)], round:v.round, bestOf:v.bestOf, scores:v.scores,
+        secret:side.secret, photos:v.photos.map((label, id) => ({ name:label, src:GuessWhichPhotos.thumb(photoOf(id)?.src) || "" })),
+        flipped:side.flipped, left:[0, 1].map(i => G.standing(v, i).length), asked:side.asked.slice(-6).map(({ text, answer }) => ({ text, answer })), ideas:!busy && p === v.current && v.phase === "ask" ? suggestions(p, 4) : [],
+        pending:v.pending, last:q && { side:q.side, text:q.text, answer:q.answer, out:q.out }, hint:!busy && p === v.current ? hint : "", guess:!busy && over ? v.guess : null };
     },
   };
 
@@ -238,10 +264,11 @@ function faces() {
       localStorage.setItem("gamesboard:achievements", JSON.stringify(achievements));
     } catch {}
     const line = name(g.winner) + (name(g.winner) === "You" ? " win!" : " wins!");
-    end(line + "</h2>" + (g.bestOf > 1 ? "<p>" + g.scores[g.winner] + " rounds to " + g.scores[1 - g.winner] + "</p>" : "") + reveal() + "<h2>", line);
+    end(line + "</h2>" + (g.bestOf > 1 ? "<p>" + g.scores[g.winner] + " rounds to " + g.scores[1 - g.winner] + "</p>" : "") + reveal() + "<h2>", line, [g.winner]);
   }
   function render(view = g, show = "") {
-    clearTimeout(timer);
+    clearTimers();
+    shownView = view;
     actions = [];
     turn = solo ? 0 : view.phase === "roundOver" ? view.guess.winner : G.actor(view);
     score = g.scores.slice(0, teams);
@@ -283,5 +310,9 @@ function faces() {
     }
   }
   render();
-  if (g.photos.length) GuessWhichPhotos.shrink().then(() => { if (s === session && !busy && !s.completed) broadcast(); }).catch(() => {});
+  if (g.photos.length) GuessWhichPhotos.shrink().then(() => {
+    if (s !== session || s.completed) return;
+    if (busy) thumbsPending = true;
+    else broadcast();
+  }).catch(() => {});
 }

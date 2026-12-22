@@ -210,7 +210,7 @@ test("All four AI levels play legal games, including JSON round trips and card r
   const random = () => ((seed = Math.imul(seed,1664525) + 1013904223 >>> 0) / 2**32);
   for (const count of [2,3,4]) for (let skill=0;skill<4;skill++) {
     let g = C.create(count,40);
-    for (let i=0;i<6000 && g.phase!=="over";i++) {
+    for (let i=0;i<15000 && g.phase!=="over";i++) {
       assert.ok(C.valid(g,count),g.phase);
       if (i%5===0) g = JSON.parse(JSON.stringify(g));
       g = C.apply(g,C.prepare(g,C.ai(g,skill,random),random));
@@ -290,7 +290,7 @@ test("Auto-attack rolls until the land falls or the attackers reach their limit"
   const random = () => (seed = (seed*16807)%2147483647)/2147483647;
   let won = 0;
   for (let i=0; i<200; i++) {
-    const g = battle();
+    const g = {...battle(),quick:true};
     g.armies[0] = 9;
     g.armies[1] = 4;
     const move = C.prepare(g,{type:"blitz",from:0,to:1,keep:i%2 ? 1 : 4},random), end = C.apply(g,move);
@@ -310,6 +310,42 @@ test("Auto-attack rolls until the land falls or the attackers reach their limit"
   assert.ok(Math.abs(won/100-C.conquest(9,4)) < .12, won + " vs " + C.conquest(9,4));
   assert.equal(C.conquest(1,3),0);
   assert.equal(C.conquest(2,1),15/36);
+  // Blitz is blocked when defender chooses dice and has >1 army on a non-neutral territory.
+  const manual = battle();
+  manual.armies[0] = 9; manual.armies[1] = 3;
+  assert.equal(C.canBlitz(manual,1),false);
+  assert.throws(() => C.prepare(manual,{type:"blitz",from:0,to:1,keep:1},random));
+  manual.armies[1] = 1;
+  assert.equal(C.canBlitz(manual,1),true);
+  assert.doesNotThrow(() => C.apply(manual,C.prepare(manual,{type:"blitz",from:0,to:1,keep:1},random)));
+});
+
+test("conquest(30, 30) is fast and exact, and AI tiers separate monotonically", () => {
+  const t0 = performance.now();
+  const p = C.conquest(30,30);
+  assert.ok(performance.now() - t0 < 50, "conquest(30, 30) should be fast");
+  assert.ok(Math.abs(p - 0.633266) < 0.0001, "conquest(30, 30) probability");
+  const play = (s0,s1,seed) => {
+    let st = seed >>> 0;
+    const rng = () => ((st = Math.imul(st,1664525) + 1013904223 >>> 0) / 2**32);
+    const shuf = a => { const b = a.slice(); for (let i=b.length-1;i>0;i--) { const j=Math.floor(rng()*(i+1)); [b[i],b[j]]=[b[j],b[i]]; } return b; };
+    let g = C.create(2,35,shuf(C.territories.map(t => t.id)),shuf(C.cards.map((_,i) => i)),{quick:true});
+    for (let i=0; i<3000 && g.phase !== "over"; i++) {
+      const sk = C.actor(g) === 0 ? s0 : s1;
+      g = C.apply(g,C.prepare(g,C.ai(g,sk,rng),rng));
+    }
+    const a = C.owned(g,0).length, b = C.owned(g,1).length;
+    return a > b ? 1 : b > a ? -1 : 0;
+  };
+  for (const [hi,lo,minWins] of [[3,2,7],[2,1,8],[1,0,9],[3,0,10]]) {
+    let wins = 0;
+    for (let i=0; i<12; i++) {
+      const swap = i % 2 === 1;
+      const r = play(swap ? lo : hi, swap ? hi : lo, 500 + i * 29);
+      if ((swap ? -r : r) > 0) wins++;
+    }
+    assert.ok(wins >= minWins, `Expected L${hi} to beat L${lo} at least ${minWins}/12, got ${wins}/12`);
+  }
 });
 
 test("With automatic defence an attack is settled at once", () => {

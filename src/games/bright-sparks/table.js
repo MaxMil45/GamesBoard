@@ -319,10 +319,6 @@ function trivialTable(colors, onPick, onLost, onDice) {
         const halo = disc(root, "#ffe066", 1.12, 0.04, 0, 0.03, 0, 1.1, 36);
         halo.visible = false;
         const mat = print(384, 384, ctx => trivialHubFace(ctx, 384));
-        const top = mesh(root, new T.CylinderGeometry(0.91, 0.91, 0.015, 36), mat, 0, 0.145, 0);
-        top.castShadow = false;
-        // Align CylinderGeometry cap UV cleanly by using a circular plane decal instead.
-        top.visible = false;
         const face = decal(root, mat, 1.82, 1.82, 0, 0.144, 0);
         face.material.transparent = true;
         pickable(plinth, () => onPick(i));
@@ -625,20 +621,6 @@ function trivialTable(colors, onPick, onLost, onDice) {
             },
           });
           total += 540;
-        } else if (ev.token !== undefined) {
-          const crystal = movers[ev.team]?.gems[ev.token];
-          if (crystal) {
-            crystal.material = gemMats[ev.token];
-            steps.push({
-              start: total,
-              duration: 420,
-              tick: t => {
-                const pop = 1.1 + 0.65 * Math.sin(Math.PI * t);
-                crystal.scale.setScalar(pop);
-              },
-            });
-            total += 420;
-          }
         }
       }
 
@@ -657,6 +639,14 @@ function trivialTable(colors, onPick, onLost, onDice) {
       });
     }
 
-    return { canvas: kit.canvas, dispose: kit.dispose, preset, update, play };
+    function dispose() {
+      kit.dispose();
+      emptySocketMat.dispose();
+      gemMats.forEach(m => m.dispose());
+      gemGeo.dispose();
+      hqGemGeo.dispose();
+    }
+
+    return { canvas: kit.canvas, dispose, preset, update, play };
   }
 }

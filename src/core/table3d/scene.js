@@ -1,3 +1,5 @@
+// The finest still picture a table draws: a 4K screen's worth.
+const MOST_PIXELS = 3840 * 2160;
 // One canvas per play surface. Render only when input, textures or tweens change.
 GamesBoardTable.createScene = function (onLost, framing = {}) {
   const T = TableThree;
@@ -7,10 +9,18 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   const renderer = new T.WebGLRenderer({ canvas, context });
   // A transparent scene lets the page behind show through, e.g. a painted sky.
   if (framing.alpha) renderer.setClearColor(0x000000, 0);
-  const low = document.body.classList.contains("low-power");
-  let sharpness = low ? 1 : Math.min(devicePixelRatio, 1.6);
+  const quality = localStorage.getItem("gamesboard:quality") || "Automatic";
+  // Low graphics draws less. Only the low-power setting also stops things moving.
+  const lowPower = document.body.classList.contains("low-power");
+  const low = lowPower || quality === "Low";
+  const standard = !low && quality === "Standard";
+  const base = low ? 1 : Math.min(devicePixelRatio, 1.6);
+  let sharpness = base, drawn = base;
   renderer.setPixelRatio(sharpness);
   renderer.shadowMap.enabled = true;
+  // Shadows only change when a piece or the light moves, so turning the camera reuses the last ones.
+  renderer.shadowMap.autoUpdate = false;
+  let shadowsStale = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
   // A long lens: enough perspective for depth, little enough that the far spaces stay readable.
@@ -23,8 +33,9 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // Soft reflections of a lit room give paint, brass and lacquer their sheen.
   let room;
   if (!low) {
-    const maker = new T.PMREMGenerator(renderer);
-    room = maker.fromScene(new T.RoomEnvironment(), .04);
+    const maker = new T.PMREMGenerator(renderer), env = new T.RoomEnvironment();
+    room = maker.fromScene(env, .04);
+    env.dispose();
     maker.dispose();
     scene.environment = room.texture;
     scene.environmentIntensity = .42;
@@ -44,10 +55,14 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   sun.shadow.radius = 3;
   // On a board wider than the shadow map (framing.bounds) the light travels with the camera,
   // so shadows reach every edge and stay crisp close up.
+  let lit = "";
   function followLight() {
     if (!framing.bounds) return;
     const reach = Math.min(1.5 * framing.bounds, Math.max(6, .75 * Math.hypot(frameHalf.x, frameHalf.y) / zoom * 1.5));
-    const x = Math.round(target.x * 2) / 2, z = Math.round(target.z * 2) / 2;
+    const x = Math.round(target.x * 2) / 2, z = Math.round(target.z * 2) / 2, spot = [x, z, reach.toFixed(3)].join();
+    if (spot === lit) return;
+    lit = spot;
+    shadowsStale = true;
     sun.position.set(x - 12, 24, z + 10);
     sun.target.position.set(x, 0, z);
     Object.assign(sun.shadow.camera, { left:-reach, right:reach, top:reach, bottom:-reach, far:72 });
@@ -57,11 +72,12 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   scene.add(sun, sun.target, new T.HemisphereLight(0xfff4e2, 0x8fa6c8, low ? 1.85 : 1.15));
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const reducedMotion = () => motion.matches || document.body.classList.contains("reduced-motion");
   const tweens = new Map();
   let frame, disposed = false;
   // A TV or an old laptop may not keep up at full sharpness. While something moves, count slow frames
-  // and trade resolution for smoothness. Choosing High graphics in settings turns this off.
-  const pinned = localStorage.getItem("gamesboard:quality") === "High";
+  // and trade resolution for smoothness. Choosing High or Standard graphics in settings turns this off.
+  const pinned = quality === "High" || standard;
   let lastFrame = 0, slow = 0;
   function pacing(now) {
     const gap = now - lastFrame;
@@ -71,35 +87,99 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (slow < 14 || sharpness <= .6) return;
     slow = 0;
     sharpness = Math.max(.6, sharpness * .78);
-    renderer.setPixelRatio(sharpness);
   }
-  function invalidate() {
+  // Most of a board game is a still picture. Once the table settles it is drawn once more in finer detail,
+  // so words read clearly from the sofa. A machine that struggled only gets its normal sharpness back.
+  let settling = 0, roaming = 0;
+  function maxRatio() {
+    const pixels = canvas.clientWidth * canvas.clientHeight;
+    return pixels ? Math.sqrt(MOST_PIXELS / pixels) : 2;
+  }
+  function resolution(ratio) {
+    if (Math.abs(ratio - drawn) < .01) return;
+    drawn = ratio;
+    renderer.setPixelRatio(ratio);
+  }
+  function settle() {
+    if (disposed || tweens.size || frame || !canvas.clientWidth || !canvas.clientHeight) return;
+    const cap = maxRatio(), steady = Math.min(base, cap);
+    const fine = sharpness < base ? steady : Math.min(2, steady * 1.5, cap);
+    if (Math.abs(fine - drawn) < .01) return;
+    resolution(fine);
+    draw();
+  }
+  function draw() {
+    renderer.shadowMap.needsUpdate = shadowsStale;
+    shadowsStale = false;
+    renderer.render(scene, camera);
+  }
+  function request() {
     if (!disposed && !frame) frame = requestAnimationFrame(render);
+  }
+  function stop() {
+    tweens.clear();
+    clearTimeout(settling);
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+  // Games call this after changing what is on the table. Moving only the camera uses request().
+  function invalidate() {
+    shadowsStale = true;
+    request();
   }
   function render(now) {
     frame = 0;
+    if (disposed || !canvas.isConnected) {
+      lastFrame = 0;
+      return;
+    }
     for (const [key, { start, duration, update }] of tweens) {
-      const progress = motion.matches ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
+      const progress = reducedMotion() ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
       update(progress);
+      if (key !== camera && key !== shaking) shadowsStale = true;
       if (progress === 1) tweens.delete(key);
     }
-    renderer.render(scene, camera);
-    if (tweens.size) {
+    // Drop to the lighter resolution only while something moves, never for a single change.
+    if (tweens.size || now - roaming < 120) resolution(Math.min(sharpness, maxRatio()));
+    draw();
+    if (tweens.size && canvas.isConnected) {
       pacing(now);
-      invalidate();
+      request();
     } else lastFrame = 0;
+    if (!low && !standard && canvas.isConnected) {
+      clearTimeout(settling);
+      settling = setTimeout(settle, 220);
+    }
+  }
+  // A knock to the table: the camera jolts and comes to rest. Strength is in table units.
+  const shaking = {};
+  function shake(strength = .12, duration = 420) {
+    if (lowPower || reducedMotion()) return;
+    animate(shaking, duration, t => {
+      position(false);
+      const reach = strength * (1 - t) ** 2;
+      camera.position.x += reach * Math.sin(t * 47);
+      camera.position.y += reach * Math.cos(t * 39);
+    });
   }
   function animate(key, duration, update) {
-    if (!duration || low || motion.matches || document.body.classList.contains("reduced-motion")) {
+    if (!duration || lowPower || reducedMotion()) {
       tweens.delete(key);
       update(1);
     } else {
       tweens.set(key, { start: performance.now(), duration, update });
     }
-    invalidate();
+    if (key === camera || key === shaking) request();
+    else invalidate();
   }
 
-  // Small primitives and painted top faces are shared by game-specific models.
+  // Small primitives and painted top faces are shared by game-specific models. Boxes and discs of the
+  // same size share one shape on the graphics chip, so they must not be edited after they are made.
+  const shapes = new Map();
+  function shared(key, make) {
+    if (!shapes.has(key)) shapes.set(key, make());
+    return shapes.get(key);
+  }
   const paints = new Map();
   function paint(color) {
     if (typeof color !== "string") return color;
@@ -120,11 +200,10 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     return add(parent, obj, x, y, z);
   }
   function box(parent, color, w, h, d, x, y, z, bevel = 0) {
-    const shape = bevel ? new T.RoundedBoxGeometry(w, h, d, 2, bevel) : new T.BoxGeometry(w, h, d);
-    return mesh(parent, shape, color, x, y, z);
+    return mesh(parent, shared("box" + [w, h, d, bevel], () => bevel ? new T.RoundedBoxGeometry(w, h, d, 2, bevel) : new T.BoxGeometry(w, h, d)), color, x, y, z);
   }
   function disc(parent, color, r, h, x, y, z, top = r, sides = 32) {
-    return mesh(parent, new T.CylinderGeometry(top, r, h, sides), color, x, y, z);
+    return mesh(parent, shared("disc" + [top, r, h, sides], () => new T.CylinderGeometry(top, r, h, sides)), color, x, y, z);
   }
   function print(width, height, draw) {
     const sheet = document.createElement("canvas");
@@ -176,7 +255,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   const fit = (width, height) => 1 / (framing.slack || 1.09) *
     Math.min(height / (framing.height || 10.5), width / (framing.width || (width / height < 1.24 ? 12 : 21.8)));
   const target = new T.Vector3();
-  function position() {
+  function position(redraw = true) {
     const away = frameHalf.y / zoom / LENS, r = away * Math.cos(elevation);
     camera.position.set(r * Math.sin(yaw), away * Math.sin(elevation), r * Math.cos(yaw)).add(target);
     camera.lookAt(target);
@@ -185,11 +264,13 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (scene.fog) Object.assign(scene.fog, framing.fixed ? { near:away * 1.12, far:away * 2.6 } : { near:away * 1.35 + 6, far:away * 2.2 + 46 });
     camera.updateProjectionMatrix();
     followLight();
-    invalidate();
+    if (redraw) request();
   }
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
+    roaming = performance.now();
+    resolution(Math.min(sharpness, maxRatio()));
     renderer.setSize(width, height, false);
     const scale = fit(width, height);
     frameHalf.x = width / (2 * scale);
@@ -215,6 +296,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   }
   // Glide after a moving piece: call every frame with the share of the way to close, 0 to 1.
   function track(point, zoomTo, share) {
+    roaming = performance.now();
     const to = overBoard(point, zoomTo);
     tweens.delete(camera);
     aim = { x:point.x, z:point.z };
@@ -240,7 +322,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
       elevation = height + (tilt - height) * k;
       zoom = size + ((point ? zoomTo : overview.zoom) - size) * k;
       target.lerpVectors(from, to, k);
-      position();
+      position(false);
     });
   }
 
@@ -251,10 +333,13 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   }
   function hit(e) {
     const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
     ray.setFromCamera({ x: 2 * (e.clientX - r.left) / r.width - 1,
       y: 1 - 2 * (e.clientY - r.top) / r.height }, camera);
     return ray.intersectObjects(picks, false)[0]?.object;
   }
+  const restCursor = framing.fixed ? "default" : "grab";
+  canvas.style.cursor = restCursor;
   let drag;
   canvas.onpointerdown = e => {
     if (!e.isPrimary || e.button !== 0) return;
@@ -263,16 +348,23 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     drag = { x: e.clientX, y: e.clientY, yaw, elevation };
   };
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  // A mouse can report far more often than the screen draws, so look under it once a frame.
+  let hover = 0, under;
   canvas.onpointermove = e => {
     if (!e.isPrimary) return;
     if (!drag) {
-      canvas.style.cursor = hit(e) ? "pointer" : "grab";
+      under = e;
+      hover ||= requestAnimationFrame(() => {
+        hover = 0;
+        if (!disposed && !drag) canvas.style.cursor = hit(under) ? "pointer" : restCursor;
+      });
       return;
     }
     if (framing.fixed) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     drag.moved = true;
+    roaming = performance.now();
     canvas.style.cursor = "grabbing";
     yaw = drag.yaw + clamp(-dx * .006, -1.45, 1.45);
     elevation = clamp(drag.elevation + dy * .005, .38, 1.52);
@@ -282,13 +374,14 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (!e.isPrimary) return;
     if (drag && !drag.moved) hit(e)?.userData.select();
     drag = null;
-    canvas.style.cursor = "grab";
+    canvas.style.cursor = restCursor;
   };
   canvas.onlostpointercapture = () => { drag = null; };
   canvas.onwheel = e => {
     if (e.ctrlKey || framing.fixed) return;
     e.preventDefault();
     tweens.delete(camera);
+    roaming = performance.now();
     zoom = clamp(zoom * Math.exp(-e.deltaY * .001), .72, framing.maxZoom || 2.6);
     position();
   };
@@ -296,14 +389,21 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   observer.observe(canvas);
   canvas.addEventListener("webglcontextlost", onLost);
   function dispose() {
+    if (disposed) return;
     disposed = true;
     observer.disconnect();
+    tweens.clear();
+    shapes.clear();
+    paints.clear();
+    clearTimeout(settling);
+    cancelAnimationFrame(hover);
     cancelAnimationFrame(frame);
     canvas.removeEventListener("webglcontextlost", onLost);
     const materials = new Set();
     scene.traverse(obj => {
       obj.geometry?.dispose();
       if (obj.material) for (const mat of [obj.material].flat()) materials.add(mat);
+      if (obj.userData?.material) for (const mat of [obj.userData.material].flat()) materials.add(mat);
     });
     materials.forEach(mat => { mat.map?.dispose(); mat.dispose(); });
     sun.shadow.dispose();
@@ -313,6 +413,6 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   }
   // Where the camera settled, and the point it was asked to frame before staying over the board.
   const cameraState = () => ({ calls:renderer.info.render.calls, triangles:renderer.info.render.triangles, zoom, yaw, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
-  return { scene, canvas, animate, invalidate, group, box, disc, decal, mesh, bake, print, paint,
-    pickable, view, track, cameraState, dispose };
+  return { scene, canvas, animate, invalidate, stop, group, box, disc, decal, mesh, bake, print, paint,
+    pickable, view, track, shake, cameraState, dispose };
 };

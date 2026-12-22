@@ -17,11 +17,13 @@ function isles() {
   };
   const stage = () => ({ claim:"claim", setup:"reinforce", reinforce:"reinforce", fortify:"fortify" })[g.phase] || "attack";
   let past = null; // what the phones may show while the dice are still rolling
-  let here = false; // a team with a phone has asked for the controls on this screen instead
+  // Teams with a phone that asked for the controls on this screen instead. It lasts until the turn moves on.
+  const hereFor = new Set();
+  let lastTurn = g.current;
   const name = i => C.territories[i].name;
   const armies = n => n + (n === 1 ? " army" : " armies");
   const auto = () => s.solo && C.actor(g) === 1;
-  const onPhone = p => !here && !!phoneNames[p] && !(s.solo && p === 1);
+  const onPhone = p => !hereFor.has(p) && !!phoneNames[p] && !(s.solo && p === 1);
   const remote = () => !auto() && onPhone(C.actor(g));
   // Log lines name teams as T1 to T4. Show the name the table uses.
   const named = text => text.replace(/\bT([1-4])\b/g,(_,n) => holder(n - 1));
@@ -48,6 +50,7 @@ function isles() {
     table.dispose();
     table = table.flat();
     busy = false;
+    s.match = g;
     if (s === session) render();
   }
   // Seat 3 is the grey neutral army in a two-team match. The array is shared with the table, so set it before drawing.
@@ -63,11 +66,12 @@ function isles() {
     if (s !== session || busy) return;
     const prepared = C.prepare(g,move,gameRandom);
     past = g;
-    g = s.match = autoDeploy(C.apply(g,prepared));
+    g = autoDeploy(C.apply(g,prepared));
     s.step++;
     reset();
     if (["claim","place","deploy","fortify"].includes(move.type)) sfx("hop");
-    if (prepared.attack || prepared.rolls) {
+    const battled = !!(prepared.attack || prepared.rolls);
+    if (battled) {
       if (g.phase === "attack" && g.armies[g.last.from] > 1 &&
           g.owners[g.last.to] !== g.current) {
         from = g.last.from;
@@ -76,16 +80,35 @@ function isles() {
       busy = !document.body.matches(".low-power,.reduced-motion") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (!busy) sound(g.last.killed ? "hit" : "miss");
     }
+    s.match = busy ? past : g;
     render();
     if (busy) fight(prepared);
+    else if (battled && g.phase !== "over") conquest(past);
   }
   // Show the dice over the map. The map and the scores keep the old numbers until the scene ends.
   function fight(move) {
     const { from:a, to:b } = g.last, before = past, side = i => ({ name:holder(before.owners[i]), land:name(i), color:colors[before.owners[i]], armies:before.armies[i] });
     const rounds = (move.rolls || [move]).map(r => C.combat(r.attack,r.defence));
-    const done = () => { if (!busy) return; busy = false; if (s === session) render(); };
+    const done = () => {
+      if (!busy) return;
+      busy = false;
+      s.match = g;
+      if (s !== session) return;
+      render();
+      if (g.phase !== "over") conquest(before);
+    };
     islesBattle.play($.querySelector(".ri-stage"),side(a),side(b),rounds,{ taken:g.owners[b] !== before.owners[b],
       brisk:s.solo && before.current === 1, alive:() => s === session, sound:name => ["hit","miss"].includes(name) ? sound(name) : sfx(name) }).then(done,done);
+  }
+  // Losing the last land, or closing a continent, is news for the whole room.
+  function conquest(before) {
+    const p = before.current, held = (state,i) => C.owned(state,i).length, all = (state,c) => c.ids.every(i => state.owners[i] === p);
+    const out = before.hands.findIndex((_,i) => i !== p && held(before,i) && !held(g,i));
+    const realm = C.continents.find(c => all(g,c) && !all(before,c));
+    if (out < 0 && !realm) return;
+    sfx("set");
+    if (out >= 0) GamesBoardParty.callout(player(out)+" is out!","Swept off the map by "+player(p),colors[p],{ms:2200});
+    else GamesBoardParty.callout(realm.name+"!",player(p)+" holds it all for +"+realm.bonus+" a turn",colors[p],{ms:2000});
   }
   // Each phone has its own map, orders and cards. It sends whole orders, and the rules check every one.
   companion = {
@@ -142,7 +165,7 @@ function isles() {
     view(p) {
       const at = busy ? past : g, r = g.last, land = i => C.owned(at,i);
       const b = at.battle || (busy || at.phase === "advance" ? r : null);
-      return { kind:"isles", step:s.step, seat:p, busy, phase:at.phase, mine:this.open(p).length > 0, out:!claiming() && !land(p).length,
+      return { kind:"isles", step:s.step, seat:p, busy, quick:!!at.quick, phase:at.phase, mine:this.open(p).length > 0, out:!claiming() && !land(p).length,
         current:at.current, round:at.round, limit:at.limit, owners:at.owners, armies:at.armies,
         colors, names:colors.map((_,i) => i < teams || i === teams && teams === 2 ? holder(i) : ""),
         reserve:at.reserve[p], waiting:at.reserve.flatMap((n,i) => n ? [holder(i)] : []), pool:at.pool, forced:at.forced, conquered:at.conquered,
@@ -219,13 +242,14 @@ function isles() {
     const prompt = defending ? player(g.current)+" rolls "+attack+(attack === 1 ? " die" : " dice")+". You win every tie." :
       "One roll: "+pct+"% to beat at least one army.";
     if (!defending) {
+      const allowBlitz = C.canBlitz(g,b);
       // Holding armies back is a choice for bigger forces.
       const spare = g.armies[a], stops = [["All in",1],...(spare > 4 ? [["Keep 3",3]] : []),...(spare > 7 ? [["Keep half",Math.ceil(spare/2)]] : [])];
       keep = stops.some(([,n]) => n === keep) ? keep : 1;
       return ["Attack "+name(b)+"?",prompt,matchup(a,b) +
         `<div class="ri-chance" style="--win:${fall}%"><i></i><b>${fall}% to take it</b></div>` +
-        btn("⚔ Auto-attack",() => act({type:"blitz",from:a,to:b,keep}),"ri-blitz") +
-        (stops.length > 1 ? '<div class="ri-adjust">'+stops.map(([label,n]) => btn(label,() => { keep = n; render(); },n === keep ? "ri-selected" : "")).join("")+"</div>" : "") +
+        (allowBlitz ? btn("⚔ Auto-attack",() => act({type:"blitz",from:a,to:b,keep}),"ri-blitz") +
+          (stops.length > 1 ? '<div class="ri-adjust">'+stops.map(([label,n]) => btn(label,() => { keep = n; render(); },n === keep ? "ri-selected" : "")).join("")+"</div>" : "") : "") +
         command("Roll once · "+max+(max === 1 ? " die" : " dice"),{type:"attack",from:a,to:b,count:max},true) + back()];
     }
     const dice = Array.from({length:max},(_,i) => btn(i ? (i+1)+" dice" : "1 die",
@@ -240,7 +264,7 @@ function isles() {
   // While a team plays on its phone, this panel tells the room what is going on.
   function watchPanel() {
     const who = player(C.actor(g)), attacking = g.phase === "attack";
-    const swap = "<div data-tv>" + btn("Use this screen instead",() => { here = true; render(); }) + "</div>";
+    const swap = "<div data-tv>" + btn("Use this screen instead",() => { hereFor.add(C.actor(g)); render(); }) + "</div>";
     if (setup()) return ["Place your armies","Everyone places at the same time.",
       '<div class="ri-waits">' + g.reserve.map((n,p) => `<div style="--team:${colors[p]}"><b>${player(p)}</b><span>${n ? n + " to place" : "Ready"}</span></div>`).join("") + "</div>" + swap];
     if (claiming()) return [who+" is choosing","One country at a time, until the world is shared out.",swap];
@@ -330,11 +354,12 @@ function isles() {
     if (busy || key === announced || g.phase === "defend") return;
     const first = !announced;
     announced = key;
-    if (document.body.matches(".reduced-motion") || s.solo && g.current === 1 && stage() !== "reinforce" || first && s.step > 0) return;
+    if (document.body.matches(".reduced-motion,.low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches || s.solo && g.current === 1 && stage() !== "reinforce" || first && s.step > 0) return;
     const { label, icon } = PHASES[stage()], sweep = document.createElement("div");
     sweep.className = "ri-sweep";
     sweep.innerHTML = `<b>${icon} ${setup() ? "Deploy" : label}</b><span>${setup() && remote() ? "Everyone at once" : player(g.current)}${g.phase === "reinforce" ? " · "+armies(g.pool) : ""}</span>`;
     sweep.onanimationend = e => { if (e.target === sweep) sweep.remove(); };
+    setTimeout(() => sweep.remove(),1800);
     $.querySelector(".ri-stage").append(sweep);
   }
   function continentsPanel() {
@@ -379,9 +404,14 @@ function isles() {
     clearTimeout(timer);
     actions = [];
     turn = C.actor(g);
+    if (g.current !== lastTurn) { lastTurn = g.current; hereFor.clear(); }
     score = g.hands.map((_,i) => C.owned(g,i).length);
-    if (g.phase === "over" && !busy) return finish("<small>" + (Math.max(...score)===42 ?
-      "World domination · All 42 territories" : "Most territories after "+g.round+" rounds") + "</small>");
+    if (g.phase === "over" && !busy) {
+      const dominated = g.hands.filter((_,i) => C.owned(g,i).length > 0).length === 1;
+      const line = dominated ? (Math.max(...score) === 42 ? "World domination · All 42 territories" : "World domination · All rivals defeated")
+        : "Most territories after " + g.round + " rounds";
+      return finish("<small>" + line + "</small>");
+    }
     const [title,hint,controls] = panelContent();
     const now = stage(), { tint, icon } = PHASES[now];
     const steps = (now === "claim" ? ["claim"] : ["reinforce","attack","fortify"]).map(key =>

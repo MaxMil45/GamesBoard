@@ -42,9 +42,9 @@ const knowPhone = (() => {
     pick = id;
     draw();
   }
-  function picture(id) {
+  function picture(id, picked = null) {
     const img = make("img");
-    img.src = KnowCards.picture(id);
+    img.src = KnowCards.picture(id, picked);
     img.alt = K.label(id);
     img.draggable = false;
     return img;
@@ -68,7 +68,7 @@ const knowPhone = (() => {
     };
     if (!mine()) {
       if (!jumping()) return [d.players[d.current].name + "’s turn", []];
-      return ["Jump in!", pick === null ? [button("Jump in with " + K.label(d.jumps[0]), "shout", () => throwCard(d.jumps[0]), true)] : choices()];
+      return ["Jump in!", pick === null ? [button("Jump in with " + K.label(d.jumps[0]), "shout", () => throwCard(d.jumps[0]), !needsChoice(d.jumps[0]))] : choices()];
     }
     if (d.phase === "color") return ["Pick the first colour", [inks(c => order("color", d.tick, c))]];
     if (d.doubt) return ["Draw 4, or challenge?", [
@@ -139,7 +139,7 @@ const knowPhone = (() => {
     const [title, moves] = page(), can = jumping() ? d.jumps : K.playable(match(), d.seat), n = d.players.length, shouts = [];
     if (d.canCall) shouts.push(button("You know!", "shout", () => order("call", d.tick), true));
     if (d.exposed !== null && d.exposed !== d.seat) shouts.push(button("Catch " + d.players[d.exposed].name + "!", "grab", () => order("catch", d.exposed), true));
-    const pile = make("figure", "", picture(d.top), make("figcaption", "", d.color === null ? "Any colour" : K.colors[d.color]));
+    const pile = make("figure", "", picture(d.top, d.phase !== "color" ? d.color : null), make("figcaption", "", d.color === null ? "Any colour" : K.colors[d.color]));
     pile.style.setProperty("--ink-now", d.color === null ? "#1c2140" : KnowCards.inks[d.color]);
     // Everyone in playing order, starting after you.
     const others = make("div", "others", ...Array.from({ length:n }, (_, k) => {
@@ -169,7 +169,8 @@ const knowPhone = (() => {
       // The page is left alone when nothing changed, so a tap in progress is never lost.
       if (fresh === key) return;
       const turned = before?.tick !== next.tick, exposed = next.exposed !== null && before?.exposed !== next.exposed;
-      if (before && next.count > 1 && next.hand.length > before.hand.length) buzz([90,50,90]);
+      const ev = next.event, evChanged = Boolean(before && (ev ? before.event?.tick !== ev.tick : turned));
+      if (evChanged && ev?.hit === next.seat && ev.penalty > 0) buzz([90,50,90]);
       else if (exposed) buzz([40,30,40]);
       else if (turned && next.current === next.seat && !next.result) buzz(35);
       key = fresh;
@@ -178,11 +179,11 @@ const knowPhone = (() => {
       if (turned || !d.hand.includes(pick)) pick = null;
       draw();
       // A fresh deal is not news about you.
-      if (before && turned && before.round === d.round) {
-        const got = d.hand.length - before.hand.length, ink = d.color === null ? "#ffd98a" : KnowCards.inks[d.color];
-        if (got > 1) flash("+" + got, "These are yours now", "#d8433b");
-        else if (d.hit === d.seat) flash("⊘", "You are skipped", "#d8433b");
-        else if (/swapped|Every hand/.test(d.news)) flash("⇄", "Your hand changed", ink);
+      if (evChanged && before.round === d.round && ev && ev.type !== "deal") {
+        const ink = d.color === null ? "#ffd98a" : KnowCards.inks[d.color];
+        if (ev.hit === d.seat && ev.penalty > 0) flash("+" + ev.penalty, ev.type === "catch" ? "You were caught!" : "These are yours now", "#d8433b");
+        else if (ev.hit === d.seat) flash("⊘", "You are skipped", "#d8433b");
+        else if (ev.rotate || (ev.swap !== null && (ev.seat === d.seat || ev.swap === d.seat))) flash("⇄", "Your hand changed", ink);
       }
     },
   };

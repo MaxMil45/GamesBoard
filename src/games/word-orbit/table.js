@@ -240,11 +240,11 @@ function codewordsPlacardFace(ctx, state, width, height) {
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
     ctx.font = "900 74px 'Segoe UI', Arial, sans-serif";
-    ctx.fillText(String(state.clue.number), bx + bw / 2, by + 56);
+    ctx.fillText(GamesBoardOrbit.numberText(state.clue.number), bx + bw / 2, by + 56);
     const left = GamesBoardOrbit.guessesLeft(state);
     ctx.fillStyle = "#fff1c9";
     ctx.font = "800 20px Arial, sans-serif";
-    ctx.fillText(`${left} LEFT`, bx + bw / 2, by + 114);
+    ctx.fillText(GamesBoardOrbit.noLimit(state.clue.number) ? "NO LIMIT" : `${left} LEFT`, bx + bw / 2, by + 114);
     return;
   }
 
@@ -372,11 +372,12 @@ function codewordsTable(onPick, onLost, theme = "classic") {
   const D = CodewordsData;
   const points = GamesBoardTable.cardGrid(D.rows, D.cols, 11.2, 6.75, 0.2, 0.18, 0.88);
   const kit = GamesBoardTable.createScene(onLost, {
-    yaw: -0.04,
-    elevation: 1.07,
+    // Nearly overhead and square on, because the words are the game.
+    yaw: 0,
+    elevation: 1.2,
     zoom: 1.0,
     width: 20.6,
-    height: 10.2,
+    height: 9.9,
   });
   if (!kit) return null;
   try {
@@ -386,7 +387,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     throw error;
   }
 
-  function build({ scene, box, disc, group, decal, paint, print, animate, pickable, view, invalidate }) {
+  function build({ scene, box, disc, group, decal, paint, print, animate, pickable, view, invalidate, shake }) {
     // The tabletop cloth, in the theme's colour.
     const cloth = print(512, 512, ctx => {
       ctx.fillStyle = CodewordsThemes.of(theme).cloth;
@@ -444,6 +445,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     const keyBackPlane = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), keyGridMat);
     keyBackPlane.position.set(0, 0, -0.033);
     keyBackPlane.rotation.y = Math.PI;
+    keyBackPlane.visible = false;
     keyTile.add(keyBackPlane);
 
     // Current Clue Table Placard (north-center, tilted cleanly toward camera).
@@ -517,14 +519,16 @@ function codewordsTable(onPick, onLost, theme = "classic") {
       view(close ? focus : null);
     }
 
-    function paintKeyStand(state) {
+    function paintKeyStand(state, peek = false) {
       const coverCtx = keyCoverMat.map.image.getContext("2d");
       codewordsKeyCover(coverCtx, state.starter, state.teams, 320, 320);
       keyCoverMat.map.needsUpdate = true;
 
       const gridCtx = keyGridMat.map.image.getContext("2d");
-      codewordsKeyGrid(gridCtx, state, 320, 320);
+      if (peek) codewordsKeyGrid(gridCtx, state, 320, 320);
+      else codewordsKeyCover(gridCtx, state.starter, state.teams, 320, 320);
       keyGridMat.map.needsUpdate = true;
+      keyBackPlane.visible = !!peek;
     }
 
     function paintPlacard(state) {
@@ -534,7 +538,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     }
 
     function update({ state, peek = false, pendingIndex = -1 }) {
-      paintKeyStand(state);
+      paintKeyStand(state, peek);
       paintPlacard(state);
 
       // Animate key card stand flip smoothly when toggling offline TV peek.
@@ -619,9 +623,11 @@ function codewordsTable(onPick, onLost, theme = "classic") {
       invalidate();
     }
 
-    function playReveal(revealEvent, finalState, done) {
+    // `turned` is called once, as the hidden side comes up.
+    function playReveal(revealEvent, finalState, turned, done) {
       const card = cards[revealEvent.index];
       if (!card) {
+        turned();
         done();
         return;
       }
@@ -635,10 +641,11 @@ function codewordsTable(onPick, onLost, theme = "classic") {
       }
 
       const isLoss = revealEvent.role === "loss";
-      const duration = isLoss ? 1150 : 680;
+      const duration = isLoss ? 1500 : 900;
+      let shown = false;
       const peakLift = isLoss ? 1.5 : 0.9;
       card.halo.visible = true;
-      card.halo.material = paint(isLoss ? "#ff4747" : codewordsRoleStyle(revealEvent.role).color);
+      card.halo.material = paint("#ffd859");
 
       animate(card.root, duration, t => {
         // Dramatic beat: quick rise, hang/beat at the apex (especially for Blackout!), then flip & settle.
@@ -651,6 +658,12 @@ function codewordsTable(onPick, onLost, theme = "classic") {
         } else {
           // Smooth S-curve with brief apex beat
           flipT = t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+        }
+        if (!shown && flipT >= 0.8) {
+          shown = true;
+          card.halo.material = paint(isLoss ? "#ff4747" : codewordsRoleStyle(revealEvent.role).color);
+          turned();
+          if (isLoss) shake(0.34, 800);
         }
         const arc = Math.sin(Math.PI * t);
         const wobble = isLoss && t > 0.3 && t < 0.64 ? Math.sin(t * 60) * 0.04 : 0;

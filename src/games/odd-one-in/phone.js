@@ -1,7 +1,7 @@
 // The Guess Which phone screen: your secret face, a box for any question, and a small board of your own.
 // phone.html loads this with the faces and the question rules when a match starts.
 const facesPhone = (() => {
-  const { people, picture, count } = GuessWhichFaces, { understand } = GuessWhichQuestions, LONGEST = 60;
+  const { people, picture, count } = GuessWhichFaces, { understand, named } = GuessWhichQuestions, LONGEST = 60;
   const root = make("div", "faces");
   let d, key = "", draft = "", target = null, sent = false, hidden = false, heard = "";
   const nameOf = id => d.photos[id]?.name ?? people[id].name;
@@ -34,10 +34,11 @@ const facesPhone = (() => {
   function ask(text) {
     const typed = text.replace(/[<>]/g, "").trim();
     if (!typed) return;
-    const just = typed.toLowerCase().replace(/^(is it|is he|is she|are they)\s+|[?!. ]+$/g, "");
-    const named = people.findIndex((_, id) => nameOf(id).toLowerCase() === just);
-    if (named >= 0) {
-      target = named;
+    const chosen = d.photos.length
+      ? named(typed, people.map((_, id) => nameOf(id)))
+      : (understand(typed)?.guess ?? -1);
+    if (chosen >= 0) {
+      target = chosen;
       draft = "";
       return draw();
     }
@@ -58,9 +59,9 @@ const facesPhone = (() => {
   }
   // The heading, and what can be done about it.
   function page() {
+    if (d.busy) return ["Watch the TV!", []];
     if (d.guess) return [d.names[d.guess.winner] + (d.names[d.guess.winner] === "You" ? " take" : " takes") + " the round",
       [make("p", "", d.names[d.guess.side] + " guessed " + nameOf(d.guess.face) + (d.guess.right ? ". Correct!" : ". It was " + nameOf(d.guess.secret) + ".")), button("Next round", "primary", () => order("next"))]];
-    if (d.busy) return ["Watch the TV!", []];
     if (d.phase === "pick") return mine() ? ["Choose your mystery face", [make("p", "", other() + " will try to find them. Tap a face below.")]] : [d.names[d.current] + " is choosing", []];
     if (!mine()) return [d.phase === "answer" ? other() + " is answering" : d.solo ? "The computer is thinking" : other() + "’s turn", []];
     if (d.phase === "answer") return [d.pending, [make("p", "", "Look at your mystery face and answer truthfully."),

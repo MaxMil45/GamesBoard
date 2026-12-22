@@ -195,19 +195,23 @@ function islesTable(colors, select, onLost) {
   }
   function flat() {
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
-    canvas.width = 3600;
-    canvas.height = 2000;
+    canvas.width = 1800;
+    canvas.height = 1000;
     canvas.className = "ri-flat";
+    const bg = document.createElement("canvas");
+    bg.width = 1800;
+    bg.height = 1000;
+    ocean(bg.getContext("2d"));
     canvas.onclick = e => {
       const rect = canvas.getBoundingClientRect();
       const x = (e.clientX-rect.left)*1800/rect.width, y = (e.clientY-rect.top)*1000/rect.height;
       const token = centers.findIndex(([a,b]) => Math.hypot(x-a,y-b)<27);
-      const i = token >= 0 ? token : lands.findIndex(p => ctx.isPointInPath(p,x*2,y*2,"evenodd"));
+      const i = token >= 0 ? token : lands.findIndex(p => ctx.isPointInPath(p,x,y,"evenodd"));
       if (i >= 0) select(i);
     };
     function update(g,from,to,choices,lit,accent) {
-      ctx.setTransform(2,0,0,2,0,0);
-      ocean(ctx);
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.drawImage(bg,0,0);
       lands.forEach((p,i) => {
         ctx.fillStyle = tone(g.owners[i]);
         ctx.fill(p,"evenodd");
@@ -241,7 +245,9 @@ function islesTable(colors, select, onLost) {
 
   function build() {
     const {scene,box,mesh,disc,decal,print,group,paint,pickable,invalidate} = kit;
-    function sheet(draw,y,alpha = false,scale = 2) {
+    const low = document.body.classList.contains("low-power") || (typeof localStorage !== "undefined" && localStorage.getItem("gamesboard:quality") === "Low");
+    const defaultScale = low ? 1 : 2;
+    function sheet(draw,y,alpha = false,scale = defaultScale) {
       const mat = print(1800*scale,1000*scale,ctx => {
         ctx.scale(scale,scale);
         draw(ctx);

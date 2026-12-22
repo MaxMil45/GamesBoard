@@ -414,8 +414,12 @@ main:has(.op-result) .result h2:empty { display: none; }
 @keyframes op-take-in { from { opacity: 0; } }
 @keyframes op-take-rise { from { opacity: 0; transform: translateY(1.2em); } }
 .reduced-motion :is(.op-takeover, .op-take-title h2, .op-take-deal, .op-notice, .op-peek) { animation: none; }
-/* The cash change still has to leave again, so without motion it only fades. */
-.reduced-motion .op-player em { animation-name: op-money-still; }
+/* The cash change still has to leave again, so without motion it only fades (and hides in low-power). */
+.reduced-motion .op-player em { animation: op-money-still 2.6s ease-out both !important; }
+@media (prefers-reduced-motion: reduce) {
+  .op-player em { animation: op-money-still 2.6s ease-out both !important; }
+}
+.low-power .op-player em { display: none; }
 @keyframes op-money-still { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .high-contrast :is(.op-sheet, .op-take-deal, .op-toast, .op-rolled) { background: #000; border-color: #fff; }
 @media (max-aspect-ratio: 4/3), (max-width: 860px) {

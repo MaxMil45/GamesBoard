@@ -405,6 +405,34 @@ test("a mortgaged deed can be traded, and its new owner pays the bank 10% of the
   assert.ok(H.valid(g,2));
 });
 
+test("debt trades require net positive cash after mortgage transfer fees, and AI accounts for transfer fees", () => {
+  let g = H.create(2);
+  grant(g,0,6);
+  grant(g,1,39);
+  g.deeds[39].mortgaged = true; // transferFee = 21
+  g.phase = "end";
+  g.players[0].cash = 100;
+  g.debt = { amount:200, creditor:-1, move:0 };
+  // Debtor proposes: gets £20 cash but pays £21 transferFee -> net -£1 -> illegal!
+  assert.equal(H.legalOffer(g,{to:1,gives:[6],takes:[39],cash:-20}),false);
+  // Debtor proposes: gets £21 cash and pays £21 transferFee -> net £0 -> illegal!
+  assert.equal(H.legalOffer(g,{to:1,gives:[6],takes:[39],cash:-21}),false);
+  // Debtor proposes: gets £22 cash and pays £21 transferFee -> net +£1 -> legal!
+  assert.equal(H.legalOffer(g,{to:1,gives:[6],takes:[39],cash:-22}),true);
+  // Rival proposes to debtor with mortgaged deed (transferFee 21): £20 cash gives debtor net -£1 -> illegal!
+  assert.equal(H.legalOffer(g,{from:1,to:0,gives:[39],takes:[6],cash:20}),false);
+  assert.equal(H.legalOffer(g,{from:1,to:0,gives:[39],takes:[6],cash:22}),true);
+  // AI affordability accounts for transferFee on incoming mortgaged deeds.
+  const a = H.create(2);
+  grant(a,0,37,39);
+  a.deeds[37].mortgaged = true; // fee 18
+  a.deeds[39].mortgaged = true; // fee 21 -> total 39
+  a.phase = "end";
+  a.players[1].cash = 50; // below skill 2 keep (70), and netCash = 0 - 39 = -39 -> cash + netCash = 11 < 70
+  const offered = act(a,"trade",{to:1,gives:[37,39],takes:[],cash:0});
+  assert.equal(H.ai(offered,2).type,"decline");
+});
+
 test("a stronger AI level wins more often", () => {
   // Over 400 shuffled matches each step wins 59–73%. The margins here allow for a smaller sample.
   for (const [a,b,least] of [[1,0,96],[2,1,82],[3,2,82],[3,0,104]]) {

@@ -129,8 +129,55 @@ const GamesBoardOrbit = (() => {
     return Math.max(0, state.guessesMax - state.guessesUsed);
   }
 
+  // A clue of 0 ("none of ours is about this") or ∞ sets no limit on guesses. ∞ is stored as 10.
+  const UNLIMITED = 10;
+  const noLimit = number => number === 0 || number === UNLIMITED;
+  const guessLimit = number => noLimit(number) ? SIZE : number + 1;
+  const numberText = number => number === UNLIMITED ? "∞" : String(number);
+
   function normalizeWord(word) {
-    return String(word ?? "").trim().toLowerCase();
+    return String(word ?? "").trim().normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  }
+
+  function boardTokens(entry) {
+    const clean = normalizeWord(entry);
+    const out = new Set();
+    if (!clean) return out;
+    out.add(clean);
+    const noApos = clean.replace(/['’]/g, "");
+    if (noApos) out.add(noApos);
+    const compact = clean.replace(/['’-]/g, "");
+    if (compact) out.add(compact);
+    for (const chunk of clean.split(/[^\p{L}\p{N}'’]+/u)) {
+      if (!chunk) continue;
+      out.add(chunk);
+      const stripped = chunk.replace(/['’]/g, "");
+      if (stripped) out.add(stripped);
+      for (const part of chunk.split(/['’]+/u)) {
+        if (part.length >= 2 || chunk.length === 1) out.add(part);
+      }
+    }
+    return out;
+  }
+
+  function clueTokens(word) {
+    const clean = normalizeWord(word);
+    const out = new Set([clean]);
+    const stripped = clean.replace(/['’]/g, "");
+    if (stripped) out.add(stripped);
+    const compact = clean.replace(/['’-]/g, "");
+    if (compact) out.add(compact);
+    for (const part of clean.split(/-/u)) {
+      if (part.length >= 2) out.add(part);
+    }
+    return out;
+  }
+
+  function matchesToken(a, b) {
+    if (a === b) return true;
+    const [short, long] = a.length < b.length ? [a, b] : [b, a];
+    if (short.length < 2) return false;
+    return long === short + "s" || long === short + "es";
   }
 
   function validateClue(state, rawWord, rawNumber) {
@@ -143,16 +190,22 @@ const GamesBoardOrbit = (() => {
     if (/[<>]/.test(word) || !/^[\p{L}][\p{L}'’-]{0,19}$/u.test(word)) {
       return { ok: false, error: "Use letters only for a single-word clue (max 20 characters)." };
     }
-    const lower = word.toLowerCase();
+    const cTokens = clueTokens(word);
     for (let i = 0; i < state.board.length; i++) {
-      // No part of a longer name may be the clue either.
-      if (!state.revealed[i] && (normalizeWord(state.board[i]) === lower || normalizeWord(state.board[i]).split(" ").includes(lower))) {
-        return { ok: false, error: `"${word}" is still visible on the board. Choose a different clue.` };
+      if (state.revealed[i]) continue;
+      // No part, diacritic variant, or trivial singular/plural of a visible board word may be the clue.
+      const bTokens = boardTokens(state.board[i]);
+      for (const ct of cTokens) {
+        for (const bt of bTokens) {
+          if (matchesToken(ct, bt)) {
+            return { ok: false, error: `"${word}" is still visible on the board. Choose a different clue.` };
+          }
+        }
       }
     }
     const num = Number(rawNumber);
-    if (!Number.isInteger(num) || num < 1 || num > 9) {
-      return { ok: false, error: "Choose a clue number between 1 and 9." };
+    if (!Number.isInteger(num) || num < 0 || num > UNLIMITED) {
+      return { ok: false, error: "Choose a clue number from 0 to 9, or ∞." };
     }
     return { ok: true, word, number: num };
   }
@@ -207,14 +260,14 @@ const GamesBoardOrbit = (() => {
       next.clue = { word: check.word, number: check.number, team: next.current };
       next.phase = "guess";
       next.guessesUsed = 0;
-      next.guessesMax = check.number + 1;
+      next.guessesMax = guessLimit(check.number);
       next.history.push({
         turn: next.turnNumber,
         team: next.current,
         clue: { word: check.word, number: check.number },
         guesses: [],
       });
-      next.log.push(`${teamName(next.current)} clue: ${check.word.toUpperCase()} (${check.number})`);
+      next.log.push(`${teamName(next.current)} clue: ${check.word.toUpperCase()} (${numberText(check.number)})`);
       events.push({ type: "clue", word: check.word, number: check.number, team: next.current });
       return { state: next, events };
     }
@@ -361,9 +414,9 @@ const GamesBoardOrbit = (() => {
         typeof state.clue.word !== "string" ||
         !state.clue.word.length ||
         !Number.isInteger(state.clue.number) ||
-        state.clue.number < 1 ||
-        state.clue.number > 9 ||
-        state.guessesMax !== state.clue.number + 1 ||
+        state.clue.number < 0 ||
+        state.clue.number > UNLIMITED ||
+        state.guessesMax !== guessLimit(state.clue.number) ||
         !Number.isInteger(state.guessesUsed) ||
         state.guessesUsed < 0 ||
         state.guessesUsed >= state.guessesMax
@@ -390,6 +443,9 @@ const GamesBoardOrbit = (() => {
     teamRemaining,
     teamTotal,
     guessesLeft,
+    UNLIMITED,
+    noLimit,
+    numberText,
     validateClue,
     apply,
     clueSummary,

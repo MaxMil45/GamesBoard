@@ -111,7 +111,8 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => s.match.current === 0);
     await page.waitForTimeout(400);
     const focused0 = await page.evaluate(() => document.activeElement.dataset.cell);
-    await page.keyboard.press("ArrowRight");
+    // The last column has nothing to its right.
+    await page.keyboard.press(focused0 % 10 === 9 ? "ArrowLeft" : "ArrowRight");
     const focused1 = await page.evaluate(() => document.activeElement.dataset.cell);
     assert.notEqual(focused0, focused1);
     const count0 = await page.evaluate(() => s.match.history.length);

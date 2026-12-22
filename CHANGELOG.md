@@ -1,5 +1,32 @@
 # Changelog
 
+## Every game has its own phone screen
+
+- **Codewords for up to six phones.** Seats 1, 3 and 5 play against 2, 4 and 6. One player on each team takes the secret key, and everyone else gets the board to tap. The key is sent to nobody else, and a teammate can take over if the clue-giver leaves. Everyone on the winning side gets the win on tonight's score.
+- **Codewords clues of 0 and ∞**, which let the team guess as often as they like.
+- **The Road of Life on your phone:** a wheel to tap or flick, big cards for every choice, the card you drew, and your money, job, house, loans and family.
+- **Tonight's score** shows on the phones between games, on the result and to anyone watching.
+- Winning a gem in Trivial Chase gets its own big call.
+- Fixed a finished match that could come back as Continue, Low graphics hiding The Road of Life's announcements, Trivial Chase sticking if the 3D board was lost while an answer was being revealed, "Use this screen instead" in Risky Isles ending after every battle, and photo names such as Isla, Zoë and José in Guess Which.
+
+## Polish, AI tiers and security hardening
+
+- **Risky Isles & Road of Life AI:** Redesigned Risky Isles' four AI levels so Expert decisively beats Experienced, Casual and Beginner (with neutral-army awareness, continent breaking, elimination targeting and border-to-border fortification), and added four difficulty levels to The Road of Life. Sped up Risky Isles late-game combat odds (`conquest(30, 30)`) from ~3.8 seconds to ~5 ms.
+- **No early spoilers or leaks:** Hid Codewords' 3D key-stand back when not peeking and kept pre-flip state during reveals; stopped Battlefleet from showing red/white pegs or hiding your ship before a shell lands (and stopped leaking enemy ship names on plain hits); held Guess Which phone answers until the TV reveal; gated TV hands in You Know whenever any other human is playing on phones; scoped Risky Isles "Use this screen instead" to the current actor.
+- **Smarter Guess Which & Codewords:** Guess Which now understands compound traits ("woman wearing glasses", "curly red hair", "straight hair"), per-clause negation ("hat and no glasses"), coloured features, and `"It's <Name>"` on phones. Codewords clue validation strips diacritics, checks hyphenated/punctuated titles and blocks simple plurals.
+- **Phone & relay reliability:** Isolated spectator seats from match controls, broke the post-release rejoin loop by surfacing blocked seats, sent structured `winners` and Codewords `noCheer` muting to phones, fixed Tonight's score edge cases (and added a Reset tonight's score button in Settings), auto-refreshed the host Players modal, moved relay save writes off the main lock, and fixed multi-touch and Battlefleet phone drag edge cases.
+- **3D performance & flat fallbacks:** Wired the Graphics Low/Standard/High/Automatic setting, prevented 8K resize spikes and detached Oligopoly takeover rendering, disposed leaked Three.js resources, halved Risky Isles and Road of Life VRAM under Low graphics, fixed Oligopoly flat-board token positions, fixed Trivial Chase 3-gem standings and timed-question save/resume, and removed ~2.4 MB of unused legacy art and scripts.
+
+## Drama, table talk and a smoother table
+
+- Results stay secret until they land. Battlefleet used to print and sound a hit while the shell was still in the air, and Codewords skipped to the result page without ever turning the Blackout card. Both now build up, then pay off with their own sounds, a knock to the table and a big call.
+- Big calls also mark a captured continent, a team knocked out of Risky Isles and a completed Oligopoly set.
+- **Table talk.** Press the face on your phone to send applause, a laugh, a gasp, fire, a tease or a hurry-up to the TV, whoever's turn it is. In Codewords the team that is playing cannot send any, so nobody can hint.
+- **Play again** starts the same line-up at once. Change players or options is beside it.
+- **Tonight's score** counts wins by name across every game, with a crown for the leader and a call for winning streaks. Six hours without a game starts a new night.
+- Result pages fit the screen, so the winner's name is never scrolled away.
+- The 3D tables draw about half as much while you turn them, and sharpen up as soon as they are still. Codewords faces the room squarely, so its words are easier to read.
+
 ## More creative everywhere
 
 - **Guess Which** is rebuilt. Type any yes or no question in your own words, and watch the answer land and the faces fall. There are 24 new characters, a photo studio for your own faces, and a phone page with your secret face, question box and board.

@@ -173,12 +173,18 @@ function roadTable(colors, onPick, onLost, onSpin) {
   function build() {
     const { scene, box, disc, group, decal, print, animate, pickable, mesh, paint, invalidate } = kit;
     const tau = Math.PI * 2;
+    const low = document.body.classList.contains("low-power") ||
+      (typeof localStorage !== "undefined" && localStorage.getItem("gamesboard:quality") === "Low");
+    const texScale = low ? .5 : 1;
     decal(scene, paint("#2b86ad"), 240, 240, 0, -.03, 0);
-    decal(scene, print(halfX * 2 * roadWorldSize.scale, halfZ * 2 * roadWorldSize.scale, ctx => roadPlan(ctx, layout)), halfX * 2, halfZ * 2, 0, 0, 0);
+    decal(scene, print(Math.round(halfX * 2 * roadWorldSize.scale * texScale), Math.round(halfZ * 2 * roadWorldSize.scale * texScale), ctx => {
+      if (texScale !== 1) ctx.scale(texScale, texScale);
+      roadPlan(ctx, layout);
+    }), halfX * 2, halfZ * 2, 0, 0, 0);
     const world = roadWorld(kit, layout);
 
     // Every face is one cell of a single sheet, so all spaces share one texture.
-    const COLS = 12, ROWS = Math.ceil(spaces.length / COLS), CELL = 200;
+    const COLS = 12, ROWS = Math.ceil(spaces.length / COLS), CELL = low ? 100 : 200;
     const sheet = print(COLS * CELL, ROWS * CELL, ctx => spaces.forEach((sp, i) => {
       ctx.save();
       ctx.translate(i % COLS * CELL, Math.floor(i / COLS) * CELL);
@@ -240,7 +246,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
     box(pointer, "#d52b2b", .2, .12, .4, 0, 0, -.18, .03);
     pickable(rim, () => onSpin?.());
     pickable(base.children[0], () => onSpin?.());
-    let wheelAngle = 0, wheelShown = false;
+    let wheelAngle = 0, wheelShown = false, lastSpin = null;
     function spinWheel(n, duration) {
       const target = ((n - 1) * Math.PI / 5), start = wheelAngle;
       const delta = ((target - start) % tau + tau) % tau + tau * 3;
@@ -250,8 +256,9 @@ function roadTable(colors, onPick, onLost, onSpin) {
       });
     }
 
-    // Cars with peg seats: driver, spouse and children.
+    // Cars with peg seats: driver, spouse and children. Share one peg head geometry across all cars.
     const pegColors = ["#ffffff", "#ffd45c", "#5ab6ff", "#ff88c0"];
+    const pegHeadGeo = new T.DodecahedronGeometry(.045, 1);
     const cars = colors.map((color, index) => {
       const piece = group(scene, 0, .2, 0), body = group(piece, 0, .05, 0);
       const ring = disc(piece, "#ffc23d", .38, .03, 0, .01, 0, .38, 28);
@@ -271,7 +278,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
       for (let row = 0; row < 4; row++) for (const col of [-1, 1]) {
         const peg = group(body, .1 - row * .075, .17, col * .06);
         disc(peg, "#ffffff", .028, .1, 0, .06, 0, .028, 8);
-        const head = mesh(peg, new T.DodecahedronGeometry(.045, 1), "#ffffff", 0, .135, 0);
+        const head = mesh(peg, pegHeadGeo, "#ffffff", 0, .135, 0);
         seats.push({ peg, head });
       }
       return { piece, ring, seats, index };
@@ -319,8 +326,9 @@ function roadTable(colors, onPick, onLost, onSpin) {
       });
       const next = layout[players[active].pos], moved = next !== focus;
       focus = next;
-      if (!wheelShown) {
+      if (!wheelShown || spin !== lastSpin) {
         wheelShown = true;
+        lastSpin = spin;
         spinWheel(spin, 0);
       }
       if (close && (moved || !placed)) look(focus);

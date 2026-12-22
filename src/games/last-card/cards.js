@@ -329,21 +329,25 @@ const KnowCards = (() => {
     ctx.restore();
   }
   const pictures = new Map();
-  function picture(id) {
-    const card = K.cards[id], key = card ? card.color + "/" + card.face : "back";
+  function picture(id, picked = null) {
+    const card = K.cards[id], key = card ? card.color + "/" + card.face + (card.color === null && picked !== null ? "/" + picked : "") : "back";
     if (!pictures.has(key)) {
       const sheet = document.createElement("canvas");
       sheet.width = W;
       sheet.height = H;
-      paint(sheet.getContext("2d"), id, W);
+      paint(sheet.getContext("2d"), id, W, picked);
       pictures.set(key, sheet.toDataURL());
     }
     return pictures.get(key);
   }
   // Pictures painted before the lettering arrived are thrown away.
-  const ready = (document.fonts?.load("40px Harbour") || Promise.resolve()).then(() => pictures.clear(), () => {});
+  let fontsLoaded = false;
+  const ready = (document.fonts?.load("40px Harbour") || Promise.resolve()).then(() => {
+    fontsLoaded = true;
+    pictures.clear();
+  }, () => { fontsLoaded = true; });
   // Hands are always sorted the same way: by colour, then number, then symbols, with wilds last.
   const rank = id => (K.cards[id].color ?? 4) * 1000 + (typeof K.cards[id].face === "number" ? K.cards[id].face : 20) * 10 + id / 1000;
   const sorted = hand => [...hand].sort((a, b) => rank(a) - rank(b));
-  return { paint, picture, ready, sorted, inks };
+  return { paint, picture, ready, get fontsLoaded() { return fontsLoaded; }, sorted, inks };
 })();

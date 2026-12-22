@@ -43,6 +43,7 @@ function openSettings() {
   control("quality", "Graphics · " + quality(), button => {
     localStorage.setItem("gamesboard:quality", qualities[(qualities.indexOf(quality()) + 1) % qualities.length]);
     button.textContent = "Graphics · " + quality();
+    resetShelf();
   });
   for (const [key, label] of [["large-text","Large text"],["high-contrast","High contrast"],
       ["reduced-motion","Reduce motion"],["low-power","Low power"]]) {
@@ -54,6 +55,7 @@ function openSettings() {
     update(control("toggle-"+key, label, button => {
       localStorage.setItem("gamesboard:"+key, document.body.classList.toggle(key) ? "1" : "0");
       update(button);
+      if (key === "low-power") resetShelf();
     }));
   }
   for (const [key, label, cue] of [["volume","Master","hit"],["navigation","Navigation","focus"],
@@ -102,6 +104,13 @@ function openSettings() {
     list.tabIndex=0;
     list.focus();
   });
+  if (GamesBoardParty.night().games > 0) {
+    control("reset-night", "Reset tonight's score", () => {
+      GamesBoardParty.resetNight();
+      openSettings();
+      headerMessage("Tonight's score reset");
+    });
+  }
   dialog.querySelector("#match-import").onchange = importMatchSnapshot;
   dialog.querySelector("#question-import").onchange = importQuestionPack;
   dialog.querySelector("#back-settings").onclick = () => dialog.close();

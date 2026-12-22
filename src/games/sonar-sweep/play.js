@@ -56,7 +56,8 @@ function sea() {
   let peekStep = 0; // teams: 0 hidden, 1 asking everyone else to look away, 2 fleet shown on screen
   let peekSide = -1;
   let flat = null;
-  let past = g; // what the phones may show while a shell is still in the air
+  let past = g; // what every screen may show while a shell is still in the air
+  let incoming = null; // that shell: who fired it and where
   let here = false; // a team with a phone has asked for the controls on this screen instead
 
   const confirmShots = prefs.confirm;
@@ -70,15 +71,15 @@ function sea() {
   const fleetVisible = () => ai || peekStep === 2;
 
   const lifetime = new MutationObserver(() => {
-    if (s !== session || !table?.canvas.isConnected) {
+    if (s !== session || (table && !table.canvas.isConnected)) {
       lifetime.disconnect();
       clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
       table?.dispose();
     }
   });
 
   function fallback() {
-    lifetime.disconnect();
     table?.dispose();
     table = null;
     busy = false;
@@ -87,10 +88,10 @@ function sea() {
 
   try {
     table = battlefleetTable(g.mode, onCell, fallback);
-    if (table) lifetime.observe($, { childList: true });
   } catch (error) {
     console.warn("Battlefleet is using the flat board", error);
   }
+  lifetime.observe($, { childList: true });
 
   // ---- Phones ----
 
@@ -133,7 +134,7 @@ function sea() {
         foes: F.fleetStatus(at, foe).map(({ name, length, sunk }) => ({ name, length, sunk })),
         left: at.salvo && at.phase === "battle" && at.current === side ? at.left : 0,
         last: shot ? { mine: shot.side === side, cell: shot.cell, square: F.label(shot.cell), result: shot.result,
-          ship: shot.side === side ? shot.name : at.sides[side].ships.map((ship, k) => ship?.cells.includes(shot.cell) ? D.ships[k].name : "").join("") } : null,
+          ship: shot.side === side ? (shot.result === "sunk" ? shot.name : "") : at.sides[side].ships.map((ship, k) => ship?.cells.includes(shot.cell) ? D.ships[k].name : "").join("") } : null,
       };
     },
   };
@@ -156,12 +157,21 @@ function sea() {
     message = "";
     pending = -1;
     const shot = res.events.find(e => e.type === "shot");
-    if (shot) sound(shot.result === "miss" ? "miss" : "hit");
+    // The gun fires now. Whether it hit is only heard, and shown, when the shell comes down.
+    const land = () => {
+      sfx(shot.result === "miss" ? "splash" : shot.result === "sunk" ? "sink" : "boom");
+      if (shot.result === "miss" || s !== session) return;
+      const color = D.sides[shot.side].color;
+      if (shot.result === "sunk") GamesBoardParty.callout("Sunk!", (ai ? (shot.side ? "The Computer got your " : "You got the ") : name(shot.side) + " got the ") + shot.name, color, { ms: 1700, after: 550 });
+      else GamesBoardParty.callout("Hit!", F.label(shot.cell), color, { ms: 1000, minor: true });
+    };
+    if (shot && table) sfx("shell");
     if (shot && table) {
       busy = true;
+      incoming = shot;
       render();
       const started = performance.now();
-      table.playShot(shot, g, boardSpecs(), () => {
+      table.playShot(shot, g, land, () => {
         busy = false;
         if (s !== session) return;
         if (g.phase === "over" && performance.now() - started < 50) {
@@ -176,6 +186,7 @@ function sea() {
         } else render();
       });
     } else {
+      if (shot) land();
       if (g.phase === "over") resultReady = true;
       render();
     }
@@ -353,6 +364,7 @@ function sea() {
   }
 
   function resultLine(event) {
+    if (busy) return `<div class="bf-shot"><small>${safeText(name(incoming.side))} fired</small><b>${safeText(F.label(incoming.cell))} …</b></div>`;
     if (!event) return "";
     const text = event.result === "sunk" ? `${safeText(F.label(event.cell))} · Sunk the ${safeText(event.name)}!` :
       `${safeText(F.label(event.cell))} · ${event.result === "hit" ? "Hit!" : "Miss"}`;
@@ -418,9 +430,9 @@ function sea() {
   }
 
   function pad() {
-    const view = g.phase === "battle" ? F.targetView(g, g.current) : null;
+    const view = g.phase !== "place" ? F.targetView(g, g.current) : null;
     const taken = g.phase === "place" && fleetVisible() ? F.occupancy(g.sides[g.placing].ships) : null;
-    const blocked = busy || s.completed || (g.phase === "battle" && automated());
+    const blocked = busy || s.completed || g.phase === "over" || (g.phase === "battle" && automated());
     const cells = [`<i></i>`];
     for (let c = 1; c <= 10; c++) cells.push(`<b class="bf-axis">${c}</b>`);
     for (let r = 0; r < 10; r++) {
@@ -538,10 +550,22 @@ function sea() {
     end(
       `${headline}</h2><div class="bf-result"><p><b>${stat(0)} · ${stat(1)}</b></p>` +
         `<div class="bf-reveals">${reveal(0)}${reveal(1)}</div></div><h2>`,
+      undefined,
+      [w],
     );
   }
 
+  // While a shell is in the air the screen keeps to what was known before it was fired.
   function render() {
+    const live = g;
+    if (busy) g = past;
+    try {
+      paintScreen();
+    } finally {
+      g = live;
+    }
+  }
+  function paintScreen() {
     actions = [];
     if (g.phase === "over" && !busy && resultReady) return finishMatch();
     const active = g.phase === "place" ? g.placing : g.current;
@@ -561,7 +585,7 @@ function sea() {
     if (g.phase === "battle" && cursor < 0) cursor = 44;
 
     const toss = g.phase === "battle" && !g.history.length
-      ? `<div class="bf-note">Coin toss: ${safeText(name(g.starter))} fires first.</div>` : "";
+      ? `<div class="bf-note">Coin toss: ${name(g.starter) === "You" ? "You fire" : safeText(name(g.starter)) + " fires"} first.</div>` : "";
     const last = lastShot();
     const both = [0, 1].map(fleetPanel).join("");
     draw(`<section class="bf-scene">
@@ -583,7 +607,7 @@ function sea() {
       stage.append(table.canvas);
       if (!busy) table.update(spec);
     } else {
-      flat = fleetFlat(flatSpec(), (board, cell) => onCell(board, cell));
+      flat = fleetFlat(flatSpec(), (board, cell) => onCell(board, cell), flat || undefined);
       stage.append(flat);
     }
 
@@ -593,11 +617,7 @@ function sea() {
         if (cursor === cell) return;
         cursor = cell;
         if (table && !busy) table.update({ state: g, boards: boardSpecs(), ghost: ghostFor(), cursor: cursorFor() });
-        else if (!table) {
-          const fresh = fleetFlat(flatSpec(), (board, c) => onCell(board, c));
-          flat.replaceWith(fresh);
-          flat = fresh;
-        }
+        else if (!table && flat) fleetFlat(flatSpec(), (board, c) => onCell(board, c), flat);
       };
     });
     if (g.phase === "battle" || onPad) focusPad();

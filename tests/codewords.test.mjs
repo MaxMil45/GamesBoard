@@ -63,8 +63,8 @@ test("clue validation rejects visible board words, multi-word clues, markup and 
   assert.equal(G.validateClue(g, "two words", 2).ok, false);
   assert.equal(G.validateClue(g, "<b>bad</b>", 2).ok, false);
   assert.equal(G.validateClue(g, "1234", 2).ok, false);
-  assert.equal(G.validateClue(g, "SIGNAL", 0).ok, false);
-  assert.equal(G.validateClue(g, "SIGNAL", 10).ok, false);
+  assert.equal(G.validateClue(g, "SIGNAL", -1).ok, false);
+  assert.equal(G.validateClue(g, "SIGNAL", 11).ok, false);
   assert.equal(G.validateClue(g, "SIGNAL", 2.5).ok, false);
 
   // Reject visible board word regardless of case
@@ -250,4 +250,66 @@ test("every theme fills a board, names may have two words, and no part of a name
   assert.equal(G.valid({ ...g, theme: "<b>" }), false);
   assert.deepEqual(G.parsePack("Uncle Bob, Aunt  May\nNan, nan, <b>"), ["Uncle Bob", "Aunt May", "nan"]);
   assert.deepEqual(G.parsePack("one two three"), ["one", "two", "three"]);
+});
+
+test("clue validation strips diacritics, splits punctuation/apostrophes and blocks trivial plurals", () => {
+  const custom = [
+    "Rubik’s Cube", "Spider-Man", "Monsters, Inc.", "Beyoncé", "Pokémon",
+    "Apple", "Bus", "Cars", "Zebra",
+    ...G.source.filter(w => !["Apple", "Bus", "Cars", "Zebra"].includes(w)),
+  ];
+  let g = G.create({ pool: custom, randomise: copy });
+
+  // Apostrophes, hyphens, punctuation
+  assert.equal(G.validateClue(g, "Rubik", 2).ok, false);
+  assert.equal(G.validateClue(g, "Rubiks", 2).ok, false);
+  assert.equal(G.validateClue(g, "Rubik's", 2).ok, false);
+  assert.equal(G.validateClue(g, "Cube", 2).ok, false);
+  assert.equal(G.validateClue(g, "Spider", 2).ok, false);
+  assert.equal(G.validateClue(g, "Man", 2).ok, false);
+  assert.equal(G.validateClue(g, "Spiderman", 2).ok, false);
+  assert.equal(G.validateClue(g, "Monsters", 2).ok, false);
+  assert.equal(G.validateClue(g, "Monster", 2).ok, false);
+  assert.equal(G.validateClue(g, "Inc", 2).ok, false);
+
+  // Diacritics
+  assert.equal(G.validateClue(g, "Beyonce", 2).ok, false);
+  assert.equal(G.validateClue(g, "Beyoncé", 2).ok, false);
+  assert.equal(G.validateClue(g, "Pokemon", 2).ok, false);
+
+  // Trivial singular/plural (s / es)
+  assert.equal(G.validateClue(g, "Apples", 2).ok, false);
+  assert.equal(G.validateClue(g, "Buses", 2).ok, false);
+  assert.equal(G.validateClue(g, "Car", 2).ok, false);
+
+  // Non-trivial compounds or unrelated words remain allowed
+  assert.equal(G.validateClue(g, "Zebrafish", 2).ok, true);
+  assert.equal(G.validateClue(g, "Orchard", 2).ok, true);
+
+  // Once a card is revealed, its tokens and plurals are allowed again
+  g = G.apply(g, { type: "giveClue", word: "Orchard", number: 2 }).state;
+  g = G.apply(g, { type: "guess", index: 0 }).state; // reveals "Rubik’s Cube"
+  g = G.apply(g, { type: "endGuessing" }).state;
+  assert.equal(G.validateClue(g, "Rubik", 1).ok, true);
+  assert.equal(G.validateClue(g, "Rubiks", 1).ok, true);
+});
+
+test("a clue of 0 or ∞ lets the team guess until they stop or miss", () => {
+  for (const [number, shown] of [[0, "0"], [G.UNLIMITED, "∞"]]) {
+    let g = G.create({ teams: 2, starter: 0, randomise: list => [...list] });
+    g = G.apply(g, { type: "giveClue", word: "Zephyr", number }).state;
+    assert.ok(g.log.at(-1).endsWith("(" + shown + ")"));
+    assert.ok(G.valid(g, 2));
+    assert.ok(!G.valid({ ...g, guessesMax: number + 1 }, 2));
+    const own = g.key.flatMap((role, i) => role === 0 ? [i] : []);
+    for (const index of own.slice(0, -1)) {
+      g = G.apply(g, { type: "guess", index }).state;
+      assert.equal(g.phase, "guess");
+      assert.equal(g.current, 0);
+      assert.ok(G.valid(g, 2));
+    }
+    assert.equal(G.apply(g, { type: "endGuessing" }).state.current, 1);
+    const miss = G.apply(g, { type: "guess", index: g.key.indexOf("neutral") }).state;
+    assert.deepEqual([miss.current, miss.phase], [1, "clue"]);
+  }
 });

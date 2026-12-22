@@ -39,30 +39,6 @@ function orbitSettings() {
     }));
 }
 
-function codewordsDashboards(match, clueError) {
-  const boards = {};
-  const rem = GamesBoardOrbit.remaining(match);
-  for (let i = 0; i < match.teams; i++) {
-    const team = CodewordsData.teams[i];
-    const parts = [`${team.symbol} ${team.name}: ${rem[i]} left`];
-    if (match.teams === 2) {
-      const rival = CodewordsData.teams[1 - i];
-      parts.push(`${rival.name}: ${rem[1 - i]} left`);
-    } else {
-      parts.push(`Turn ${match.turnNumber}/${match.maxTurns}`);
-    }
-    if (i === match.current) {
-      if (match.phase === "clue") {
-        parts.push(clueError ? "Error: " + clueError : "Enter one-word clue + number");
-      } else if (match.phase === "guess" && match.clue) {
-        parts.push(`Clue: ${match.clue.word.toUpperCase()} (${match.clue.number}) · ${GamesBoardOrbit.guessesLeft(match)} left`);
-      }
-    }
-    boards[i + 1] = parts.join(" · ");
-  }
-  return boards;
-}
-
 function words() {
   const G = GamesBoardOrbit;
   const D = CodewordsData;
@@ -94,23 +70,93 @@ function words() {
     } catch {}
   }
 
-  let g = s.match;
+  let g = s.match, past = g;
   let table = null;
   let busy = false;
+  let endTimer = 0;
   if (s.draftNumber === undefined) s.draftNumber = 2;
   if (s.draftClue === undefined) s.draftClue = "";
   if (s.peekStep === undefined) s.peekStep = 0; // 0 = hidden, 1 = confirm, 2 = visible
   if (s.pendingIndex === undefined) s.pendingIndex = -1;
 
+  // Seats 1, 3 and 5 are the first team and seats 2, 4 and 6 the second. A co-op team takes every seat.
+  // One player on each team takes the clues, and only that phone is ever sent the key.
+  const SEATS = 6;
+  const teamOf = seat => g.teams === 1 ? 0 : seat % 2;
+  const members = team => Array.from({ length: SEATS }, (_, i) => i).filter(i => teamOf(i) === team && phoneNames[i]);
+  s.givers ||= {};
+  function giverOf(team) {
+    const giver = s.givers[team];
+    return giver && phoneNames[giver.seat] === giver.name ? giver.seat : -1;
+  }
+  const phoneError = {}; // why a phone's clue was turned down, by seat
+  const left = state => G.noLimit(state.clue.number) ? "no limit" : G.guessesLeft(state) + (G.guessesLeft(state) === 1 ? " guess left" : " guesses left");
+  companion = {
+    session,
+    seats: SEATS,
+    members,
+    together: () => false,
+    open(i) {
+      if (busy || g.phase === "over") return [];
+      const team = teamOf(i), giver = giverOf(team), kinds = giver < 0 ? ["lead"] : [];
+      if (team !== g.current) return kinds;
+      if (g.phase === "clue") return giver === i ? ["clue"] : kinds;
+      // A team sharing one phone hands it round, so its clue-giver may tap for the others.
+      return giver !== i || members(team).length === 1 ? [...kinds, "guess", "stop"] : kinds;
+    },
+    act(i, kind, value) {
+      const mine = Array.isArray(value) && this.open(i).includes(kind) && value[0] === s.step;
+      if (!mine) return broadcast();
+      if (kind === "lead") {
+        s.givers = { ...s.givers, [teamOf(i)]: { seat: i, name: phoneNames[i] } };
+        return render();
+      }
+      if (kind === "clue") {
+        const word = String.fromCodePoint(...value.slice(2).filter(n => n > 31 && n < 0x110000)), check = G.validateClue(g, word, value[1]);
+        phoneError[i] = check.ok ? "" : check.error;
+        if (!check.ok) return broadcast();
+        s.draftClue = "";
+        hideKey();
+        return act({ type: "giveClue", word: check.word, number: check.number });
+      }
+      if (kind === "guess" && (value[1] >= G.size || g.revealed[value[1]])) return broadcast();
+      hideKey();
+      act(kind === "guess" ? { type: "guess", index: value[1] } : { type: "endGuessing" });
+    },
+    view(i) {
+      const state = busy ? past : g, team = teamOf(i), giver = giverOf(team), mine = giver === i;
+      return {
+        kind: "codewords", step: s.step, seat: i, busy, team, teams: g.teams, current: state.current, phase: state.phase, several: members(state.current).length > 1,
+        turn: state.turnNumber, maxTurns: state.maxTurns, theme: CodewordsThemes.of(g.theme).name,
+        names: Array.from({ length: g.teams }, (_, t) => player(t)), mates: members(team).filter(k => k !== i).map(k => phoneNames[k]),
+        giver: mine ? "me" : giver < 0 ? "" : phoneNames[giver], away: giver < 0 && s.givers[team] ? s.givers[team].name : "",
+        rivalGiver: g.teams === 2 && giverOf(1 - team) >= 0 ? phoneNames[giverOf(1 - team)] : "",
+        clue: state.clue ? { word: state.clue.word, number: G.numberText(state.clue.number), left: left(state) } : null,
+        left: Array.from({ length: g.teams }, (_, t) => G.teamRemaining(state, t)),
+        board: state.board, revealed: state.revealed, roles: state.key.map((role, n) => mine || state.revealed[n] ? role : null),
+        last: state.lastReveal ? { word: state.lastReveal.word, role: state.lastReveal.role, team: state.lastReveal.team } : null,
+        error: phoneError[i] || "", moves: this.open(i),
+      };
+    },
+  };
+  function hideKey() {
+    s.peekStep = 0;
+    s.peek = false;
+  }
+
   const lifetime = new MutationObserver(() => {
     if (s !== session || !table?.canvas.isConnected) {
       lifetime.disconnect();
+      clearTimeout(endTimer);
+      endTimer = 0;
       table?.dispose();
     }
   });
 
   function fallback() {
     lifetime.disconnect();
+    clearTimeout(endTimer);
+    endTimer = 0;
     table?.dispose();
     table = null;
     busy = false;
@@ -125,6 +171,7 @@ function words() {
   }
 
   function setPeek(step) {
+    if (g.phase === "over" || busy) return;
     s.peekStep = step;
     s.peek = step === 2;
     s.pendingIndex = -1;
@@ -146,8 +193,7 @@ function words() {
     }
     s.clueError = "";
     s.draftClue = "";
-    s.peekStep = 0;
-    s.peek = false;
+    hideKey();
     s.pendingIndex = -1;
     act({ type: "giveClue", word: check.word, number: check.number });
   }
@@ -166,28 +212,45 @@ function words() {
   function act(action) {
     if (busy || s !== session) return;
     const res = G.apply(g, action);
+    past = g;
     g = s.match = res.state;
     s.step++;
     s.pendingIndex = -1;
     s.clueError = "";
+    s.clueHere = false;
 
     const revealEv = res.events.find(e => e.type === "reveal");
-    if (revealEv && typeof sound === "function") {
-      sound(revealEv.outcome === "own" ? "hit" : "miss");
-    }
+    // Nobody hears or reads what the card was until it has turned over.
+    const turned = () => {
+      if (s !== session) return;
+      const own = revealEv.outcome === "own", loss = revealEv.role === "loss", who = player(past.current);
+      sfx(loss ? "blackout" : own ? "found" : "wrong");
+      if (loss) GamesBoardParty.callout("Blackout!", who + " touched " + revealEv.word, "#ff5c5c", { ms: 1700, after: 650 });
+      else if (own) GamesBoardParty.callout("Agent found!", revealEv.word, D.teams[past.current].light, { ms: 1200, minor: true });
+      else if (typeof revealEv.role === "number") GamesBoardParty.callout("Wrong team!", revealEv.word + " helps the other side", D.teams[revealEv.role].light, { ms: 1500, minor: true });
+    };
 
     if (table && revealEv) {
       busy = true;
+      sfx("hush");
       render();
-      table.playReveal(revealEv, g, () => {
-        busy = false;
+      table.playReveal(revealEv, g, turned, () => {
         // The last card stays on show for a moment before the result.
         const calm = document.body.matches(".low-power,.reduced-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const show = () => { if (s === session) render(); };
-        if (g.phase === "over" && !calm) setTimeout(show, 1600);
-        else show();
+        const show = () => {
+          endTimer = 0;
+          busy = false;
+          if (s === session && !s.completed) render();
+        };
+        if (g.phase === "over" && !calm) {
+          clearTimeout(endTimer);
+          endTimer = setTimeout(show, 2100);
+        } else {
+          show();
+        }
       });
     } else {
+      if (revealEv) turned();
       render();
     }
   }
@@ -255,10 +318,18 @@ function words() {
     }
 
     if (g.phase === "clue") {
-      const numButtons = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+      const giver = giverOf(g.current);
+      if (giver >= 0 && !s.clueHere) {
+        return `<section class="cw-panel cw-action" style="--team:${activeTeam.color};--ink:${activeTeam.ink}">
+          <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Clue phase</span></div>
+          <div class="cw-prompt"><b>${safeText(phoneNames[giver])}</b> is thinking of a clue. The key is on their phone.</div>
+          <div class="cw-controls">${btn("Type the clue here instead", () => { s.clueHere = true; render(); })}</div>
+        </section>`;
+      }
+      const numButtons = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, G.UNLIMITED]
         .map(n =>
           btn(
-            String(n),
+            G.numberText(n),
             () => {
               const input = $.querySelector("#cw-clue-word");
               if (input) s.draftClue = input.value;
@@ -271,7 +342,7 @@ function words() {
         .join("");
       return `<section class="cw-panel cw-action" style="--team:${activeTeam.color};--ink:${activeTeam.ink}">
         <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Clue phase</span></div>
-        <div class="cw-prompt">Clue-giver: enter <b>one word</b> (not a visible board word) and choose a number (1–9).</div>
+        <div class="cw-prompt">Clue-giver: enter <b>one word</b> (not a visible board word) and choose a number. 0 and ∞ let your team guess as often as they like.</div>
         <div class="cw-clue-form">
           <input id="cw-clue-word" class="cw-clue-input" type="text" maxlength="20" autocomplete="off"
             placeholder="One-word clue" aria-label="One-word clue" value="${safeText(s.draftClue || "")}">
@@ -283,7 +354,6 @@ function words() {
     }
 
     // Guess phase
-    const left = G.guessesLeft(g);
     const pendingWord = s.pendingIndex >= 0 ? g.board[s.pendingIndex] : null;
     const confirmControls = pendingWord
       ? `<div class="cw-controls">
@@ -308,9 +378,9 @@ function words() {
       <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Guessing</span></div>
       <div class="cw-clue-box">
         <span class="cw-clue-word">${safeText(g.clue.word.toUpperCase())}</span>
-        <span class="cw-clue-num">${g.clue.number}</span>
+        <span class="cw-clue-num">${G.numberText(g.clue.number)}</span>
       </div>
-      <div class="cw-guesses-left" aria-live="polite">${left} ${left === 1 ? "guess" : "guesses"} left (up to ${g.clue.number}+1)</div>
+      <div class="cw-guesses-left" aria-live="polite">${G.noLimit(g.clue.number) ? "No limit on guesses this turn" : `${left(g)} (up to ${g.clue.number}+1)`}</div>
       <div class="cw-prompt">${pendingWord ? `Confirm revealing <b>${safeText(pendingWord)}</b>?` : "Tap a card on the table or pick a word below."}</div>
       ${confirmControls}
       <div class="cw-card-picker" aria-label="Word cards">${cardButtons}</div>
@@ -318,6 +388,7 @@ function words() {
   }
 
   function finishMatch() {
+    if (s.completed) return;
     const rem = G.remaining(g);
     const total0 = G.teamTotal(g, 0);
     const total1 = g.teams === 2 ? G.teamTotal(g, 1) : 0;
@@ -339,7 +410,7 @@ function words() {
         detail = `Found ${found0} of ${total0} agents in ${g.maxTurns} turns.`;
       }
     } else {
-      headline = `${winTeam.symbol} ${safeText(player(g.winner))} (${winTeam.name}) wins!`;
+      headline = `${winTeam.symbol} ${safeText(player(g.winner))} (${winTeam.name}) ${members(g.winner).length > 1 ? "win" : "wins"}!`;
       if (g.lossReason === "lossCard") {
         const loser = 1 - g.winner;
         detail = `${safeText(player(loser))} revealed the Blackout card (${safeText(g.lastReveal?.word || "")}) for an instant loss.`;
@@ -370,11 +441,23 @@ function words() {
     } catch {}
 
     end(
-      `${headline}</h2><div class="cw-result-summary"><p>${detail}</p><p><b>${scoreLine}</b></p><div class="cw-result-grid">${keyGridHtml}</div></div><h2>`
+      `${headline}</h2><div class="cw-result-summary"><p>${detail}</p><p><b>${scoreLine}</b></p><div class="cw-result-grid">${keyGridHtml}</div></div><h2>`,
+      undefined,
+      g.teams === 2 ? [g.winner] : undefined
     );
   }
 
+  // While a card is in the air the screen keeps to what was known before it was touched.
   function render() {
+    const live = g;
+    if (busy) g = s.match = past;
+    try {
+      paintScreen();
+    } finally {
+      g = s.match = live;
+    }
+  }
+  function paintScreen() {
     actions = [];
     turn = g.current;
     const rem = G.remaining(g);
@@ -386,7 +469,7 @@ function words() {
       ? `<em>KEY VISIBLE</em> Guessers look away! · ${safeText(player(g.current))} clue-giver`
       : g.phase === "clue"
         ? `<em>${activeTeam.symbol} ${safeText(player(g.current))}</em> Give a one-word clue and a number`
-        : `<em>${activeTeam.symbol} ${safeText(player(g.current))}</em> Clue: ${safeText(g.clue.word.toUpperCase())} (${g.clue.number}) · ${G.guessesLeft(g)} left`;
+        : `<em>${activeTeam.symbol} ${safeText(player(g.current))}</em> Clue: ${safeText(g.clue.word.toUpperCase())} (${G.numberText(g.clue.number)}) · ${left(g)}`;
 
     const logLines = g.log
       .slice(-4)

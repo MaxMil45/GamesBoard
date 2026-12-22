@@ -98,7 +98,7 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await button("Roll dice").click();
     assert.match(await page.locator(".op-take-word").innerText(), /completes your Ruby set/);
     await button("Buy £420").click();
-    assert.match(await page.locator(".op-toast").innerText(), /Team 1 completes the Ruby set/);
+    assert.match(await page.locator(".callout").innerText(), /Ruby set!\s+Team 1 owns every one/);
     console.log("News passed");
 
     // A card is shown large while it is drawn, and cash is not given away before the piece arrives.

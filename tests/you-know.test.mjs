@@ -207,3 +207,38 @@ test("Computers finish matches under every house rule", () => {
     }
   }
 });
+
+test("2-player reverse records skipped target, catch bumps eventTick without changing tick, and swap/draw metadata are explicit", () => {
+  const spare = [blue(1), blue(2)];
+  // 2-player reverse acts as a skip and sets event.hit to the skipped opponent
+  const pair = table([[find("Red", "reverse"), ...spare], [blue(3), blue(4)]], red7);
+  const rev2 = K.apply(pair, { type:"play", card:find("Red", "reverse") });
+  assert.equal(rev2.current, 0);
+  assert.equal(rev2.event.hit, 1);
+
+  // 3-player reverse does not skip anyone (event.hit stays undefined)
+  const trio = table([[find("Red", "reverse"), ...spare], [blue(3), blue(4)], [blue(5), blue(6)]], red7);
+  const rev3 = K.apply(trio, { type:"play", card:find("Red", "reverse") });
+  assert.equal(rev3.event.hit, undefined);
+
+  // Catch increments eventTick and records hit while leaving turn tick intact
+  const q = K.apply(table([[red(2), blue(1)], [red(3), blue(3), blue(4)], [red(4), blue(5), blue(6)]], red7), { type:"play", card:red(2) });
+  const caught = K.apply(q, { type:"catch", seat:2 });
+  assert.equal(caught.tick, q.tick);
+  assert.ok(caught.eventTick > q.eventTick);
+  assert.equal(caught.event.hit, 0);
+  assert.equal(caught.event.count, 2);
+
+  // 3-player 7-swap records only the two involved seats; drawMatch records draw without hit
+  const sw = K.apply(house([[red7, blue(1), blue(2)], [blue(3), blue(4)], [blue(5), blue(6)]], red(1), { sevenZero:true }), { type:"play", card:red7, swap:1 });
+  assert.deepEqual([sw.event.seat, sw.event.swap, sw.event.hit], [0, 1, undefined]);
+  const dm = K.apply(house([[blue(1)], [blue(3)]], red7, { drawMatch:true }, { deck:[red(5), blue(8), blue(9)] }), { type:"draw" });
+  assert.deepEqual([dm.event.type, dm.event.count, dm.event.hit], ["draw", 3, undefined]);
+
+  // Failed Wild Draw Four challenge still records g.shown for the challenger even after turn advances
+  const four = find(null, "wild4");
+  const honest = K.apply(table([[four, blue(2), blue(1)], [blue(3), blue(4)], [blue(5)]], red7), { type:"play", card:four, color:3 });
+  const lost = K.apply(honest, { type:"challenge" });
+  assert.equal(lost.current, 2);
+  assert.deepEqual(lost.shown, { to:1, from:0, cards:[blue(2), blue(1)] });
+});

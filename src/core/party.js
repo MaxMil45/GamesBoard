@@ -4,8 +4,10 @@ const GamesBoardParty = (() => {
   const rules = {
     "Codewords": [
       ["Goal", "Find all of your team’s agents on the grid before the other team finds theirs."],
-      ["Clue", "One player on each team sees the secret key on their phone and gives one word and a number."],
+      ["Clue", "One player on each team takes the secret key on their phone and gives one word and a number."],
       ["Guess", "The rest of the team picks words, up to one more than the number. A wrong pick ends the turn."],
+      ["0 and ∞", "A clue can be for 0 words, meaning none of yours fit it, or for ∞. Both let the team guess as often as they dare."],
+      ["Phones", "Seats 1, 3 and 5 play together against seats 2, 4 and 6. Everyone but the clue-giver can tap the words."],
       ["Careful", "Pick the Blackout card and your team loses at once."],
       ["Themes", "Before a match, choose movies, celebrities, music, food and more, or type your own words."]],
     "Trivial Chase": [
@@ -86,5 +88,93 @@ const GamesBoardParty = (() => {
     document.body.append(layer);
     setTimeout(() => layer.remove(), 6000);
   }
-  return { rules, howTo, confetti };
+  let calling;
+  // Leaving a table, or reaching its result, takes any call down with it.
+  function hush() {
+    clearTimeout(calling);
+    document.querySelector(".callout")?.remove();
+  }
+  // The moment everyone should look up for: a few big words on the TV, gone again by themselves.
+  // They sit above the middle. An everyday one is `small`-sized, and a rare one may wait a beat
+  // (`after`) so that people see the thing itself before its name covers part of the table.
+  function callout(big, small = "", color = "#ffd98a", { ms = 1500, minor = false, after = 0 } = {}) {
+    clearTimeout(calling);
+    if (after) {
+      calling = setTimeout(() => callout(big, small, color, { ms, minor }), after);
+      return;
+    }
+    hush();
+    const layer = document.createElement("div"), word = document.createElement("strong"), note = document.createElement("span");
+    layer.className = "callout" + (minor ? " minor" : "");
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.cssText = "--ink:" + color + ";--ms:" + ms + "ms;--fit:" + Math.min(9, 72 / big.length).toFixed(2) + "vw";
+    word.textContent = big;
+    note.textContent = small;
+    layer.append(word, ...(small ? [note] : []));
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), ms);
+  }
+
+  // Table talk. A phone sends the number of a cheer and the TV floats it up with the sender's name.
+  const cheers = [["👏","Applause"],["😂","Laugh"],["😱","Gasp"],["🔥","On fire"],["😈","Tease"],["⏰","Hurry up"]];
+  function cheer(name, color, kind) {
+    if (!cheers[kind]) return;
+    let layer = document.querySelector(".cheers");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.className = "cheers";
+      layer.setAttribute("aria-hidden", "true");
+      document.body.append(layer);
+    }
+    const bubble = document.createElement("div"), icon = document.createElement("i"), who = document.createElement("b");
+    icon.textContent = cheers[kind][0];
+    who.textContent = name;
+    bubble.style.cssText = "--team:" + color + ";left:" + (28 + Math.random() * 44) + "%";
+    bubble.append(icon, who);
+    layer.append(bubble);
+    while (layer.children.length > 12) layer.firstChild.remove();
+    setTimeout(() => bubble.remove(), 2800);
+  }
+
+  // The score for the evening, by name, across every game. A gap of six hours starts a new night.
+  const NIGHT = 6 * 3600 * 1000;
+  function night() {
+    const empty = () => ({ at:0, games:0, wins:Object.create(null), last:"", run:0 });
+    try {
+      const saved = JSON.parse(localStorage.getItem("gamesboard:night"));
+      if (saved && typeof saved === "object" && !Array.isArray(saved) &&
+          Number.isFinite(saved.at) && Date.now() - saved.at < NIGHT &&
+          saved.wins && typeof saved.wins === "object" && !Array.isArray(saved.wins) &&
+          Number.isInteger(saved.games) && saved.games >= 0) {
+        const wins = Object.create(null);
+        for (const [name, count] of Object.entries(saved.wins)) {
+          if (typeof count === "number" && Number.isFinite(count) && count >= 0) wins[name] = count;
+        }
+        return {
+          at: saved.at,
+          games: saved.games,
+          wins,
+          last: typeof saved.last === "string" ? saved.last : "",
+          run: Number.isInteger(saved.run) && saved.run >= 0 ? saved.run : 0,
+        };
+      }
+    } catch {}
+    return empty();
+  }
+  // `names` are the people who won, and `table` everyone who played.
+  function tally(names, table) {
+    const n = night(), unique = [...new Set(names)], sole = unique.length === 1 ? unique[0] : "";
+    for (const name of table) if (!Object.hasOwn(n.wins, name)) n.wins[name] = 0;
+    for (const name of unique) n.wins[name] = (Object.hasOwn(n.wins, name) ? n.wins[name] : 0) + 1;
+    n.run = sole && sole === n.last ? n.run + 1 : sole ? 1 : 0;
+    Object.assign(n, { last:sole, games:n.games + 1, at:Date.now() });
+    try { localStorage.setItem("gamesboard:night", JSON.stringify(n)); } catch {}
+    return n;
+  }
+  function resetNight() {
+    try { localStorage.removeItem("gamesboard:night"); } catch {}
+    return night();
+  }
+  const standing = n => Object.entries(n.wins).sort((a, b) => b[1] - a[1]);
+  return { rules, howTo, confetti, callout, hush, cheers, cheer, night, tally, standing, resetNight };
 })();

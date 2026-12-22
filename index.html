@@ -204,7 +204,6 @@
   </style>
   <link rel="stylesheet" href="src/core/console.css" />
   <link rel="stylesheet" href="src/games/crown-isles/strategy.css" />
-  <link rel="stylesheet" href="src/games/word-orbit/party.css" />
   <link rel="stylesheet" href="src/core/tabletop.css" />
   <link rel="stylesheet" href="src/core/home.css" />
   <link rel="stylesheet" href="src/core/party.css" />
@@ -217,7 +216,6 @@
   <link rel="stylesheet" href="src/games/last-card/table.css" />
   <main></main>
   <script src="src/vendor/lucide.js"></script>
-  <script src="src/core/tabletop.js"></script>
   <script src="src/core/party.js"></script>
   <script src="src/games/harbour-street/board-data.js"></script>
   <script src="src/games/harbour-street/flags.js"></script>
@@ -284,6 +282,7 @@
       };
     // Names typed on the phones, by seat. A game may set `companion` to give each phone its own screen
     // and let every seat act at once: { session, view(seat), open(seat), act(seat, kind, value) }.
+    // Where several phones share a team, `seats` counts the phones and `members(team)` lists the seats at the table.
     let phoneNames = [], companion = null, headline = "";
     // Table names pick each game's play-screen styles.
     const tables = ["orbit", "sparks", "harbour", "route", "isles", "odd", "sonar", "know"];
@@ -314,10 +313,16 @@
       panel = (h) => "<div class=panel>" + h + "</div>",
       // Seats a computer plays. Older saves only say that everyone after the first seat is one.
       isBot = (i) => Array.isArray(s.bots) ? s.bots.includes(i) : !!s.solo && i > 0,
+      // The phones playing for one team, when a game lets several share it.
+      crew = (i) => (companion?.session === s && companion.members?.(i)) || [],
+      sharedName = (i) => {
+        const names = crew(i).map((seat) => phoneNames[seat]);
+        return names.length > 2 ? names[0] + " +" + (names.length - 1) : names.join(" & ");
+      },
       seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
       player = (i = turn) => isBot(i)
         ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
-        : phoneNames[i] || (game === 7 ? "Player " : "Team ") + (i + 1),
+        : sharedName(i) || phoneNames[i] || (game === 7 ? "Player " : "Team ") + (i + 1),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
@@ -381,6 +386,7 @@
       }
     }
     function show(html, index = 0) {
+      if ($.dataset.game !== String(game) || s.completed) GamesBoardParty.hush();
       $.dataset.game = game;
       $.dataset.table = Number.isInteger(s.step) && !s.completed ? tables[game] : "";
       document.body.style.setProperty("--back", "url(" + GamesBoardBoxArt[Math.max(0, game)] + ")");
@@ -413,7 +419,7 @@
           ? "main > :not(header) button:enabled,main > button:enabled"
           : "button:enabled:not(.help-open)",
       );
-      (a[index] || a[0]).focus();
+      (a[index] || a[0])?.focus();
     }
     games.push([
       "Battlefleet",
@@ -426,9 +432,16 @@
       "#ffd98a",
       "Match the colour, number or symbol on the pile and get rid of your cards first. Skip, reverse and draw cards trip up the others. Down to one card? Shout “You know!” before the next player starts, or anyone can catch you and make you draw two.",
     ]);
-    function end(msg, summary) {
+    // `winners` lists the winning seats, for the evening's score. Leave it out when nobody competed.
+    function end(msg, summary, winners) {
+      const again = { n: teams, solo: !!s.solo, bots: s.bots || null },
+        people = (i) => crew(i).length ? crew(i).map((seat) => phoneNames[seat]) : [teams === 1 && !phoneNames[0] ? "You" : player(i)],
+        names = Array.from({ length: teams }, (_, i) => people(i)).flat();
+      if (teams === 1 && (game === 5 || game === 6)) names.push("Computer");
+      const night = winners && GamesBoardParty.tally(winners.flatMap((i) => i < teams ? people(i) : "Computer"), names);
       actions = [];
       s.completed = true;
+      s.winners = Array.isArray(winners) ? winners.flatMap((i) => crew(i).length ? crew(i) : i).map((i) => i + 1) : undefined;
       // What the phones announce, in plain words.
       headline = String(summary || msg).split("</h2>")[0].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
       sound("result");
@@ -458,15 +471,29 @@
             "<h2>" +
               msg +
               "</h2>" +
-              btn("Play again", () => intro(game), "primary"),
+              (night ? tonight(night) : "") +
+              '<div class="row again">' +
+              btn("Play again", () => start(again.n, again.solo, again.bots), "primary") +
+              btn("Change players or options", () => intro(game)) +
+              "</div>",
           ) +
           "</section>",
         1,
       );
+      // Whatever the summary holds, start at the winner's name.
+      scrollTo(0, 0);
       // Oligopoly brings its own shower of banknotes.
       if (!$.querySelector(".op-confetti")) GamesBoardParty.confetti();
     }
+    // Everyone's wins so far tonight, leader first.
+    function tonight(n) {
+      const everyone = GamesBoardParty.standing(n), list = everyone.length > 4 ? everyone.filter((x) => x[1]) : everyone, best = list[0]?.[1] || 0;
+      return '<div class="tonight"><b>' + (n.run > 1 ? "🔥 " + safeText(n.last) + (n.last === "You" ? " have" : " has") + " won " + n.run + " in a row" :
+        "Tonight · " + n.games + (n.games === 1 ? " game" : " games")) + "</b><ol>" +
+        list.slice(0, 8).map(([name, wins]) => '<li class="' + (best > 0 && wins === best ? "top" : "") + '"><span>' + (best > 0 && wins === best ? "👑 " : "") + safeText(name) + "</span><b>" + wins + "</b></li>").join("") + "</ol></div>";
+    }
     function standings() {
+      const gGoal = game === 1 ? GamesBoardTrivial.goal(s.match || {}) : 6;
       return row(
         score
           .map(
@@ -476,7 +503,7 @@
               '">' +
               player(i) +
               " · " +
-              (game === 3 ? "£" + x.toLocaleString("en-GB") : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > 6 ? "Champion · 6/6 gems" : x + "/6 gems") : x) +
+              (game === 3 ? "£" + x.toLocaleString("en-GB") : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > gGoal ? "Champion · " + gGoal + "/" + gGoal + " gems" : x + "/" + gGoal + " gems") : x) +
               "</b>",
           )
           .join(""),
@@ -513,6 +540,7 @@
           extra +
           "<h2>",
         ranked && (winners.length > 1 ? "Draw · " + winners.join(" & ") : winners[0] + " wins!"),
+        teams > 1 ? score.flatMap((x, i) => (x === Math.max(...score) ? [i] : [])) : undefined,
       );
     }
     function draw(h, index = 1) {
@@ -540,12 +568,10 @@
       intro(i);
     }
     function exportMatchSnapshot() {
-      let snapshot = JSON.parse(
-        localStorage.getItem("gamesboard:last-match") || "null",
-      );
+      let snapshot = readData("last-match", null);
       if (!snapshot) {
-        $.querySelector(".settings-overlay h2").textContent =
-          "Start a match to create a save";
+        let heading = $.querySelector(".settings-overlay h2");
+        if (heading) heading.textContent = "Start a match to create a save";
         return;
       }
       let url = URL.createObjectURL(
@@ -555,7 +581,10 @@
       );
       let link = document.createElement("a");
       link.href = url;
-      link.download = "gamesboard-match-" + snapshot.savedAt + ".json";
+      link.download =
+        "gamesboard-match-" +
+        String(snapshot.savedAt || Date.now()).replace(/[:.]/g, "-") +
+        ".json";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
@@ -587,10 +616,11 @@
     }
     function importMatchSnapshot(event) {
       let file = event.target.files[0];
+      event.target.value = "";
       if (!file) return;
       if (file.size > 512000) {
-        $.querySelector(".settings-overlay h2").textContent =
-          "Save file is too large";
+        let heading = $.querySelector(".settings-overlay h2");
+        if (heading) heading.textContent = "Save file is too large";
         return;
       }
       file
@@ -604,6 +634,8 @@
             JSON.stringify(snapshot),
           );
           openSettings();
+          let heading = document.querySelector(".settings-overlay h2");
+          if (heading) heading.textContent = "Snapshot imported";
         })
         .catch((error) => {
           let overlay = document.querySelector(".settings-overlay");
@@ -625,10 +657,8 @@
       let exportData = {
         version: 1,
         profile: localStorage.getItem("gamesboard-profile") || "Player",
-        history: JSON.parse(localStorage.getItem("gamesboard:history") || "[]"),
-        achievements: JSON.parse(
-          localStorage.getItem("gamesboard:achievements") || "{}",
-        ),
+        history: readData("history", []),
+        achievements: readData("achievements", {}),
       };
       let url = URL.createObjectURL(
         new Blob([JSON.stringify(exportData, null, 2)], {
@@ -660,15 +690,27 @@
       teams = n;
       turn = 0;
       score = Array(n).fill(0);
-      s = { step: 0, log: "", solo, ...(bots && { bots }) };
+      s = {
+        step: 0,
+        log: "",
+        solo,
+        ...(bots && { bots }),
+        ...(game === 3 && { settings: { skill: roadSkill() } }),
+      };
       actions = [];
       [words, quiz, oligopoly, life, isles, faces, sea, know][game]();
     }
     document.onkeydown = (e) => {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
-        e.preventDefault();
-        home();
+        if (e.target.matches?.("input,textarea,select")) {
+          e.target.blur();
+          return;
+        }
+        if (game >= 0) {
+          e.preventDefault();
+          home();
+        }
         return;
       }
       if (e.target.matches?.("input,textarea,select")) return;
@@ -683,8 +725,8 @@
         return;
       }
       if (e.key.toLowerCase() == "f") {
-        if (document.fullscreenElement) document.exitFullscreen();
-        else document.documentElement.requestFullscreen?.();
+        if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
+        else document.documentElement.requestFullscreen?.()?.catch(() => {});
         return;
       }
       let d = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(
@@ -692,13 +734,21 @@
       );
       if (d < 0) return;
       e.preventDefault();
-      let a = document.activeElement,
-        r = a.getBoundingClientRect(),
+      let focusables = (
+        $.querySelector(".settings-overlay, .op-takeover, .op-sheet") || $
+      ).querySelectorAll("button:enabled,input:not([hidden])");
+      let a = document.activeElement;
+      if (!a || a === document.body) {
+        if (focusables[0]) {
+          focusables[0].focus();
+          sound("focus");
+        }
+        return;
+      }
+      let r = a.getBoundingClientRect(),
         best = Infinity,
         target;
-      for (let b of (
-        $.querySelector(".settings-overlay, .op-takeover, .op-sheet") || $
-      ).querySelectorAll("button:enabled,input:not([hidden])")) {
+      for (let b of focusables) {
         let t = b.getBoundingClientRect(),
           x = t.left + t.width / 2 - r.left - r.width / 2,
           y = t.top + t.height / 2 - r.top - r.height / 2,
@@ -730,14 +780,17 @@
         body,
       });
     }
+    function mutedSeats() {
+      if (game !== 0 || s.completed || !s.match || s.match.phase === "over") return [];
+      return crew(turn).map((seat) => seat + 1);
+    }
     function broadcast() {
-      if (!host) return;
       if (!host) return;
       let id = (rev = Math.max(Date.now() * 1000, rev + 1));
       let controls = [];
       $.querySelectorAll("button").forEach((b, i) => {
         if (b.closest("[data-tv], .tv-only, header") || b.hidden) return;
-        if ((game === 0 || game === 5) && s.peek) return;
+        if (game === 5 && s.peek) return;
         controls.push({
           i,
           label: (
@@ -753,57 +806,27 @@
         id,
         title: game < 0 ? "GamesBoard" : games[game][0],
         seat: teams > 1 && $.querySelector("h2+.active") ? turn + 1 : 0,
+        seats: game >= 0 && !s.completed ? teams : 0,
         controls,
-        secretSeat: turn + 1,
         completed: !!s.completed,
         headline: s.completed ? headline : "",
-        secret: [],
+        noCheer: mutedSeats(),
+        ...(s.completed ? (Array.isArray(s.winners) ? { winners: s.winners } : {}) : { winners: [] }),
         dashboards: {},
       };
-      if (game === 0 && !s.completed && s.match && s.match.phase !== "over") {
-        const summary = GamesBoardOrbit.clueSummary(s.match);
-        state.secret = summary.targetsLeft;
-        state.danger = summary.dangerWords;
-        state.rivals = summary.rivalWords;
-        state.dashboards = codewordsDashboards(s.match, s.clueError);
-        if (s.match.phase === "clue" && !s.peek) {
-          const allButtons = [...$.querySelectorAll("button")];
-          const submitButton = $.querySelector(".cw-give-clue");
-          const submitIndex = submitButton ? allButtons.indexOf(submitButton) : -1;
-          if (submitIndex >= 0) {
-            state.clueInput = {
-              submitIndex,
-              placeholder: "One-word clue",
-              maxLength: 20,
-            };
-          }
-        }
-      }
-      if (game === 1 && s.match) {
-        const T = GamesBoardTrivial;
-        s.match.players.forEach((p, i) => {
-          const gems = p.tokens.map(id => T.categories[id].short).join(", ") || "No gems yet";
-          state.dashboards[i + 1] = p.tokens.length + "/6 gems (" + gems + ")";
-        });
-      }
       if (companion?.session === s && !s.completed) {
         state.open = {};
-        for (let i = 0; i < teams; i++) {
+        for (let i = 0; i < (companion.seats || teams); i++) {
           state.dashboards[i + 1] = companion.view(i);
           state.open[i + 1] = companion.open(i);
         }
         if (companion.together()) state.seat = 0;
+        // Teammates act through their own screens, so no phone may press the TV's buttons.
+        if (companion.seats) Object.assign(state, { seat: 0, seats: companion.seats, controls: [] });
       }
-      if (game === 3 && s.match && !s.completed) {
-        const Road = GamesBoardRoad;
-        s.match.players.forEach((p, i) => {
-          state.dashboards[i + 1] = p.home ? "Retired · " + Road.retirement[p.home.dest].name :
-            "£" + p.cash.toLocaleString("en-GB") + " cash · " + (p.career === null ? "No career" : Road.careers[p.career].name) +
-            " · " + (p.house === null ? "No house" : Road.houses[p.house].name) + " · " + p.loans + " loans · " + Road.passengers(p) + " passengers" +
-            (i === turn ? " · " + ($.querySelector(".rl-prompt")?.innerText || "") : "");
-        });
-      }
-      const now = JSON.stringify([game, s.step, state.seat, state.secretSeat, state.controls, state.clueInput]);
+      const night = GamesBoardParty.night();
+      if (night.games) state.night = GamesBoardParty.standing(night).slice(0, 8).map(([name, wins]) => [name.slice(0, 40), Math.floor(wins)]);
+      const now = JSON.stringify([game, s.step, state.seat, state.controls]);
       if (now !== buttonsNow) {
         buttonsNow = now;
         since = id;
@@ -816,6 +839,7 @@
           : null;
       paintSeats();
       pending = pending.then(async () => {
+        // A finished match is always reported, or the room would keep offering its save.
         while (rev === id || state.completed) {
           try {
             let res = await hostRequest("state", JSON.stringify(state));
@@ -845,13 +869,6 @@
             handled = m.n;
             if (m.id >= since && m.id <= rev) {
               const at = rev;
-              if (typeof m.text === "string") {
-                const clueBox = $.querySelector("#cw-clue-word");
-                if (clueBox) {
-                  clueBox.value = m.text.slice(0, 20);
-                  s.draftClue = clueBox.value;
-                }
-              }
               let b = $.querySelectorAll("button")[m.i];
               if (b && !b.disabled) b.click();
               if (rev === at) broadcast();
@@ -867,6 +884,12 @@
         await new Promise((r) => setTimeout(r, 200));
       }
     }
+    function cheered(seat, value) {
+      // In Codewords a pulled face from the team that is playing could give a word away.
+      if (mutedSeats().includes(seat)) return;
+      GamesBoardParty.cheer(phoneNames[seat - 1] || "Player " + seat, ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"][(seat - 1) % 6], value);
+      sfx(value === 5 ? "hurry" : "pop");
+    }
     // Bids arrive on their own line, so they never wait for the screen or for each other.
     async function listenTogether() {
       while (true) {
@@ -876,7 +899,8 @@
           if (res.status === 204) continue;
           if (res.status === 200) {
             for (const { seat, kind, value } of await res.json())
-              if (companion?.session === s) companion.act(seat - 1, kind, value);
+              if (kind === "cheer") cheered(seat, value);
+              else if (companion?.session === s) companion.act(seat - 1, kind, value);
             continue;
           }
         } catch (error) {
@@ -893,13 +917,11 @@
             "Snapshot restore failed with HTTP " + response.status,
           );
         let body = await response.text();
-        if (!body) return;
+        if (!body) return false;
         let record = JSON.parse(body);
         let snapshot = record && record.payload;
-        if (!validSave(snapshot) && !previousVersion(snapshot)) return;
-        let local = JSON.parse(
-          localStorage.getItem("gamesboard:last-match") || "null",
-        );
+        if (!validSave(snapshot) && !previousVersion(snapshot)) return false;
+        let local = readData("last-match", null);
         if (
           !local ||
           new Date(snapshot.savedAt).getTime() >
@@ -909,10 +931,12 @@
             "gamesboard:last-match",
             JSON.stringify(snapshot),
           );
+          return true;
         }
       } catch (error) {
         console.warn("Could not restore a room snapshot", error);
       }
+      return false;
     }
     async function watchLobby() {
       while (host) {
@@ -934,11 +958,12 @@
     if (host) {
       listen();
       listenTogether();
-      restoreServerSnapshot().then(() => {
+      restoreServerSnapshot().then((updated) => {
         if (
+          updated &&
           game < 0 &&
           $.querySelector(".lobby") &&
-          !$.querySelector(".settings-overlay")
+          !document.querySelector("dialog[open]")
         )
           home();
       });

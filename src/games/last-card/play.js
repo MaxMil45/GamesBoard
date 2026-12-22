@@ -46,10 +46,11 @@ function know() {
   const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"].slice(0, teams);
   s.settings ||= { level:knowOption("level", 1) };
   let g = s.match ||= K.create(teams, knowTargets[knowOption("target", 0)], gameRandom, knowHouse());
-  let table, timer, catcher, jumper, chosen = null, shownTo = null, effect = null;
+  let table, timer, catcher, jumper, chosen = null, shownTo = null, shownDismissed = -1, effect = null;
   let here = false; // someone with a phone has asked to play on this screen instead
   const seats = Array.from({ length:teams }, (_, i) => i);
   const sharing = () => seats.filter(p => !isBot(p) && (here || !phoneNames[p]));
+  const pendingShown = () => Boolean(g.shown && sharing().includes(g.shown.to) && g.shown.to !== g.current && shownDismissed !== g.tick);
   const count = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const inkName = c => K.colors[c].toLowerCase();
   const calm = () => document.body.matches(".low-power,.reduced-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -168,9 +169,13 @@ function know() {
     },
     view(p) {
       const { tick, phase, current, dir, color, exposed, round, target, result, event } = g;
+      const evHit = event.hit ?? (event.type === "catch" ? event.from : event.type === "take" ? event.seat : null);
+      const penalty = ["catch","take","accept","challenge"].includes(event.type) ||
+        (event.type === "play" && event.hit !== undefined && (event.count || 0) > 0) ? (event.count || 0) : 0;
       return { kind:"know", seat:p, rules:K.rules(g), pending:g.pending || 0, jumps:K.jumps(g, p), mayKeep:phase === "drawn" && p === current && K.mayKeep(g),
-        hit:event.hit ?? null, tick, phase, current, dir, color, exposed, round, target, result, top:K.top(g), hand:g.hands[p],
+        hit:evHit, tick, phase, current, dir, color, exposed, round, target, result, top:K.top(g), hand:g.hands[p],
         drawn:p === current ? g.drawn : null, canCall:canCall(p), called:g.called === p, news:story(), count:event.count || 0,
+        event:{ tick:g.eventTick ?? s.step, type:event.type, seat:event.seat, hit:evHit, swap:event.swap ?? null, rotate:Boolean(event.rotate), penalty },
         // Only the player who doubted may see the other hand.
         shown:g.shown?.to === p ? { name:player(g.shown.from), cards:g.shown.cards } : null,
         doubt:phase === "challenge" && p === current ? { name:player(g.bluff.from), color:g.bluff.color } : null,
@@ -182,11 +187,26 @@ function know() {
   function handPanel() {
     const people = sharing();
     if (!people.length || g.result) return "";
-    // One person at the screen always sees their hand. Several take turns, so each hand waits to be turned over.
-    const p = people.length === 1 ? people[0] : g.current, mine = p === g.current;
-    if (!people.includes(p)) return '<div class="yk-hand"><p>' + player(p) + " is playing.</p></div>";
-    if (people.length > 1 && shownTo !== p) return '<div class="yk-hand"><p>Pass the screen to ' + player(p) + ".</p>" +
-      btn("Show my cards", () => { shownTo = p; render(); }, "primary") + "</div>";
+    const otherHumans = people.length === 1 && seats.some(i => i !== people[0] && !isBot(i));
+    const needGate = people.length > 1 || otherHumans;
+    const caller = people.find(canCall), hunter = people.find(canCatch);
+    const shouts = (caller !== undefined ? btn("You know!", doing({ type:"call", seat:caller }), "yk-shout") : "") +
+      (hunter !== undefined ? btn("Catch " + player(g.exposed), doing({ type:"catch", seat:hunter }), "yk-shout") : "");
+    if (pendingShown()) {
+      const seenCards = KnowCards.sorted(g.shown.cards).map(id =>
+        '<span class="yk-card"><img alt="' + K.label(id) + '" src="' + KnowCards.picture(id) + '"></span>'
+      ).join("");
+      return '<div class="yk-hand"><p>' + player(g.shown.from) + "’s hand (for " + player(g.shown.to) + " only): " +
+        g.shown.cards.map(K.label).join(", ") + '.</p><div class="yk-moves">' +
+        btn("Continue", () => { shownDismissed = g.tick; render(); }, "primary") + shouts +
+        '</div><div class="yk-cards">' + seenCards + "</div></div>";
+    }
+    // One human alone against computers always sees their hand. With any other human (on TV or a phone), hide between turns.
+    const p = needGate ? g.current : people[0], mine = p === g.current;
+    if (!people.includes(p)) return '<div class="yk-hand"><p>' + player(p) + " is playing.</p>" +
+      (shouts ? '<div class="yk-moves">' + shouts + "</div>" : "") + "</div>";
+    if (needGate && shownTo !== p) return '<div class="yk-hand"><p>Pass the screen to ' + player(p) + ".</p>" +
+      '<div class="yk-moves">' + btn("Show my cards", () => { shownTo = p; render(); }, "primary") + shouts + "</div></div>";
     const jumps = K.jumps(g, p), can = mine ? K.playable(g) : jumps;
     const needsSwap = id => K.rules(g).sevenZero && K.cards[id].face === 7 && g.hands[p].length > 1;
     const move = (card, more = {}) => act({ type:mine ? "play" : "jump", seat:p, card, ...more });
@@ -217,9 +237,7 @@ function know() {
       line = "Your turn. Match " + inkName(g.color) + (K.cards[K.top(g)].color === null ? "." : typeof K.cards[K.top(g)].face === "number" ? " or the number." : " or the symbol.");
       extra = btn("Draw a card", doing({ type:"draw" }));
     }
-    const caller = people.find(canCall), hunter = people.find(canCatch);
-    if (caller !== undefined) extra += btn("You know!", doing({ type:"call", seat:caller }), "yk-shout");
-    if (hunter !== undefined) extra += btn("Catch " + player(g.exposed), doing({ type:"catch", seat:hunter }), "yk-shout");
+    extra += shouts;
     if (!mine && jumps.length && chosen === null) line = "You hold the same card. Jump in!";
     if (g.shown?.to === p) line = player(g.shown.from) + " held " + g.shown.cards.map(K.label).join(", ") + ". " + line;
     const cards = KnowCards.sorted(g.hands[p]).map(id => btn('<img alt="' + K.label(id) + '" src="' + KnowCards.picture(id) + '">', () => {
@@ -262,7 +280,7 @@ function know() {
     $.querySelector(".yk-stage").append(table.canvas);
     table.show(g);
     // With nothing to do here, nothing is chosen, so an early Enter cannot leave the game.
-    const next = [".yk-round button", ".yk-hand > .primary", ".yk-colors button", ".yk-card:enabled", ".yk-moves button"].map(q => $.querySelector(q)).find(Boolean);
+    const next = [".yk-round button", ".yk-hand > .primary", ".yk-hand .primary", ".yk-colors button", ".yk-card:enabled", ".yk-moves button"].map(q => $.querySelector(q)).find(Boolean);
     if (next) next.focus({ preventScroll:true });
     else document.activeElement.blur();
     if (g.phase === "over") timer = setTimeout(() => { if (s === session) done(); }, 1900);
@@ -270,22 +288,38 @@ function know() {
   }
   // Computers take their time, so people can follow, and leave a gap for someone to shout.
   function plan() {
-    if (g.result) return;
+    if (g.result || pendingShown()) return;
+    const level = s.settings.level;
     const hunters = seats.filter(p => isBot(p) && canCatch(p));
-    if (hunters.length && Math.random() < [.3,.6,.9][s.settings.level]) catcher = setTimeout(() => {
+    if (hunters.length && Math.random() < [.3,.6,.9][level]) catcher = setTimeout(() => {
       if (s === session && g.exposed !== null) act({ type:"catch", seat:hunters[Math.floor(Math.random() * hunters.length)] });
     }, 1500 + Math.random() * 1300);
-    if (isBot(g.current)) timer = setTimeout(() => { if (s === session) act(K.ai(g, s.settings.level, gameRandom)); },
+    if (isBot(g.current)) timer = setTimeout(() => { if (s === session) act(K.ai(g, level, gameRandom)); },
       g.exposed !== null ? 3000 : effect || g.event.count > 1 ? 2300 : 1350);
-    const twins = seats.filter(p => isBot(p) && K.jumps(g, p).length);
-    if (twins.length && Math.random() < [.25,.55,.85][s.settings.level]) jumper = setTimeout(() => {
-      const p = twins.find(i => K.jumps(g, i).length);
+    const botJumpCard = p => {
+      const options = K.jumps(g, p);
+      if (!options.length) return null;
+      const card = options[0];
+      if (K.rules(g).sevenZero && K.cards[card].face === 7 && g.hands[p].length > 1 && level > 0) {
+        const smallest = Math.min(...seats.filter(i => i !== p).map(i => g.hands[i].length));
+        if (g.hands[p].length - 1 < smallest) return null;
+      }
+      return card;
+    };
+    const twins = seats.filter(p => isBot(p) && botJumpCard(p) !== null);
+    if (twins.length && Math.random() < [.25,.55,.85][level]) jumper = setTimeout(() => {
+      const p = twins.find(i => botJumpCard(i) !== null);
       if (s !== session || p === undefined) return;
-      const card = K.jumps(g, p)[0];
+      const card = botJumpCard(p);
       const swap = seats.filter(i => i !== p).sort((a, b) => g.hands[a].length - g.hands[b].length)[0];
-      act({ type:"jump", seat:p, card, ...(K.cards[card].face === 7 && { swap }) });
+      const call = g.hands[p].length === 2 && gameRandom() < [.6,.9,1][level];
+      act({ type:"jump", seat:p, card, call, ...(K.rules(g).sevenZero && K.cards[card].face === 7 && g.hands[p].length > 1 && { swap }) });
     }, 700 + Math.random() * 500);
   }
   render();
-  KnowCards.ready.then(() => { if (s === session && !s.completed && sharing().length) render(); });
+  KnowCards.ready.then(() => {
+    if (s !== session || s.completed) return;
+    if (sharing().length) render();
+    else table?.show?.(g);
+  });
 }

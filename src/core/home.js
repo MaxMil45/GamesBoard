@@ -96,9 +96,13 @@ function createShelf(onLost) {
   }
   return { canvas:kit.canvas, select, dispose:kit.dispose };
 }
+function resetShelf() {
+  shelf?.dispose();
+  shelf = null;
+}
 // The scene lives only while its canvas is on the page, so a game always has the graphics chip to itself.
 function mountShelf(holder) {
-  const drop = () => { shelf?.dispose(); shelf = null; };
+  const drop = resetShelf;
   try {
     const fresh = !shelf;
     shelf ||= createShelf(() => { drop(); $.querySelector(".lobby-stage")?.classList.add("flat"); });
@@ -143,6 +147,14 @@ function markFits() {
   const joined = phoneNames.filter(Boolean).length;
   $.querySelectorAll(".tile").forEach(b => b.classList.toggle("too-small", joined > mostPlayers[+b.dataset.game]));
 }
+// Who leads the evening, once something has been won.
+function nightLine() {
+  const n = GamesBoardParty.night(), [first, second] = GamesBoardParty.standing(n);
+  if (!first?.[1]) return "";
+  const level = second?.[1] === first[1];
+  return '<div class="lobby-night">👑 <b>' + (level ? "It’s level tonight" : safeText(first[0]) + (first[0] === "You" ? " lead" : " leads") + " tonight") + "</b> " +
+    GamesBoardParty.standing(n).filter(([, wins]) => wins).slice(0, 4).map(([name, wins]) => safeText(name) + ": " + wins).join(" · ") + "</div>";
+}
 function home() {
   game = -1;
   s = {};
@@ -154,7 +166,7 @@ function home() {
     '<div class="lobby-foot"><div class="lobby-info"><div class="meta"></div><p></p><div class="row"><span data-tv>' +
     btn("", () => intro(selectedGame), "primary lobby-play") + btn("🎲 Surprise us", surprise) + "</span>" +
     (saved && games[saved.game] ? btn(symbol("play") + " Continue · " + games[saved.game][0], () => resumeMatchSnapshot(saved)) : "") +
-    '</div><div class="shelf"><small role="status"></small></div></div>' +
+    "</div>" + nightLine() + '<div class="shelf"><small role="status"></small></div></div>' +
     '<div class="lobby-join" data-tv>' + (host ? joinCode() +
       '<div><b>Scan to play from your phone</b><small>Same Wi-Fi. No app needed.</small><div class="lobby-seats"></div></div>' :
       '<div><b>Want everyone on their own phone?</b><small>Close this and open Play.cmd. It shows a code to scan.</small></div>') + "</div></div>" +
@@ -193,17 +205,19 @@ function paintSeats() {
   header.append(strip);
 }
 function seatsChanged(players) {
-  const before = JSON.stringify(lobbyPlayers);
+  const before = JSON.stringify(lobbyPlayers), named = phoneNames.join();
   lobbyPlayers = players;
   phoneNames = [];
   for (const [seat, p] of Object.entries(players)) phoneNames[seat - 1] = seatName(p.name);
+  // Teammates come and go while a match is on, and each phone lists them.
+  if (companion?.seats && companion.session === s && !s.completed && phoneNames.join() !== named) broadcast();
   if (JSON.stringify(players) === before && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
   if ($.querySelector(".lobby")) {
     markFits();
     spotlight(selectedGame);
   }
   // A new player takes an open seat on the setup page at once.
-  if ($.querySelector(".setup") && JSON.stringify(players) !== before) return intro(game);
+  if ($.querySelector(".setup") && JSON.stringify(players) !== before && !document.querySelector("dialog[open]")) return intro(game);
   paintSeats();
 }
 
@@ -218,8 +232,20 @@ const lineUps = {
 };
 const picked = {};
 const seatPlans = { 2:["person","computer"], 7:["person","computer","computer"] }, mostSeats = { 2:4, 7:6 };
+function roadSkill() {
+  const raw = localStorage.getItem("strategy:3skill");
+  const n = raw === null ? 1 : Number(raw);
+  return Number.isInteger(n) && n >= 0 && n < 4 ? n : 1;
+}
+function roadSetup() {
+  const skill = roadSkill();
+  return row(btn("Computer · " + ["Beginner", "Casual", "Experienced", "Expert"][skill], () => {
+    localStorage.setItem("strategy:3skill", (skill + 1) % 4);
+    intro(3);
+  }));
+}
 function lineUp(i) {
-  const joined = phoneNames.length;
+  const joined = phoneNames.filter(Boolean).length;
   if (!seatPlans[i]) {
     const list = lineUps[i];
     // Until someone chooses, follow the number of phones at the table.
@@ -228,8 +254,8 @@ function lineUp(i) {
     return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>",
       begin:() => start(list[at][1], !!list[at][2]) };
   }
-  while (seatPlans[i].length < Math.min(mostSeats[i], joined)) seatPlans[i].push("person");
-  const plan = seatPlans[i].map((kind, k) => phoneNames[k] ? "person" : kind);
+  const needed = Math.max(seatPlans[i].length, Math.min(mostSeats[i], joined));
+  const plan = Array.from({ length: needed }, (_, k) => phoneNames[k] ? "person" : (seatPlans[i][k] || "person"));
   if (!plan.includes("person")) plan[0] = "person";
   const pieces = ["✈️","⛵","🚂","🎈","🚲","🛹"].slice(0, mostSeats[i]), colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"];
   const tiles = pieces.map((piece, k) => {
@@ -260,7 +286,7 @@ function intro(i) {
   s = {};
   actions = [];
   const favourite = readData("favourites", []).includes(i), { html, begin } = lineUp(i);
-  const options = [orbitSettings, quizSettings, () => strategySetup(2), null, () => strategySetup(4), guessWhichSettings, seaSetup, knowSettings][i]?.();
+  const options = [orbitSettings, quizSettings, () => strategySetup(2), roadSetup, () => strategySetup(4), guessWhichSettings, seaSetup, knowSettings][i]?.();
   show('<section class="setup" data-game="' + i + '" style="--cover:url(' + GamesBoardBoxArt[i] + ');--box:' + boxColors[i] + '"><div class="setup-card">' +
     '<div class="meta">' + playersLine(i) + "</div><h1>" + games[i][0] + "</h1><p>" + games[i][3] + "</p>" +
     "<h2>Who’s playing</h2>" + html + (options ? '<h2>Options</h2><div class="options">' + options + "</div>" : "") +

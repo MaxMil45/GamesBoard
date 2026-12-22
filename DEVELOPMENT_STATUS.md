@@ -2,7 +2,7 @@
 
 ## 3D tabletop edition
 
-All eight games now run on a shared Three.js tabletop (src/core/table3d) with classic rules. Each game keeps its editable names and numbers in its own board-data.js. Games without WebGL 2 fall back to a flat board. Display names are unchanged: Codewords, Trivial Chase, Oligopoly, The Road of Life, Risky Isles, Guess Which, Battlefleet and You Know.
+Seven of the eight games run on a shared Three.js tabletop (src/core/table3d) with classic rules, and Guess Which uses a CSS 3D wall of 24 flip-up cards. Games without WebGL 2 fall back to a flat board. Display names are unchanged: Codewords, Trivial Chase, Oligopoly, The Road of Life, Risky Isles, Guess Which, Battlefleet and You Know.
 
 | Game | Table | Modes | Computer |
 |---|---|---|---|
@@ -10,7 +10,7 @@ All eight games now run on a shared Three.js tabletop (src/core/table3d) with cl
 | Trivial Chase | Question show with topic cards and a gem wheel, over a six-spoke board | 1–6 teams, three or six gems, optional timer | — |
 | Risky Isles | Natural Earth world map, 42 territories, dice tray | 2–4 teams plus a neutral army for two teams | 4 levels |
 | Codewords | 5×5 word cards, key stand, spies behind the cards, ten themes | Two teams, optional co-op, own words | — |
-| The Road of Life | 111-space road through eleven themed places, spinner, peg cars, follow camera | 2–4 teams | 1 level |
+| The Road of Life | 111-space road through eleven themed places, spinner, peg cars, follow camera | 2–4 teams | 4 levels |
 | Guess Which | A wall of 24 flip-up faces and a question box | Typed questions, own photos, solo or two teams, best of 1/3/5 | 3 levels |
 | Battlefleet | Upright shot board and flat fleet board, ships and pegs | Solo or two teams, optional salvo | 3 levels |
 | You Know | Card table with a hand at every seat, deck, pile and direction ring | 2–6 people and computers, one round or first to 200/500, optional house rules | 3 levels |
@@ -19,34 +19,32 @@ Every game saves at version 2, except Oligopoly and Guess Which at 3 and You Kno
 
 ## Phones and live play
 
-- A game sets `companion` (index.html) to give each phone its own data and let several seats act at once. The relay carries those actions on `acts`, separate from `moves`, which still mirrors the TV's buttons one seat at a time. Oligopoly (bids and trades), Trivial Chase, Battlefleet, Risky Isles, Guess Which and You Know use it. Risky Isles, Guess Which and You Know have their own phone.js, which loads only when a match starts (`screens` in phone.html). The other games still mirror buttons.
+- A game sets `companion` (index.html) to give each phone its own data and let several seats act at once. The relay carries those actions on `acts`, separate from `moves`, which still mirrors the TV's buttons one seat at a time. All eight games use it. Risky Isles, Guess Which, You Know, Codewords and The Road of Life have their own phone.js, which loads only when a match starts (`screens` in phone.html). Menus and results still mirror buttons.
+- In Codewords several phones share a team, so its companion also sets `seats` (how many phones may act) and `members(team)`. While it runs, no buttons are mirrored. Only the clue-giver's own view carries the key, and `s.givers` remembers who that is.
 - The auction clock and the computers' thinking time live in play.js (`runSale`). The engine only knows bids and the hammer, so saves and tests stay deterministic.
 - For a future TV app: the TV page is plain web code that works with arrow keys, OK and Back, and scales its own 3D resolution. server.py would need a home on the TV or on another device, because phones connect through it.
 
 ## Verification
 
-At the time of the main-branch merge, 102 rule tests and 10 relay tests passed. The Edge browser checks passed: smoke across all seven games, six phone controllers, and one 3D check per tabletop game (WebGL, resume, previous-version save and flat fallback).
+The rule suite (158 tests) and relay suite (20 tests) pass alongside the Edge browser checks: smoke across all eight games, phone controllers, game-night drama checks, Oligopoly takeover/table checks, per-game 3D checks (WebGL, resume, previous-version save and flat fallback), and monkey testing.
 
 Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 
 ## Oligopoly
-
-Branch oligopoly-landmarks.
 
 - **Board.** 33 units across. A space's printed slab and the plot behind it are together as deep as a corner, so corners are large squares and no two plots share ground. Every space has a 3D scene: the 22 cities and four hubs have landmarks that grow (bare, 1–4 houses, hotel, or hubs held), and the corners, utilities, taxes and card spaces have fixed scenes. All are part lists in landmarks.js. Each growth stage is baked into one mesh, which keeps the whole board at roughly 350–500 draw calls.
 - **Reading the board.** The owner's colour runs along a space's outer edge, houses and hotels stand on the colour band, and mortgaged deeds are greyed with a sash. Teams play a biplane, a sailboat, a steam engine or a balloon. The follow camera, Overview and Close up work as before.
 - **Auctions.** Open to all teams at once, with a running clock. See Phones and live play.
 - **Turns.** The camera shows the dice, then follows the piece. Drawn cards are shown large. Cash and the log change when the piece lands, not when the dice are thrown. Landing on any deed opens the takeover with its full rent card. Auctions and trades have their own screens.
 - **Computers.** One to three opponents (Quick skips their takeovers). They value deeds by the sets they complete and by what a deal hands the other side. Over 600 two-team matches per pairing, Casual beat Beginner 74%, Experienced beat Casual 56%, Expert beat Experienced 63% and Expert beat Beginner 79%.
-- **Result.** Placings, net worth by round and the best-earning deed. Matches now save earned, history and snubs. Older version 2 saves without them still load.
+- **Result.** Placings, net worth by round and the best-earning deed. Matches save earned, history and snubs at version 3 (earlier version 2 saves show a "previous version" message).
 
 Next: the painted Colab backdrops (src/art/oligopoly/<index>.webp appear behind a takeover when present). Original landmark design: docs/superpowers/specs/2026-12-21-oligopoly-landmarks-design.md.
 
 ## Known limitations
 
 - Guess Which understands questions with word rules, not a language model. A question it does not know goes to the other team, or gets a hint when playing alone.
-- Codewords and Battlefleet use one phone seat per team, so a team's clue-giver and guessers share a phone.
-- Codewords only rejects clues that match a face-up word or a whole word of a face-up name. Plurals and other forms are left to the table.
-- The Road of Life computer opponent has a single fixed strategy.
+- Codewords teams follow the seat numbers. To change team, change seat with Edit. A team with one phone passes it round, so its clue-giver taps for everyone.
+- Codewords rejects clues matching any visible word, hyphenated/punctuated word part, diacritic variant, or simple singular/plural form; trickier morphological variations are left to the table.
 - Battlefleet teams place at the same time on phones, and one after the other on a shared screen. Salvo results show shot by shot.
 - Old shared sonar hunt and 7×7 duel modes were removed with the Battlefleet rebuild.

@@ -37,9 +37,13 @@ async function importQuestionPack(event) {
     if (!valid.length) throw Error("Include a category, new question, answer and three different wrong answers.");
     localStorage.setItem("gamesboard:trivia-pack", JSON.stringify(valid));
     openSettings();
+    const title = document.querySelector(".settings-overlay h2");
+    if (title) title.textContent = `Imported ${valid.length} custom ${valid.length === 1 ? "question" : "questions"}`;
   } catch (error) {
     const title = document.querySelector(".settings-overlay h2");
     if (title) title.textContent = error.message;
+  } finally {
+    event.target.value = "";
   }
 }
 
@@ -59,7 +63,14 @@ function quiz() {
     s.match = G.create(teams, { timed: Boolean(localStorage.getItem("gamesboard:timer")), decks,
       goal: localStorage.getItem("gamesboard:quiz-goal") === "3" ? 3 : 6 });
   }
-  let g = s.match, table, timerId, busy = false;
+  let g = s.match, table, timerId, animTimer, busy = false;
+  let deadline = null;
+  // Reconstruct local countdown from saved remainingMs (never an expired epoch deadline).
+  delete s.deadline;
+  if (g.phase === "question" && g.timed) {
+    const ms = Number.isFinite(s.remainingMs) && s.remainingMs > 0 && s.remainingMs <= 20000 ? s.remainingMs : 20000;
+    deadline = Date.now() + ms;
+  }
   // This is a question show: the wheel turns behind it, and comes to the front only while a piece moves
   // or when someone asks to see it.
   let wheel = false;
@@ -71,11 +82,14 @@ function quiz() {
     if (s !== session || !table?.canvas.isConnected) {
       lifetime.disconnect();
       clearTimeout(timerId);
+      clearTimeout(animTimer);
       table?.dispose();
     }
   });
   function fallback() {
     lifetime.disconnect();
+    // An answer already given still has its reveal on the way.
+    if (locked === null) clearTimeout(animTimer);
     table?.dispose();
     table = null;
     busy = false;
@@ -98,10 +112,24 @@ function quiz() {
     } catch {}
   }
 
+  function syncTable(state) {
+    if (!table) return;
+    const reachableIds = state.phase === "choose" ? G.choices(state).map(t => t.to) : [];
+    table.update({
+      positions: state.players.map(p => p.pos),
+      tokensByTeam: state.players.map(p => p.tokens),
+      active: state.current,
+      reachable: reachableIds,
+      question: state.phase === "question" || state.phase === "reveal" ? state.question : null,
+      die: state.die,
+    });
+  }
+
   function act(action) {
     if (busy || s !== session) return;
     clearTimeout(timerId);
-    const mover = g.current;
+    clearTimeout(animTimer);
+    const before = g, mover = g.current;
     wheel = false;
     const payload = { ...action };
     if (payload.type === "roll") payload.die = rand(6) + 1;
@@ -120,13 +148,20 @@ function quiz() {
       sound(g.result?.hit ? "hit" : "miss");
     }
     // The clock starts in render(), once the question is really on the screen.
+    deadline = null;
+    if (g.result?.earnedToken) {
+      const cat = G.categories[g.result.category];
+      sfx("set");
+      GamesBoardParty.callout(cat.gem + " gem!", player(mover) + " now has " + g.players[mover].tokens.length + " of " + G.goal(g), cat.color, { ms: 1700 });
+    }
+    delete s.remainingMs;
     delete s.deadline;
     if (g.phase === "question") {
       recordQuestionHistory(g.question?.line);
       guesses = {};
     }
 
-    const still = document.body.matches(".reduced-motion,.low-power");
+    const still = document.body.matches(".reduced-motion,.low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (payload.type === "roll" && !still) {
       busy = "roll";
       render();
@@ -134,6 +169,7 @@ function quiz() {
     } else if (payload.type === "move" && table && !still) {
       busy = "move";
       render();
+      syncTable(before);
       table.play(res.events, mover, g, () => {
         if (s === session) splash();
       });
@@ -150,9 +186,12 @@ function quiz() {
       const face = $.querySelector(".tq-die");
       if (s !== session || !face) return;
       face.innerHTML = pips(--left ? 1 + (g.die + left) % 6 : g.die);
-      if (left) return setTimeout(turn, 60 + (9 - left) * 12);
+      if (left) {
+        animTimer = setTimeout(turn, 60 + (9 - left) * 12);
+        return;
+      }
       face.classList.add("landed");
-      setTimeout(() => {
+      animTimer = setTimeout(() => {
         busy = false;
         if (s === session) render();
       }, 620);
@@ -170,7 +209,7 @@ function quiz() {
     const cat = G.categories[g.question.category];
     scene.insertAdjacentHTML("beforeend", `<div class="tq-splash" style="--band:${cat.color};--ink:${cat.ink}"><i>${cat.icon}</i><b>${partyText(cat.name)}</b><span>${partyText(stake(g.question))}</span></div>`);
     sfx("card");
-    setTimeout(() => {
+    animTimer = setTimeout(() => {
       busy = false;
       if (s === session) render();
     }, 1150);
@@ -179,6 +218,7 @@ function quiz() {
   function answer(i) {
     if (busy || s !== session || g.phase !== "question" || locked !== null) return;
     clearTimeout(timerId);
+    clearTimeout(animTimer);
     locked = i;
     // Mark the answer in place, so nothing on the screen moves before the reveal.
     $.querySelectorAll(".tc-choice").forEach((b, n) => b.classList.add(n === i ? "locked" : "faded"));
@@ -188,8 +228,8 @@ function quiz() {
       locked = null;
       act({ type: "answer", choice: g.question.options[i] });
     };
-    if (document.body.classList.contains("reduced-motion")) reveal();
-    else setTimeout(reveal, 1100);
+    if (document.body.matches(".reduced-motion,.low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches) reveal();
+    else animTimer = setTimeout(reveal, 1100);
   }
 
   // Who may roll from the reveal: the same player after a right answer, otherwise the next one.
@@ -239,7 +279,7 @@ function quiz() {
           prompt: q.line.split("|")[1], options: q.options, category: cat.id, stake: stake(q),
           picked: i === g.current ? (r ? q.options.indexOf(r.choice) : locked ?? -1) : guesses[i] ?? -1,
         },
-        clock: q && !r && g.timed && locked === null ? { left: Math.max(0, (s.deadline || Date.now() + 20000) - Date.now()), total: 20000 } : null,
+        clock: q && !r && g.timed && locked === null ? { left: Math.max(0, (deadline || Date.now() + 20000) - Date.now()), total: 20000 } : null,
         result: r && { hit: r.hit, timedOut: r.timedOut, right: q.options.indexOf(r.right), hint: r.hint, title: verdict(r), final: r.final },
       };
     },
@@ -425,7 +465,10 @@ function quiz() {
     if (g.phase === "over") return finishMatch();
 
     // Set before draw(), because draw() also tells the phones how long is left.
-    if (!busy && g.phase === "question" && g.timed) s.deadline ||= Date.now() + 20000;
+    if (!busy && g.phase === "question" && g.timed && locked === null) {
+      if (deadline === null) deadline = Date.now() + 20000;
+      s.remainingMs = Math.max(1000, Math.min(20000, Math.round(deadline - Date.now())));
+    }
     const moving = busy === "move";
     const stageHtml = moving || wheel ? `<div class="tq-moving">${moving ? "<b>" + partyText(player(g.current)) + " is on the move</b>" :
         "<b>" + partyText(player(turn)) + " · " + partyText(G.board[g.players[g.current].pos].name) + "</b>" + btn("Back to the show", () => { wheel = false; render(); }, "primary")}
@@ -440,32 +483,37 @@ function quiz() {
     if (table) {
       table.canvas.setAttribute("aria-label", "Trivial Chase wheel board. Drag to orbit or select a highlighted space.");
       stage.append(table.canvas);
-      if (!busy) {
-        table.update({
-          positions: g.players.map(p => p.pos),
-          tokensByTeam: g.players.map(p => p.tokens),
-          active: g.current,
-          reachable: reachableIds,
-          question: g.phase === "question" || g.phase === "reveal" ? g.question : null,
-          die: g.die,
-        });
-      }
+      // Skip updating the hidden 3D wheel while .tq covers the screen.
+      if (!busy && wheel) syncTable(g);
     } else {
       stage.append(trivialFlat(g, colors, reachableIds, onTilePick));
     }
 
-    if (!busy && g.phase === "question" && g.timed) {
+    if (!busy && g.phase === "question" && g.timed && locked === null) {
       const clockEl = $.querySelector(".tc-clock"), bar = $.querySelector(".tq-clock i");
+      let lastTick = Date.now();
       function tick() {
-        if (!clockEl || !clockEl.isConnected || s !== session || g.phase !== "question") return;
-        const left = s.deadline - Date.now();
+        if (!clockEl || !clockEl.isConnected || s !== session || g.phase !== "question" || locked !== null) return;
+        const now = Date.now();
+        const gap = now - lastTick;
+        lastTick = now;
+        if (document.querySelector("dialog[open]")) {
+          deadline += gap;
+          s.remainingMs = Math.max(1000, Math.min(20000, Math.round(deadline - now)));
+          timerId = setTimeout(tick, 200);
+          return;
+        }
+        const left = deadline - now;
         if (left <= 0) {
+          deadline = null;
+          delete s.remainingMs;
           act({ type: "answer", choice: null });
           return;
         }
+        s.remainingMs = Math.max(1000, Math.min(20000, Math.round(left)));
         clockEl.textContent = Math.ceil(left / 1000) + " s";
-        bar.style.transform = `scaleX(${left / 20000})`;
-        timerId = setTimeout(tick, (left % 1000) || 1000);
+        bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left / 20000))})`;
+        timerId = setTimeout(tick, Math.min(250, (left % 1000) || 250));
       }
       tick();
     }

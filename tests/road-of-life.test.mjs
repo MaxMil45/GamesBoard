@@ -384,3 +384,39 @@ test("save validation accepts live games and rejects damaged ones", () => {
   assert.equal(R.valid(R.create(2), 2), true);
   assert.equal(R.valid({ ...R.create(2), phase:"over" }, 2), false);
 });
+
+test("all four AI skill levels finish valid games and Expert beats Beginner", () => {
+  for (let skill = 0; skill < 4; skill++) {
+    let seed = 100 + skill * 17;
+    const spinner = () => 1 + Math.floor(((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32) * 10);
+    let g = R.create(3);
+    for (let i = 0; i < 4000 && g.phase !== "over"; i++) {
+      const action = R.ai(g, skill);
+      if (action.type === "spin" || (action.type === "retire" && action.dest)) action.spin = spinner();
+      g = step(g, action);
+      if (g.phase !== "over") assert.ok(R.valid(g, 3), `skill ${skill} invalid after ${JSON.stringify(action)}`);
+    }
+    assert.equal(g.phase, "over", `skill ${skill} did not finish`);
+  }
+  let expertWins = 0;
+  for (let m = 0; m < 60; m++) {
+    let seed = 700 + m * 31;
+    const rng = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32);
+    const shuf = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+    const skills = m % 2 === 0 ? [3, 0] : [0, 3];
+    let g = R.create(2, {
+      action: shuf(R.actions.map((_, i) => i)), risky: shuf(R.risky.map((_, i) => i)),
+      degree: shuf(R.careers.flatMap((c, i) => c.degree ? [i] : [])),
+      plain: shuf(R.careers.flatMap((c, i) => c.degree ? [] : [i])),
+      house: shuf(R.houses.map((_, i) => i)),
+    });
+    for (let i = 0; i < 3000 && g.phase !== "over"; i++) {
+      const action = R.ai(g, skills[g.current]);
+      if (action.type === "spin" || (action.type === "retire" && action.dest)) action.spin = 1 + Math.floor(rng() * 10);
+      g = step(g, action);
+    }
+    const [a, b] = R.finalScores(g);
+    if (skills[a > b ? 0 : 1] === 3) expertWins++;
+  }
+  assert.ok(expertWins >= 38, `Expected Expert to beat Beginner in >=38/60 games, got ${expertWins}/60`);
+});

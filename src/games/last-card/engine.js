@@ -89,7 +89,7 @@ globalThis.GamesBoardKnow = (() => {
     const chosen = Object.fromEntries(Object.entries(RULES).map(([key, off]) => [key, house[key] ?? off]));
     check(HANDS.includes(chosen.hand));
     const g = { rules:chosen, hands:Array.from({ length:players }, () => []), scores:Array(players).fill(0), target, round:1,
-      dealer:Math.floor(random() * players), tick:0 };
+      dealer:Math.floor(random() * players), tick:0, eventTick:0 };
     deal(g, random);
     return g;
   }
@@ -134,10 +134,12 @@ globalThis.GamesBoardKnow = (() => {
       check(g.exposed !== null && whole(action.seat, 0, g.hands.length - 1) && action.seat !== g.exposed);
       const caught = g.exposed;
       g.exposed = null;
-      g.event = { type, seat:action.seat, from:caught, count:take(g, caught, 2, random).length };
+      g.eventTick = (g.eventTick || g.tick) + 1;
+      g.event = { type, seat:action.seat, from:caught, hit:caught, count:take(g, caught, 2, random).length };
       return g;
     }
     g.tick++;
+    g.eventTick = Math.max(g.tick, (g.eventTick || 0) + 1);
     g.shown = null;
     if (type === "next") {
       check(g.phase === "round");
@@ -208,6 +210,7 @@ globalThis.GamesBoardKnow = (() => {
       } else if (face === "reverse") {
         g.dir = -g.dir;
         // With two players a reverse works as a skip.
+        if (g.hands.length === 2) g.event.hit = next;
         pass(g, p, g.hands.length === 2 ? 2 : 1);
       } else pass(g, p, 1);
     } else if (type === "draw" && g.phase === "stack") {

@@ -433,3 +433,5 @@ main:has(.tc-scene) > footer {
 }
 .tq-cat .tq-die i { width: 1.35em; height: 1.35em; border-radius: 50%; background: none; box-shadow: none; }
 .tq-cat .tq-die i.on { background: #17203a; }
+.spark-stats { margin: .7em 0; font-size: .85em; display: grid; gap: .35em; text-align: left; }
+.spark-stats small { display: block; color: #d6e3f8; }

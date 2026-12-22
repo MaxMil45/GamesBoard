@@ -300,9 +300,10 @@
         intro(0);
         start(2);
       });
-      await a.getByText(/Secret targets/).waitFor({ timeout: 5000 });
-      await b.locator("h2").getByText("Codewords").waitFor({ timeout: 5000 });
-      assert.equal(await b.getByText(/Secret targets/).count(), 0);
+      await a.getByRole("button", { name: "I’ll give the clues" }).click({ timeout: 5000 });
+      await a.getByLabel("Your clue").waitFor({ timeout: 5000 });
+      await b.locator(".codewords h2").getByText("Ana is thinking of a clue").waitFor({ timeout: 5000 });
+      assert.equal(await b.getByLabel("Your clue").count(), 0);
       console.log("Two controllers passed");
     }
     assert.deepEqual(errors, []);

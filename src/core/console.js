@@ -5,7 +5,7 @@ const pitches = [
   "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
   "Spin and drive one winding road: college or career, Pay Days, a wedding, a house, children, a risky fork and a retirement gamble. Most wealth wins.",
   "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
-  "Two facing trays of 16 characters. Ask yes/no trait questions, flip down ruled-out faces and name the mystery face first.",
+  "A wall of 24 characters. Type any yes/no question, flip down ruled-out faces and name the mystery face first.",
   "Place five ships on a 10×10 grid and trade shots. A red peg is a hit, white is a miss. Sink the whole enemy fleet to win.",
   "Match colours and numbers, spring a Draw Four and empty your hand first. Forget to shout on your last card and somebody will catch you.",
 ];
@@ -19,7 +19,7 @@ function readData(key, fallback) {
 function safeText(value) {
   const node = document.createElement("span");
   node.textContent = String(value);
-  return node.innerHTML;
+  return node.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 let audioContext;
 function sound(kind) {
@@ -37,6 +37,7 @@ function sound(kind) {
     hit: [1, 2],
     miss: [1, 0.67],
   }[kind];
+  if (!notes) return;
   notes.forEach((ratio, i) => {
     const t = ctx.currentTime + i * (kind === "result" ? 0.14 : 0.055);
     const osc = ctx.createOscillator(),
@@ -72,11 +73,25 @@ const foley = {
   gavel: [[0, .06, 420, 160, .6, "triangle"], [0, .05, 1200, 300, .5, "noise"],
     [.2, .08, 420, 140, .6, "triangle"], [.2, .05, 1200, 300, .5, "noise"]],
   bid: [[0, .05, 1400, 700, .3, "noise"], [.02, .16, 740, 1110, .22, "triangle"]],
+  // Battlefleet: a gun and a falling whistle, then water or fire, and a ship going down.
+  shell: [[0, .16, 260, 60, .6, "noise"], [0, .14, 130, 45, .5, "triangle"], [.12, .72, 1750, 420, .09, "sine"]],
+  splash: [[0, .1, 900, 300, .4, "noise"], [.05, .5, 2600, 700, .28, "noise"]],
+  boom: [[0, .5, 420, 60, .8, "noise"], [0, .42, 120, 36, .7, "triangle"], [.08, .3, 1800, 300, .25, "noise"]],
+  sink: [[0, .6, 420, 50, .8, "noise"], [0, .5, 110, 32, .7, "triangle"], [.35, .6, 300, 70, .45, "noise"],
+    [.75, .5, 147, 147, .3, "square"], [1.3, .7, 110, 104, .3, "square"]],
+  // Codewords: a held breath while the card is in the air, then what it was.
+  hush: [[0, .3, 180, 260, .14, "triangle"], [.1, .3, 600, 2400, .1, "noise"]],
+  found: [[0, .12, 659, 659, .2, "triangle"], [.09, .14, 880, 880, .2, "triangle"], [.18, .3, 1319, 1319, .2, "triangle"]],
+  wrong: [[0, .16, 294, 262, .24, "triangle"], [.14, .3, 220, 175, .24, "triangle"]],
+  blackout: [[0, .7, 300, 40, .8, "noise"], [0, .9, 98, 41, .5, "square"], [.25, .9, 103, 36, .4, "square"]],
+  // Table talk from the phones.
+  pop: [[0, .07, 420, 900, .16, "sine"]],
+  hurry: [[0, .04, 1900, 1500, .22, "triangle"], [.18, .04, 1500, 1200, .22, "triangle"], [.36, .04, 1900, 1500, .22, "triangle"], [.54, .04, 1500, 1200, .22, "triangle"]],
   knock: [[0, .06, 420, 170, .5, "triangle"], [0, .04, 1200, 300, .4, "noise"]],
   lock: [[0, .16, 220, 110, .4, "square"], [.02, .1, 900, 200, .5, "noise"], [.26, .3, 165, 82, .35, "square"]],
 };
 function sfx(name) {
-  if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
+  if (!foley[name] || !window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
   const volume = getVolume("volume") * getVolume("effects") / 10000;
   if (!volume) return;
   const ctx = (audioContext ||= new AudioContext());
@@ -127,17 +142,25 @@ function joinRoom() {
     safeText(url) +
     '</b><p>Type your name and tap Join.</p><button class="primary">Back to board</button>';
   document.body.append(dialog);
-  dialog.onclose = () => dialog.remove();
+  let refreshTimer = 0, lastSeats = "";
+  dialog.onclose = () => {
+    clearInterval(refreshTimer);
+    dialog.remove();
+  };
   dialog.querySelector("button").onclick = () => dialog.close();
   dialog.showModal();
   const roster = document.createElement("div");
   roster.className = "seat-list";
   dialog.append(roster);
-  const refresh = async () => {
+  const refresh = async (force = true) => {
+    if (!force && [...roster.querySelectorAll("button")].some(b => b.disabled || b.textContent === "Confirm release" || b.textContent === "Retry")) return;
     try {
       const res = await hostRequest("seats");
       if (!res.ok) throw Error();
       const seats = await res.json();
+      const sig = JSON.stringify(seats);
+      if (!force && sig === lastSeats) return;
+      lastSeats = sig;
       roster.replaceChildren();
       for (const player of seats) {
         const line = document.createElement("div");
@@ -146,7 +169,7 @@ function joinRoom() {
           (player.online ? "" : " (offline)");
         release.textContent = "Release";
         release.onclick = async () => {
-          if (release.textContent !== "Confirm release") {
+          if (release.textContent === "Release") {
             release.textContent = "Confirm release";
             return;
           }
@@ -154,7 +177,7 @@ function joinRoom() {
           try {
             const response = await hostRequest("release", JSON.stringify(player));
             if (!response.ok && response.status !== 409) throw Error();
-            await refresh();
+            await refresh(true);
             dialog.querySelector("button").focus();
           } catch {
             release.disabled = false;
@@ -166,10 +189,10 @@ function joinRoom() {
       }
       const reload = document.createElement("button");
       reload.textContent = "Refresh seats";
-      reload.onclick = refresh;
+      reload.onclick = () => refresh(true);
       roster.append(reload);
     } catch {
-      roster.textContent = "Could not load seats. Reopen this panel to retry.";
+      if (force) roster.textContent = "Could not load seats. Reopen this panel to retry.";
     }
   };
   dialog.onkeydown = (event) => {
@@ -180,7 +203,8 @@ function joinRoom() {
     const buttons = [...dialog.querySelectorAll("button:enabled")];
     buttons[(buttons.indexOf(document.activeElement)+(index<2?-1:1)+buttons.length)%buttons.length].focus();
   };
-  refresh();
+  refresh(true);
+  refreshTimer = setInterval(() => refresh(false), 2000);
 }
 function saveVersion(id) {
   return [2,2,3,2,2,3,2,1][id];
@@ -236,9 +260,10 @@ function validGameState(id, data, teams) {
       return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams) &&
         (data.bots === undefined || unique(data.bots) && data.bots.every(range(teams)) && data.bots.length < teams);
     case 3:
-      return GamesBoardRoad.valid(data.match, teams) && (!data.solo || teams === 2);
+      return GamesBoardRoad.valid(data.match, teams) && (!data.solo || teams === 2) &&
+        (data.settings === undefined || (data.settings && typeof data.settings === "object" && (data.settings.skill === undefined || range(4)(data.settings.skill))));
     case 4:
-      return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match,teams);
+      return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match, teams) && (!data.solo || teams === 2);
     case 5:
       return GamesBoardOdd.valid(data.match, teams);
     case 6:

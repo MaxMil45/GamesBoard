@@ -9,7 +9,7 @@ function life() {
       plain:shuffle(R.careers.flatMap((c, i) => c.degree ? [] : [i])),
       house:shuffle(R.houses.map((_, i) => i)) });
   }
-  let g = s.match, table, timeout, busy = false, prior = g, picked = g.players[g.current].pos;
+  let g = s.match, table, timeout, bannerTimer, busy = false, prior = g, picked = g.players[g.current].pos, lastHop = 0;
   const current = () => g.players[g.current];
   const automated = () => s.solo && g.current === 1;
   const money = n => (n < 0 ? "−" : "") + "£" + Math.abs(n).toLocaleString("en-GB");
@@ -33,14 +33,17 @@ function life() {
     if (s !== session || !table.canvas.isConnected) {
       lifetime.disconnect();
       clearTimeout(timeout);
+      clearTimeout(bannerTimer);
       table.dispose();
     }
   });
   function fallback() {
     lifetime.disconnect();
+    clearTimeout(bannerTimer);
     table?.dispose();
     table = null;
     busy = false;
+    s.match = g;
     if (s === session) render();
   }
   try {
@@ -52,25 +55,94 @@ function life() {
     console.warn("The Road of Life is using the flat board", error);
   }
 
+  // Each phone gets its own page: the car's money and family, and the choices when it is that team's turn.
+  const LANES = { fork:["college","career"], road:["family","risky"] };
+  let drawn = null; // the card just drawn, for the phone of whoever drew it
+  companion = {
+    session,
+    together:() => false,
+    open:i => busy || g.phase === "over" || i !== g.current || isBot(i) ? [] : ["go"],
+    act(i, kind, value) {
+      if (!this.open(i).includes(kind) || !Array.isArray(value) || value[0] !== s.step) return broadcast();
+      const n = value[1];
+      const action = { fork:{ type:"start", lane:LANES.fork[n] }, road:{ type:"road", lane:LANES.road[n] }, career:{ type:"career", card:n }, house:{ type:"house", card:n },
+        lawsuit:{ type:"sue", target:n }, swap:n === 99 ? { type:"keep" } : { type:"swap", target:n }, retire:{ type:"retire", dest:n }, end:{ type:"end" } }[g.phase] || { type:"spin" };
+      try {
+        act(action);
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        broadcast();
+      }
+    },
+    view(i) {
+      const state = busy ? prior : g;
+      return { kind:"road", step:s.step, seat:i, busy, current:state.current, phase:state.phase, round:state.round, bot:isBot(state.current),
+        offer:state.current === i ? state.offer?.cards || [] : [], card:!busy && drawn?.seat === i && state.current === i ? drawn : null,
+        news:named(state.log.at(-1) || ""), players:state.players.map((p, k) => ({ ...p, name:player(k), color:colors[k], worth:R.worth(state, k) })) };
+    },
+  };
+  // The rules call everyone Team 1 to Team 4. Show the names the table uses.
+  const named = text => text.replace(/\bTeam ([1-4])\b/g, (_, n) => player(n - 1));
+
   function act(action) {
     if (busy || s !== session) return;
+    clearTimeout(bannerTimer);
     if (action.type === "spin" || (action.type === "retire" && action.dest === 1)) action.spin = rand(10) + 1;
     const mover = g.current, result = R.apply(g, action);
+    const card = result.events.findLast(e => e.deck);
+    drawn = card ? { seat:mover, deck:card.deck, id:card.id } : null;
     prior = g;
     lane = R.spaces[g.players[mover].pos].lane;
-    g = s.match = result.state;
+    g = result.state;
     picked = g.players[g.current].pos;
     s.step++;
-    if (table && result.events.length) {
+    const still = !table || document.body.matches(".reduced-motion,.low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (table && result.events.length && !still) {
       busy = true;
+      s.match = prior;
       render();
       table.play(result.events, mover, () => {
         busy = false;
+        s.match = g;
         if (s === session) render();
       }, event => {
         if (s === session) show(event, mover);
       });
-    } else render();
+    } else {
+      s.match = g;
+      render();
+      if (result.events.length && s === session && g.phase !== "over") showStill(result.events, mover);
+    }
+  }
+  function showStill(events, mover) {
+    const spinEv = events.find(e => e.spin);
+    const cardEv = events.findLast(e => e.deck);
+    const hops = events.filter(e => e.hop !== undefined);
+    const lastStop = hops.at(-1);
+    const momentEv = lastStop && kindNews[R.spaces[lastStop.hop].kind] ? { moment:lastStop.hop } : null;
+    const p = prior.players[mover];
+    if (hops.length) {
+      const now = performance.now();
+      if (now - lastHop >= 40) { lastHop = now; sfx("hop"); }
+      if (p.career !== null && hops.some(e => R.spaces[e.hop].kind === "payday")) sfx("coins");
+    }
+    const headline = cardEv || momentEv || spinEv;
+    if (!headline) return;
+    show(headline, mover);
+    if (spinEv && headline !== spinEv) {
+      const big = $.querySelector(".rl-show");
+      if (big) {
+        const badge = document.createElement("div");
+        badge.className = "rl-spin-tag";
+        badge.textContent = "Spun " + spinEv.spin;
+        big.prepend(badge);
+      }
+      sfx("knock");
+    }
+    bannerTimer = setTimeout(() => {
+      const big = $.querySelector(".rl-show");
+      if (s === session && big) { big.className = "rl-show "; big.innerHTML = ""; }
+    }, 1800);
   }
   // What the car is passing: the number spun, a new place, wages, a drawn card or a big day.
   const kindNews = {
@@ -103,14 +175,18 @@ function life() {
     else {
       const space = R.spaces[event.hop], place = R.places[space.lane];
       if (big.className !== "rl-show ") put("", "");
-      sfx("hop");
+      const now = performance.now();
+      if (now - lastHop >= 40) {
+        lastHop = now;
+        sfx("hop");
+      }
       if (space.lane !== lane) {
         lane = space.lane;
         toast.innerHTML = `<i>${place.icon}</i><b>${place.name}</b><span>${place.note}</span>`;
         toast.style.setProperty("--place", place.color);
         restart(toast);
       }
-      const p = g.players[mover];
+      const p = prior.players[mover];
       if (space.kind === "payday" && p.career !== null) {
         wage.textContent = "💷 Pay Day +" + money(R.salary(p));
         restart(wage);
@@ -131,7 +207,8 @@ function life() {
     const info = $.querySelector(".rl-inspect"), sp = R.spaces[index];
     if (!info) return;
     info.innerHTML = `<b>${sp.icon} ${sp.name}</b><span>${sp.kind === "action" ? "" : R.kinds[sp.kind].name + " · "}${R.places[sp.lane].name}. ${describe[sp.kind]}</span>`;
-    table?.update(view());
+    if (table) table.update(view());
+    else $.querySelector(".rl-stage")?.replaceChildren(roadFlat(g, colors, inspect, picked));
   }
   const view = () => ({ players:g.players, current:g.current, highlight:picked, spin:g.spin });
   const careerLine = p => p.career === null ? "No career yet" : R.careers[p.career].icon + " " + R.careers[p.career].name + " · " + money(R.salary(p)) + " Pay Day";
@@ -152,7 +229,7 @@ function life() {
     const p = current(), b = R.spaces[p.pos];
     if (busy) return ["On the road", "Following " + player(g.current), " "];
     if (automated()) return ["Computer’s turn", "Choosing a move…", " "];
-    const last = g.log.at(-1) || "";
+    const last = safeText(named(g.log.at(-1) || ""));
     const others = R.others(g);
     switch (g.phase) {
       case "fork":
@@ -203,9 +280,11 @@ function life() {
       }).join(""));
     }
     const [title, prompt, controls] = panelContent(), told = busy ? prior : g, p = told.players[g.current], b = R.spaces[p.pos];
-    // While the car is moving, the panels keep the old totals so nothing gives the result away.
-    const log = told.log.slice(-3).reverse().map(entry => `<div>${safeText(entry)}</div>`).join("");
-    draw(`<section class="rl-scene">
+    // While the car is moving, keep s.match on prior during render so phone dashboards don't spoil spin outcomes mid-drive.
+    const log = told.log.slice(-3).reverse().map(entry => `<div>${safeText(named(entry))}</div>`).join("");
+    if (busy) s.match = prior;
+    try {
+      draw(`<section class="rl-scene">
       <div class="rl-stage"></div>
       <div class="rl-toast" aria-hidden="true"></div>
       <div class="rl-wage" aria-hidden="true"></div>
@@ -233,6 +312,9 @@ function life() {
         </section>
       </aside>
     </section>`);
+    } finally {
+      s.match = busy ? prior : g;
+    }
     const stage = $.querySelector(".rl-stage");
     if (table) {
       table.canvas.setAttribute("aria-label", "The Road of Life board. Drag to orbit or select a space to inspect.");
@@ -240,7 +322,7 @@ function life() {
       if (!busy) table.update(view());
     } else stage.append(roadFlat(g, colors, inspect, picked));
     if (!busy && automated()) timeout = setTimeout(() => {
-      if (s === session) act(R.ai(g));
+      if (s === session) act(R.ai(g, s.settings?.skill ?? 1));
     }, 650);
   }
   render();

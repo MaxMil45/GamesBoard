@@ -33,7 +33,7 @@ function knowTable(names, colors, onLost) {
     if (!papers.has(key)) {
       const sheet = print(500, 700, (ctx, refresh) => {
         KnowCards.paint(ctx, id, 500, picked);
-        KnowCards.ready.then(() => { KnowCards.paint(ctx, id, 500, picked); refresh(); });
+        if (!KnowCards.fontsLoaded) KnowCards.ready.then(() => { KnowCards.paint(ctx, id, 500, picked); refresh(); });
       });
       sheet.alphaTest = .5;
       sheet.roughness = .5;
@@ -211,9 +211,9 @@ function knowFlat(names, colors) {
   const canvas = document.createElement("div");
   canvas.className = "yk-flat";
   return { canvas, dispose() {}, show(g) {
-    const top = GamesBoardKnow.top(g);
+    const top = GamesBoardKnow.top(g), picked = g.phase !== "color" ? g.color : null;
     canvas.style.setProperty("--ink", g.color === null ? "#fff6e0" : KnowCards.inks[g.color]);
-    canvas.innerHTML = '<ul>' + names.map((name, i) => '<li style="--team:' + colors[i] + '" class="' + (i === g.current ? "now" : "") + '">' + name + " <b>" + g.hands[i].length + "</b></li>").join("") +
-      '</ul><div><img alt="Deck" src="' + KnowCards.picture(null) + '"><img alt="' + GamesBoardKnow.label(top) + '" src="' + KnowCards.picture(top) + '"></div>';
+    canvas.innerHTML = '<ul>' + names.map((name, i) => '<li style="--team:' + colors[i] + '" class="' + (i === g.current ? "now" : "") + '">' + safeText(name) + " <b>" + g.hands[i].length + "</b></li>").join("") +
+      '</ul><div>' + (g.deck.length ? '<img alt="Deck" src="' + KnowCards.picture(null) + '">' : "") + '<img alt="' + GamesBoardKnow.label(top) + '" src="' + KnowCards.picture(top, picked) + '"></div>';
   } };
 }
