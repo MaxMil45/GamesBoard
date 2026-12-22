@@ -19,7 +19,6 @@ function seaSetup() {
     intro(6);
   };
   return (
-    row(btn("Play the Computer", () => start(1), "primary") + btn("Two teams", () => start(2))) +
     row(
       btn("Computer · " + D.levels[prefs.level].name, () => change("level", (prefs.level + 1) % 3)) +
         btn("Salvo · " + (prefs.salvo ? "On" : "Off"), () => change("salvo", prefs.salvo ? "0" : "1")) +
@@ -30,30 +29,6 @@ function seaSetup() {
     ". Salvo: each turn fires one shot per ship you still have afloat. " +
     "In two-team games each team places its fleet on its own phone (or privately on this screen) and the TV only shows the shot boards.</small>"
   );
-}
-
-// Private per-seat view for the phones: each team sees only its own fleet.
-function seaDashboards(match) {
-  const F = GamesBoardFleet;
-  const D = BattlefleetData;
-  const out = {};
-  if (match.mode !== "teams") return out;
-  [0, 1].forEach(side => {
-    const fleet = F.fleetStatus(match, side);
-    const afloat = fleet.filter(ship => ship.placed && !ship.sunk).length;
-    let note;
-    if (match.phase === "place") {
-      const todo = fleet.filter(ship => !ship.placed).map(ship => ship.name + " (" + ship.length + ")");
-      note = match.placing === side
-        ? (todo.length ? "Place: " + todo.join(", ") : "Fleet ready · press Ready")
-        : side < match.placing ? "Fleet ready" : "Waiting for " + D.sides[match.placing].label + " to place";
-    } else {
-      note = afloat + " of " + fleet.length + " ships afloat" +
-        (match.phase === "battle" && match.current === side ? " · your turn" : "");
-    }
-    out[side + 1] = { rows: F.fleetRows(match, side), note: D.sides[side].label + " · " + note };
-  });
-  return out;
 }
 
 function sea() {
@@ -81,9 +56,14 @@ function sea() {
   let peekStep = 0; // teams: 0 hidden, 1 asking everyone else to look away, 2 fleet shown on screen
   let peekSide = -1;
   let flat = null;
+  let past = g; // what the phones may show while a shell is still in the air
+  let here = false; // a team with a phone has asked for the controls on this screen instead
 
   const confirmShots = prefs.confirm;
-  const name = side => (ai ? (side === 0 ? D.humanName : D.aiName) : D.sides[side].label);
+  const name = side => (ai ? (side === 0 ? D.humanName : D.aiName) : player(side));
+  const isReady = side => g.phase !== "place" || Boolean(g.ready?.[side]) || (!g.ready && side < g.placing);
+  // A side that plays on its phone does not need a second set of controls on the TV.
+  const onPhone = side => !here && Boolean(phoneNames[side]);
   const automated = () => ai && g.phase === "battle" && g.current === 1;
   const shooter = () => g.current;
   // Where fleets are visible on this screen: always for a single player, only on request for teams.
@@ -112,6 +92,52 @@ function sea() {
     console.warn("Battlefleet is using the flat board", error);
   }
 
+  // ---- Phones ----
+
+  companion = {
+    session,
+    together: () => !ai && g.phase === "place",
+    open(side) {
+      if (busy || side > (ai ? 0 : 1)) return [];
+      if (g.phase === "battle") return side === g.current ? ["fire"] : [];
+      if (g.phase !== "place" || isReady(side)) return [];
+      return F.fleetComplete(g.sides[side].ships) ? ["place", "shuffle", "ready"] : ["place", "shuffle"];
+    },
+    // place: ship * 1000 + square * 10 + 1 if it lies across. fire: shots so far * 100 + square,
+    // so a late tap from an earlier turn is ignored.
+    act(side, kind, value) {
+      if (!this.open(side).includes(kind)) return;
+      if (kind === "fire") {
+        if (Math.floor(value / 100) === g.history.length && !F.shotsOf(g, side).includes(value % 100)) {
+          cursor = value % 100;
+          act({ type: "fire", cell: cursor });
+        }
+        return;
+      }
+      if (kind === "place") {
+        const move = { ship: Math.floor(value / 1000), cell: Math.floor(value / 10) % 100, horizontal: value % 10 === 1 };
+        // Checked here so that a bad drop never puts a message, or a ship's position, on the TV.
+        if (!F.canPlace(g.sides[side].ships, move.ship, move.cell, move.horizontal).ok) return broadcast();
+        act({ type: "place", side, ...move });
+      } else if (kind === "shuffle") act({ type: "shuffle", side, fleet: F.randomFleet(gameRandom) });
+      else act({ type: "ready", side });
+    },
+    view(side) {
+      const at = busy ? past : g, foe = 1 - side, shot = !busy && lastShot();
+      return {
+        kind: "fleet", phase: at.phase, mine: this.open(side).length > 0, busy, ready: isReady(side), foeReady: isReady(foe),
+        me: { name: name(side), color: D.sides[side].color }, foe: { name: ai ? D.aiName : name(foe), color: D.sides[foe].color },
+        rows: F.fleetRows(at, side), target: F.targetView(at, side).join(""), shots: at.history.length,
+        ships: F.fleetStatus(at, side).map(({ name, length, cells, sunk }) =>
+          ({ name, length, sunk, cell: cells[0] ?? -1, across: cells.length ? cells[1] - cells[0] === 1 : true })),
+        foes: F.fleetStatus(at, foe).map(({ name, length, sunk }) => ({ name, length, sunk })),
+        left: at.salvo && at.phase === "battle" && at.current === side ? at.left : 0,
+        last: shot ? { mine: shot.side === side, cell: shot.cell, square: F.label(shot.cell), result: shot.result,
+          ship: shot.side === side ? shot.name : at.sides[side].ships.map((ship, k) => ship?.cells.includes(shot.cell) ? D.ships[k].name : "").join("") } : null,
+      };
+    },
+  };
+
   // ---- Actions ----
 
   function act(action) {
@@ -124,6 +150,7 @@ function sea() {
       render();
       return;
     }
+    past = g;
     g = s.match = res.state;
     s.step++;
     message = "";
@@ -176,8 +203,9 @@ function sea() {
     if (message) return;
     const next = F.fleetStatus(g, g.placing).findIndex(entry => !entry.placed);
     selected = next;
-    message = D.ships[ship].name + " placed at " + F.label(g.sides[g.placing].ships[ship].cells[0]) +
-      "–" + F.label(g.sides[g.placing].ships[ship].cells.at(-1));
+    // Two teams share this screen, so it only says where a ship went when its fleet is on show.
+    message = D.ships[ship].name + " placed" + (fleetVisible() ? " at " + F.label(g.sides[g.placing].ships[ship].cells[0]) +
+      "–" + F.label(g.sides[g.placing].ships[ship].cells.at(-1)) : "");
     render();
   }
 
@@ -232,7 +260,7 @@ function sea() {
     const lidSpec = side => {
       const c = counts(side);
       return {
-        title: ai ? "Your shots" : D.sides[side].label + " · shots",
+        title: ai ? "Your shots" : name(side) + " · shots",
         right: c.shots ? c.hits + "/" + c.shots + " hit" : "",
         color: D.sides[side].color,
         active: g.phase === "battle" && g.current === side,
@@ -268,7 +296,7 @@ function sea() {
   }
 
   function cursorFor() {
-    if (cursor < 0) return null;
+    if (cursor < 0 || onPhone(g.phase === "place" ? g.placing : g.current)) return null;
     if (g.phase === "place") return ai ? { board: 1, cell: cursor } : null;
     if (g.phase !== "battle") return null;
     return { board: g.current, cell: pending >= 0 ? pending : cursor };
@@ -316,7 +344,7 @@ function sea() {
         return `<li class="${state}"><span>${safeText(ship.name)}</span><span class="bf-pips">${pips}</span></li>`;
       })
       .join("");
-    const heading = ai ? (side === 0 ? "Your fleet" : "Computer fleet") : D.sides[side].label + " · " + D.sides[side].name;
+    const heading = ai ? (side === 0 ? "Your fleet" : "Computer fleet") : name(side) + " · " + D.sides[side].name;
     const active = (g.phase === "battle" && g.current === side) || (g.phase === "place" && g.placing === side);
     return `<section class="bf-panel bf-fleet ${active ? "bf-active" : ""}" style="--team:${D.sides[side].color}">
       <div class="bf-label"><span>${D.sides[side].symbol} ${safeText(heading)}</span><span>${afloat}/${status.length} afloat</span></div>
@@ -352,7 +380,7 @@ function sea() {
       [...row].forEach(ch => cells.push(`<i class="c-${ch}"></i>`));
     });
     return `<section class="bf-panel bf-private" data-tv style="--team:${D.sides[peekSide].color}">
-      <div class="bf-label"><span>${safeText(D.sides[peekSide].label)} · private fleet</span><span>Look away!</span></div>
+      <div class="bf-label"><span>${safeText(name(peekSide))} · private fleet</span><span>Look away!</span></div>
       <div class="bf-map">${cells.join("")}</div>
       ${btn("Hide fleet", () => setPeek(0), "primary")}
     </section>`;
@@ -363,7 +391,7 @@ function sea() {
     const who = g.phase === "place" ? g.placing : g.current;
     if (peekStep === 1) {
       return `<div class="bf-peek" data-tv>
-        <div class="bf-warn">Everyone except ${safeText(D.sides[who].label)}: look away from the screen.</div>
+        <div class="bf-warn">Everyone except ${safeText(name(who))}: look away from the screen.</div>
         ${btn("Show fleet now", () => setPeek(2), "primary")}${btn("Cancel", () => setPeek(0))}
       </div>`;
     }
@@ -417,13 +445,27 @@ function sea() {
     return `<div class="bf-pad">${cells.join("")}</div>`;
   }
 
+  const left = n => n + (n === 1 ? " shot" : " shots") + " left this turn";
+
   function actionPanel() {
     const side = g.phase === "place" ? g.placing : g.current;
     const color = D.sides[side].color;
     const notice = message ? `<div class="bf-note" role="alert">${safeText(message)}</div>` : "";
+    if (onPhone(side) && !automated()) {
+      const rows = [0, 1].slice(0, ai ? 1 : 2).map(k => {
+        const placed = F.fleetStatus(g, k).filter(ship => ship.placed).length;
+        return `<li style="--team:${D.sides[k].color}"><b>${safeText(ai ? player(0) : name(k))}</b><span>${isReady(k) ? "Ready" : placed + " of 5 placed"}</span></li>`;
+      }).join("");
+      return `<section class="bf-panel bf-action bf-remote" style="--team:${color}">
+        <h2>${g.phase === "place" ? "Hide your ships" : safeText(player(side)) + " is aiming"}</h2>
+        <p>${busy ? "Shell in the air…" : g.phase === "place" ? "Drag them into place on your phone." : g.salvo ? left(g.left) : "Pick a square on your phone, then fire."}</p>
+        ${g.phase === "place" ? `<ul>${rows}</ul>` : ""}
+        <div data-tv>${btn("Use this screen instead", () => { here = true; render(); })}</div>
+      </section>`;
+    }
     if (g.phase === "place") {
       const ready = F.fleetComplete(g.sides[g.placing].ships);
-      const last = !ai && g.placing === 0 ? "Ready · hand over" : "Start battle";
+      const last = !ai && !isReady(1 - side) ? "Ready · hand over" : "Start battle";
       const hint = selected < 0
         ? "Fleet in position. Pick a ship to move it."
         : `${D.ships[selected].name} (${D.ships[selected].length}): pick its ${horizontal ? "left" : "top"} square, then rotate if needed.`;
@@ -442,9 +484,8 @@ function sea() {
         ${peekControls()}
       </section>`;
     }
-    const left = g.left;
     const who = automated() ? "Computer is firing…" : ai ? "Your shot" : name(side) + " fires";
-    const volley = g.salvo ? `Salvo · ${left} ${left === 1 ? "shot" : "shots"} left this turn` : "One shot per turn";
+    const volley = g.salvo ? "Salvo · " + left(g.left) : "One shot per turn";
     const confirm = confirmShots
       ? btn(pending >= 0 ? "Fire at " + F.label(pending) : "Choose a square", () => fire(pending), "primary", pending < 0 || busy)
       : "";
@@ -464,7 +505,7 @@ function sea() {
     if (g.phase === "place") {
       text = ai
         ? `<em>${color.symbol} Setup</em> Place your fleet · ${F.fleetStatus(g, 0).filter(x => x.placed).length}/5 ships in position`
-        : `<em>${color.symbol} ${safeText(color.label)}</em> places its fleet in secret`;
+        : `<em>${color.symbol} ${safeText(name(side))}</em> ${phoneNames[0] && phoneNames[1] && !here ? "and " + safeText(name(1 - side)) + " are hiding their fleets" : "places a fleet in secret"}`;
     } else if (automated()) {
       text = `<em>■ Computer</em> is taking aim${g.salvo ? " · " + g.left + " shots" : ""}`;
     } else {
@@ -477,14 +518,14 @@ function sea() {
     const w = g.winner;
     const headline = ai
       ? w === 0 ? "Victory! You sank the whole Computer fleet" : "Defeat. The Computer sank your fleet"
-      : `${D.sides[w].symbol} ${D.sides[w].label} (${D.sides[w].name}) wins!`;
+      : `${D.sides[w].symbol} ${safeText(name(w))} (${D.sides[w].name}) wins!`;
     const stat = side => {
       const c = counts(side);
       return `${safeText(name(side))}: ${c.hits} hits from ${c.shots} shots (${c.shots ? Math.round((100 * c.hits) / c.shots) : 0}%)`;
     };
     const reveal = side => {
       const rows = F.fleetRows(g, side);
-      return `<div class="bf-reveal"><b>${safeText(ai ? (side === 0 ? "Your fleet" : "Computer fleet") : D.sides[side].label + " fleet")}</b>
+      return `<div class="bf-reveal"><b>${safeText(ai ? (side === 0 ? "Your fleet" : "Computer fleet") : name(side) + " fleet")}</b>
         <div class="bf-map bf-mini">${rows.map(r => [...r].map(ch => `<i class="c-${ch}"></i>`).join("")).join("")}</div></div>`;
     };
     try {

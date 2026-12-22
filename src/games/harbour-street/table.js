@@ -150,8 +150,8 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       centre.scale.setScalar(CENTRE);
       return decorate({ ...kit, scene:centre });
     },
-    size:SIZE, closeZoom:6, points, diceScale:CENTRE,
-    framing:{ yaw:0, elevation:1.12, zoom:1, maxZoom:9, height:33, width:37, bounds:SIZE/2-.05, margin:.185 },
+    size:SIZE, closeZoom:3.5, points, diceScale:CENTRE,
+    framing:{ yaw:0, elevation:1.02, zoom:1, maxZoom:9, height:32, width:37, bounds:SIZE/2-.05, margin:.185 },
     surface:({print}) => {
       const sharp = document.body.classList.contains("low-power") ? 1 : 2;
       return print(1536 * sharp,1536 * sharp,ctx => {
@@ -169,9 +169,9 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
 
   // The close camera stands low outside the space's side and looks in across it to its plot.
   function follow({x,z,w,d,side}) {
-    if (w === d) return { point:{ x, z }, yaw:facing(side), elevation:.55 };
+    if (w === d) return { point:{ x, z }, yaw:facing(side) + .2, elevation:.62 };
     const [ix,iz] = inward(side), reach = DEPTH * .5 + PLOT * .3;
-    return { point:{ x:x + ix * reach, z:z + iz * reach }, yaw:facing(side), elevation:.5 };
+    return { point:{ x:x + ix * reach, z:z + iz * reach }, yaw:facing(side) + .16, elevation:.56 };
   }
   // Pieces stand on the printed space, in the gap between the name and the price.
   function tokenPoint({x,z,w,d,side}, team, positions) {
@@ -188,7 +188,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
   function token(kit, piece, color, i) {
     const {box,disc} = kit, brass = "#e9bd62", ink = "#12283a", cream = "#fff1d2";
     const body = kit.group(piece);
-    body.scale.setScalar(1.35);
+    body.scale.setScalar(1.55);
     const ring = disc(piece, "#ffc23d", .53, .05, 0, .03, 0);
     disc(body, ink, .34, .05, 0, .045, 0);
     disc(body, color, .3, .04, 0, .085, 0);
@@ -208,9 +208,10 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       lie(box(body, color, .19, .11, .14, .22, .19, 0, .04), 0, Math.PI / 4);
       box(body, cream, .42, .025, .16, -.02, .25, 0);
       disc(body, brass, .014, .62, .02, .56, 0);
-      for (let k = 0; k < 6; k++) {
-        box(body, cream, .3 * (1 - k / 6.6), .075, .02, -.02 - .15 * (1 - k / 6.6), .36 + k * .078, 0);
-        box(body, color, .2 * (1 - k / 6.6), .075, .02, .05 + .1 * (1 - k / 6.6), .34 + k * .07, 0);
+      // Two sails: thin three-sided prisms, stood upright and stretched tall.
+      for (const [paint, x, y, wide, tall] of [[cream,-.12,.52,.13,.3],[color,.13,.47,.1,.25]]) {
+        const sail = lie(disc(body, paint, 1, 1, x, y, 0, 1, 3), -across, x < 0 ? .12 : -.12);
+        sail.scale.set(wide, .022, tall);
       }
       box(body, color, .13, .06, .012, -.04, .88, 0);
     } else if (i === 2) {

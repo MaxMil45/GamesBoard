@@ -24,7 +24,9 @@ ASSETS = {
 }
 changed = Condition()
 state = {}
+state_time = 0
 move = None
+acts = []  # Simultaneous actions such as auction bids, oldest first.
 started = time.monotonic()
 request_count = 0
 lobby = {}
@@ -78,6 +80,11 @@ def valid_state(data):
             type(data.get("id")) is int and isinstance(data.get("title"), str)
             and len(data["title"]) <= 80 and type(data.get("seat")) is int
             and 0 <= data["seat"] <= 12):
+        return False
+    # "open" lists what each seat may do right now, whoever's turn it is.
+    allowed = data.get("open", {})
+    if not isinstance(allowed, dict) or not all(
+            isinstance(kinds, list) and all(isinstance(k, str) for k in kinds) for kinds in allowed.values()):
         return False
     return all(
         isinstance(c, dict) and type(c.get("i")) is int and c["i"] >= 0 and
@@ -140,7 +147,7 @@ class Relay(BaseHTTPRequestHandler):
             except (OSError, ValueError):
                 pass
             return self.reply(status=404)
-        if url.path in (ROOM + "moves", ROOM + "save", ROOM + "seats") and not self.host():
+        if url.path in (ROOM + "moves", ROOM + "acts", ROOM + "save", ROOM + "seats") and not self.host():
             return self.reply(status=403)
         query = parse_qs(url.query)
         wait = 10 if query.get("wait") == ["1"] else 0
@@ -149,6 +156,11 @@ class Relay(BaseHTTPRequestHandler):
                 changed.wait_for(lambda: move is not None, wait)
                 result = move
             # Keep the move until the TV acknowledges it by publishing a new view.
+            return self.reply(result, 200 if result else 204)
+        if url.path == ROOM + "acts":
+            with changed:
+                changed.wait_for(lambda: acts, wait)
+                result, acts[:] = acts[:], []
             return self.reply(result, 200 if result else 204)
         if url.path == ROOM + "seats":
             with changed:
@@ -162,6 +174,8 @@ class Relay(BaseHTTPRequestHandler):
             return self.reply({
                 "room": ROOM.strip("/"), "players": active,
                 "ready": sum(player["ready"] for player in active.values()),
+                # Seats kept for a phone that dropped off are not free, though nobody is there.
+                "held": sorted(lobby),
             })
         if url.path == ROOM + "save":
             return self.reply(room_save)
@@ -181,6 +195,8 @@ class Relay(BaseHTTPRequestHandler):
                 if fresh:
                     owner = self.owns(seat)
                     view = {k: state[k] for k in ("title", "seat", "id")}
+                    # Lets a phone that reconnects place a running clock correctly.
+                    view["age"] = round((time.monotonic() - state_time) * 1000)
                     view["controls"] = state["controls"] if owner and state["seat"] in (0, seat) else []
                     clue_seat = state.get("secretSeat", 1)
                     can_see_clues = owner and seat == clue_seat
@@ -214,13 +230,13 @@ class Relay(BaseHTTPRequestHandler):
         self.reply(status=status)
 
     def update(self, data):
-        global state, move, room_save
+        global state, state_time, move, room_save
         if self.path == ROOM + "state":
             if not valid_state(data) or not isinstance(data.get("dashboards", {}), dict):
                 return 400
             if state and data["id"] <= state["id"]:
                 return 204 if state == data else 409
-            state, move = data, None
+            state, move, state_time = data, None, time.monotonic()
             if state.get("completed") is True:
                 store_save(None)
             changed.notify_all()
@@ -275,6 +291,20 @@ class Relay(BaseHTTPRequestHandler):
             move = {"i": index, "seat": seat, "id": data["id"]}
             if text is not None:
                 move["text"] = text
+            changed.notify_all()
+        elif self.path == ROOM + "acts":
+            seat, kind, value = data.get("seat"), data.get("kind"), data.get("value")
+            if type(seat) is not int or not self.owns(seat):
+                return 403
+            # A value is one whole number, or a short list of them for a trade.
+            parts = value if isinstance(value, list) else [] if value is None else [value]
+            if len(parts) > 64 or not all(type(n) is int and 0 <= n < 10**8 for n in parts):
+                return 400
+            if kind not in state.get("open", {}).get(str(seat), []):
+                return 409
+            if sum(act["seat"] == seat for act in acts) >= 3:
+                return 429
+            acts.append({"seat": seat, "kind": kind, "value": value})
             changed.notify_all()
         else:
             return 404

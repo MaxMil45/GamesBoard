@@ -52,7 +52,7 @@ const GamesBoardOdd = (() => {
   }
 
   function sideLabel(state, sideIndex) {
-    if (state.mode === "solo") return sideIndex === 0 ? "You" : "AI";
+    if (state.mode === "solo") return sideIndex === 0 ? "You" : "Computer";
     return "Team " + (sideIndex + 1);
   }
 

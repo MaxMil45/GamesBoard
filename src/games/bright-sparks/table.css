@@ -107,14 +107,6 @@ main:has(.tc-scene) > footer {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.tc-clock {
-  padding: 0.14em 0.52em;
-  border-radius: 999px;
-  background: #3a234a;
-  border: 1px solid #ffd88499;
-  color: #ffe9a8;
-  font-variant-numeric: tabular-nums;
-}
 
 /* Team token tracker rows */
 .tc-teams {
@@ -218,12 +210,6 @@ main:has(.tc-scene) > footer {
   margin: 0.45em 0 0.35em;
   overflow-wrap: anywhere;
 }
-.tc-action h2.tc-right-hit {
-  color: #8bf0c4;
-}
-.tc-action h2.tc-wrong-miss {
-  color: #ffb09c;
-}
 .tc-prompt {
   color: #d6e0f5;
   line-height: 1.45;
@@ -270,23 +256,6 @@ main:has(.tc-scene) > footer {
   font-size: 1.02em;
   text-align: center;
 }
-.tc-scene button.tc-choice {
-  display: flex;
-  align-items: center;
-  gap: 0.68em;
-  background: #22305c;
-  border-left: 0.28em solid var(--band, #ffd38a);
-  padding: 0.66em 0.78em;
-}
-.tc-scene button.tc-choice b {
-  color: #ffd78a;
-  font-size: 0.92em;
-  min-width: 1.2em;
-}
-.tc-scene button.tc-cat {
-  border-left: 0.34em solid var(--cat);
-  font-weight: 700;
-}
 .tc-scene button.tc-dest {
   display: flex;
   align-items: center;
@@ -304,6 +273,247 @@ main:has(.tc-scene) > footer {
 .tc-scene button:focus {
   outline: 0.12em solid #fff2bf;
   outline-offset: 0.09em;
+}
+
+/* The question stage: fills the screen while a question or a category choice is open */
+.tq {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5em;
+  padding: 1.9em 4vw 1.5em;
+  color: #fff8e8;
+  background: radial-gradient(120% 95% at 50% 0, color-mix(in srgb, var(--band) 62%, #10142d), color-mix(in srgb, var(--band) 16%, #0b0e20) 78%);
+}
+.tq-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1em;
+  font-size: 1.35em;
+  font-weight: 750;
+}
+.tq-cat {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.tq-cat i {
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 0.5em;
+  background: var(--band);
+  color: var(--ink);
+  font-style: normal;
+  box-shadow: 0 0 0 2px #fff6;
+}
+.tq-stake {
+  grid-column: 2;
+  color: #ffe3a0;
+}
+.tq-who {
+  grid-column: 3;
+  justify-self: end;
+  padding: 0.3em 0.9em;
+  border-radius: 999px;
+  background: var(--team);
+  color: #10142d;
+}
+.tq-ask {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  max-width: 21em;
+  margin: 0 auto;
+  font: 3.9em/1.12 Atlas, Georgia, serif;
+  text-align: center;
+  text-wrap: balance;
+}
+.tq-ask.short {
+  font-size: 4.8em;
+}
+.tq-ask.long {
+  font-size: 3.2em;
+}
+.tq-answers,
+.tq-cats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95em;
+  margin: 0;
+}
+.tq-cats {
+  flex: 1.4;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tc-scene button.tc-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 3.1em;
+  padding: 0.4em 0.6em;
+  border: 0;
+  border-radius: 0.5em;
+  background: #fbf3df;
+  color: #142038;
+  font-size: 1.95em;
+  font-weight: 700;
+  line-height: 1.1;
+  opacity: 1;
+  transition: opacity 0.25s, background 0.25s;
+}
+.tc-choice b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 0.36em;
+  background: var(--band);
+  color: var(--ink);
+}
+.tc-scene button.tc-choice.faded {
+  opacity: 0.4;
+}
+.tc-scene button.tc-choice.locked {
+  background: #ffd977;
+  animation: tq-hold 0.55s ease-in-out infinite alternate;
+}
+.tc-scene button.tc-choice.right {
+  background: #147a4c;
+  color: #fff;
+}
+.tc-scene button.tc-choice.wrong {
+  background: #9c2f27;
+  color: #fff;
+}
+.tc-choice.right b,
+.tc-choice.wrong b {
+  background: #fff;
+  color: #142038;
+}
+.tc-scene .tq button:focus {
+  outline: 0.14em solid #fff;
+  outline-offset: 0.12em;
+}
+.tc-scene button.tc-cat {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.3em;
+  border: 0;
+  background: var(--cat);
+  color: var(--ink);
+  font: 1.9em/1.1 Atlas, Georgia, serif;
+  text-align: center;
+}
+.tc-cat i {
+  font: 1.7em/1 system-ui, sans-serif;
+}
+.tq-clock {
+  position: relative;
+  height: 1.5em;
+  border-radius: 999px;
+  background: #0006;
+  overflow: hidden;
+}
+.tq-clock i {
+  position: absolute;
+  inset: 0;
+  background: #ffd977;
+  transform-origin: left;
+  transition: transform 1s linear;
+}
+.tq-clock b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #10142d;
+  font-variant-numeric: tabular-nums;
+}
+.tq-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2em;
+}
+.tq-result h3 {
+  margin: 0;
+  font: 2.7em/1.1 Atlas, Georgia, serif;
+}
+.tq-hit h3 {
+  color: #9af5c9;
+}
+.tq-miss h3 {
+  color: #ffc2b4;
+}
+.tq-result p {
+  margin: 0.25em 0 0;
+  font-size: 1.45em;
+}
+.tc-scene .tq-result .primary {
+  flex: none;
+  padding: 0.75em 1.5em;
+  font-size: 1.5em;
+}
+.tq-players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7em;
+  min-height: 2.4em;
+}
+.tq-player {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.4em 0.9em;
+  border-radius: 0.6em;
+  background: #0007;
+  border-left: 0.35em solid var(--team);
+  font-size: 1.05em;
+}
+.tq-player.on {
+  background: #000b;
+}
+.tq-player span {
+  display: flex;
+  gap: 0.28em;
+}
+.tq-player i {
+  width: 0.72em;
+  height: 0.72em;
+  border: 1px solid #fff7;
+  transform: rotate(45deg);
+}
+.tq-player i.on {
+  background: var(--cat);
+  border-color: #fff;
+}
+.tq-player i.new {
+  animation: tq-pop 0.7s;
+}
+.tq-player em {
+  color: #ffe3a0;
+  font-style: normal;
+  font-weight: 700;
+}
+@keyframes tq-hold {
+  to {
+    background: #fff0c4;
+  }
+}
+@keyframes tq-pop {
+  40% {
+    transform: rotate(45deg) scale(2.6);
+  }
+}
+.high-contrast .tq {
+  background: #000;
 }
 
 .tc-history {
@@ -361,5 +571,25 @@ main:has(.tc-scene) > footer {
     position: static;
     width: auto;
     flex: 1 1 18em;
+  }
+  .tq {
+    position: relative;
+    width: 100%;
+    order: -1;
+  }
+  .tq ~ .tc-stage,
+  .tc-stage:has(~ .tq) {
+    display: none;
+  }
+  .tq-ask,
+  .tq-ask.short,
+  .tq-ask.long {
+    font-size: 2.2em;
+  }
+  .tq-answers {
+    grid-template-columns: 1fr;
+  }
+  .tq-cats {
+    grid-template-columns: 1fr 1fr;
   }
 }

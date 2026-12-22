@@ -19,7 +19,7 @@ server.stderr.pipe(process.stderr);
     const tv=await browser.newPage({viewport:{width:1280,height:720}});
     tv.on('pageerror',console.error);
     await tv.goto(url);
-    await tv.getByRole('button',{name:'Scan to join'}).click();
+    await tv.getByRole('button',{name:'Players'}).click();
     assert.equal(await tv.locator('dialog b').textContent(),base);
     assert.equal(await tv.locator('dialog svg').count(),1);
     await tv.getByRole('button',{name:'Back to board'}).click();
@@ -31,9 +31,10 @@ server.stderr.pipe(process.stderr);
       page.on('pageerror', console.error);
       await page.goto(base);
       await page.waitForFunction(() => document.querySelector('#connection').textContent.includes('Connected'));
-      await page.locator('select').selectOption(String(i+1));
+      await page.locator('#name').fill(['Ana','Ben','Cy','Dee','Eli','Fay'][i]);
+      await page.locator(`[data-seat="${i+1}"]`).last().click();
       if(i===0) await capture(page,'lobby');
-      await page.locator('#ready').click();
+      await page.locator('#join').click();
       await page.locator('#pad button').first().waitFor();
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       return page;
@@ -47,22 +48,54 @@ server.stderr.pipe(process.stderr);
     const press = (i,name) => phones[i].locator('#pad').getByRole('button',{name,exact:true}).click();
     await press(0,'Roll dice');
     await press(0,'Auction');
-    await press(0,'Bid £50');
-    await phones[1].locator('#private').filter({hasText:'Team 1 leads at £50'}).waitFor();
-    await press(1,'Pass');
-    await press(0,'Trade');
-    // With one possible partner the trade table opens straight away.
-    await press(0,hub);
-    await phones[0].locator('#private').filter({hasText:'Team 1 gives '+hub}).waitFor();
-    await press(0,'−£100');
-    await phones[0].locator('#private').filter({hasText:'Team 2 gives £100'}).waitFor();
-    await press(0,'Send offer');
-    await phones[1].locator('#private').filter({hasText:'Team 2 gives £100'}).waitFor();
-    await press(1,'Accept');
+    // Both paddles open at once, whoever's turn it is, and nobody waits to be asked.
+    const paddle = (i,name) => phones[i].locator('#sale').getByRole('button',{name,exact:true});
+    await Promise.all([paddle(0,'Bid £10').waitFor(),paddle(1,'Bid £10').waitFor()]);
+    await capture(phones[1],'auction');
+    await capture(tv,'auction-tv');
+    await paddle(1,'£50').click();
+    await phones[1].locator('#sale.lead').waitFor();
+    await phones[0].locator('#sale').getByText('Ben is winning').waitFor();
+    // The same price from both phones at the same instant: one bid counts and nothing breaks.
+    await paddle(0,'Bid £60').click();
+    await phones[0].locator('#sale.lead').waitFor();
+    await phones[1].locator('#sale').getByText('Ana is winning').waitFor();
+    const cash = await tv.evaluate(()=>s.match.players[1].cash);
+    await tv.evaluate(()=>{companion.act(1,'bid',60);companion.act(1,'bid',99999);companion.act(5,'bid',70);});
+    assert.deepEqual(await tv.evaluate(()=>[s.match.auction.bid,s.match.auction.leader]),[60,0]);
+    assert.equal(cash,1500);
+    // Then the clock runs out by itself: once, twice, sold.
+    await phones[1].locator('#call').filter({hasText:'Going once'}).waitFor();
+    await phones[1].locator('#call').filter({hasText:'Going twice'}).waitFor();
+    await tv.waitForFunction(()=>!s.match.auction,null,{timeout:12000});
+    assert.equal(await tv.evaluate(()=>s.match.players[0].cash),1440);
+    await phones[0].locator('.deed').filter({hasText:hub}).waitFor();
+    await capture(phones[0],'wallet');
+    // It is Ana's turn, but Ben can offer for the hub from his own phone. Ana turns down the first price.
+    const deal = (i,name) => phones[i].locator('#deal').getByRole('button',{name}).click();
+    await phones[1].getByRole('button',{name:'Trade with Ana'}).click();
+    await deal(1,hub);
+    await deal(1,/^\+£10$/);
+    await capture(phones[1],'trade');
+    await deal(1,'Send offer');
+    await phones[0].locator('#deal').getByText('Ben offers a deal').waitFor();
+    await capture(phones[0],'trade-offer');
+    await capture(tv,'trade-tv');
+    await deal(0,'Decline');
+    await tv.waitForFunction(()=>!s.match.offer);
+    // One refusal is final until the next turn. Ana can still make an offer herself.
+    await phones[1].getByRole('button',{name:'Trade with Ana'}).waitFor({state:'detached'});
+    await phones[0].getByRole('button',{name:'Trade with Ben'}).click();
+    await deal(0,hub);
+    await deal(0,/−£100$/);
+    await phones[0].locator('#deal').getByText('Ben pays £100').waitFor();
+    await deal(0,'Send offer');
+    await phones[1].locator('#deal').getByText('Ana offers a deal').waitFor();
+    await deal(1,'Accept');
     await press(0,'End turn');
     await phones[1].getByText('Roll dice',{exact:true}).waitFor();
-    assert.deepEqual(await tv.evaluate(()=>[s.match.deeds[4].owner,...s.match.players.map(p=>p.cash)]),[1,1550,1400]);
-    console.log('Oligopoly controller auction and trade passed');
+    assert.deepEqual(await tv.evaluate(()=>[s.match.deeds[4].owner,...s.match.players.map(p=>p.cash)]),[1,1540,1400]);
+    console.log('Oligopoly live auction on two phones, wallet and trade passed');
     // A border battle hands control to the defender, then back to the attacker.
     await tv.evaluate(() => {
       intro(4);
@@ -75,13 +108,31 @@ server.stderr.pipe(process.stderr);
       s={match,settings:strategyPreferences(4),step:4,randomState:27};
       isles();
     });
-    await press(0,'Yukon · 6');
-    await press(0,'Prairies · 3');
-    await press(0,'Attack with 3 dice');
-    await phones[1].locator('#private').filter({hasText:'Yukon → Prairies'}).waitFor();
-    await press(1,'Defend with 2 dice');
-    await phones[0].getByText('Attack with 3 dice',{exact:true}).waitFor();
+    const land = (i,name) => phones[i].locator('.isles').getByRole('button',{name}).click();
+    await land(0,/^Yukon/);
+    await land(0,/^Prairies/);
+    // The TV follows the aim but leaves the controls and the cards to the phone.
+    await tv.locator('.ri-duel').getByText('Prairies').waitFor();
+    assert.equal(await tv.locator('.ri-list').count(),0);
+    await land(0,/^Attack$/);
+    await phones[1].getByText('Ana attacks Prairies').waitFor();
+    await capture(phones[1],'isles-defend');
+    await land(1,'Defend');
+    await phones[0].locator('.rolled').waitFor();
+    await phones[0].getByRole('button',{name:'Attack',exact:true}).waitFor();
+    // An order from an earlier step, or from the wrong seat, changes nothing.
+    await tv.evaluate(()=>{companion.act(0,'attack',[s.step-1,0,1,1]);companion.act(1,'cease',[s.step]);companion.act(0,'attack',[s.step,0,40,3]);});
+    assert.equal(await tv.evaluate(()=>s.match.phase),'attack');
     assert.deepEqual(await tv.evaluate(()=>[turn,s.match.last.attack.length,s.match.last.defence.length]),[0,3,2]);
+    // Each phone is sent its own cards and only a count of everyone else's.
+    assert.deepEqual(await tv.evaluate(()=>{s.match.hands=[[1,2],[3]];const v=companion.view(0);return [v.hand,v.players.map(p=>p.cards),'hands' in v]}),[[1,2],[2,1],false]);
+    // Both teams deploy at once, in any order.
+    await tv.evaluate(()=>{intro(4);teams=2;s={match:GamesBoardIsles.create(2),settings:strategyPreferences(4),step:0,randomState:27};isles();});
+    await phones[0].getByText('Place your armies').waitFor();
+    await land(1,'Place for me');
+    await phones[1].getByText('Waiting for Ana.').waitFor();
+    await land(0,'Place for me');
+    await phones[0].getByText('Reinforce',{exact:true}).waitFor();
     console.log('Risky Isles controller attack and defence passed');
     // The Road of Life: start choice, a spin and the hand-over to the next seat.
     await tv.evaluate(()=>{
@@ -171,38 +222,129 @@ server.stderr.pipe(process.stderr);
     console.log('Guess Which private mystery cards and turn handoff passed');
     // Battlefleet: each team places and sees only its own fleet; the TV keeps fleets hidden.
     await tv.evaluate(()=>{document.body.classList.add('reduced-motion');intro(6);start(2)});
-    await phones[0].getByText('Shuffle',{exact:true}).waitFor();
+    await phones[0].locator('.tray .ship').first().waitFor();
     assert(await phones[0].evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await press(0,'Shuffle');
-    await phones[0].locator('#private .bf-map .c-S').first().waitFor();
-    assert.equal(await phones[0].locator('#private .bf-map .c-S').count(),17);
+    // Drag the first ship out of the tray to B1, tap to turn it, then let the phone place the rest.
+    const cell = async (phone,n)=>{const b=await phone.locator('.chart').last().boundingBox();return [b.x+(n%10+.5)*b.width/10,b.y+(Math.floor(n/10)+.5)*b.height/10]};
+    const drag = async (phone,node,to)=>{const b=await node.boundingBox();await phone.mouse.move(b.x+8,b.y+b.height/2);await phone.mouse.down();await phone.mouse.move(b.x+30,b.y);await phone.mouse.move(...to);await phone.mouse.up()};
+    await drag(phones[0],phones[0].locator('.tray .ship').first(),await cell(phones[0],10));
+    await tv.waitForFunction(()=>s.match.sides[0].ships[0]?.cells.join()==='10,11,12,13,14');
+    await phones[0].waitForTimeout(300);
+    await phones[0].locator('.chart .ship').click();
+    await tv.waitForFunction(()=>s.match.sides[0].ships[0]?.cells.join()==='10,20,30,40,50');
+    assert.equal(await phones[1].locator('.chart .ship').count(),0);
+    // Both sides place at the same time, in any order.
+    await phones[1].getByRole('button',{name:'Place for me'}).click();
+    await phones[1].getByRole('button',{name:'Ready'}).click();
+    await phones[1].getByText('Fleet hidden').waitFor();
+    await phones[0].getByRole('button',{name:'Place for me'}).click();
+    await phones[0].getByRole('button',{name:'Mix them up'}).waitFor();
+    assert.equal(await phones[0].locator('.chart .ship').count(),5);
     await capture(phones[0],'fleet');
-    assert.equal(await phones[1].locator('#private .bf-map .c-S').count(),0);
-    await press(0,'Ready · hand over');
-    await press(1,'Shuffle');
-    await phones[1].locator('#private .bf-map .c-S').first().waitFor();
-    assert.equal(await phones[1].locator('#private .bf-map .c-S').count(),17);
-    await press(1,'Start battle');
+    await phones[0].getByRole('button',{name:'Ready'}).click();
     await tv.waitForFunction(()=>s.match.phase==='battle');
     assert.equal(await tv.locator('.bf-private').count(),0);
     const shooter = await tv.evaluate(()=>s.match.current);
-    await phones[shooter].locator('#pad.fleet').waitFor();
-    await press(shooter,'A1');
+    await phones[shooter].getByText('Your shot').waitFor();
+    assert(await phones[1-shooter].locator('.fire').isDisabled());
+    await phones[shooter].mouse.click(...await cell(phones[shooter],0));
+    await capture(phones[shooter],'fleet-aim');
+    await phones[shooter].getByRole('button',{name:'Fire at A1'}).click();
     await tv.waitForFunction(()=>s.match.history.length===1,null,{timeout:5000});
     // The other team's own map shows the incoming peg, and a spectator sees no fleet.
     const target = 1-shooter;
-    await phones[target].locator('#private .bf-map .c-H, #private .bf-map .c-M').first().waitFor();
+    await phones[target].locator('.mini > .hit, .mini > .miss').first().waitFor();
+    // A late tap from the last turn does nothing, and nobody's phone is sent the other fleet.
+    await tv.evaluate(i=>companion.act(i,'fire',1),1-target);
+    assert.equal(await tv.evaluate(()=>s.match.history.length),1);
+    assert.equal(await tv.evaluate(()=>[0,1].some(i=>JSON.stringify(companion.view(i)).includes(JSON.stringify(GamesBoardFleet.fleetRows(s.match,1-i))))),false);
     assert.equal(await phones[2].locator('#private').innerText(),'');
     console.log('Battlefleet private fleets and phone firing passed');
+    // You Know: private hands, a race to catch a silent player, and a doubted Wild Draw Four.
+    const dealCards=(hands,top)=>tv.evaluate(([hands,top])=>{
+      intro(7);
+      start(2);
+      const used=[...hands.flat(),top];
+      s={...s,match:{...s.match,hands,pile:[top],deck:GamesBoardKnow.cards.map(c=>c.id).filter(id=>!used.includes(id)),color:GamesBoardKnow.cards[top].color,
+        dir:1,current:0,phase:'play',drawn:null,exposed:null,called:null,bluff:null,shown:null,result:null}};
+      know();
+    },[hands,top]);
+    const inHand = (i,name) => phones[i].locator('.know').getByRole('button',{name,exact:true});
+    await dealCards([[2,27],[5,30,80]],1);
+    await inHand(0,'Red 2').click();
+    await capture(phones[0],'know-turn');
+    await inHand(0,'Play Red 2').click();
+    const shout=await phones[1].locator('.know .grab').innerText();
+    assert.equal(shout,'Catch Ana!');
+    await phones[1].locator('.know .grab').click();
+    await tv.waitForFunction(()=>s.match.hands[0].length===3);
+    // Too late to catch twice, to act out of turn or to repeat an old order.
+    await tv.evaluate(()=>{companion.act(1,'catch',[0]);companion.act(0,'draw',[s.match.tick]);companion.act(1,'draw',[s.match.tick-1]);});
+    assert.deepEqual(await tv.evaluate(()=>s.match.hands.map(h=>h.length)),[3,3]);
+    assert.deepEqual(await tv.evaluate(()=>[companion.view(0).hand.length,'hands' in companion.view(0),JSON.stringify(companion.view(0)).includes('guilty')]),[3,false,false]);
+    assert.equal(await tv.locator('.yk-card').count(),0);
+    await dealCards([[104,2,3],[5,30,80]],1);
+    await inHand(0,'Red 2').waitFor();
+    await inHand(0,'Wild Draw Four').click();
+    await phones[0].getByText('You still hold red. If they challenge, you draw 4.').waitFor();
+    await inHand(0,'Blue').click();
+    await inHand(1,'Challenge').click();
+    await phones[1].getByText('Ana’s hand, only for you').waitFor();
+    assert.equal(await phones[0].getByText('only for you').count(),0);
+    assert.deepEqual(await tv.evaluate(()=>[s.match.hands.map(h=>h.length),s.match.current]),[[6,3],1]);
+    console.log('You Know private hands, catching and challenge passed');
+    // House rules from the phones: a long hand to swipe, flick to play, swap, stack and jump in.
+    const houseDeal=(hands,top,rules)=>tv.evaluate(([hands,top,rules])=>{
+      intro(7);
+      start(2);
+      const used=[...hands.flat(),top];
+      s={...s,match:{...s.match,rules:{...GamesBoardKnow.RULES,...rules},pending:0,hands,pile:[top],deck:GamesBoardKnow.cards.map(c=>c.id).filter(id=>!used.includes(id)),color:GamesBoardKnow.cards[top].color,
+        dir:1,current:0,phase:'play',drawn:null,exposed:null,called:null,bluff:null,shown:null,result:null}};
+      know();
+    },[hands,top,rules]);
+    await houseDeal([[2,7,3,27,54,19,100,104,5,30,80,81],[23,60,61]],1,{stack:true,sevenZero:true});
+    const strip=phones[0].locator('.know .strip');
+    await strip.locator('button').nth(11).waitFor();
+    assert(await strip.evaluate(n=>n.scrollWidth>n.clientWidth));
+    await strip.evaluate(n=>n.scrollLeft=200);
+    await capture(phones[0],'know-hand');
+    // Flick the red two up onto the pile.
+    await inHand(0,'Red 2').scrollIntoViewIfNeeded();
+    const box=await inHand(0,'Red 2').boundingBox();
+    await phones[0].mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await phones[0].mouse.down();
+    await phones[0].mouse.move(box.x+box.width/2,box.y+box.height/2-90,{steps:4});
+    await phones[0].mouse.up();
+    await tv.waitForFunction(()=>s.match.current===1&&s.match.hands[0].length===11);
+    await houseDeal([[7,3,4],[30,60,61]],1,{stack:true,sevenZero:true});
+    await inHand(0,'Red 7').click();
+    await inHand(0,'Play Red 7').click();
+    await tv.waitForFunction(()=>s.match.hands[0].length===3&&s.match.hands[1].length===2);
+    await houseDeal([[23,3,4],[48,60,61]],1,{stack:true});
+    await inHand(0,'Red Draw Two').click();
+    await inHand(0,'Play Red Draw Two').click();
+    await inHand(1,'Pick up 2').waitFor();
+    await capture(phones[1],'know-stack');
+    await inHand(1,'Yellow Draw Two').click();
+    await inHand(1,'Play Yellow Draw Two').click();
+    await inHand(0,'Pick up 4').click();
+    await tv.waitForFunction(()=>s.match.hands[0].length===6&&s.match.pending===0);
+    await houseDeal([[2,3,4],[26,60,61]],1,{jumpIn:true});
+    await tv.evaluate(()=>{s.match.pile=[2];s.match.hands[0]=[1,3,4];s.match.deck=s.match.deck.filter(id=>id!==2);know();});
+    await tv.evaluate(()=>{const twin=GamesBoardKnow.cards.find(c=>c.id!==2&&c.color===0&&c.face===GamesBoardKnow.cards[2].face).id;s.match.current=1;s.match.hands=[[twin,4,5],[30,60,61]];s.match.deck=GamesBoardKnow.cards.map(c=>c.id).filter(id=>![...s.match.hands.flat(),...s.match.pile].includes(id));know();});
+    await phones[0].getByRole('button',{name:/^Jump in with/}).click();
+    await tv.waitForFunction(()=>s.match.hands[0].length===2&&s.match.current===1);
+    console.log('You Know swipe, flick, swap, stack and jump in passed');
     await tv.evaluate(()=>home());
-    await tv.getByRole('button',{name:'Scan to join'}).click();
+    await tv.getByRole('button',{name:'Players'}).click();
     await tv.getByRole('button',{name:'Release',exact:true}).first().click();
     await tv.getByRole('button',{name:'Confirm release'}).click();
-    await phones[0].waitForFunction(()=>document.querySelector('select').value==='0');
+    await phones[0].waitForFunction(()=>document.body.dataset.seat==='0');
     assert.equal(await phones[0].locator('#private').innerText(),'');
-    await phones[1].locator('summary').click();
-    await phones[1].locator('select').selectOption('1');
-    await phones[1].waitForFunction(()=>!document.querySelector('#ready').disabled);
+    await phones[1].locator('#edit').click();
+    await phones[1].locator('#seats [data-seat="1"]:enabled').click({timeout:20000});
+    await phones[1].locator('#join').click();
+    await tv.waitForFunction(()=>phoneNames[0]==='Ben');
     console.log(count,'controllers, private clue recovery and shared shot passed');
   } finally {
     await browser?.close();

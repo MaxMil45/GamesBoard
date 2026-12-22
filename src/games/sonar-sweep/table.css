@@ -107,6 +107,33 @@ main:has(.bf-scene) > footer {
   text-transform: uppercase;
 }
 
+.bf-remote {
+  padding: 1.4em;
+}
+.bf-remote h2 {
+  margin: 0;
+  font: 2em/1.1 Atlas, Georgia, serif;
+}
+.bf-remote p {
+  margin: 0.5em 0 1.1em;
+  font-size: 1.15em;
+}
+.bf-remote ul {
+  display: grid;
+  gap: 0.5em;
+  margin: 0 0 1.2em;
+  padding: 0;
+  list-style: none;
+}
+.bf-remote li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.7em 0.9em;
+  border-left: 0.35em solid var(--team);
+  border-radius: 0.5em;
+  background: #0006;
+}
+
 .bf-left,
 .bf-right {
   position: absolute;

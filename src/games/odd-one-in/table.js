@@ -263,7 +263,7 @@ function guessWhichPlacard(ctx, state, width, height) {
     const lg = state.lastGuess;
     const winSide = D.sides[state.roundWinner] || D.sides[0];
     const winName = state.mode === "solo"
-      ? (state.roundWinner === 0 ? "YOU WIN" : "AI WINS")
+      ? (state.roundWinner === 0 ? "YOU WIN" : "COMPUTER WINS")
       : `TEAM ${state.roundWinner + 1} WINS`;
     ctx.textAlign = "center";
     ctx.fillStyle = winSide.light;
@@ -283,7 +283,7 @@ function guessWhichPlacard(ctx, state, width, height) {
   if (state.lastQuestion) {
     const q = state.lastQuestion;
     const askerStyle = D.sides[q.side] || D.sides[0];
-    const asker = state.mode === "solo" ? (q.side === 0 ? "YOU ASKED" : "AI ASKED") : `TEAM ${q.side + 1} ASKED`;
+    const asker = state.mode === "solo" ? (q.side === 0 ? "YOU ASKED" : "COMPUTER ASKED") : `TEAM ${q.side + 1} ASKED`;
 
     ctx.textAlign = "left";
     ctx.fillStyle = askerStyle.light;
@@ -324,7 +324,7 @@ function guessWhichPlacard(ctx, state, width, height) {
 
   // Opening turn before first question
   const starter = state.mode === "solo"
-    ? (state.current === 0 ? "YOUR TURN" : "AI THINKING…")
+    ? (state.current === 0 ? "YOUR TURN" : "COMPUTER THINKING…")
     : `TEAM ${state.current + 1} TO ASK`;
   ctx.textAlign = "center";
   ctx.fillStyle = activeStyle.light;
@@ -620,7 +620,7 @@ function guessWhichTable(onFramePick, onLost) {
           peekSide === sideIndex;
         const secretChar = sideState.secret >= 0 ? D.characters[sideState.secret] : null;
         const slotLabel = state.mode === "solo"
-          ? (sideIndex === 0 ? "YOUR FACE" : "AI SECRET")
+          ? (sideIndex === 0 ? "YOUR FACE" : "COMPUTER’S")
           : `TEAM ${sideIndex + 1}`;
         const mysterySig = `${sheetTag}|${sideState.secret}|${revealMystery}|${slotLabel}`;
         if (tray.mysterySig !== mysterySig) {

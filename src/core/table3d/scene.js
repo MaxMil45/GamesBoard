@@ -8,12 +8,33 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // A transparent scene lets the page behind show through, e.g. a painted sky.
   if (framing.alpha) renderer.setClearColor(0x000000, 0);
   const low = document.body.classList.contains("low-power");
-  renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.6));
+  let sharpness = low ? 1 : Math.min(devicePixelRatio, 1.6);
+  renderer.setPixelRatio(sharpness);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-10, 10, 5, -5, .1, 90);
-  const sun = new T.DirectionalLight(0xffe1b6, 2.2);
+  // A long lens: enough perspective for depth, little enough that the far spaces stay readable.
+  const LENS = Math.tan((framing.fov || 26) * Math.PI / 360);
+  const camera = new T.PerspectiveCamera(framing.fov || 26, 1, 1, 200);
+  // Half the width and height, in table units, of what the camera frames at zoom 1.
+  const frameHalf = { x:10, y:5 };
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  // Soft reflections of a lit room give paint, brass and lacquer their sheen.
+  let room;
+  if (!low) {
+    const maker = new T.PMREMGenerator(renderer);
+    room = maker.fromScene(new T.RoomEnvironment(), .04);
+    maker.dispose();
+    scene.environment = room.texture;
+    scene.environmentIntensity = .42;
+  }
+  // The table fades into the dark of the room instead of ending at a line.
+  if (!framing.alpha) {
+    scene.background = new T.Color(framing.haze || "#0c1f24");
+    scene.fog = { isFog:true, name:"", color:scene.background, near:60, far:140 };
+  }
+  const sun = new T.DirectionalLight(0xffdcae, 2.7);
   sun.position.set(-6, 12, 5);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
@@ -25,7 +46,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // so shadows reach every edge and stay crisp close up.
   function followLight() {
     if (!framing.bounds) return;
-    const reach = Math.min(1.5 * framing.bounds, Math.max(6, .75 * Math.hypot(camera.right, camera.top) / camera.zoom * 1.5));
+    const reach = Math.min(1.5 * framing.bounds, Math.max(6, .75 * Math.hypot(frameHalf.x, frameHalf.y) / zoom * 1.5));
     const x = Math.round(target.x * 2) / 2, z = Math.round(target.z * 2) / 2;
     sun.position.set(x - 12, 24, z + 10);
     sun.target.position.set(x, 0, z);
@@ -33,11 +54,25 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = .0011 * reach;
   }
-  scene.add(sun, sun.target, new T.HemisphereLight(0xfff9ef, 0xa9bdde, 1.85));
+  scene.add(sun, sun.target, new T.HemisphereLight(0xfff4e2, 0x8fa6c8, low ? 1.85 : 1.15));
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const tweens = new Map();
   let frame, disposed = false;
+  // A TV or an old laptop may not keep up at full sharpness. While something moves, count slow frames
+  // and trade resolution for smoothness. Choosing High graphics in settings turns this off.
+  const pinned = localStorage.getItem("gamesboard:quality") === "High";
+  let lastFrame = 0, slow = 0;
+  function pacing(now) {
+    const gap = now - lastFrame;
+    lastFrame = now;
+    if (pinned || gap > 400) return;
+    slow = Math.max(0, slow + (gap > 34 ? 1 : -.5));
+    if (slow < 14 || sharpness <= .6) return;
+    slow = 0;
+    sharpness = Math.max(.6, sharpness * .78);
+    renderer.setPixelRatio(sharpness);
+  }
   function invalidate() {
     if (!disposed && !frame) frame = requestAnimationFrame(render);
   }
@@ -49,7 +84,10 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
       if (progress === 1) tweens.delete(key);
     }
     renderer.render(scene, camera);
-    if (tweens.size) invalidate();
+    if (tweens.size) {
+      pacing(now);
+      invalidate();
+    } else lastFrame = 0;
   }
   function animate(key, duration, update) {
     if (!duration || low || motion.matches || document.body.classList.contains("reduced-motion")) {
@@ -134,14 +172,17 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
 
   const overview = { yaw: -.115, elevation: .89, zoom: .91, ...framing };
   let { yaw, elevation, zoom } = overview;
-  const fit = (width, height) =>
+  // Slack leaves room for the near edge of a board, which perspective draws larger.
+  const fit = (width, height) => 1 / (framing.slack || 1.09) *
     Math.min(height / (framing.height || 10.5), width / (framing.width || (width / height < 1.24 ? 12 : 21.8)));
   const target = new T.Vector3();
   function position() {
-    const r = 25 * Math.cos(elevation);
-    camera.position.set(r * Math.sin(yaw), 25 * Math.sin(elevation), r * Math.cos(yaw)).add(target);
+    const away = frameHalf.y / zoom / LENS, r = away * Math.cos(elevation);
+    camera.position.set(r * Math.sin(yaw), away * Math.sin(elevation), r * Math.cos(yaw)).add(target);
     camera.lookAt(target);
-    camera.zoom = zoom;
+    camera.near = Math.max(.3, away * .1);
+    camera.far = away + 190;
+    if (scene.fog) Object.assign(scene.fog, framing.fixed ? { near:away * 1.12, far:away * 2.6 } : { near:away * 1.35 + 6, far:away * 2.2 + 46 });
     camera.updateProjectionMatrix();
     followLight();
     invalidate();
@@ -151,10 +192,9 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     const scale = fit(width, height);
-    camera.right = width / (2 * scale);
-    camera.left = -camera.right;
-    camera.top = height / (2 * scale);
-    camera.bottom = -camera.top;
+    frameHalf.x = width / (2 * scale);
+    frameHalf.y = height / (2 * scale);
+    camera.aspect = width / height;
     position();
   }
   // Ease to a point at `zoomTo`, or back to the overview framing when no point is given.
@@ -216,6 +256,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
       canvas.style.cursor = hit(e) ? "pointer" : "grab";
       return;
     }
+    if (framing.fixed) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     drag.moved = true;
@@ -232,7 +273,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   };
   canvas.onlostpointercapture = () => { drag = null; };
   canvas.onwheel = e => {
-    if (e.ctrlKey) return;
+    if (e.ctrlKey || framing.fixed) return;
     e.preventDefault();
     tweens.delete(camera);
     zoom = clamp(zoom * Math.exp(-e.deltaY * .001), .72, framing.maxZoom || 2.6);
@@ -253,6 +294,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     });
     materials.forEach(mat => { mat.map?.dispose(); mat.dispose(); });
     sun.shadow.dispose();
+    room?.dispose();
     renderer.dispose();
     if (!context.isContextLost()) renderer.forceContextLoss();
   }

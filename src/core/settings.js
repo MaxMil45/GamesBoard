@@ -131,7 +131,7 @@ function openSettings() {
     dialog.onclose = () => {
       dialog.remove();
       home();
-      $.querySelector(".tools [data-tv] button")?.focus();
+      $.querySelector(".tools button")?.focus();
     };
     dialog.showModal();
   }

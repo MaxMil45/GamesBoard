@@ -25,7 +25,7 @@
       ),
     );
     assert.deepEqual(await page.evaluate(()=>shuffle([])), []);
-    const settingsButton = page.getByRole("button", {name:"Game night settings"});
+    const settingsButton = page.getByRole("button", {name:"Settings"});
     await settingsButton.click();
     const focused = () => page.evaluate(() => document.activeElement.id);
     assert.equal(await focused(), "quality");
@@ -52,21 +52,22 @@
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("h1").innerText(), "Trivial Chase");
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
-        if (i === 0 || i === 1 || i === 5 || i === 6) document.body.classList.add("reduced-motion");
+        if (i === 0 || i === 1 || i === 5 || i === 6 || i === 7) document.body.classList.add("reduced-motion");
         if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         if (i === 3) document.body.classList.add("reduced-motion");
-        start(i > 0 && i < 5 ? 4 : i === 6 ? 2 : 1);
+        start(i > 0 && i < 5 ? 4 : i === 7 ? 3 : i === 6 ? 2 : 1);
         let height = document
           .querySelector("footer")
           .getBoundingClientRect().bottom;
         for (let j = 0; j < 400; j++) {
           if (!s.completed && !validSave(matchSnapshot())) throw Error("Rejected live save " + i + " move " + j);
           if (!j && validSave({...matchSnapshot(),payload:{step:0}})) throw Error("Accepted empty game");
-          if (j === 1 && !s.completed) {
+          // A hand in You Know is turned face down again after a resume, so compare before it is shown.
+          if (j === (i === 7 ? 0 : 1) && !s.completed) {
             const controls = () => [...document.querySelectorAll("button")].map(
               button => [button.innerText, button.disabled]
             );
@@ -120,6 +121,7 @@
               else press(/^(Ready|Start battle)/).click();
             } else b.find(x => x.matches(".bf-cell")).click();
           }
+          else if (i === 7) ($.querySelector(".yk-colors button") || $.querySelector(".yk-card:enabled") || b[0]).click();
           else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
           else if (i === 5) {
             if (j === 0) (b.find(x => x.innerText === "Hat?") || b[0]).click();
@@ -152,7 +154,7 @@
     });
     await page.getByRole("button", { name: /College · borrow/ }).click();
     await page.reload();
-    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), /Team 1\s+£10,000/);
     await page.getByRole("button", { name: "Spin the wheel", exact: true }).click();
@@ -167,9 +169,9 @@
     await page.locator(".tc-dest").first().click();
     if (await page.locator(".tc-choice").count()) await page.locator(".tc-choice").first().click();
     await page.reload();
-    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
-    assert.match(await page.locator("main").innerText(), /Correct!|Not quite!|Gem earned!|Roll the die/);
+    assert.match(await page.locator("main").innerText(), /Correct|Not this time|wins the|Roll the die/);
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
       localStorage.setItem("gamesboard:gw-bestof", "1");
@@ -180,7 +182,7 @@
     });
     await page.getByRole("button", { name: "Hat?", exact: true }).click();
     await page.reload();
-    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), /Hat · (Yes|No)/);
     const aiSecretName = await page.evaluate(
@@ -210,7 +212,7 @@
     await page.locator("#cw-clue-word").fill(smokeClue);
     await page.getByRole("button", { name: "Give clue", exact: true }).click();
     await page.reload();
-    await page.getByRole("button", { name: /Game night settings/ }).click();
+    await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), new RegExp(smokeClue));
     const lossWord = await page.evaluate(() => s.match.board[s.match.key.indexOf("loss")]);
@@ -223,7 +225,8 @@
       localStorage.setItem("gamesboard:gw-pickmode", "deal");
       intro(5);
     });
-    await page.getByRole("button", { name: "2-Team Duel" }).click();
+    await page.getByRole("button", { name: "2 players" }).click();
+    await page.getByRole("button", { name: "Start game" }).click();
     await page.getByRole("button", { name: "Hat?", exact: true }).click();
     await page.reload();
     await page.getByRole("button", { name: /Continue · Guess Which/ }).click();
@@ -265,38 +268,29 @@
         );
         return snapshot?.payload?.match?.players?.[0]?.loans === 3;
       });
-      await page.getByRole("button", { name: /Game night settings/ }).click();
+      await page.getByRole("button", { name: /Settings/ }).click();
       await page.getByRole("button", { name: /Resume snapshot/ }).click();
       assert.match(await page.locator("main").innerText(), /Team 1\s+£10,000/);
       await page.evaluate(() => home());
       let a = await browser.newPage(),
         b = await browser.newPage();
       await Promise.all([a.goto(base), b.goto(base)]);
-      await a.locator("select").selectOption("1");
-      await b.locator("select").selectOption("2");
-      await page.waitForFunction(
-        () =>
-          document
-            .querySelector(".lobby-status")
-            ?.textContent.includes("T2 Player"),
-        { timeout: 10000 },
-      );
-      await b.locator("#ready").click();
-      await page.waitForFunction(
-        () =>
-          document
-            .querySelector(".lobby-status")
-            ?.textContent.includes("T2 Player ✓"),
-        { timeout: 10000 },
-      );
-      await a.getByText(/Oligopoly/).click({ timeout: 5000 });
-      await a.getByText("Play with 2 teams").click({ timeout: 5000 });
+      for (const [phone, name] of [[a, "Ana"], [b, "Ben"]]) {
+        await phone.locator("#name").fill(name);
+        // Joining takes a name and one tap: the first free seat is already chosen.
+        await phone.locator("#join").click();
+        await page.waitForFunction(n => document.querySelector(".lobby-seats")?.textContent.includes(n), name, { timeout:10000 });
+      }
+      await a.getByText("Oligopoly", {exact:true}).click({ timeout: 5000 });
+      await a.getByText("Start game").click({ timeout: 5000 });
+      await page.waitForFunction(() => s.match);
+      assert.equal(await page.evaluate(() => s.bots.length), 0);
       await a.getByText("Roll dice", {exact:true}).click({ timeout:5000 });
       await page.waitForFunction(() => s.match.phase !== "roll");
       if (await page.evaluate(() => s.match.phase === "buy")) {
         await a.getByText("Auction", {exact:true}).click();
-        await a.getByText("Bid £1", {exact:true}).click();
-        await b.getByText("Pass", {exact:true}).click();
+        await a.getByText("Bid £10", {exact:true}).click();
+        await b.locator("#out").click();
       }
       await page.waitForFunction(() => s.match.phase === "end");
       await page.evaluate(() => {

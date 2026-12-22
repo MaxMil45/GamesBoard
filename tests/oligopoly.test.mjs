@@ -116,6 +116,32 @@ test("auctions include the mover, exclude passed seats and charge only the leade
   assert.equal(g.phase,"end");
 });
 
+test("an open auction takes bids from any solvent seat at any moment and sells on the hammer", () => {
+  let g = act(roll(H.create(3),1,3),"auction");
+  const bid = (seat,amount) => { g = act(g,"bid",{seat,amount}); };
+  bid(2,20);
+  bid(1,30);
+  // Two phones tap the same price together: the first counts, the second is refused.
+  assert.throws(() => act(g,"bid",{seat:0,amount:30}));
+  assert.throws(() => act(g,"bid",{seat:1,amount:40}),"the leader cannot outbid itself");
+  assert.throws(() => act(g,"bid",{seat:3,amount:40}));
+  assert.throws(() => act(g,"bid",{seat:1,amount:0}),"the leader cannot drop out");
+  bid(0,0);
+  assert.throws(() => act(g,"bid",{seat:0,amount:0}));
+  // A team that dropped out may come back while the lot is open.
+  bid(0,45);
+  assert.deepEqual(g.auction.passed,[]);
+  assert.ok(H.valid(g,3));
+  g = act(g,"hammer");
+  assert.equal(g.deeds[4].owner,0);
+  assert.equal(g.players[0].cash,1455);
+  assert.equal(g.phase,"end");
+  // With no bids the hammer leaves the deed with the bank.
+  g = act(act(roll(H.create(2),1,3),"auction"),"hammer");
+  assert.equal(g.deeds[4].owner,-1);
+  assert.throws(() => act(g,"hammer"));
+});
+
 test("building and selling are even, hotels exchange four houses, supplies are finite", () => {
   let g = H.create(2);
   grant(g,0,1,2);
@@ -162,6 +188,30 @@ test("cash and deed exchanges require consent, resume and preserve the mover", (
   g = act(JSON.parse(JSON.stringify(g)),"accept");
   assert.deepEqual(g.players.map(p => p.cash),[1400,1600]);
   assert.deepEqual([g.deeds[2].owner,g.deeds[4].owner,H.actor(g)],[1,0,0]);
+});
+
+test("a team can offer a deal out of turn, take it back, and waits a turn after a refusal", () => {
+  let g = H.create(3);
+  grant(g,1,4);
+  grant(g,2,7);
+  const offer = {from:2,to:1,gives:[7],takes:[4],cash:50};
+  g = act(g,"trade",offer);
+  assert.ok(H.valid(g,3));
+  assert.equal(H.actor(g),1);
+  const done = act(JSON.parse(JSON.stringify(g)),"accept");
+  assert.deepEqual([done.deeds[4].owner,done.deeds[7].owner],[2,1]);
+  assert.deepEqual(done.players.map(p => p.cash),[1500,1550,1450]);
+  assert.deepEqual([done.current,done.phase,done.traded],[0,"roll",false]);
+  assert.equal(act(g,"withdraw").offer,undefined);
+  g = act(g,"decline");
+  assert.throws(() => act(g,"trade",offer));
+  assert.ok(H.valid(g,3));
+  // The team whose turn it is may still offer, and the next turn clears the refusal.
+  assert.ok(act(g,"trade",{to:1,gives:[],takes:[4],cash:80}).offer);
+  g.phase = "end";
+  g = act(g,"end");
+  assert.ok(act(g,"trade",offer).offer);
+  for (const bad of [{from:1},{from:5},{from:-1},{from:0}]) assert.throws(() => act(g,"trade",{...offer,...bad}));
 });
 
 test("bankruptcy transfers cash, mortgaged deeds and held cards to the creditor", () => {
@@ -298,7 +348,10 @@ test("saves reject impossible ownership, uneven development and invalid bids", (
   g.deeds[1].level = 2;
   assert.equal(H.valid(g,2),false);
   const sale = act(roll(H.create(2),1,3),"auction");
-  sale.auction.bidder = 2;
+  assert.equal(H.valid(sale,2),true);
+  sale.auction.leader = 2;
+  assert.equal(H.valid(sale,2),false);
+  Object.assign(sale.auction,{leader:0,bid:1501});
   assert.equal(H.valid(sale,2),false);
 });
 

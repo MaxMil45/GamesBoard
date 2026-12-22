@@ -83,8 +83,8 @@ const assert = require("node:assert/strict");
     // Reload and resume from localStorage snapshot
     await page.reload();
     await page.getByRole("button", { name: "Continue · Trivial Chase", exact: true }).click();
+    // One press goes straight from the answer to the next roll.
     await page.getByRole("button", { name: "Roll again", exact: true }).click();
-    await page.getByRole("button", { name: "Roll die", exact: true }).click();
     await page.locator(".tc-dest").first().waitFor({ timeout: 8000 });
     await page.locator(".tc-dest").first().click();
     await page.waitForFunction(() => s.match.phase === "question" || s.match.phase === "roll" || s.match.phase === "hubCategory", null, { timeout: 10000 });
@@ -121,10 +121,12 @@ http.serve_forever()`], { windowsHide: true });
       p.on("pageerror", error => errors.push(error.message));
       await p.goto(base);
       await p.waitForFunction(() => document.querySelector("#connection").textContent.includes("Connected"));
-      await p.locator("select").selectOption(String(seatNum));
-      await p.locator("#ready").click();
+      await p.locator(`#seats [data-seat="${seatNum}"]`).click();
+      await p.locator("#join").click();
       return p;
     }));
+    // The TV learns the players' names a moment after they join.
+    await tv.waitForFunction(() => phoneNames[0] && phoneNames[1]);
     await tv.evaluate(() => {
       document.body.classList.add("reduced-motion");
       intro(1);
@@ -136,14 +138,23 @@ http.serve_forever()`], { windowsHide: true });
       s.match.die = 1;
       resumeMatchSnapshot(matchSnapshot());
     });
-    await phones[0].locator("#pad button", { hasText: "Central Hub" }).click({ timeout: 10000 });
+    await phones[0].locator(".choices button", { hasText: "Central Hub" }).click({ timeout: 10000 });
     // Phone 2 (opponent) receives the 6 category buttons for the Final Question
-    await phones[1].locator("#pad button", { hasText: "Science & Nature" }).click({ timeout: 10000 });
+    await phones[1].locator(".choices button", { hasText: "Science & Nature" }).click({ timeout: 10000 });
     await tv.waitForFunction(() => s.match.phase === "question", null, { timeout: 10000 });
     const finalRight = await tv.evaluate(() => s.match.question.line.split("|")[2]);
-    await phones[0].locator("#pad button", { hasText: finalRight }).click({ timeout: 10000 });
+    // Everyone else can guess too. A guess shows on the TV and changes nothing in the match.
+    const before = await tv.evaluate(() => JSON.stringify(s.match));
+    await phones[1].locator(".choices button", { hasText: finalRight }).click({ timeout: 10000 });
+    await tv.locator(".tq-player em", { hasText: "Locked in" }).waitFor({ timeout: 10000 });
+    assert.equal(await tv.evaluate(() => JSON.stringify(s.match)), before);
+    // The phone is never told the answer early, and a tap meant for an older question is ignored.
+    assert.equal(await tv.evaluate(() => companion.view(0).result), null);
+    await tv.evaluate(() => companion.act(0, "answer", (s.step - 1) * 100));
+    assert.equal(await tv.evaluate(() => s.match.phase), "question");
+    await phones[0].locator(".choices button", { hasText: finalRight }).click({ timeout: 10000 });
     await tv.waitForFunction(() => s.completed === true, null, { timeout: 10000 });
-    assert.match(await tv.locator("main").innerText(), /Team 1 wins!/);
+    assert.match(await tv.locator("main").innerText(), /Player 1 wins!/);
 
     assert.deepEqual(errors, []);
     console.log("WebGL, gem award, reload resume, previous-version save, flat fallback and phone final passed");

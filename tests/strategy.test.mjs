@@ -57,6 +57,21 @@ test("Risky Isles has 42 connected, triangulated territories with symmetric rout
   for (const [a,b] of C.seaLinks) assert.ok(world[a].neighbours.includes(b));
 });
 
+test("Teams can deploy at the same time by naming their seat", () => {
+  let g = C.create(3);
+  const all = seat => ({type:"deploy",seat,places:Array(g.reserve[seat]).fill(C.owned(g,seat)[0])});
+  assert.throws(() => C.apply(g,{type:"deploy",seat:2,places:[C.owned(g,1)[0]]}));
+  assert.throws(() => C.apply(g,{type:"deploy",seat:3,places:[0]}));
+  g = C.apply(g,all(2));
+  assert.deepEqual([g.current,g.phase,g.reserve[2]],[0,"setup",0]);
+  assert.ok(C.valid(g,3));
+  g = C.apply(g,all(0));
+  assert.equal(g.current,1);
+  g = C.apply(g,all(1));
+  assert.deepEqual([g.current,g.phase],[0,"reinforce"]);
+  assert.ok(C.valid(g,3));
+});
+
 test("Dealing and deployment give each team the right starting strength", () => {
   for (const n of [2,3,4]) {
     let g = C.create(n);

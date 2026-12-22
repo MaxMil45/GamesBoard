@@ -1,5 +1,41 @@
 # Changelog
 
+## You Know, a new card game
+
+- Added You Know, a classic colour-and-number shedding game for 2–6 people and computers, with original cards. Every colour also has its own shape.
+- Hands stay private on the phones. Down to one card, press You know! before the next player starts, or anyone can catch you.
+- A Wild Draw Four can be challenged, and only the challenger sees the other hand.
+- Play one round, or to 200 or 500 points. Without phones, one person plays against computers or several pass the screen around.
+- House rules to switch on before a match: stacking draw cards, sevens and zeros, draw until you can, force play, jump in, and 5, 7 or 10 cards each.
+- The phone hand is one row to swipe through. Tap a card twice or flick it up to play it.
+- Draw cards, skips, reverses, colour changes and hand swaps take over the TV, and the phone that gets hit flashes.
+- A bigger table, and a setup page that can no longer cut off its own title.
+
+## Risky Isles phone screen
+
+- Risky Isles has its own phone screen: a world map to drag, pinch and tap, with every land also listed underneath.
+- All teams place their starting armies at the same time.
+- Attackers pick the lands and the dice on the phone, and the TV arrow follows along. The defender's phone turns red and asks for their dice.
+- Cards stay on the phone. The TV shows only how many each team holds.
+- A slider moves armies in after a conquest and at the end of a turn.
+
+## Phone screens for Trivial Chase, Battlefleet and trades
+
+- Trivial Chase questions take over the TV, with large answers, a pause before the reveal and the explanation. Phones show the question with four big answer buttons, and everyone else can guess along for fun.
+- Added 210 questions, for 276 in all and at least 44 in each category.
+- After an answer, one press goes straight to the next roll. The question timer now starts when the question appears, not while the piece is still moving.
+- Battlefleet has its own phone screen: drag and turn ships, aim with a crosshair, then fire. Both teams place at the same time.
+- Fixed the TV naming the squares where a team had just placed a ship.
+- Oligopoly trades can be offered from a phone at any time, not only on your turn, and answered or taken back there.
+
+## Live auctions, phone app and new start screen
+
+- Oligopoly auctions are open to every team at once. Each phone gets a bid paddle, each bid restarts a short clock, and the hammer falls after going once and going twice. Teams without a phone, and computers, bid in the same auction.
+- Rebuilt the phone page as its own screen: join with a name in one tap, then see your cash, deeds and rivals. Players' names replace Team 1 and Team 2 on the TV.
+- Replaced the painted start screen with a 3D shelf of game boxes made from photographs of the real boards, with the join code always on show. Setup now seats people and computers side by side.
+- All 3D tables use a perspective camera, room lighting and distance haze, and lower their resolution by themselves on a slow TV or laptop.
+- Fixed left and right leaving the row on the start screen, and phones getting stuck when two people joined at the same moment.
+
 ## Oligopoly table upgrade
 
 - Fixed computer opponents accepting any trade that cost them no cash, however valuable the deeds they gave up.

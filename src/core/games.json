@@ -6,6 +6,7 @@
     {"id": "scenic-route", "name": "The Road of Life", "minPlayers": 1, "maxPlayers": 4},
     {"id": "crown-isles", "name": "Risky Isles", "minPlayers": 2, "maxPlayers": 4},
     {"id": "odd-one-in", "name": "Guess Which", "minPlayers": 1, "maxPlayers": 12},
-    {"id": "sonar-sweep", "name": "Battlefleet", "minPlayers": 1, "maxPlayers": 12}
+    {"id": "sonar-sweep", "name": "Battlefleet", "minPlayers": 1, "maxPlayers": 12},
+    {"id": "last-card", "name": "You Know", "minPlayers": 1, "maxPlayers": 6}
   ]
 }

@@ -160,12 +160,14 @@ globalThis.GamesBoardIsles = (() => {
     const p = g.current, hand = g.hands[p];
     switch (type) {
       case "deploy": {
-        check(g.phase === "setup" && Array.isArray(action.places) &&
-          between(action.places.length,1,g.reserve[p]) && action.places.every(i => site(i) && g.owners[i] === p));
+        // Teams take turns on a shared screen. On phones they all place at once, so a deployment may name its seat.
+        const seat = action.seat ?? p;
+        check(g.phase === "setup" && between(seat,0,g.hands.length-1) && Array.isArray(action.places) &&
+          between(action.places.length,1,g.reserve[seat]) && action.places.every(i => site(i) && g.owners[i] === seat));
         for (const i of action.places) g.armies[i]++;
-        g.reserve[p] -= action.places.length;
+        g.reserve[seat] -= action.places.length;
         if (g.reserve.some(Boolean)) {
-          do g.current = (g.current+1)%g.hands.length;
+          if (seat === p) do g.current = (g.current+1)%g.hands.length;
           while (!g.reserve[g.current]);
         } else {
           g.current = 0;

@@ -170,6 +170,15 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 }
 .ri-duel span { display: block; font-size: .88em; color: #fff6e3; }
 .ri-duel strong { color: #ffd479; }
+.ri-waits { display: grid; gap: .45em; }
+.ri-waits div {
+  display: flex;
+  justify-content: space-between;
+  padding: .65em .8em;
+  border-left: .3em solid var(--team);
+  border-radius: .4em;
+  background: #0a1c2c;
+}
 .ri-adjust { gap: .38em; }
 .ri-adjust b { min-width: 1.8em; font-size: 1.25em; text-align: center; }
 .ri-adjust button { flex: 1; font-size: .86em; }

@@ -5,6 +5,7 @@ OpenAI image generation produced three original illustration sheets for GamesBoa
 - harbour, isles, route and orbit use the first landscape sheet.
 - sparks, odd, sonar and world use the second. Each scene includes a small variant.
 - portraits.webp uses a 4×4 grid. Columns encode hats and glasses. Rows encode smiles and beards. All 16 combinations were visually checked.
+- The start screen no longer uses the painted covers. src/core/box-art.js holds photographs of the real 3D boards, made by `node tools/box-art.cjs`. Run it again after changing how a board looks.
 - Interface CSS, vector property symbols and synthesized audio were developed for the project.
 
 No third-party game art or recorded music is included. src/vendor/qrcode.js is qrcode-generator 2.0.4 by Kazuhiko Arase under MIT. See src/vendor/LICENSE.txt.
@@ -29,6 +30,7 @@ The gameplay generator in src/vendor/doot-random.js adapts the Mulberry32 portio
 To reproduce the classic script, install `three@0.180.0` and `esbuild@0.25.10` in a temporary directory. Pipe the following entry into `npx esbuild --bundle --minify --supported:template-literal=false --format=iife --global-name=TableThree --outfile=table-three.min.js` from that directory.
 
 ```js
-export {WebGLRenderer, Scene, Group, Mesh, MeshStandardMaterial, BoxGeometry, PlaneGeometry, CylinderGeometry, DodecahedronGeometry, CanvasTexture, SRGBColorSpace, RepeatWrapping, DirectionalLight, HemisphereLight, OrthographicCamera, Raycaster, Vector3, PCFSoftShadowMap} from "three";
+export {WebGLRenderer, Scene, Group, Mesh, MeshStandardMaterial, BoxGeometry, PlaneGeometry, CylinderGeometry, DodecahedronGeometry, CanvasTexture, SRGBColorSpace, RepeatWrapping, DirectionalLight, HemisphereLight, OrthographicCamera, Raycaster, Vector3, PCFSoftShadowMap, PerspectiveCamera, SpotLight, PMREMGenerator, ACESFilmicToneMapping, NeutralToneMapping, Color} from "three";
 export {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
+export {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 ```

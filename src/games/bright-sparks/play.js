@@ -55,6 +55,9 @@ function quiz() {
     s.match = G.create(teams, { timed: Boolean(localStorage.getItem("gamesboard:timer")), decks });
   }
   let g = s.match, table, timerId, busy = false;
+  // `locked` is the answer just given, held for a beat before the reveal.
+  // `guesses` are what everyone else tapped on their phones. They are for fun and never touch the score.
+  let locked = null, guesses = {};
   const lifetime = new MutationObserver(() => {
     if (s !== session || !table?.canvas.isConnected) {
       lifetime.disconnect();
@@ -106,14 +109,14 @@ function quiz() {
     if (payload.type === "answer" && typeof sound === "function") {
       sound(g.result?.hit ? "hit" : "miss");
     }
+    // The clock starts in render(), once the question is really on the screen.
+    delete s.deadline;
     if (g.phase === "question") {
       recordQuestionHistory(g.question?.line);
-      s.deadline = g.timed ? Date.now() + 20000 : 0;
-    } else {
-      delete s.deadline;
+      guesses = {};
     }
 
-    if (table && res.events.length) {
+    if (table && res.events.length && payload.type !== "answer") {
       busy = true;
       render();
       table.play(res.events, mover, g, () => {
@@ -124,6 +127,75 @@ function quiz() {
       render();
     }
   }
+
+  function answer(i) {
+    if (busy || s !== session || g.phase !== "question" || locked !== null) return;
+    clearTimeout(timerId);
+    locked = i;
+    // Mark the answer in place, so nothing on the screen moves before the reveal.
+    $.querySelectorAll(".tc-choice").forEach((b, n) => b.classList.add(n === i ? "locked" : "faded"));
+    broadcast();
+    const reveal = () => {
+      if (s !== session) return;
+      locked = null;
+      act({ type: "answer", choice: g.question.options[i] });
+    };
+    if (document.body.classList.contains("reduced-motion")) reveal();
+    else setTimeout(reveal, 1100);
+  }
+
+  // Who may roll from the reveal: the same player after a right answer, otherwise the next one.
+  const roller = () => g.phase === "reveal" && !g.result.hit ? (g.current + 1) % teams : g.current;
+
+  function roll() {
+    if (g.phase === "reveal") act({ type: "continue" });
+    act({ type: "roll" });
+  }
+
+  // Each phone gets its own screen. The TV shows the question; phones answer it.
+  companion = {
+    session,
+    together: () => false,
+    open(i) {
+      if (busy || locked !== null || g.phase === "over") return [];
+      if (g.phase === "question") return i === g.current ? ["answer"] : i in guesses ? [] : ["guess"];
+      if (g.phase === "roll" || g.phase === "reveal") return i === roller() ? ["roll"] : [];
+      return i === G.actor(g) ? [g.phase === "choose" ? "move" : "pick"] : [];
+    },
+    // A value is the step it was meant for times 100, plus the choice, so a late tap never hits the next question.
+    act(i, kind, value) {
+      if (!this.open(i).includes(kind) || Math.floor(value / 100) !== s.step) return;
+      const pick = value % 100;
+      if (kind === "roll") roll();
+      else if (kind === "answer") { if (pick < 4) answer(pick); }
+      else if (kind === "pick") { if (G.categories[pick]) act({ type: "pickCategory", category: pick }); }
+      else if (kind === "move") {
+        if (G.reachable(g.players[g.current].pos, g.die).some(t => t.to === pick)) act({ type: "move", to: pick });
+      } else if (pick < 4) {
+        guesses[i] = pick;
+        const strip = $.querySelector(".tq-players");
+        if (strip) strip.innerHTML = playerStrip();
+        broadcast();
+      }
+    },
+    view(i) {
+      const q = busy ? null : g.question, r = busy ? null : g.result, phase = busy ? "moving" : g.phase;
+      const mine = this.open(i).some(kind => kind !== "guess"), cat = q && G.categories[q.category];
+      return {
+        kind: "trivial", phase, mine, step: s.step, active: player(g.current), chooser: player(G.actor(g)), next: player(roller()),
+        answering: i === g.current, die: g.die, space: G.board[g.players[g.current].pos].name,
+        categories: G.categories.map(({ name, gem, color, ink, symbol }) => ({ name, gem, color, ink, symbol })),
+        players: g.players.map((p, n) => ({ name: player(n), color: colors[n], gems: p.tokens, me: n === i })),
+        moves: mine && phase === "choose" ? destinations().map(d => ({ to: d.to, name: d.name, tag: d.gem || d.tag, color: d.color, ink: d.ink, prize: d.prize })) : [],
+        ask: q && {
+          prompt: q.line.split("|")[1], options: q.options, category: cat.id, stake: stake(q),
+          picked: i === g.current ? (r ? q.options.indexOf(r.choice) : locked ?? -1) : guesses[i] ?? -1,
+        },
+        clock: q && !r && g.timed && locked === null ? { left: Math.max(0, (s.deadline || Date.now() + 20000) - Date.now()), total: 20000 } : null,
+        result: r && { hit: r.hit, timedOut: r.timedOut, right: q.options.indexOf(r.right), hint: r.hint, title: verdict(r), final: r.final },
+      };
+    },
+  };
 
   function onTilePick(index) {
     if (s !== session) return;
@@ -167,6 +239,79 @@ function quiz() {
     return [cat.symbol + " " + cat.name, viaHub, cat.color];
   }
 
+  function destinations() {
+    const owned = g.players[g.current].tokens;
+    return G.reachable(g.players[g.current].pos, g.die).map(target => {
+      const space = G.board[target.to], cat = G.categories[space.category];
+      const [name, tag, color] = destinationLabel(target);
+      const prize = space.kind === "hq" && !owned.includes(space.category) || space.kind === "hub" && owned.length === 6;
+      return { to: target.to, name, tag, color, ink: cat?.ink || "#1c1403", prize, gem: prize && cat ? cat.gem + " gem" : "" };
+    }).sort((a, b) => b.prize - a.prize);
+  }
+
+  function stake(q) {
+    if (q.final) return "Final question · Answer right to win";
+    const gem = G.categories[q.category].gem;
+    if (q.hq && !g.players[g.current].tokens.includes(q.category)) return "For the " + gem + " gem";
+    return "Answer right to roll again";
+  }
+
+  function verdict(r) {
+    if (r.earnedToken) return player(g.current) + " wins the " + G.categories[r.category].gem + " gem";
+    return r.hit ? "Correct" : r.timedOut ? "Out of time" : "Not this time";
+  }
+
+  // One chip per player: gems so far, and a tick once their phone has an answer in.
+  function playerStrip() {
+    const r = g.phase === "reveal" ? g.result : null, right = r && g.question.options.indexOf(r.right);
+    return g.players.map((p, i) => {
+      const mark = i === g.current ? "" : r ? (i in guesses ? (guesses[i] === right ? "✓ Knew it" : "✗ Missed") : "") : i in guesses ? "Locked in" : "";
+      const gems = G.categories.map(cat => `<i class="${p.tokens.includes(cat.id) ? "on" : ""} ${r?.earnedToken && i === g.current && cat.id === r.category ? "new" : ""}" style="--cat:${cat.color}"></i>`).join("");
+      return `<div class="tq-player ${i === g.current ? "on" : ""}" style="--team:${colors[i]}"><b>${partyText(player(i))}</b><span aria-label="${p.tokens.length} of 6 gems">${gems}</span>${mark ? "<em>" + mark + "</em>" : ""}</div>`;
+    }).join("");
+  }
+
+  // The question takes the whole screen. The board waits behind it.
+  function questionStage() {
+    const q = g.question, r = g.phase === "reveal" ? g.result : null, cat = G.categories[q.category];
+    const prompt = q.line.split("|")[1], right = r && q.options.indexOf(r.right), chosen = r && q.options.indexOf(r.choice);
+    const size = prompt.length < 42 ? "short" : prompt.length < 75 ? "" : "long";
+    const answers = q.options.map((option, i) => {
+      const look = r ? (i === right ? "right" : i === chosen ? "wrong" : "faded") : "";
+      const mark = r && i === right ? "✓" : r && i === chosen ? "✗" : "ABCD"[i];
+      return btn(`<b>${mark}</b><span>${partyText(option)}</span>`, () => answer(i), "tc-choice " + look, Boolean(r));
+    }).join("");
+    const again = r && (r.hit || teams === 1);
+    return `<section class="tq ${q.final ? "tq-final" : ""} ${r ? (r.hit ? "tq-hit" : "tq-miss") : ""}" style="--band:${cat.color};--ink:${cat.ink}">
+      <div class="tq-top">
+        <span class="tq-cat"><i>${cat.symbol}</i>${partyText(cat.name)}</span>
+        <span class="tq-stake">${r ? "" : partyText(stake(q))}</span>
+        <span class="tq-who" style="--team:${colors[g.current]}">${partyText(player(g.current))}</span>
+      </div>
+      <h2 class="tq-ask ${size}">${partyText(prompt)}</h2>
+      <div class="tq-answers tc-controls">${answers}</div>
+      ${r ? `<div class="tq-result" aria-live="polite">
+        <div><h3>${partyText(verdict(r))}</h3><p>${partyText(r.hint)}${!r.hit && r.final ? " Leave the Hub and come back to try again." : ""}</p></div>
+        ${btn(r.hit ? "Roll again" : again ? "Next roll" : partyText(player(roller())) + "’s turn", again ? roll : () => act({ type: "continue" }), "primary")}
+      </div>` : `<div class="tq-clock" ${g.timed ? "" : "hidden"}><i></i><b class="tc-clock"></b></div>`}
+      <div class="tq-players">${playerStrip()}</div>
+    </section>`;
+  }
+
+  function categoryStage() {
+    const final = g.phase === "finalCategory", owned = g.players[g.current].tokens;
+    const cards = G.categories.map(cat =>
+      btn(`<i>${cat.symbol}</i><span>${partyText(cat.name)}</span>`, () => act({ type: "pickCategory", category: cat.id }), "tc-cat")
+        .replace('class="tc-cat"', `class="tc-cat" style="--cat:${cat.color};--ink:${cat.ink}"`)).join("");
+    return `<section class="tq tq-pick ${final ? "tq-final" : ""}" style="--band:#e8ad26;--ink:#1c1403">
+      <div class="tq-top"><span class="tq-cat"><i>★</i>${final ? "Final question" : "Central Hub"}</span>
+        <span class="tq-who" style="--team:${colors[G.actor(g)]}">${partyText(player(G.actor(g)))}</span></div>
+      <h2 class="tq-ask">${final ? `Pick the last category for ${partyText(player(g.current))}` : "Pick any category"}</h2>
+      <div class="tq-cats tc-controls">${cards}</div>
+      <div class="tq-players">${playerStrip()}</div>
+    </section>`;
+  }
+
   function teamCard(p, i) {
     const earned = new Set(p.tokens);
     const gems = G.categories.map(cat => {
@@ -182,11 +327,7 @@ function quiz() {
   function actionPanel() {
     const cur = g.players[g.current];
     const space = G.board[cur.pos];
-    const activeCat = g.question
-      ? G.categories[g.question.category]
-      : space.category >= 0
-        ? G.categories[space.category]
-        : null;
+    const activeCat = space.category >= 0 ? G.categories[space.category] : null;
     const band = activeCat ? activeCat.color : "#e8ad26";
     const ink = activeCat ? activeCat.ink : "#14182a";
 
@@ -213,93 +354,19 @@ function quiz() {
     }
 
     if (g.phase === "choose") {
-      const targets = G.reachable(cur.pos, g.die);
-      const buttons = targets.map(t => {
-        const [name, tag, color] = destinationLabel(t);
-        return btn(
-          `<span>${partyText(name)}</span><small>${partyText(tag)}</small>`,
-          () => act({ type: "move", to: t.to }),
+      const buttons = destinations().map(d =>
+        btn(
+          `<span>${partyText(d.name)}</span><small>${partyText(d.tag)}</small>`,
+          () => act({ type: "move", to: d.to }),
           "tc-dest",
-        ).replace('class="tc-dest"', `class="tc-dest" style="--cat:${color}"`);
-      }).join("");
+        ).replace('class="tc-dest"', `class="tc-dest" style="--cat:${d.color}"`),
+      ).join("");
       return {
         band: "#f2c14e", ink: "#14182a",
         badge: "Rolled " + g.die,
         title: "Choose a space",
         prompt: "Select a highlighted space on the wheel or choose a destination below.",
         controls: buttons,
-      };
-    }
-
-    if (g.phase === "hubCategory" || g.phase === "finalCategory") {
-      const isFinal = g.phase === "finalCategory";
-      const chooserName = player(G.actor(g));
-      const buttons = G.categories.map(cat =>
-        btn(
-          `${cat.symbol} ${partyText(cat.name)}`,
-          () => act({ type: "pickCategory", category: cat.id }),
-          "tc-cat",
-        ).replace('class="tc-cat"', `class="tc-cat" style="--cat:${cat.color}"`),
-      ).join("");
-      return {
-        band: "#f2c14e", ink: "#14182a",
-        badge: isFinal ? "Final Question · Opponents pick" : "Central Hub · Wild choice",
-        title: isFinal ? chooserName + " picks the category" : "Pick any category",
-        prompt: isFinal
-          ? player(g.current) + " has all 6 gems! " + chooserName + " chooses their final question category."
-          : "Pick a category to answer and keep your turn.",
-        controls: buttons,
-      };
-    }
-
-    if (g.phase === "question") {
-      const q = g.question;
-      const cat = G.categories[q.category];
-      const [sourceCat, prompt] = q.line.split("|");
-      const letters = ["A", "B", "C", "D"];
-      const badge = q.final
-        ? "★ FINAL QUESTION · " + cat.name
-        : q.hq
-          ? cat.symbol + " " + cat.name + " · HQ GEM"
-          : cat.symbol + " " + cat.name;
-      const choices = q.options.map((opt, idx) =>
-        btn(
-          `<b>${letters[idx]}</b><span>${partyText(opt)}</span>`,
-          () => act({ type: "answer", choice: opt }),
-          "tc-choice",
-        ).replace('class="tc-choice"', `class="tc-choice" style="--band:${cat.color}"`),
-      ).join("");
-      return {
-        band: cat.color, ink: cat.ink,
-        badge,
-        title: partyText(prompt),
-        prompt: sourceCat && sourceCat.toLowerCase() !== cat.name.toLowerCase()
-          ? "Topic: " + partyText(sourceCat) + (q.hq ? " · Answer right to earn the " + cat.gem + " gem!" : "")
-          : (q.hq ? "Answer right to earn the " + cat.gem + " gem!" : "Answer right to keep your turn."),
-        controls: choices,
-        clock: g.timed,
-      };
-    }
-
-    if (g.phase === "reveal") {
-      const r = g.result;
-      const cat = G.categories[r.category];
-      const heading = r.hit
-        ? (r.earnedToken ? "Gem earned! " + cat.gem : "Correct!")
-        : (r.timedOut ? "Time up!" : "Not quite!");
-      const note = (r.hit ? "" : "Answer: " + r.right + ". ") + r.hint +
-        (!r.hit && r.final ? " Leave the Hub on your next turn and return to try again." : "");
-      return {
-        band: cat.color, ink: cat.ink,
-        badge: cat.symbol + " " + cat.name,
-        title: partyText(heading),
-        titleClass: r.hit ? "tc-right-hit" : "tc-wrong-miss",
-        prompt: partyText(note),
-        controls: btn(
-          r.hit ? "Roll again" : (teams === 1 ? "Next turn" : "Next team"),
-          () => act({ type: "continue" }),
-          "primary",
-        ),
       };
     }
 
@@ -326,22 +393,24 @@ function quiz() {
     score = g.players.map(p => p.tokens.length);
     if (g.phase === "over") return finishMatch();
 
+    // Set before draw(), because draw() also tells the phones how long is left.
+    if (!busy && g.phase === "question" && g.timed) s.deadline ||= Date.now() + 20000;
     const card = actionPanel();
     const log = g.log.slice(-3).reverse().map(entry => `<div>${partyText(entry)}</div>`).join("");
     const legend = G.categories.map(cat =>
       `<span><i style="--cat:${cat.color}"></i>${partyText(cat.name)}</span>`,
     ).join("");
 
+    const asking = !busy && !["roll", "choose"].includes(g.phase);
     draw(`<section class="tc-scene">
       <div class="tc-stage"></div>
-      <aside class="tc-right">
+      ${asking ? (g.question ? questionStage() : categoryStage()) : `<aside class="tc-right">
         <section class="tc-panel tc-action" style="--band:${card.band};--ink:${card.ink}">
           <div class="tc-label">
             <span>${partyText(player(turn))} · ${g.players[g.current].tokens.length}/6 gems</span>
-            ${card.clock ? '<span class="tc-clock" aria-live="off">20 s</span>' : ""}
           </div>
           ${card.badge ? `<div class="tc-badge">${partyText(card.badge)}</div>` : ""}
-          <h2 class="${card.titleClass || ""}">${card.title}</h2>
+          <h2>${card.title}</h2>
           <div class="tc-prompt" aria-live="polite">${card.prompt}</div>
           <div class="tc-controls">${card.controls}</div>
         </section>
@@ -363,7 +432,7 @@ function quiz() {
           </div>
           ${table ? `<div class="tc-grid">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}
         </section>
-      </aside>
+      </aside>`}
     </section>`);
 
     const reachableIds = g.phase === "choose"
@@ -387,9 +456,8 @@ function quiz() {
       stage.append(trivialFlat(g, colors, reachableIds, onTilePick));
     }
 
-    if (!busy && g.phase === "question" && g.timed) {
-      s.deadline ||= Date.now() + 20000;
-      const clockEl = $.querySelector(".tc-clock");
+    if (asking && g.phase === "question" && g.timed) {
+      const clockEl = $.querySelector(".tc-clock"), bar = $.querySelector(".tq-clock i");
       function tick() {
         if (!clockEl || !clockEl.isConnected || s !== session || g.phase !== "question") return;
         const left = s.deadline - Date.now();
@@ -398,6 +466,7 @@ function quiz() {
           return;
         }
         clockEl.textContent = Math.ceil(left / 1000) + " s";
+        bar.style.transform = `scaleX(${left / 20000})`;
         timerId = setTimeout(tick, (left % 1000) || 1000);
       }
       tick();

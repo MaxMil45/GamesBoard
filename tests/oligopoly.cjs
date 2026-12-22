@@ -62,11 +62,13 @@ const assert = require("node:assert/strict");
     assert.equal(tiles.pips,2);
     assert.ok(tiles.worst.triangles < 3000,"City " + tiles.worst.index + " hotel uses " + tiles.worst.triangles + " triangles");
     await click("Auction");
-    await click("Bid £1");
-    await click("Pass");
+    // Without phones each team has its own paddle on this screen. A resumed auction starts its clock afresh.
+    const paddle = (team, name) => page.locator(".op-paddle").nth(team).getByRole("button",{name,exact:true}).click({timeout:10000});
+    await paddle(0,"£10");
+    await paddle(1,"Out");
     await page.reload();
     await click("Continue · Oligopoly");
-    await click("Pass");
+    await paddle(2,"Out");
     assert.equal(await page.evaluate(() => s.match.phase),"end");
     await click("Next roll");
     await page.evaluate(() => {

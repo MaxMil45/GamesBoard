@@ -212,8 +212,8 @@ function battlefleetTable(mode, onCell, onLost) {
     yaw: -0.02,
     elevation: 0.74,
     zoom: 1,
-    width: 17.1,
-    height: 8.0,
+    width: 18.2,
+    height: 10.6,
   });
   if (!kit) return null;
   try {

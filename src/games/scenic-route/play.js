@@ -1,9 +1,5 @@
 // Controls, phone controller buttons and the HUD for The Road of Life.
 // The rules are in engine.js and every name and amount is in board-data.js.
-function lifeSetup() {
-  return row(btn("Play against AI · 2 teams", () => start(2, true)));
-}
-
 function life() {
   const R = GamesBoardRoad, session = s;
   const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c"].slice(0, teams);
@@ -100,7 +96,7 @@ function life() {
   function panelContent() {
     const p = current(), b = R.spaces[p.pos];
     if (busy) return ["On the road", "Following " + player(g.current), " "];
-    if (automated()) return ["AI turn", "Choosing a move…", " "];
+    if (automated()) return ["Computer’s turn", "Choosing a move…", " "];
     const last = g.log.at(-1) || "";
     const others = R.others(g);
     switch (g.phase) {

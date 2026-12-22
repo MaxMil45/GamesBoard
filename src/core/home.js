@@ -1,0 +1,250 @@
+// The start screen, the seats and the setup page. The shelf is a small 3D scene of game boxes whose
+// covers are photographs of the real boards (tools/box-art.cjs). Every control is also a plain button,
+// so arrow keys, a TV remote and phones all work the same way with or without WebGL.
+const shelfOrder = [2,1,7,4,6,3,5,0];
+const boxColors = ["#a5283c","#51308f","#0f6d5c","#3f7f2e","#1d5a86","#b9551c","#154770","#3b2a6b"];
+const boxFonts = ["Atlas","Atlas","Harbour","Picnic","Atlas","Picnic","Signal","Harbour"];
+let selectedGame = 2, shelf = null, lobbyPlayers = {};
+
+function drawCover(ctx, i, image) {
+  const W = 750, H = 960, font = boxFonts[i], title = games[i][0];
+  ctx.fillStyle = boxColors[i];
+  ctx.fillRect(0, 0, W, H);
+  if (image) {
+    // The photograph sits between the title and the foot of the box, cropped to fill.
+    const top = 236, tall = 610, k = Math.max(W / image.width, tall / image.height);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, top, W, tall);
+    ctx.clip();
+    ctx.drawImage(image, (W - image.width * k) / 2, top + (tall - image.height * k) / 2, image.width * k, image.height * k);
+    ctx.restore();
+  }
+  ctx.fillStyle = "#fff3d2";
+  ctx.fillRect(0, 230, W, 7);
+  ctx.fillRect(0, 846, W, 7);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const words = title.split(" "), lines = title.length > 9 && words.length > 1 ? [words.slice(0, -1).join(" "), words.at(-1)] : [title];
+  let size = lines.length > 1 ? 108 : 168;
+  const text = i === 6 ? lines.map(l => l.toUpperCase()) : lines;
+  do ctx.font = --size + "px " + font + ", Georgia, serif";
+  while (Math.max(...text.map(l => ctx.measureText(l).width)) > W - 90);
+  text.forEach((line, k) => ctx.fillText(line, W / 2, 118 + (k - (text.length - 1) / 2) * size * .98));
+  ctx.font = "700 38px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(playersLine(i), W / 2, 908);
+}
+const playersLine = i => ["2 teams","1–6 teams","2–4 players","2–4 players","2–4 players","1–2 players","1–2 players","2–6 players"][i] + "  ·  " + minutes[i] + " min";
+
+function createShelf(onLost) {
+  const T = TableThree, kit = GamesBoardTable.createScene(onLost,
+    { yaw:0, elevation:.15, zoom:1, height:4.7, width:8.6, slack:1, fov:30, haze:"#0a1418", fixed:true });
+  if (!kit) return null;
+  const { scene, print, box, decal, group, pickable, animate } = kit, floor = -1.72;
+  const wood = print(1024, 1024, ctx => {
+    ctx.fillStyle = "#5b3120";
+    ctx.fillRect(0, 0, 1024, 1024);
+    for (let k = 0; k < 2600; k++) {
+      const y = Math.random() * 1024;
+      ctx.strokeStyle = k % 2 ? "#e9a15a1c" : "#1c0b0638";
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(340, y + Math.sin(y / 60) * 16, 700, y - 12, 1024, y);
+      ctx.stroke();
+    }
+  });
+  wood.roughness = .38;
+  wood.map.wrapS = wood.map.wrapT = T.RepeatWrapping;
+  wood.map.repeat.set(5, 5);
+  decal(scene, wood, 70, 70, 0, floor, -8);
+  const lamp = new T.SpotLight(0xffd9a0, 190, 26, .5, .85);
+  lamp.position.set(1.5, 8, 7);
+  lamp.target.position.set(0, -.6, 0);
+  scene.add(lamp, lamp.target);
+  const boxes = shelfOrder.map(i => {
+    const color = kit.paint(boxColors[i]), image = new Image();
+    const front = print(750, 960, (ctx, refresh) => {
+      const redraw = () => { drawCover(ctx, i, image.complete && image.naturalWidth ? image : null); refresh(); };
+      redraw();
+      image.onload = redraw;
+      image.src = GamesBoardBoxArt[i];
+      document.fonts?.load("40px " + boxFonts[i]).then(redraw, () => {});
+    });
+    front.roughness = .42;
+    const holder = group(scene), body = box(holder, [color, color, color, color, front, color], 2.42, 3.1, .56, 0, floor + 1.55, 0, .03);
+    pickable(body, () => {
+      if (selectedGame === i) return intro(i);
+      $.querySelector('.tile[data-game="' + i + '"]')?.focus();
+    });
+    return { i, holder };
+  });
+  const place = k => k ? { x:Math.sign(k) * (2.32 + (Math.abs(k) - 1) * 1.28), z:-1.5 - Math.abs(k) * .62, turn:-Math.sign(k) * .5 } : { x:0, z:.7, turn:-.1 };
+  function select(i, instant) {
+    // The shelf is a ring: the chosen box stands in the middle with the rest on either side.
+    const centre = shelfOrder.indexOf(i), n7 = shelfOrder.length, around = n => ((n - centre + n7 + 3) % n7) - 3;
+    const moves = boxes.map(({ holder }, n) => ({ holder, to:place(around(n)), x:holder.position.x, z:holder.position.z, turn:holder.rotation.y }));
+    animate("shelf", instant ? 0 : 420, t => {
+      const k = 1 - (1 - t) ** 3;
+      for (const { holder, to, x, z, turn } of moves) {
+        holder.position.set(x + (to.x - x) * k, 0, z + (to.z - z) * k);
+        holder.rotation.y = turn + (to.turn - turn) * k;
+      }
+    });
+  }
+  return { canvas:kit.canvas, select, dispose:kit.dispose };
+}
+// The scene lives only while its canvas is on the page, so a game always has the graphics chip to itself.
+function mountShelf(holder) {
+  const drop = () => { shelf?.dispose(); shelf = null; };
+  try {
+    const fresh = !shelf;
+    shelf ||= createShelf(() => { drop(); $.querySelector(".lobby-stage")?.classList.add("flat"); });
+    if (shelf) {
+      shelf.canvas.setAttribute("aria-hidden", "true");
+      holder.append(shelf.canvas);
+      if (fresh) new MutationObserver((_, watch) => {
+        if (shelf?.canvas.isConnected) return;
+        watch.disconnect();
+        drop();
+      }).observe($, { childList:true });
+      shelf.select(selectedGame, fresh);
+    }
+  } catch (error) {
+    console.warn("The start screen is using flat covers", error);
+    drop();
+  }
+  holder.classList.toggle("flat", !shelf);
+}
+
+function spotlight(i) {
+  const moved = selectedGame !== i, info = $.querySelector(".lobby-info");
+  selectedGame = i;
+  if (!info) return;
+  info.querySelector("p").textContent = pitches[i];
+  info.querySelector(".meta").textContent = playersLine(i);
+  info.querySelector(".lobby-play").innerHTML = symbol("play") + " Play " + games[i][0];
+  $.querySelector(".lobby-stage").style.setProperty("--cover", "url(" + GamesBoardBoxArt[i] + ")");
+  $.querySelectorAll(".tile").forEach(b => b.classList.toggle("chosen", +b.dataset.game === i));
+  if (moved) shelf?.select(i);
+}
+function home() {
+  game = -1;
+  s = {};
+  actions = [];
+  const favourites = readData("favourites", []), saved = readData("last-match", null);
+  const tiles = shelfOrder.map(i => btn(games[i][0] + (favourites.includes(i) ? " ★" : ""), () => intro(i), "tile")
+    .replace("<button", '<button data-game="' + i + '" onfocus="spotlight(' + i + ')"')).join("");
+  show('<section class="lobby"><div class="lobby-stage"></div>' +
+    '<div class="lobby-foot"><div class="lobby-info"><div class="meta"></div><p></p><div class="row"><span data-tv>' +
+    btn("", () => intro(selectedGame), "primary lobby-play") + "</span>" +
+    (saved && games[saved.game] ? btn(symbol("play") + " Continue · " + games[saved.game][0], () => resumeMatchSnapshot(saved)) : "") +
+    '</div><div class="shelf"><small role="status"></small></div></div>' +
+    '<div class="lobby-join" data-tv>' + (host ? joinCode() +
+      '<div><b>Scan to play from your phone</b><small>Same Wi-Fi. No app needed.</small><div class="lobby-seats"></div></div>' :
+      '<div><b>Want everyone on their own phone?</b><small>Close this and open Play.cmd. It shows a code to scan.</small></div>') + "</div></div>" +
+    '<nav class="library" aria-label="Games">' + tiles + "</nav>" +
+    '<div class="tools" data-tv>' + btn(symbol("settings") + " Settings", openSettings) + "</div></section>",
+  0);
+  mountShelf($.querySelector(".lobby-stage"));
+  spotlight(selectedGame);
+  paintSeats();
+  $.querySelector('.tile[data-game="' + selectedGame + '"]').focus();
+}
+function joinCode() {
+  const code = qrcode(0, "M");
+  code.addData(new URL("./", location.href).href);
+  code.make();
+  return code.createSvgTag({ scalable:true, margin:2 });
+}
+
+// Phones at the table, shown on the start screen and in every game's header.
+const seatBadges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
+const seatName = name => String(name).replace(/[<>&"'`]/g, "").trim().slice(0, 16) || "Player";
+function seatPills() {
+  return Object.entries(lobbyPlayers).map(([seat, p]) =>
+    '<span class="seat-pill" style="--team:' + ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"][(seat - 1) % 6] + '">' +
+    seatBadges[p.badge] + " " + seatName(p.name) + "</span>").join("");
+}
+function paintSeats() {
+  const list = $.querySelector(".lobby-seats"), header = $.querySelector("header");
+  if (list) list.innerHTML = seatPills() || "<small>Nobody has joined yet</small>";
+  header.querySelector(".lobby-status")?.remove();
+  if (!host || list) return;
+  const strip = document.createElement("div");
+  strip.className = "lobby-status";
+  strip.innerHTML = seatPills();
+  header.append(strip);
+}
+function seatsChanged(players) {
+  const before = JSON.stringify(lobbyPlayers);
+  lobbyPlayers = players;
+  phoneNames = [];
+  for (const [seat, p] of Object.entries(players)) phoneNames[seat - 1] = seatName(p.name);
+  if (JSON.stringify(players) === before && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
+  // A new player takes an open seat on the setup page at once.
+  if ($.querySelector(".setup") && JSON.stringify(players) !== before) return intro(game);
+  paintSeats();
+}
+
+// Who plays. Oligopoly and You Know seat people and computers side by side; the others offer their own line-ups.
+const lineUps = {
+  0: [["Two teams",2],["Co-operative",1]],
+  1: [["Solo",1],["2 teams",2],["3 teams",3],["4 teams",4],["5 teams",5],["6 teams",6]],
+  3: [["2 players",2],["3 players",3],["4 players",4],["Against the computer",2,true]],
+  4: [["2 players",2],["3 players",3],["4 players",4],["Against the computer",2,true]],
+  5: [["Against the computer",1,true],["2 players",2]],
+  6: [["Against the computer",1],["2 players",2]],
+};
+const picked = {};
+const seatPlans = { 2:["person","computer"], 7:["person","computer","computer"] }, mostSeats = { 2:4, 7:6 };
+function lineUp(i) {
+  const joined = phoneNames.length;
+  if (!seatPlans[i]) {
+    const list = lineUps[i];
+    // Until someone chooses, follow the number of phones at the table.
+    const match = list.findIndex(([, n, solo]) => n === Math.max(joined, 1) && (joined > 1 || solo || n === 1 && i !== 0));
+    const at = picked[i] ?? Math.max(0, match);
+    return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>",
+      begin:() => start(list[at][1], !!list[at][2]) };
+  }
+  while (seatPlans[i].length < Math.min(mostSeats[i], joined)) seatPlans[i].push("person");
+  const plan = seatPlans[i].map((kind, k) => phoneNames[k] ? "person" : kind);
+  if (!plan.includes("person")) plan[0] = "person";
+  const pieces = ["✈️","⛵","🚂","🎈","🚲","🛹"].slice(0, mostSeats[i]), colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"];
+  const tiles = pieces.map((piece, k) => {
+    if (k > plan.length) return "";
+    const open = k === plan.length, phone = phoneNames[k], kind = plan[k];
+    const last = k === plan.length - 1 && k > 1;
+    const next = () => {
+      if (open) seatPlans[i] = [...plan, "computer"];
+      else if (kind === "person" && !(plan.filter(x => x === "person").length === 1)) seatPlans[i] = plan.with(k, "computer");
+      else if (kind === "computer" && last) seatPlans[i] = plan.slice(0, -1);
+      else seatPlans[i] = plan.with(k, "person");
+      intro(i);
+    };
+    const words = open ? "<b>Add a seat</b><small>Up to " + (mostSeats[i] === 6 ? "six" : "four") + "</small>" :
+      "<b>" + (phone || (kind === "person" ? "Player " + (k + 1) : "Computer")) + "</b><small>" +
+      (phone ? "On their phone" : kind === "person" ? "Shares this screen" : last ? "Select to remove" : "Select to change") + "</small>";
+    return btn("<i>" + (open ? "+" : piece) + "</i>" + words, next, "seat " + (open ? "open" : kind), !!phone)
+      .replace("<button", '<button style="--team:' + colors[k] + '"');
+  }).join("");
+  const bots = plan.flatMap((kind, k) => kind === "computer" ? [k] : []);
+  return { html:'<div class="seats">' + tiles + "</div>", begin:() => start(plan.length, bots.length > 0, bots) };
+}
+function intro(i) {
+  // Changing an option redraws the page, so the remote stays on the button that was pressed.
+  const buttons = () => [...$.querySelectorAll(".setup button")];
+  const held = $.querySelector(".setup")?.dataset.game === String(i) ? buttons().indexOf(document.activeElement) : -1;
+  selectedGame = game = i;
+  s = {};
+  actions = [];
+  const favourite = readData("favourites", []).includes(i), { html, begin } = lineUp(i);
+  const options = [orbitSettings, quizSettings, () => strategySetup(2), null, () => strategySetup(4), guessWhichSettings, seaSetup, knowSettings][i]?.();
+  show('<section class="setup" data-game="' + i + '" style="--cover:url(' + GamesBoardBoxArt[i] + ');--box:' + boxColors[i] + '"><div class="setup-card">' +
+    '<div class="meta">' + playersLine(i) + "</div><h1>" + games[i][0] + "</h1><p>" + games[i][3] + "</p>" +
+    "<h2>Who’s playing</h2>" + html + (options ? '<h2>Options</h2><div class="options">' + options + "</div>" : "") +
+    '<div class="row setup-go">' + btn("Start game", begin, "primary setup-start") +
+    btn(symbol("star") + (favourite ? " Favourite" : " Add favourite"), () => toggleFavourite(i)) + "</div></div></section>", 1);
+  paintSeats();
+  (buttons()[held] || $.querySelector(".setup-start")).focus();
+}

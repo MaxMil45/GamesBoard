@@ -26,6 +26,7 @@ class RelayTests(unittest.TestCase):
         server.released.clear()
         server.state = {}
         server.move = None
+        server.acts.clear()
         self.host = {"X-Host": server.HOST_KEY}
         self.player = {"X-Player": "a" * 32}
         self.other = {"X-Player": "b" * 32}
@@ -111,7 +112,7 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(response.exception.code, code)
 
     def test_host_only_routes(self):
-        for route in ("save", "moves"):
+        for route in ("save", "moves", "acts"):
             self.rejected(403, self.get, route, self.player)
         for route in ("save", "state"):
             self.rejected(403, self.post, route, {}, self.player)
@@ -125,6 +126,28 @@ class RelayTests(unittest.TestCase):
         self.post("lobby", self.join, self.player)
         self.post("lobby", dict(self.join, seat=0), self.player)
         self.assertEqual(self.post("lobby", self.join, self.other), 204)
+
+    def test_every_seat_can_act_at_once(self):
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=2), self.other)
+        view = dict(id=1, title="Auction", seat=0, controls=[], open={"1": ["bid"], "2": ["bid", "pass"]})
+        self.rejected(400, self.post, "state", dict(view, open={"1": "bid"}), self.host)
+        self.post("state", view, self.host)
+        first, second = dict(seat=2, kind="bid", value=20), dict(seat=1, kind="bid", value=30)
+        self.post("acts", first, self.other)
+        self.post("acts", second, self.player)
+        self.rejected(403, self.post, "acts", first, self.player)
+        self.rejected(409, self.post, "acts", dict(seat=1, kind="pass"), self.player)
+        self.rejected(400, self.post, "acts", dict(second, value=-5), self.player)
+        self.rejected(400, self.post, "acts", dict(second, value="9"), self.player)
+        for bad in ([1, -1], [1, "2"], [[1]], [True], [1] * 65):
+            self.rejected(400, self.post, "acts", dict(second, value=bad), self.player)
+        self.assertEqual(self.get("acts", self.host)[1], [first, second])
+        self.assertEqual(self.get("acts", self.host)[0], 204)
+        for _ in range(3):
+            self.post("acts", dict(second, value=[1, 0, 50, 3]), self.player)
+        self.rejected(429, self.post, "acts", second, self.player)
+        self.assertGreaterEqual(self.get("state?seat=1", self.player)[1]["age"], 0)
 
     def test_turn_privacy_and_duplicate_moves(self):
         self.post("lobby", self.join, self.player)

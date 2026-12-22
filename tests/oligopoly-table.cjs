@@ -77,12 +77,12 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await setup(page, "g.players[0].pos = 36;", [1, 2], { teams:4, solo:true, skill:3 });
     await button("Roll dice").click();
     await button("Auction").click();
-    await button("Bid £1").click();
+    await button("£10").click();
     await page.waitForFunction(() => s.match.auction?.leader > 0, null, {timeout:5000});
-    await button("Pass").waitFor({timeout:9000});
-    assert.match(await page.locator(".op-bidders").innerText(), /AI 1[\s\S]*Leading|Leading/);
-    await inView(button("Pass"));
-    await button("Pass").click();
+    await button("Out").waitFor({timeout:9000});
+    assert.match(await page.locator(".op-paddles").innerText(), /Computer 1[\s\S]*Leading/);
+    await inView(button("Out"));
+    await button("Out").click();
     await page.waitForFunction(() => s.match.deeds[39].owner > 0, null, {timeout:20000});
     console.log("Auction passed");
 
@@ -114,7 +114,7 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     // Three quick computers take their turns and hand the dice back.
     await setup(page, "g.phase = 'end';", [], { teams:4, solo:true, skill:2, pace:1 });
     await button("End turn").click();
-    await page.waitForFunction(() => s.match.round === 2 && GamesBoardHarbour.actor(s.match) === 0 || s.match.offer?.to === 0 || s.match.auction?.bidder === 0, null, {timeout:60000});
+    await page.waitForFunction(() => s.match.round === 2 && GamesBoardHarbour.actor(s.match) === 0 || s.match.offer?.to === 0 || s.match.auction, null, {timeout:60000});
     console.log("Three computers passed");
 
     // A bankrupt human can jump to the result, which ranks everyone and fits the screen.
@@ -125,14 +125,14 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await button("See who wins").click();
     await button("Play again").waitFor({timeout:20000});
     assert.equal(await page.locator(".op-result li").count(), 4);
-    assert.match(await page.locator(".op-result li").first().innerText(), /AI \d/);
+    assert.match(await page.locator(".op-result li").first().innerText(), /Computer \d/);
     assert.match(await page.locator(".op-result li").last().innerText(), /Team 1[\s\S]*Bankrupt/);
     assert.equal(await page.locator(".op-lines path").count(), 4);
     await inView(button("Play again"));
     await page.locator(".op-result svg").hover();
     assert.match(await page.locator(".op-tip").innerText(), /£/);
     const entry = await page.evaluate(() => JSON.parse(localStorage.getItem("gamesboard:history"))[0].result);
-    assert.match(entry, /^AI \d wins!$/);
+    assert.match(entry, /^Computer \d wins!$/);
     console.log("Result passed");
 
     assert.deepEqual(errors, []);

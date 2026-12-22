@@ -1,0 +1,70 @@
+/* The start screen and setup page fill the TV edge to edge. */
+main:has(.lobby), main:has(.setup) { width: 100%; max-width: none; height: 100vh; margin: 0; position: relative; overflow: hidden; background: #0a1418; font-size: clamp(14px, min(1.25vw, 2.2vh), 46px); }
+main:has(.lobby) > header, main:has(.setup) > header { position: absolute; inset: 0 0 auto; z-index: 3; margin: 0; padding: 2.6vh 3vw; pointer-events: none; }
+main:has(.lobby) > header > *, main:has(.setup) > header > * { pointer-events: auto; }
+/* Settings sits in the same corner, so the header leaves room for it. */
+main:has(.lobby) > header { right: 9.5em; }
+main:has(.lobby) > footer, main:has(.setup) > footer { display: none; }
+.lobby { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 3vw 3.2vh; }
+.lobby-stage { position: absolute; inset: 4vh 0 27vh; }
+.lobby-stage canvas { width: 100%; height: 100%; display: block; }
+.lobby-stage.flat { background: var(--cover) center / cover; }
+.lobby::before { content: ""; position: absolute; inset: 58vh 0 0; z-index: 1; background: linear-gradient(transparent, #0a1418 34%); pointer-events: none; }
+.lobby-foot, .library, .lobby .tools { position: relative; z-index: 2; }
+.lobby-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 3vw; margin-bottom: 2.6vh; }
+.lobby-info { max-width: 36em; }
+.lobby-info .meta { color: #ffd98a; font-size: 1em; }
+.lobby-info p { margin: .3em 0 .9em; font-size: 1.12em; line-height: 1.4; min-height: 2.8em; text-wrap: pretty; }
+.lobby-info .row { justify-content: flex-start; }
+.lobby .shelf { margin: 0; }
+.lobby .shelf small:not(:empty) { display: block; margin-top: .8em; color: #ffc9b8; }
+.lobby-play { font-size: 1.25em; padding: .6em 1.3em; font-weight: 800; }
+.lobby-join { display: flex; align-items: center; gap: 1.2em; padding: 1em 1.3em 1em 1em; border-radius: 1em; background: #f6efdc; color: #14272e; max-width: 34em; }
+.lobby-join svg { width: 8.6em; height: 8.6em; flex: none; border-radius: .4em; }
+.lobby-join b { display: block; font-size: 1.2em; line-height: 1.2; }
+.lobby-join small { color: #46606a; }
+.lobby-seats { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .6em; }
+.seat-pill { padding: .18em .65em; border-radius: .5em; background: #14272e; color: #fff; font-weight: 700; font-size: .92em; border-left: .3em solid var(--team); white-space: nowrap; }
+.library:has(.tile) { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .7em; }
+.lobby .library .tile { height: 3.1em; display: grid; place-items: center; padding: 0 .3em; border-radius: .6em; background: #1a2f38; color: #e8ecdf; font: 700 1em "Segoe UI", sans-serif; text-align: center; box-shadow: none; transform: none; outline-offset: .15em; }
+.lobby .library .tile.chosen { background: #f6efdc; color: #14272e; outline: none; }
+.lobby .library .tile:focus { outline: .18em solid #ffd98a; }
+.lobby .tools { position: absolute; top: 2.6vh; right: 3vw; margin: 0; z-index: 4; }
+.lobby .tools button { background: #1a2f38; }
+
+.setup { position: absolute; inset: 0; background: linear-gradient(90deg, #0a1418 0 38%, #0a1418cc 52%, transparent 74%), var(--cover) right center / auto 118% no-repeat, #0a1418; }
+.setup-card { position: absolute; inset: 0 auto 0 0; width: 56%; padding: 11vh 0 3vh 3vw; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; scrollbar-width: none; }
+.setup .meta { color: #ffd98a; }
+.setup h1 { font: 400 4.4em/1 var(--lettering); color: #fff6e0; margin: .12em 0 .2em; letter-spacing: -.02em; }
+.setup[data-game="6"] h1 { text-transform: uppercase; }
+.setup p { max-width: 44em; margin: 0; color: #cfdcdb; line-height: 1.45; text-wrap: pretty; }
+.setup h2 { margin: 1.15em 0 .45em; font-size: 1.1em; letter-spacing: 0; }
+.setup .row { justify-content: flex-start; margin: 0 0 .6em; }
+.setup button { background: #1f3a44; }
+.setup button.primary, .setup .choices .on { background: #ffd98a; color: #14272e; }
+.choices { display: flex; flex-wrap: wrap; gap: .6em; }
+.options button { font-size: .94em; }
+.options small { display: block; max-width: 46em; }
+.seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .7em; max-width: 48em; }
+.setup .seat { display: grid; gap: .1em; padding: .8em .6em; text-align: left; background: #16303a; border-top: .32em solid var(--team); opacity: 1; }
+.seat i { font: 1.9em/1.2 "Segoe UI Emoji", sans-serif; }
+.seat b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup .seat.person { background: color-mix(in srgb, var(--team) 26%, #16303a); }
+.setup .seat.open { border-top-color: #35535e; color: #b9cbcc; background: transparent; box-shadow: inset 0 0 0 .1em #35535e; }
+.setup-go { margin-top: 1.7em !important; }
+.setup-start { font-size: 1.3em; padding: .65em 1.8em; font-weight: 800; }
+header .lobby-status { display: flex; gap: .4em; max-width: 60vw; overflow: hidden; margin-left: auto; margin-right: 1em; order: 1; }
+header > button { order: 2; }
+main:has(.op-scene) header .lobby-status, main[data-table]:not([data-table=""]) header .lobby-status { font-size: .8em; max-width: 24vw; }
+.high-contrast .setup, .high-contrast .lobby::before { background: #000; }
+@media (max-aspect-ratio: 4/3) {
+  main:has(.lobby), main:has(.setup) { height: auto; min-height: 100vh; }
+  .lobby, .setup { position: relative; min-height: 100vh; }
+  .lobby-stage { bottom: 45vh; }
+  .lobby-foot { flex-direction: column; align-items: stretch; }
+  .library:has(.tile) { grid-template-columns: repeat(2, 1fr); }
+  .setup { background: #0a1418; }
+  .setup-card { position: static; width: auto; padding: 6em 1.2em 2em; }
+  .setup h1 { font-size: 3em; }
+  .seats { grid-template-columns: 1fr 1fr; }
+}

@@ -1,0 +1,45 @@
+/* You Know on a phone: the pile on top, your own hand below, and the buttons under your thumb. */
+.know {display:flex;flex-direction:column;gap:12px;padding-bottom:230px}
+.know.mine {margin:-10px -16px 0;padding:10px 16px 230px;background:linear-gradient(color-mix(in srgb,var(--me) 34%,transparent),transparent 260px)}
+.know h2 {font-size:28px}
+.know .news {margin:0;color:var(--soft);min-height:2.8em}
+.middle {display:grid;grid-template-columns:128px 1fr;gap:14px;align-items:center}
+.middle figure {margin:0;padding:8px;border-radius:18px;background:var(--ink-now)}
+.middle img,.fan img {display:block;width:100%;height:auto;border-radius:9%}
+.middle figcaption {padding-top:6px;text-align:center;font-weight:800;color:#fff;text-shadow:0 1px 2px #0009}
+.others {display:grid;gap:6px;min-width:0}
+.others div {display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 10px;border-radius:10px;border-left:6px solid var(--seat);background:var(--card)}
+.others span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.others b {margin-left:auto;font:20px Harbour,sans-serif}
+.others .now {background:#ffe9b0;color:#1c2140}
+.others .one b {color:#ff7f6e}
+.others .now.one b {color:#b3261e}
+.fan {display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px}
+.fan button {padding:0;min-height:0;background:none;border-radius:9%;touch-action:pan-y;transition:transform .12s}
+.fan button:disabled {opacity:1}
+.fan .off img {filter:brightness(.45)}
+.strip {display:flex;gap:8px;margin:0 -16px;padding:16px 16px 14px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.strip button {flex:0 0 clamp(96px,28vw,140px);scroll-snap-align:center;padding:0;min-height:0;background:none;border-radius:9%;touch-action:pan-x;transition:transform .12s;user-select:none;-webkit-user-select:none}
+.strip button:disabled {opacity:1}
+.strip img {display:block;width:100%;height:auto;border-radius:9%;pointer-events:none}
+.strip .off img {filter:brightness(.45)}
+.strip [aria-pressed=true] {transform:translateY(-12px) scale(1.04);outline:4px solid #ffd98a}
+.strip .new {outline:4px solid #fff}
+.know-flash {position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:8px;pointer-events:none;color:#fff;text-align:center;background:radial-gradient(circle,color-mix(in srgb,var(--fx) 90%,transparent),#150f24e6);animation:know-flash 1.5s both}
+.know-flash strong {font:120px/1 Harbour,sans-serif;animation:know-slam 1.5s both}
+.know-flash span {font-size:22px;font-weight:800}
+@keyframes know-flash {0% {opacity:0} 10%,70% {opacity:1} 100% {opacity:0}}
+@keyframes know-slam {0% {transform:scale(3)} 18% {transform:scale(.9)} 28%,100% {transform:scale(1)}}
+@media (prefers-reduced-motion:reduce) {.know-flash,.know-flash strong {animation:none}}
+.fan [aria-pressed=true] {transform:translateY(-8px) scale(1.06);outline:4px solid #ffd98a}
+.fan .new {outline:4px solid #fff}
+.moves {position:fixed;left:0;right:0;bottom:0;z-index:2;display:grid;gap:8px;max-width:620px;margin:auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--ink) 16px)}
+.moves:empty {display:none}
+.moves button {min-height:62px;font-size:20px}
+.moves .shout {background:#ffd98a;color:#1c2140;font:25px Harbour,sans-serif;animation:shout .7s infinite alternate}
+.moves .grab {background:#d8433b;color:#fff;font:25px Harbour,sans-serif;animation:shout .4s infinite alternate}
+@keyframes shout {to {box-shadow:0 0 0 6px #fff6}}
+@media (prefers-reduced-motion:reduce) {.moves button {animation:none!important}}
+.moves .pair,.moves .inks {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.moves .inks button {color:#fff;font-weight:800}
+.moves .inks button:nth-child(2) {color:#1c2140}

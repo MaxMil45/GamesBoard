@@ -6,7 +6,9 @@
 //   level     computer skill 0 easy, 1 normal, 2 hard
 //   salvo     true: each turn fires as many shots as you have ships afloat
 //   phase     "place" | "battle" | "over"
-//   placing   side placing ships (teams mode places one side after the other)
+//   placing   side placing ships on the shared screen (teams take turns there)
+//   ready     optional [bool, bool]: sides that have finished placing. On phones both place at once,
+//             so placement actions may name their `side`; without one they mean `placing`
 //   current   side firing now, starter the side that fired first, left shots still to fire this turn
 //   sides     [{ships:[null | {cells:[...]}]}, ...] in the fleet order of BattlefleetData.ships
 //   history   [[side, cell], ...] every shot in order; shots are never stored twice
@@ -223,7 +225,10 @@ globalThis.GamesBoardFleet = (() => {
     if (action.type === "place" || action.type === "unplace" || action.type === "shuffle" ||
         action.type === "clear" || action.type === "ready") {
       if (g.phase !== "place") return reject("Ships can only be placed before the battle");
-      const side = g.placing;
+      const side = action.side ?? g.placing;
+      if (side !== 0 && side !== 1 || g.mode === "ai" && side) return reject("That is not a side in this game");
+      const ready = g.ready || [g.placing === 1, false];
+      if (ready[side]) return reject("That fleet is already in position");
       const ships = g.sides[side].ships;
       if (action.type === "place") {
         const check = canPlace(ships, action.ship, action.cell, action.horizontal);
@@ -242,9 +247,11 @@ globalThis.GamesBoardFleet = (() => {
         g.sides[side].ships = emptyFleet();
       } else {
         if (!fleetComplete(ships)) return reject("Place all " + SHIPS.length + " ships first");
-        if (g.mode === "teams" && side === 0) {
-          g.placing = 1;
-          events.push({ type: "handoff", side: 1 });
+        ready[side] = true;
+        g.ready = ready;
+        if (g.mode === "teams" && !ready[other(side)]) {
+          g.placing = other(side);
+          events.push({ type: "handoff", side: g.placing });
         } else {
           g.phase = "battle";
           g.current = g.starter;
@@ -391,10 +398,13 @@ globalThis.GamesBoardFleet = (() => {
       seen.add(key);
     }
     const complete = sides.map(side => fleetComplete(side.ships));
+    const { ready } = state;
+    if (ready !== undefined && (!Array.isArray(ready) || ready.length !== 2 ||
+        !ready.every((done, side) => typeof done === "boolean" && (!done || complete[side])))) return false;
     if (phase === "place") {
       if (history.length || winner !== -1 || left !== 0) return false;
       if (mode === "ai") return placing === 0 && complete[1];
-      return placing === 0 ? sides[1].ships.every(ship => ship === null) : complete[0];
+      return ready ? !ready[placing] && ready[other(placing)] : placing === 0 || complete[0];
     }
     if (!complete[0] || !complete[1]) return false;
     const beaten = [defeated(state, 0), defeated(state, 1)];

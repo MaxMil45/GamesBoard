@@ -1,14 +1,4 @@
-﻿const covers = [
-  "orbit",
-  "sparks",
-  "harbour",
-  "route",
-  "isles",
-  "odd",
-  "sonar",
-  "world",
-];
-const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "10–25"];
+﻿const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "10–25", "5–15"];
 const pitches = [
   "Give a one-word clue and a number across a 5×5 grid. Uncover all your team's agents first and dodge the Blackout card.",
   "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
@@ -17,6 +7,7 @@ const pitches = [
   "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
   "Two facing trays of 16 characters. Ask yes/no trait questions, flip down ruled-out faces and name the mystery face first.",
   "Place five ships on a 10×10 grid and trade shots. A red peg is a hit, white is a miss. Sink the whole enemy fleet to win.",
+  "Match colours and numbers, spring a Draw Four and empty your hand first. Forget to shout on your last card and somebody will catch you.",
 ];
 function readData(key, fallback) {
   try {
@@ -30,18 +21,6 @@ function safeText(value) {
   node.textContent = String(value);
   return node.innerHTML;
 }
-function cover(i, small = false) {
-  const quality = localStorage.getItem("gamesboard:quality") || "Automatic";
-  const low =
-    document.body.classList.contains("low-power") ||
-    quality === "Low" ||
-    (quality === "Automatic" &&
-      (innerWidth <= 1280 || navigator.deviceMemory <= 2));
-  return new URL(
-    "src/art/" + covers[i] + (small || low ? "-sm" : "") + ".webp",
-    location.href,
-  ).href;
-}
 let audioContext;
 function sound(kind) {
   if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
@@ -50,7 +29,7 @@ function sound(kind) {
   if (!volume) return;
   const ctx = (audioContext ||= new AudioContext());
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
-  const root = [392, 523, 330, 440, 294, 494, 220][game] || 392;
+  const root = [392, 523, 330, 440, 294, 494, 220, 587][game] || 392;
   const notes = {
     focus: [0.75],
     select: [1, 1.5],
@@ -92,6 +71,8 @@ const foley = {
   set: [[0, .16, 659, 659, .2, "triangle"], [.12, .16, 784, 784, .2, "triangle"], [.24, .16, 988, 988, .2, "triangle"], [.36, .5, 1319, 1319, .24, "triangle"]],
   gavel: [[0, .06, 420, 160, .6, "triangle"], [0, .05, 1200, 300, .5, "noise"],
     [.2, .08, 420, 140, .6, "triangle"], [.2, .05, 1200, 300, .5, "noise"]],
+  bid: [[0, .05, 1400, 700, .3, "noise"], [.02, .16, 740, 1110, .22, "triangle"]],
+  knock: [[0, .06, 420, 170, .5, "triangle"], [0, .04, 1200, 300, .4, "noise"]],
   lock: [[0, .16, 220, 110, .4, "square"], [.02, .1, 900, 200, .5, "noise"], [.26, .3, 165, 82, .35, "square"]],
 };
 function sfx(name) {
@@ -135,111 +116,16 @@ document.addEventListener(
   },
   true,
 );
-let selectedGame = 2;
-function spotlight(i) {
-  selectedGame = i;
-  const hero = $.querySelector(".hero");
-  if (!hero) return;
-  hero.dataset.game = i;
-  hero.querySelector(".tag").innerHTML = symbol(["orbit","trophy","landmark","route","compass","drama","ship"][i])+" "+["SECRET CLUES","QUIZ NIGHT","PROPERTY TRADING","LIFE SIMULATION","TERRITORY CONTROL","FACE DEDUCTION","NAVAL STRATEGY"][i];
-  hero.style.setProperty("--scene", "url(" + cover(i) + ")");
-  hero.style.setProperty("--accent", games[i][2]);
-  hero.querySelector("h1").textContent = games[i][0];
-  hero.querySelector("p").textContent = pitches[i];
-  hero.querySelector(".meta").textContent =
-    games[i][1] + "   /   " + minutes[i] + " min";
-  $.querySelectorAll(".tile").forEach((b) =>
-    b.classList.toggle("chosen", +b.dataset.game === i),
-  );
-}
-function home() {
-  game = -1;
-  s = {};
-  actions = [];
-  const favourites = readData("favourites", []),
-    recent = readData("recents", []),
-    saved = readData("last-match", null);
-  const order = [2,1,4,6,3,5,0];
-  const tiles = order
-    .map(i =>
-      btn(
-        '<img alt="" src="' +
-          cover(i, true) +
-          '"><b>' +
-          games[i][0] +
-          "</b>" +
-          (favourites.includes(i) ? "<em>★</em>" : ""),
-        () => intro(i),
-        "tile",
-      ).replace(
-        "<button",
-        '<button data-game="' +
-          i +
-          '" onfocus="spotlight(' +
-          i +
-          ')" onmouseenter="spotlight(' +
-          i +
-          ')"',
-      ),
-    )
-    .join("");
-  show(
-    '<section class="hero"><div class="tag">GAME NIGHT &nbsp; / &nbsp; 0' +
-      (selectedGame + 1) +
-      '</div><h1></h1><p></p><div class="meta"></div></section>' +
-      '<div class="shelf"><strong>Game library</strong><small>Choose a game for rules &amp; setup</small></div>' +
-      '<div class="library">' +
-      tiles +
-      '</div><div class="tools">' +
-      (saved && games[saved.game]
-        ? btn(
-            symbol("play")+" Continue · " + games[saved.game][0],
-            () => resumeMatchSnapshot(saved),
-            "primary",
-          )
-        : "") +
-      btn(symbol("shuffle")+" Shuffle", () => intro(rand(7))) +
-      (recent.length || favourites.length ? btn(symbol("library")+" My games", collection) : "") +
-      "<span data-tv>" +
-      btn(symbol("settings")+" Game night settings", openSettings) +
-      "</span></div>",
-    order.indexOf(selectedGame),
-  );
-  spotlight(selectedGame);
-}
-function collection() {
-  actions = [];
-  const group = (label, key) =>
-    "<h2>" +
-    label +
-    "</h2>" +
-    row(
-      readData(key, [])
-        .filter((i) => games[i])
-        .map((i) => btn(games[i][0], () => intro(i)))
-        .join("") || "None yet",
-    );
-  show(
-    "<h1>My games</h1>" +
-      panel(
-        group("Favourites", "favourites") + group("Recently played", "recents"),
-      ) +
-      btn("Library", home),
-  );
-}
 function joinRoom() {
-  const code = qrcode(0, "M"),
-    url = new URL("./", location.href).href;
-  code.addData(url);
-  code.make();
+  const url = new URL("./", location.href).href;
   const dialog = document.createElement("dialog");
   dialog.className = "join";
   dialog.innerHTML =
-    "<h2>Join game night</h2>Connect to the same Wi-Fi and scan with your camera." +
-    code.createSvgTag({ scalable: true }) +
+    "<h2>Players</h2>Connect to the same Wi-Fi and scan with your camera." +
+    joinCode() +
     "<b>" +
     safeText(url) +
-    '</b><p>Choose a seat, enter your name and tap Ready.</p><button class="primary">Back to board</button>';
+    '</b><p>Type your name and tap Join.</p><button class="primary">Back to board</button>';
   document.body.append(dialog);
   dialog.onclose = () => dialog.remove();
   dialog.querySelector("button").onclick = () => dialog.close();
@@ -319,7 +205,7 @@ function validSave(save) {
   return (
     Number.isInteger(teams) &&
     teams >= 1 &&
-    teams <= (save.game === 1 ? 6 : 4) &&
+    teams <= ([1,7].includes(save.game) ? 6 : 4) &&
     Number.isInteger(turn) &&
     turn >= 0 &&
     turn < teams &&
@@ -347,7 +233,8 @@ function validGameState(id, data, teams) {
     case 1:
       return GamesBoardTrivial.valid(data.match, teams);
     case 2:
-      return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams);
+      return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams) &&
+        (data.bots === undefined || unique(data.bots) && data.bots.every(range(teams)) && data.bots.length < teams);
     case 3:
       return GamesBoardRoad.valid(data.match, teams) && (!data.solo || teams === 2);
     case 4:
@@ -356,6 +243,9 @@ function validGameState(id, data, teams) {
       return GamesBoardOdd.valid(data.match, teams);
     case 6:
       return GamesBoardFleet.valid(data.match, teams);
+    case 7:
+      return range(3)(data.settings?.level) && GamesBoardKnow.valid(data.match, teams) &&
+        (data.bots === undefined || unique(data.bots) && data.bots.every(range(teams)) && data.bots.length < teams);
     default: return false;
   }
 }

@@ -2,91 +2,224 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>GamesBoard controller</title>
+<meta name="theme-color" content="#0b1d25">
+<meta name="mobile-web-app-capable" content="yes">
+<title>GamesBoard</title>
+<link rel="stylesheet" href="src/games/crown-isles/phone.css">
+<link rel="stylesheet" href="src/games/last-card/phone.css">
 <style>
-  * {box-sizing:border-box}
-  body {margin:auto;max-width:660px;padding:20px 16px calc(22px + env(safe-area-inset-bottom));background:#10182c;color:#f6f7ff;font:16px system-ui;color-scheme:dark}
-  header,summary,.inline,footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
-  header {font-weight:800;letter-spacing:-.5px;margin-bottom:18px}
-  #connection {color:#95ecd3;font-size:13px;letter-spacing:0}
-  details {background:#1e2b46;padding:12px;border-radius:18px}
-  summary {list-style:none;min-height:42px;cursor:pointer}
-  summary::after {content:"Edit";font-size:14px;color:#8dffdc}
-  details[open] summary::after {content:"Close"}
-  #profile {display:grid;gap:10px;margin:12px 0 4px}
-  button,select,input {min-width:0;background:#304263;color:inherit;font:650 16px system-ui;border:1px solid #40577b;border-radius:12px;min-height:50px;padding:10px;touch-action:manipulation;overflow-wrap:anywhere}
-  select,input {width:100%;background:#10182c}
-  button:active,.primary,button[aria-pressed=true] {background:#9af5d4;color:#13243b}
-  button:disabled {opacity:.55}
-  button:focus-visible,summary:focus-visible {outline:3px solid #ffd780}
-  #ready {min-height:44px;font-size:14px;padding-inline:18px}
-  .hit {background:#146456}
-  .miss {background:#783452}
-  #pad {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-  #pad.fleet {grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
-  #pad.fleet button {padding:0;font-size:11px;min-height:34px;border-radius:7px}
-  #pad.fleet button:not(.bf-cell) {grid-column:1/-1;font-size:16px;min-height:48px}
-  #pad.fleet button.bf-cell.miss {background:#e9f1f8;color:#1d3350;opacity:1}
-  #pad.fleet button.bf-cell.hit {background:#d8392f;color:#fff;opacity:1}
-  #pad.fleet button.bf-cell.sunk {background:#5c1612;color:#ffb3ac}
-  .bf-map {display:grid;grid-template-columns:1.2em repeat(10,1fr);gap:2px;margin:6px 0}
-  .bf-map b {font-size:10px;color:#9fd6f7;text-align:center}
-  .bf-map i {aspect-ratio:1;background:#17426b;border-radius:3px}
-  .bf-map .c-S {background:#aab8c6}.bf-map .c-H {background:#e0392f}.bf-map .c-M {background:#f5f7fa}.bf-map .c-K {background:#5a1814}
+  @font-face {font-family:Atlas;src:url(src/fonts/fraunces.woff2)}
+  @font-face {font-family:Harbour;src:url(src/fonts/archivo-black.woff2)}
+  * {box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root {--me:#ffd98a;--ink:#0b1d25;--card:#15303b;--soft:#a9c4c9}
+  [hidden] {display:none!important}
+  body {margin:auto;max-width:620px;min-height:100dvh;padding:calc(10px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:var(--ink);color:#f7f4ea;font:16px/1.4 system-ui,sans-serif;color-scheme:dark;overscroll-behavior:none}
+  h1,h2 {font-family:Atlas,Georgia,serif;line-height:1.08;margin:0}
+  button,input {min-width:0;background:#214451;color:inherit;font:650 16px system-ui,sans-serif;border:0;border-radius:14px;min-height:52px;padding:10px 12px;touch-action:manipulation;overflow-wrap:anywhere}
+  button {transition:transform .08s}
+  button:active {transform:scale(.96)}
+  button:disabled {opacity:.4}
+  button:focus-visible,input:focus-visible {outline:3px solid #ffd98a;outline-offset:2px}
+  .primary {background:var(--me);color:#0b1d25;font-weight:800}
+  small {color:var(--soft)}
+
+  /* Joining */
+  #profile {display:grid;gap:18px;padding-top:4vh}
+  #profile h1 {font-size:40px}
+  #profile p {margin:0;color:var(--soft)}
+  #name {width:100%;font-size:22px;min-height:62px;background:#08161c;border:2px solid #35606f}
+  #badges,#seats {display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  #badges button {padding:0;font-size:27px;aspect-ratio:1}
+  #seats {grid-template-columns:repeat(3,1fr)}
+  #seats button {border-bottom:5px solid var(--seat);line-height:1.2}
+  #seats small {display:block;font-weight:500}
+  [aria-pressed=true] {background:#f7f4ea;color:#0b1d25}
+  [aria-pressed=true] small {color:#35505a}
+  #join {min-height:64px;font-size:20px}
+  .inline {display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #notice:empty {display:none}
+  #notice {background:#7d2f2a;padding:10px 14px;border-radius:12px;color:#fff}
+
+  /* Playing */
+  #strip {display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  #strip b {font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #strip #face {font-size:26px}
+  #connection {margin-left:auto;color:#8fe3bd;font-size:13px;white-space:nowrap}
+  #edit {min-height:40px;padding:6px 12px;font-size:14px}
+  main > h2 {font-size:32px}
+  #turn {margin:6px 0 12px;color:var(--soft)}
+  .myturn #turn {color:var(--me);font-weight:750}
+  #pad {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+  #pad .primary {grid-column:1/-1;min-height:64px;font-size:20px}
+  #pad.words .primary {grid-column:auto;min-height:52px;font-size:16px}
+  #pad.clue .cw-give-clue {grid-column:1/-1;min-height:64px;font-size:20px}
   #pad.words {grid-template-columns:repeat(3,minmax(0,1fr))}
   #pad.words button {font-size:15px;padding:6px}
   #pad.quiz {grid-template-columns:1fr}
-  #pad.quiz button {min-height:62px;border-left:6px solid #75daca}
-  #pad.quiz button:nth-child(even) {border-left-color:#ffbc85}
-  h2 {margin:16px 0 4px;letter-spacing:-.75px}
-  p {margin:6px 0 12px;color:#c7d7f1}
-  #privacy {font-size:.9rem;padding:.4rem .8rem}
-  #private {overflow-wrap:anywhere}
+  #pad.quiz button {min-height:66px}
+  #pad .op-picked {background:#f7f4ea;color:#0b1d25}
+  #privacy {min-height:40px;font-size:14px}
+  #private {overflow-wrap:anywhere;margin:10px 0}
   #private strong {display:block;color:#ffb8ae;margin-top:.45rem}
-  #private em {display:block;font-style:normal;color:#b8d7ff;margin-top:.35rem;font-size:.92rem}
-  #private:not(:empty) {padding:12px;border-radius:12px;color:#ffe4ab;background:#453746;font-weight:650}
-  #status-note {display:block;color:#b8d4ec;font-size:.88rem;margin:4px 0 8px}
-  #clue-entry {margin:10px 0 4px}
-  #clue-word {background:#16243d;border:2px solid #7aa6d1;color:#fff9ec;font-weight:750;letter-spacing:.03em}
-  #badges button {flex:1;padding:0;font-size:22px;min-height:44px}
-  footer {font-size:14px;color:#c7d7f1}
-  input[type=checkbox] {width:20px;min-height:20px;vertical-align:middle;accent-color:#93eacb}
-  @media (orientation:landscape) and (max-height:500px) {
-    body {max-width:none;display:grid;grid-template-columns:35% 1fr;gap:18px;padding:10px}
-    header {margin-bottom:8px}
-    #pad {margin-top:0}
-  }
+  #private em {display:block;font-style:normal;color:#b8d7ff;margin-top:.35rem}
+  #private:not(:empty) {padding:14px;border-radius:14px;color:#ffe4ab;background:#3b3338;font-weight:650}
+  #status-note:not(:empty) {display:block;margin:4px 0 8px}
+  #clue-word {width:100%;font-size:22px;background:#08161c;border:2px solid #35606f}
+  input[type=checkbox] {width:22px;min-height:22px;vertical-align:middle;accent-color:#8fe3bd}
+
+  /* Oligopoly: a wallet, not a remote */
+  #wallet {padding:18px;border-radius:20px;background:var(--me);color:#0b1d25}
+  #wallet strong {display:block;font:46px/1 Harbour,Arial,sans-serif;letter-spacing:-.03em}
+  #wallet small {color:#0b1d25;font-weight:600}
+  .say {margin:18px 0 0}
+  .say h2 {font-size:28px}
+  .say p {margin:6px 0 0;color:var(--soft);white-space:pre-line}
+  .label {margin:24px 0 8px;font-weight:750;font-size:17px}
+  .deeds {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .deed {display:block;width:100%;padding:0 0 10px;text-align:left;background:#fbf3df;color:#142a38;overflow:hidden;font-weight:500}
+  .deed > b {display:block;padding:8px 12px;margin-bottom:8px;background:var(--band);color:#fff;font:19px/1.15 Atlas,Georgia,serif;text-shadow:0 1px 2px #0009}
+  .deed > span,.deed > div {display:flex;justify-content:space-between;gap:8px;padding:1px 12px;font-size:14px}
+  .deed.off {filter:grayscale(.85) brightness(.75)}
+  .deed.open {grid-column:1/-1}
+  .deed .now {background:#ffd977;font-weight:800}
+  .rival {display:flex;align-items:center;gap:10px;padding:11px 14px;margin-top:8px;border-radius:14px;background:var(--card);border-left:6px solid var(--seat)}
+  .rival strong {margin-left:auto}
+  .rival i {display:inline-block;width:9px;height:15px;margin-right:2px;border-radius:2px;background:var(--band)}
+  .rival div {line-height:1.25}
+
+  /* Trivial Chase: the question, and four big answers */
+  .gems {display:flex;gap:8px;align-items:center;margin-bottom:16px}
+  .gems i {width:20px;height:20px;transform:rotate(45deg) scale(.8);border:2px solid #ffffff4d;border-radius:4px}
+  .gems i.on {background:var(--cat);border-color:#fff}
+  .gems b {margin-left:auto}
+  .rival .gems {gap:3px;margin:0 0 0 auto}
+  .rival .gems i {width:14px;height:14px;border-width:1px}
+  .tag {display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;background:var(--cat);color:var(--ink);font-weight:750}
+  .ask {margin:18px 0;font:28px/1.18 Atlas,Georgia,serif}
+  .choices {display:grid;gap:10px}
+  .choices button {display:flex;align-items:center;gap:12px;min-height:70px;text-align:left;font-size:20px;background:#fbf3df;color:#142038}
+  .choices button:disabled {opacity:1}
+  .choices button b {display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:10px;background:var(--cat);color:var(--ink)}
+  .choices .faded:disabled {opacity:.45}
+  .choices .picked {background:#ffd977}
+  .choices .right {background:#147a4c;color:#fff}
+  .choices .wrong {background:#9c2f27;color:#fff}
+  .choices .right b,.choices .wrong b {background:#fff;color:#142038}
+  .choices .cat {background:var(--cat);color:var(--ink);min-height:62px}
+  .choices .cat small {margin-left:auto;color:inherit;font-weight:600;text-align:right}
+  .choices .prize {min-height:88px;font-size:23px;outline:3px solid #ffe3a0;outline-offset:-3px}
+  .roll {width:100%;min-height:150px;font-size:34px;margin-top:18px}
+  .verdict {margin-top:16px;padding:16px;border-radius:16px;background:var(--card)}
+  .verdict h2 {font-size:28px}
+  .verdict p {margin:6px 0 0}
+  .drain {height:12px;margin-top:14px;border-radius:6px;background:#0007;overflow:hidden}
+  .drain i {display:block;height:100%;background:#ffd977;transform-origin:left}
+
+  /* Battlefleet: a chart to aim on, and a fleet to drag into place */
+  .bridge {display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:center;margin-bottom:14px}
+  .bridge h2 {font-size:27px}
+  .bridge p {margin:5px 0 0;color:var(--soft)}
+  .chart {position:relative;display:grid;grid-template-columns:repeat(10,1fr);background:#123a5c;border-radius:8px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  .chart > i {aspect-ratio:1;border:solid #ffffff1f;border-width:0 1px 1px 0}
+  .chart > i.miss {background:radial-gradient(#e8f1f8 26%,#0000 30%)}
+  .chart > i.hit {background:radial-gradient(#ff5a48 40%,#0000 44%)}
+  .chart > i.down {background:#5c1612 radial-gradient(#ff8b7d 30%,#0000 34%)}
+  .chart > i.line {background-color:#ffffff24}
+  .chart > i.aim {background-color:#ffd977;box-shadow:inset 0 0 0 3px #0b1d25}
+  .chart.wait {opacity:.6}
+  .chart > i.new {animation:splash .8s}
+  @keyframes splash {0% {background-color:#fff}}
+  .frame {display:grid;grid-template-columns:18px 1fr;gap:3px}
+  .frame .across,.frame .down {display:grid;font-size:12px;color:#9fd6f7;text-align:center}
+  .frame .across {grid-column:2;grid-template-columns:repeat(10,1fr)}
+  .frame .down {grid-template-rows:repeat(10,1fr);align-items:center}
+  .ship {position:absolute;z-index:1;padding:0;min-height:0;border-radius:999px;background:#c3ced8;box-shadow:inset 0 0 0 3px #6d7f8f,0 2px 5px #0008;touch-action:none}
+  .ship:active {transform:none}
+  .ship.held {z-index:2;background:#ffd977;box-shadow:inset 0 0 0 3px #a37210,0 8px 18px #000a}
+  .ship.bad {background:#d8453b;box-shadow:inset 0 0 0 3px #6d1511}
+  .mini .ship {box-shadow:none}
+  .mini > i.miss,.mini > i.hit,.mini > i.down {position:relative;z-index:2}
+  .mini > i.miss {background:radial-gradient(#e8f1f8 42%,#0000 46%)}
+  .mini .ship.sunk {background:#7d2f2a}
+  .tray {display:flex;flex-wrap:wrap;gap:10px;min-height:44px;margin:14px 0}
+  .tray .ship {position:static;height:34px}
+  .foes {display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0;color:var(--soft);font-size:14px}
+  .foes s {color:#ff9c90}
+  .fire {width:100%;min-height:76px;font-size:26px}
+  .two {display:grid;grid-template-columns:1fr 2fr;gap:10px}
+  .two button {min-height:66px;font-size:19px}
+
+  /* The paddle: fills the phone while a lot is open */
+  #sale {position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;gap:14px;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));background:var(--ink);overflow:auto}
+  #sale.lead {background:#0e4b3a}
+  #sale.lost {animation:lost .4s}
+  @keyframes lost {30% {background:#8c2a24;transform:translateX(-7px)} 60% {transform:translateX(7px)}}
+  #sale header {display:flex;justify-content:space-between;align-items:start;gap:12px}
+  #sale header h2 {font-size:30px}
+  #sale header i {display:block;width:56px;height:8px;border-radius:4px;margin-bottom:8px;background:var(--band)}
+  #sale .cash {text-align:right;font-weight:800;font-size:20px}
+  #sale .cash small {display:block;font-weight:500;font-size:13px}
+  #sale .price {margin:auto 0;text-align:center}
+  #sale .price strong {display:block;font:clamp(64px,23vw,120px)/1 Harbour,Arial,sans-serif;letter-spacing:-.045em}
+  #sale .price b {font-size:22px}
+  #clock {height:14px;border-radius:7px;background:#0007;overflow:hidden}
+  #clock i {display:block;height:100%;background:#53d3a3;transform-origin:left}
+  #call {text-align:center;font-weight:800;font-size:19px;min-height:1.4em}
+  #bids {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #bids button {min-height:76px;font-size:25px;background:var(--me);color:#0b1d25;font-weight:800}
+  #bids button:first-child {grid-column:1/-1;min-height:112px;font-size:38px}
+  #out {background:#214451}
+  /* Making and answering a trade */
+  #deal {position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top)) 18px 0;background:var(--ink);overflow:auto}
+  #deal h2 {font-size:30px}
+  #deal > p {margin:8px 0 0;color:var(--soft)}
+  .pick {display:grid;gap:8px}
+  .pick > * {display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:12px;background:var(--card);text-align:left;font-weight:650}
+  .pick > * > i {flex:none;width:12px;height:34px;border-radius:3px;background:var(--band)}
+  .pick small {display:block;font-weight:500}
+  .pick b {margin-left:auto}
+  .pick .gain {color:#ffd977}
+  .pick > [aria-pressed=true] {background:#f7f4ea;color:#0b1d25}
+  .pick [aria-pressed=true] small {color:#35505a}
+  .steps {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+  .steps button {padding:8px 2px}
+  #deal .foot {position:sticky;bottom:0;display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:auto;padding:16px 0 calc(18px + env(safe-area-inset-bottom));background:linear-gradient(#0b1d2500,var(--ink) 16px)}
+  #deal .foot button {min-height:66px;font-size:20px}
+  .rival button {min-height:44px;padding:6px 14px;font-size:15px}
+
+  @media (max-height:600px) {#sale .price strong {font-size:56px}#bids button:first-child {min-height:70px;font-size:28px}#bids button {min-height:54px}}
+  @media (prefers-reduced-motion:reduce) {#sale.lost {animation:none}}
 </style>
-<section>
-  <header>GamesBoard <span id="connection" role="status">Connecting…</span></header>
-  <details open>
-    <summary><strong id="identity">Choose your seat</strong></summary>
-    <div id="profile">
-      <input id="name" maxlength="24" aria-label="Player name" placeholder="Player name">
-      <div class="inline" id="badges" aria-label="Choose a badge"></div>
-      <select aria-label="Team"><option value="0">Spectator</option></select>
-    </div>
-  </details>
-  <div class="inline" style="margin-top:10px">
-    <small id="lobby-status"></small>
-    <button id="ready" disabled>Ready</button>
-  </div>
+<section id="profile">
+  <div><h1>Join the table</h1><p id="lobby-status">Your phone is your private screen.</p></div>
   <p id="notice" role="alert"></p>
+  <input id="name" maxlength="16" aria-label="Your name" placeholder="Your name" autocomplete="given-name">
+  <div id="badges" aria-label="Choose a badge"></div>
+  <div id="seats" aria-label="Choose a seat"></div>
+  <button id="join" class="primary">Join</button>
+  <label class="inline"><span>Vibrate on my turn</span><input id="buzz" type="checkbox"></label>
 </section>
-<main>
-  <h2>GamesBoard</h2>
-  <p id="turn" aria-live="polite">Waiting for the TV…</p>
-  <small id="status-note" aria-live="polite"></small>
-  <button id="privacy" hidden aria-controls="private">Hide clues</button>
-  <p id="private"></p>
-  <div id="clue-entry" hidden><input id="clue-word" maxlength="20" autocomplete="off" placeholder="One-word clue" aria-label="One-word clue"></div>
-  <div id="pad"></div>
-  <footer><label><input id="buzz" type="checkbox"> Turn vibration</label><span>Local room</span></footer>
-</main>
+<div id="play" hidden>
+  <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="edit">Edit</button></div>
+  <main>
+    <h2>GamesBoard</h2>
+    <p id="turn" aria-live="polite">Waiting for the TV…</p>
+    <div id="game"></div>
+    <small id="status-note" aria-live="polite"></small>
+    <button id="privacy" hidden aria-controls="private">Hide clues</button>
+    <p id="private"></p>
+    <div id="clue-entry" hidden><input id="clue-word" maxlength="20" autocomplete="off" placeholder="One-word clue" aria-label="One-word clue"></div>
+    <div id="pad"></div>
+    <div id="more"></div>
+  </main>
+</div>
+<section id="deal" hidden aria-label="Trade"></section>
+<section id="sale" hidden aria-label="Auction"></section>
 <script>
   const el = id => document.getElementById(id);
-  const seat = document.querySelector("select"), box = el("pad"), msg = el("turn");
-  const nameInput = el("name"), readyButton = el("ready"), profile = document.querySelector("details");
+  const box = el("pad"), msg = el("turn"), nameInput = el("name"), profile = el("profile");
+  const seatColors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"];
+  let mySeat = 0;
   const token = localStorage.getItem("gamesboard-token") ||
     [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2, "0")).join("");
   localStorage.setItem("gamesboard-token", token);
@@ -95,41 +228,61 @@
     method: data ? "POST" : "GET", cache:"no-store", signal,
     headers: {"X-Player": token}, body: data ? JSON.stringify(data) : undefined,
   });
-  for (let i = 1; i <= 12; i++) seat.add(new Option("Team " + i, i));
-  seat.value = localStorage.getItem(room) || "0";
-  nameInput.value = localStorage.getItem("gamesboard-name") || "Player";
-  el("buzz").checked = localStorage.getItem("gamesboard-buzz") === "yes";
+  // The seat and the name survive a locked screen or a reload, so a phone always comes back to its own team.
+  mySeat = Number(localStorage.getItem(room)) || 0;
+  nameInput.value = localStorage.getItem("gamesboard-name") || "";
+  el("buzz").checked = localStorage.getItem("gamesboard-buzz") !== "no";
   el("buzz").onchange = () => localStorage.setItem("gamesboard-buzz", el("buzz").checked ? "yes" : "no");
-  let badge = Number(localStorage.getItem("gamesboard-badge")) || 0;
-  let ready = sessionStorage.getItem(room) === seat.value && seat.value !== "0";
+  const buzz = pattern => { if (el("buzz").checked) navigator.vibrate?.(pattern); };
+  let badge = Number(localStorage.getItem("gamesboard-badge") ?? Math.floor(Math.random() * 6)) || 0;
+  let wanted = mySeat, taken = {}, held = [], eager = false, chosen = false;
   let joined = -1, last = "", busy = false, polling, queue = Promise.resolve();
-  if (ready) profile.open = false;
   const badges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
+  const myName = () => nameInput.value.trim() || "Player " + (wanted || mySeat || 1);
   function identity() {
-    el("identity").textContent = badges[badge] + " " + (seat.value === "0" ? "Choose your seat" : "Team " + seat.value);
+    document.body.dataset.seat = mySeat;
+    document.documentElement.style.setProperty("--me", seatColors[mySeat - 1] || "#ffd98a");
+    el("face").textContent = badges[badge];
+    el("identity").textContent = myName();
     [...el("badges").children].forEach((b, i) => b.setAttribute("aria-pressed", i === badge));
-    readyButton.textContent = ready ? "Not ready" : "Ready";
-    readyButton.className = ready ? "primary" : "";
-    readyButton.disabled = joined <= 0;
+    el("seats").replaceChildren(...seatColors.map((color, i) => {
+      const b = document.createElement("button"), who = taken[i + 1], mine = i + 1 === mySeat;
+      b.dataset.seat = i + 1;
+      b.style.setProperty("--seat", color);
+      b.append("Seat " + (i + 1), Object.assign(document.createElement("small"), {textContent: mine ? "You" : who?.name || (held.includes(i + 1) ? "Away" : "Free")}));
+      b.disabled = held.includes(i + 1) && !mine;
+      b.setAttribute("aria-pressed", i + 1 === wanted);
+      b.onclick = () => { wanted = i + 1; chosen = true; identity(); };
+      return b;
+    }));
+    el("join").textContent = mySeat ? "Save" : "Join";
+  }
+  function showProfile(open) {
+    profile.hidden = !open;
+    el("play").hidden = open;
+    if (open) el("sale").hidden = el("deal").hidden = true;
   }
   badges.forEach((icon, i) => {
     const b = document.createElement("button");
     b.textContent = icon;
-    b.onclick = () => {
-      badge = i;
-      localStorage.setItem("gamesboard-badge", i);
-      heartbeat();
-    };
+    b.setAttribute("aria-label", "Badge " + icon);
+    b.onclick = () => { badge = i; identity(); };
     el("badges").append(b);
   });
-  nameInput.onchange = () => {
-    localStorage.setItem("gamesboard-name", nameInput.value);
-    heartbeat();
-  };
-  readyButton.onclick = () => {
-    ready = !ready;
-    sessionStorage.setItem(room, ready ? seat.value : "0");
-    if (ready) profile.open = false;
+  el("edit").onclick = () => { wanted = mySeat; identity(); showProfile(true); };
+  nameInput.onkeydown = e => { if (e.key === "Enter") el("join").click(); };
+  el("join").onclick = () => {
+    // A quick tap can beat the first reply from the TV. Join as soon as a free seat is known.
+    eager = !wanted;
+    if (eager) { el("join").textContent = "Joining…"; return; }
+    localStorage.setItem("gamesboard-name", nameInput.value.trim());
+    localStorage.setItem("gamesboard-badge", badge);
+    el("notice").textContent = "";
+    if (wanted !== mySeat) {
+      resetView();
+      mySeat = wanted;
+    }
+    showProfile(false);
     heartbeat();
   };
   const privacy = el("privacy"), privateInfo = el("private");
@@ -164,88 +317,530 @@
     box.replaceChildren();
     el("private").textContent = "";
   }
-  seat.onchange = () => {
+  function leaveSeat(notice) {
     resetView();
-    ready = false;
-    sessionStorage.removeItem(room);
-    msg.textContent = "Joining…";
-    el("notice").textContent = "";
+    mySeat = wanted = 0;
+    chosen = false;
+    localStorage.removeItem(room);
+    el("notice").textContent = notice;
+    showProfile(true);
     heartbeat();
-  };
-  function leaveReleasedSeat(n) {
-    if (n !== +seat.value) return;
-    seat.value = "0";
-    profile.open = true;
-    seat.onchange();
-    el("notice").textContent = "Host released Team " + n + ". Choose a different seat.";
   }
   let retry;
   function heartbeat() {
     clearTimeout(retry);
     identity();
     queue = queue.then(async () => {
-      const n = +seat.value;
-      const result = await request("lobby", {seat:n, name:nameInput.value.trim() || "Player", ready, badge});
-      if (n !== +seat.value) return;
-      if (result.status === 403) return leaveReleasedSeat(n);
-      if (result.status === 409) {
-        el("notice").textContent = "Team " + n + " is taken. Choose another seat.";
-        seat.value = "0";
-        ready = false;
-        resetView();
-        heartbeat();
-        return;
+      const n = mySeat;
+      const result = await request("lobby", {seat:n, name:myName().slice(0,24), ready:n > 0, badge});
+      if (n !== mySeat) return;
+      if (result.status === 403) return leaveSeat("The host freed your seat. Choose another one.");
+      if (result.status === 409 && !chosen) {
+        // Two phones were offered the same seat. This one quietly takes the next.
+        eager = true;
+        held.push(n);
+        return leaveSeat("");
       }
+      if (result.status === 409) return leaveSeat("Someone else has seat " + n + ". Choose another one.");
       if (!result.ok) throw Error();
       if (joined !== n) {
         joined = n;
-        localStorage.setItem(room, n);
-        identity();
+        if (n) localStorage.setItem(room, n);
+        polling?.abort();
         polling = new AbortController();
         poll(n, polling.signal);
       }
-      const lobby = await (await request("lobby")).json();
-      el("lobby-status").textContent = Object.keys(lobby.players).length + " joined · " + lobby.ready + " ready";
+      const lobby = await (await request("lobby")).json(), count = Object.keys(lobby.players).length;
+      taken = lobby.players;
+      held = lobby.held;
+      // Suggest the first free seat, so joining takes a name and one tap.
+      if (!mySeat && (!wanted || held.includes(wanted))) wanted = seatColors.findIndex((_, i) => !held.includes(i + 1)) + 1;
+      el("lobby-status").textContent = count ? count + (count === 1 ? " player is" : " players are") + " at the table." : "Your phone is your private screen.";
+      identity();
       el("connection").textContent = "● Connected";
+      if (eager && wanted) el("join").click();
     }).catch(() => {
       el("connection").textContent = "Reconnecting…";
       clearTimeout(retry);
       retry = setTimeout(heartbeat, 1200);
     });
   }
+
+  // Everything below draws text through textContent, because names come from other phones.
+  function make(tag, className, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.append(...children.filter(c => c !== null && c !== undefined && c !== ""));
+    return node;
+  }
+  const money = n => "£" + n.toLocaleString("en-GB");
+  async function send(kind, value) {
+    try {
+      const res = await request("acts", {seat:mySeat, kind, value});
+      if (!res.ok && res.status !== 409) (el("call") || statusNote).textContent = "Not sent. Try again.";
+    } catch {
+      (el("call") || statusNote).textContent = "Connection lost. Watch the TV.";
+    }
+  }
+  let opened = "";
+  function deedCard(d, full) {
+    const open = full || opened === d.name;
+    const card = make(full ? "div" : "button", "deed" + (d.mortgaged ? " off" : "") + (open ? " open" : ""));
+    card.style.setProperty("--band", d.color);
+    card.append(make("b", "", d.name));
+    if (open) {
+      card.append(...d.table.map(([label, value], i) => make("div", d.color && d.cost && i === d.level && !full ? "now" : "", make("span", "", label), make("b", "", value))),
+        make("span", "", make("small", "", "Price " + money(d.price)), make("small", "", "Mortgage " + money(d.loan))));
+      card.lastChild.querySelectorAll("small").forEach(x => x.style.color = "#4a5f69");
+    } else card.append(make("span", "", d.mortgaged ? "Mortgaged" : d.rent ? "Rent " + money(d.rent) : "Rent by dice",
+      make("b", "", d.level === 5 ? "🏨" : "🏠".repeat(d.level))));
+    if (!full) {
+      card.setAttribute("aria-expanded", open);
+      card.onclick = () => { opened = open ? "" : d.name; if (latest) drawOligopoly(latest); };
+    }
+    return card;
+  }
+  let latest = null, clockEnds = 0, clockTotal = 1, clockTimer, wasLeading = false, lastLot = "";
+  function drawOligopoly(d) {
+    latest = d;
+    document.querySelector("main > h2").hidden = msg.hidden = true;
+    const wallet = make("div", "", make("small", "", d.piece + " Your cash"), make("strong", "", d.out ? "Bankrupt" : money(d.cash)),
+      make("small", "", d.out ? "Thanks for playing" : "Worth " + money(d.worth) + " · " + (d.locked ? "Locked up" : "On " + d.place) + (d.keys ? " · Release card" : "")));
+    wallet.id = "wallet";
+    const say = d.mine ? make("div", "say", make("h2", "", d.title), make("p", "", d.prompt)) :
+      make("div", "say", make("h2", "", d.active + "’s turn"), make("p", "", d.news));
+    if (d.lapsed) say.append(make("p", "", "Your trade no longer adds up, so it was not sent."));
+    el("game").replaceChildren(wallet, say, ...(d.buying ? [make("div", "deeds", deedCard(d.buying, true))] : []));
+    if (d.buying) el("game").lastChild.style.marginTop = "14px";
+    const deeds = d.deeds.length ? [make("div", "label", "Your deeds"), make("div", "deeds", ...d.deeds.map(x => deedCard(x)))] : [];
+    el("more").replaceChildren(...deeds, make("div", "label", "Everyone else"), ...d.rivals.map(r => {
+      const chips = r.deeds.map(x => { const i = make("i"); i.style.setProperty("--band", x.color); return i; });
+      const line = make("div", "rival", r.piece, make("div", "", make("b", "", r.name), make("br"), ...chips), make("strong", "", r.out ? "Out" : money(r.cash)));
+      line.style.setProperty("--seat", r.color);
+      if (!r.out && !d.out && d.trades && [...r.deeds, ...d.deeds].some(x => x.free)) {
+        const b = make("button", "", "Trade");
+        b.setAttribute("aria-label", "Trade with " + r.name);
+        b.onclick = () => { deal = { to:r.seat, give:[], get:[], cash:0 }; drawDeal(latest); el("deal").scrollTop = 0; };
+        line.append(b);
+      }
+      return line;
+    }));
+    drawDeal(d);
+    drawSale(d);
+  }
+  let triviaKey = "";
+  function drawTrivial(d) {
+    document.querySelector("main > h2").hidden = msg.hidden = true;
+    clearInterval(clockTimer);
+    const key = d.step + d.phase + d.mine;
+    if (key !== triviaKey) {
+      if (d.result && d.ask.picked >= 0) buzz(d.ask.picked === d.result.right ? [40,60,40] : 220);
+      else if (d.mine) buzz(35);
+      scrollTo(0, 0);
+    }
+    triviaKey = key;
+    const gems = p => {
+      const line = make("div", "gems", ...d.categories.map((c, i) => {
+        const gem = make("i", p.gems.includes(i) ? "on" : "");
+        gem.style.setProperty("--cat", c.color);
+        gem.title = c.gem;
+        return gem;
+      }));
+      line.setAttribute("aria-label", p.gems.length + " of 6 gems");
+      return line;
+    };
+    const tint = (node, c) => { node.style.setProperty("--cat", c.color); node.style.setProperty("--ink", c.ink); return node; };
+    // Every choice goes out with the step it belongs to, so a late tap cannot answer the next question.
+    const choose = (kind, pick, node, group) => {
+      node.onclick = () => {
+        group.querySelectorAll("button").forEach(b => { b.disabled = true; b.classList.toggle("faded", b !== node); });
+        node.classList.add("picked");
+        buzz(20);
+        send(kind, d.step * 100 + pick);
+        setTimeout(() => { if (group.isConnected && triviaKey === key) drawTrivial(d); }, 2500);
+      };
+      return node;
+    };
+    const say = (title, text) => make("div", "say", make("h2", "", title), text ? make("p", "", text) : null);
+    const rollButton = label => {
+      const wrap = make("div"), b = make("button", "primary roll", label);
+      wrap.append(choose("roll", 0, b, wrap));
+      return wrap;
+    };
+    const mine = gems(d.players.find(p => p.me));
+    mine.append(make("b", "", d.players.find(p => p.me).gems.length + " of 6 gems"));
+    const page = [mine], list = make("div", "choices");
+    if (d.ask) {
+      const c = d.categories[d.ask.category], r = d.result, live = !r && d.ask.picked < 0;
+      page.push(tint(make("div", "tag", make("span", "", c.symbol + " " + c.name), make("span", "", d.answering ? "Your question" : d.active + "’s question")), c));
+      page.push(make("div", "ask", d.ask.prompt));
+      d.ask.options.forEach((option, i) => {
+        const look = r ? (i === r.right ? "right" : i === d.ask.picked ? "wrong" : "faded") : live ? "" : i === d.ask.picked ? "picked" : "faded";
+        const b = tint(make("button", look, make("b", "", r && i === r.right ? "✓" : r && i === d.ask.picked ? "✗" : "ABCD"[i]), make("span", "", option)), c);
+        b.disabled = !live;
+        list.append(choose(d.answering ? "answer" : "guess", i, b, list));
+      });
+      page.push(list);
+      if (d.clock) {
+        const bar = make("i"), end = clockEnds;
+        page.push(make("div", "drain", bar));
+        const tick = () => { bar.style.transform = "scaleX(" + Math.max(0, end - performance.now()) / d.clock.total + ")"; };
+        tick();
+        clockTimer = setInterval(tick, 100);
+      }
+      if (r) {
+        const own = d.answering ? r.title : d.ask.picked < 0 ? d.active + (r.hit ? " got it" : " missed it") : d.ask.picked === r.right ? "You knew it" : r.hit ? "You missed it" : "You missed it too";
+        page.push(make("div", "verdict", make("h2", "", own), make("p", "", r.hint)));
+        page.push(d.mine ? rollButton(r.hit ? "Roll again" : "Your turn · Roll") : make("div", "say", make("p", "", d.next + (r.hit ? " rolls again" : " is next"))));
+      } else page.push(make("div", "say", make("p", "", d.answering ? d.ask.stake : live ? "Play along. It’s just for fun and wins no gems." : "Locked in. Watch the TV.")));
+    } else if (d.mine && d.phase === "roll") {
+      page.push(say("Your turn", "You’re on " + d.space), rollButton("Roll"));
+    } else if (d.mine && d.phase === "choose") {
+      page.push(say("You rolled " + d.die, "Where to?"));
+      for (const m of d.moves) list.append(choose("move", m.to, tint(make("button", "cat" + (m.prize ? " prize" : ""), make("span", "", m.name), make("small", "", m.tag)), m), list));
+      list.style.marginTop = "16px";
+      page.push(list);
+    } else if (d.mine) {
+      page.push(say(d.phase === "finalCategory" ? "Pick " + d.active + "’s final category" : "Pick any category", d.phase === "finalCategory" ? "One right answer wins the game. Choose carefully." : ""));
+      d.categories.forEach((c, i) => list.append(choose("pick", i, tint(make("button", "cat", c.symbol + " " + c.name), c), list)));
+      list.style.marginTop = "16px";
+      page.push(list);
+    } else {
+      const title = d.phase === "moving" ? d.active + " is on the move" : d.phase === "finalCategory" ? d.chooser + " picks the final category" : d.active + (d.phase === "roll" ? " to roll" : " is choosing");
+      page.push(say(title, "The next question will show up here."));
+    }
+    el("game").replaceChildren(...page);
+    el("more").replaceChildren(...(d.players.length > 1 ? [make("div", "label", "Everyone else")] : []), ...d.players.filter(p => !p.me).map(p => {
+      const line = make("div", "rival", make("b", "", p.name), gems(p));
+      line.style.setProperty("--seat", p.color);
+      return line;
+    }));
+  }
+  let aim = -1, dragging = false, waiting = null, shotsSeen = -1;
+  const place = (node, ship) => {
+    node.style.left = ship.cell % 10 * 10 + "%";
+    node.style.top = Math.floor(ship.cell / 10) * 10 + "%";
+    node.style.width = (ship.across ? ship.length : 1) * 10 + "%";
+    node.style.height = (ship.across ? 1 : ship.length) * 10 + "%";
+  };
+  function chart(marks, ships, className) {
+    const grid = make("div", "chart " + className);
+    for (let i = 0; i < 100; i++) grid.append(make("i", marks[i]));
+    for (const ship of ships) if (ship.cell >= 0) {
+      const node = make("div", "ship" + (ship.sunk ? " sunk" : ""));
+      place(node, ship);
+      grid.append(node);
+    }
+    return grid;
+  }
+  const framed = grid => make("div", "frame", make("div", "across", ...Array.from({length:10}, (_, i) => make("span", "", String(i + 1)))),
+    make("div", "down", ...[..."ABCDEFGHIJ"].map(c => make("span", "", c))), grid);
+  const squareAt = (grid, e) => {
+    const r = grid.getBoundingClientRect();
+    const col = Math.floor((e.clientX - r.left) / r.width * 10), row = Math.floor((e.clientY - r.top) / r.height * 10);
+    return { col, row, inside:col >= 0 && col < 10 && row >= 0 && row < 10 };
+  };
+  const square = cell => "ABCDEFGHIJ"[Math.floor(cell / 10)] + (cell % 10 + 1);
+  function drawFleet(d) {
+    // A drag must survive news from the TV, such as the other side placing a ship.
+    if (dragging) { waiting = d; return; }
+    waiting = null;
+    document.querySelector("main > h2").hidden = msg.hidden = true;
+    el("more").replaceChildren();
+    if (d.phase === "place") { shotsSeen = 0; aim = -1; return drawHarbour(d); }
+    if (d.last && shotsSeen !== d.shots && !d.busy) {
+      if (shotsSeen >= 0) buzz(d.last.result === "miss" ? 25 : d.last.mine ? [50,40,50] : [260,60,260]);
+      shotsSeen = d.shots;
+    }
+    const last = d.last, now = Boolean(last);
+    const own = d.rows.join("").split("").map((c, i) => ({ M:"miss", H:"hit", K:"down" }[c] || "") + (now && !last.mine && last.cell === i ? " new" : ""));
+    const theirs = [...d.target].map((v, i) => ["", "miss", "hit", "down"][v] + (now && last.mine && last.cell === i ? " new" : ""));
+    const news = d.busy ? "Shell in the air…" : !last ? "First shot of the battle" : last.mine ?
+      (last.result === "miss" ? "You missed at " : last.result === "hit" ? "You hit something at " : "You sank the " + last.ship + " at ") + last.square :
+      (last.result === "miss" ? "They missed at " : last.result === "hit" ? "Your " + last.ship + " is hit at " : "They sank your " + last.ship + " at ") + last.square;
+    const title = d.mine ? "Your shot" : d.busy ? "Watch the TV" : d.foe.name + " is aiming";
+    if (aim >= 0 && d.target[aim] !== "0") aim = -1;
+    const grid = chart(theirs, [], d.mine ? "" : "wait"), fire = make("button", "primary fire");
+    const paint = () => {
+      [...grid.children].forEach((sq, i) => {
+        sq.classList.toggle("aim", i === aim);
+        sq.classList.toggle("line", aim >= 0 && i !== aim && (i % 10 === aim % 10 || Math.floor(i / 10) === Math.floor(aim / 10)));
+      });
+      fire.disabled = !d.mine || aim < 0;
+      fire.textContent = aim < 0 ? (d.mine ? "Pick a square" : "Pick your next square") : d.mine ? "Fire at " + square(aim) : "Next: " + square(aim);
+    };
+    // Slide a finger over the chart to move the crosshair. Nothing is fired until the button is pressed.
+    const track = e => {
+      const at = squareAt(grid, e), cell = at.row * 10 + at.col;
+      if (at.inside && cell !== aim && d.target[cell] === "0") { aim = cell; buzz(8); paint(); }
+    };
+    grid.onpointerdown = e => { grid.setPointerCapture(e.pointerId); track(e); };
+    grid.onpointermove = e => { if (grid.hasPointerCapture(e.pointerId)) track(e); };
+    fire.onclick = () => {
+      fire.disabled = true;
+      fire.textContent = "Fired";
+      buzz(40);
+      send("fire", d.shots * 100 + aim);
+      setTimeout(() => { if (fire.isConnected) paint(); }, 2500);
+    };
+    paint();
+    const foes = make("div", "foes", make("span", "", d.foe.name + ":"), ...d.foes.map(ship => make(ship.sunk ? "s" : "span", "", ship.name + " " + ship.length)));
+    el("game").replaceChildren(make("div", "bridge", chart(own, d.ships, "mini"), make("div", "", make("h2", "", title), make("p", "", news), d.left ? make("p", "", d.left + (d.left === 1 ? " shot left" : " shots left")) : null)),
+      framed(grid), foes, fire);
+  }
+  // Placing the fleet: drag a ship to move it, tap it to turn it.
+  function drawHarbour(d) {
+    const ships = d.ships.map(ship => ({ ...ship })), grid = chart([], [], ""), tray = make("div", "tray");
+    const cells = (ship, cell = ship.cell, across = ship.across) => Array.from({ length:ship.length }, (_, k) => cell + k * (across ? 1 : 10));
+    const free = (ship, cell, across) => {
+      if (across ? cell % 10 + ship.length > 10 : Math.floor(cell / 10) + ship.length > 10) return false;
+      const used = new Set(ships.filter(other => other !== ship && other.cell >= 0).flatMap(other => cells(other)));
+      return !cells(ship, cell, across).some(c => used.has(c));
+    };
+    const settle = (ship, k) => send("place", k * 1000 + ship.cell * 10 + (ship.across ? 1 : 0));
+    const note = make("p", "", d.ready ? (d.foeReady ? "" : "Waiting for " + d.foe.name + ".") : "Drag to move. Tap to turn.");
+    ships.forEach((ship, k) => {
+      const node = make("button", "ship");
+      node.setAttribute("aria-label", ship.name + ", " + ship.length + " squares");
+      node.disabled = d.ready;
+      node.style.opacity = 1;
+      if (ship.cell >= 0) { place(node, ship); grid.append(node); }
+      else { node.style.width = ship.length * 34 + "px"; tray.append(node); }
+      node.onpointerdown = e => {
+        e.preventDefault();
+        dragging = true;
+        node.setPointerCapture(e.pointerId);
+        const start = { ...ship }, x = e.clientX, y = e.clientY, box = node.getBoundingClientRect();
+        const grip = Math.min(ship.length - 1, Math.floor((ship.across ? (x - box.left) / box.width : (y - box.top) / box.height) * ship.length));
+        let moved = false, shown = node;
+        node.onpointermove = e => {
+          if (!moved && Math.hypot(e.clientX - x, e.clientY - y) < 8) return;
+          moved = true;
+          const at = squareAt(grid, e);
+          if (at.row < -1 || at.row > 10) return;
+          // The finger stays on the ship in the tray, so a copy is laid on the chart instead of moving it.
+          if (shown === node && start.cell < 0) { shown = make("div", "ship"); grid.append(shown); node.style.opacity = 0; }
+          shown.classList.add("held");
+          const clamp = (n, max) => Math.max(0, Math.min(max, n));
+          const col = clamp(at.col - (ship.across ? grip : 0), 10 - (ship.across ? ship.length : 1));
+          const row = clamp(at.row - (ship.across ? 0 : grip), 10 - (ship.across ? 1 : ship.length));
+          if (ship.cell !== row * 10 + col) { ship.cell = row * 10 + col; buzz(8); place(shown, ship); }
+          shown.classList.toggle("bad", !free(ship, ship.cell, ship.across));
+        };
+        const drop = cancelled => {
+          node.onpointermove = node.onpointerup = node.onpointercancel = null;
+          dragging = false;
+          let ok = !cancelled;
+          if (ok && !moved && start.cell >= 0) {
+            // Turn around the first square, sliding back onto the chart if the ship would hang off it.
+            ship.across = !ship.across;
+            const row = Math.min(Math.floor(ship.cell / 10), 10 - (ship.across ? 1 : ship.length)), col = Math.min(ship.cell % 10, 10 - (ship.across ? ship.length : 1));
+            ship.cell = row * 10 + col;
+          } else if (ok && !moved) ship.cell = [...Array(100).keys()].find(c => free(ship, c, true));
+          ok &&= ship.cell >= 0 && free(ship, ship.cell, ship.across);
+          if (ok) settle(ship, k);
+          else buzz(120);
+          const next = waiting || d;
+          drawFleet({ ...next, ships:next.ships.map((other, i) => i === k ? (ok ? ship : start) : other) });
+          if (!ok && !cancelled) el("game").querySelector(".say p").textContent = moved ? "Ships can’t overlap." : "No room to turn there.";
+        };
+        node.onpointerup = () => drop(false);
+        node.onpointercancel = () => drop(true);
+      };
+    });
+    const all = ships.every(ship => ship.cell >= 0);
+    const mix = make("button", "", all ? "Mix them up" : "Place for me"), ready = make("button", "primary", "Ready");
+    mix.onclick = () => send("shuffle");
+    ready.disabled = !all;
+    ready.onclick = () => { ready.disabled = true; send("ready"); setTimeout(() => { ready.disabled = false; }, 2500); };
+    const head = make("div", "say", make("h2", "", d.ready ? "Fleet hidden" : "Hide your fleet"), note);
+    head.style.margin = "0 0 14px";
+    el("game").replaceChildren(head, framed(grid), ...(d.ready ? [] : [tray, make("div", "two", mix, ready)]));
+  }
+  // Offers can be put together at any time, whoever's turn it is.
+  let deal = null, dealSeen = "";
+  function drawDeal(d) {
+    const page = el("deal"), o = d?.offer, rival = deal && d?.rivals?.find(r => r.seat === deal.to);
+    if (!rival || rival.out || d.out || !d.trades) deal = null;
+    page.hidden = !o && !d?.asking && !deal;
+    const key = o ? JSON.stringify([o.mine, o.other, o.cash, o.get, o.give]) : "";
+    if (key && key !== dealSeen && !o.mine) buzz([60,60,60]);
+    dealSeen = key;
+    if (page.hidden) return page.replaceChildren();
+    const row = (tag, x, detail, extra) => {
+      const node = make(tag, "", make("i"), make("span", "", x.name + (x.mortgaged ? " · Mortgaged" : ""), make("small", extra ? "gain" : "", extra || detail)), make("b", "", money(x.price)));
+      node.firstChild.style.setProperty("--band", x.color);
+      return node;
+    };
+    const cashRow = n => make("div", "", make("span", "", "Cash"), make("b", "", money(n)));
+    const button = (label, className, tap) => {
+      const b = make("button", className, label);
+      b.onclick = () => { page.querySelectorAll(".foot button").forEach(x => x.disabled = true); tap(); setTimeout(() => { if (b.isConnected) drawDeal(latest); }, 2500); };
+      return b;
+    };
+    if (o || d.asking) {
+      if (o && o.mine) deal = null;
+      const body = !o ? [make("h2", "", "Offer ready"), make("p", "", "It goes to the table as soon as play pauses.")] : [
+        make("h2", "", o.mine ? "Waiting for " + o.other : o.other + " offers a deal"),
+        make("div", "label", o.mine ? "You would get" : "You get"),
+        make("div", "pick", ...o.get.map(x => row("div", x, x.group)), ...(o.cash > 0 ? [cashRow(o.cash)] : []), ...(!o.get.length && o.cash <= 0 ? [make("div", "", "Nothing")] : [])),
+        make("div", "label", o.mine ? "You would give" : "You give"),
+        make("div", "pick", ...o.give.map(x => row("div", x, x.group)), ...(o.cash < 0 ? [cashRow(-o.cash)] : []), ...(!o.give.length && o.cash >= 0 ? [make("div", "", "Nothing")] : [])),
+        ...o.sets.map(name => make("p", "", "★ Completes your " + name + " set")),
+        ...(o.fee ? [make("p", "", "You also pay the bank " + money(o.fee) + " for a mortgage.")] : [])];
+      const foot = o && !o.mine ? [button("Decline", "", () => send("decline")), button("Accept", "primary", () => send("accept"))] :
+        [button("Take it back", "", () => send("withdraw"))];
+      page.replaceChildren(...body, make("div", "foot", ...foot));
+      return;
+    }
+    const mine = d.deeds.filter(x => x.free), theirs = rival.deeds.filter(x => x.free);
+    // Deeds can change hands while an offer is being put together.
+    deal.give = deal.give.filter(i => mine.some(x => x.index === i));
+    deal.get = deal.get.filter(i => theirs.some(x => x.index === i));
+    deal.cash = Math.max(-rival.cash, Math.min(d.cash, deal.cash));
+    const top = page.scrollTop;
+    const pick = (list, key) => make("div", "pick", ...(list.length ? list.map(x => {
+      const on = deal[key].includes(x.index), node = row("button", x, x.group, key === "get" && x.held === x.total - 1 && x.total > 1 ? "★ Completes your " + x.group : "");
+      node.setAttribute("aria-pressed", on);
+      node.onclick = () => { deal[key] = on ? deal[key].filter(i => i !== x.index) : [...deal[key], x.index]; drawDeal(latest); };
+      return node;
+    }) : [make("div", "", "No deeds free to trade")]));
+    const steps = make("div", "steps", ...[-100,-10,10,100].map(n => {
+      const b = make("button", "", (n > 0 ? "+" : "−") + money(Math.abs(n)));
+      b.disabled = deal.cash + n > d.cash || deal.cash + n < -rival.cash;
+      b.onclick = () => { deal.cash += n; drawDeal(latest); };
+      return b;
+    }));
+    const back = make("button", "", "Back"), go = button("Send offer", "primary", () => {
+      send("trade", [deal.to, Math.max(0, deal.cash), Math.max(0, -deal.cash), ...deal.give, 40, ...deal.get]);
+    });
+    back.onclick = () => { deal = null; drawDeal(latest); };
+    go.disabled = !deal.give.length && !deal.get.length;
+    page.replaceChildren(make("h2", "", "Trade with " + rival.name),
+      make("div", "label", "You get"), pick(theirs, "get"), make("div", "label", "You give"), pick(mine, "give"),
+      make("div", "label", deal.cash > 0 ? "You pay " + money(deal.cash) : deal.cash < 0 ? rival.name + " pays " + money(-deal.cash) : "No cash either way"), steps,
+      make("div", "foot", back, go));
+    page.scrollTop = top;
+  }
+  // These games bring their own rules and art to the phone, fetched once a match needs them.
+  const screens = {
+    isles:{ folder:"crown-isles", files:["board-data","engine","map","phone"], ready:() => islesPhone },
+    know:{ folder:"last-card", files:["engine","cards","phone"], ready:() => KnowCards.ready.then(() => knowPhone) },
+  };
+  let screenNow = null;
+  function drawScreen(d) {
+    const own = screens[d.kind];
+    screenNow = d;
+    document.querySelector("main > h2").hidden = msg.hidden = true;
+    const load = file => new Promise((done, failed) => {
+      const script = document.createElement("script");
+      Object.assign(script, { src:"src/games/" + own.folder + "/" + file + ".js", onload:done, onerror:failed });
+      document.head.append(script);
+    });
+    own.wait ||= own.files.reduce((wait, file) => wait.then(() => load(file)), Promise.resolve()).then(own.ready);
+    own.wait.then(page => {
+      if (screenNow?.kind !== d.kind) return;
+      if (page.root.parentNode !== el("game")) el("game").replaceChildren(page.root);
+      page.show(screenNow);
+    }).catch(error => {
+      console.warn("The game did not load", error);
+      statusNote.textContent = "The game did not load. Reload this page, or follow the TV.";
+    });
+  }
+  function drawSale(d) {
+    const a = d.sale, page = el("sale");
+    clearInterval(clockTimer);
+    page.hidden = !a || d.out;
+    if (page.hidden) { wasLeading = false; lastLot = ""; return; }
+    const lost = wasLeading && !a.leading;
+    if (lastLot !== a.deed.name) { buzz([60,60,60]); lastLot = a.deed.name; }
+    else if (lost) buzz(180);
+    wasLeading = a.leading;
+    page.className = a.leading ? "lead" : lost ? "lost" : "";
+    const band = make("i");
+    band.style.setProperty("--band", a.deed.color);
+    const left = a.deed.total - a.deed.held;
+    const chance = a.deed.held ? (left === 1 ? "Completes your " + a.deed.group : "You hold " + a.deed.held + " of " + a.deed.total) : a.deed.group;
+    const price = make("div", "price", make("small", "", a.bid ? "Highest bid" : "List price " + money(a.deed.price)),
+      make("strong", "", a.bid ? money(a.bid) : "£0"), make("b", "", a.leading ? "You are winning" : a.leader ? a.leader + " is winning" : "Open the bidding"));
+    if (a.color && !a.leading) price.lastChild.style.color = a.color;
+    const bar = make("div", "", make("i")), call = make("div"), bids = make("div");
+    bar.id = "clock"; call.id = "call"; bids.id = "bids";
+    if (!a.leading) for (const step of a.steps) {
+      const b = make("button", "", (step === a.steps[0] ? "Bid " : "") + money(a.bid + step));
+      b.disabled = d.cash < a.bid + step;
+      b.onclick = () => {
+        bids.querySelectorAll("button").forEach(x => x.disabled = true);
+        call.textContent = "Bid sent…";
+        buzz(20);
+        send("bid", a.bid + step);
+        // If the price has not moved, the bid was not taken, so offer the buttons again.
+        setTimeout(() => { if (bids.isConnected && latest) drawSale(latest); }, 1800);
+      };
+      bids.append(b);
+    }
+    const out = make("button", "", a.passed ? "You are out. Bid to come back in" : "I’m out");
+    out.id = "out";
+    out.disabled = a.passed || a.leading;
+    out.hidden = a.leading;
+    out.onclick = () => { out.disabled = true; send("pass"); };
+    page.replaceChildren(make("header", "", make("div", "", band, make("h2", "", a.deed.name), make("small", "", chance)),
+      make("div", "cash", money(d.cash), make("small", "", "your cash"))), price, bar, call, bids, out);
+    const tick = () => {
+      const ms = Math.max(0, clockEnds - performance.now());
+      bar.firstChild.style.transform = "scaleX(" + ms / clockTotal + ")";
+      bar.firstChild.style.background = ms < 2000 ? "#e5483d" : ms < 4200 ? "#f0a030" : "#53d3a3";
+      if (call.textContent !== "Bid sent…") call.textContent = ms < 2000 ? (a.bid ? "Going twice…" : "Last chance…") : ms < 4200 ? (a.bid ? "Going once…" : "Any bids?") : "";
+    };
+    tick();
+    clockTimer = setInterval(tick, 80);
+  }
   function render(data, n) {
-    if (last && data.seat === n && n && el("buzz").checked) navigator.vibrate?.(35);
+    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know"].includes(data.dashboard?.kind)) buzz(35);
     last = data.id;
     box.replaceChildren();
-    document.querySelector("h2").textContent = data.title;
-    msg.textContent = !n ? "Watching · choose a team to play" :
-      data.seat ? (data.seat === n ? "Your turn" : "Team " + data.seat + " to play") : "Follow the TV";
+    const heading = document.querySelector("main > h2"), who = taken[data.seat]?.name;
+    heading.hidden = msg.hidden = false;
+    heading.textContent = data.title === "GamesBoard" ? "You’re in" : data.title;
+    document.body.classList.toggle("myturn", !!n && data.seat === n);
+    msg.textContent = data.title === "GamesBoard" ? "Pick a game here or on the TV." :
+      data.seat ? (data.seat === n ? "Your turn" : (who || "Team " + data.seat) + " to play") : "Follow the TV";
+    // A ship being dragged keeps its page until it is dropped.
+    const world = !!screens[data.dashboard?.kind];
+    if (!world) screenNow = null;
+    // A game with its own screen stays in place too, so a finger on it is not interrupted.
+    if (!world && (!dragging || data.dashboard?.kind !== "fleet") || world && !el("game").querySelector("." + data.dashboard.kind)) {
+      dragging = false;
+      el("game").replaceChildren();
+      el("more").replaceChildren();
+    }
+    latest = null;
+    const clock = data.dashboard?.sale || data.dashboard?.clock;
+    if (clock) {
+      // The TV measured the time left when it sent this. Allow for how long the message waited.
+      clockEnds = performance.now() + clock.left - (data.age || 0);
+      clockTotal = clock.total;
+    }
+    if (data.dashboard?.kind === "oligopoly") drawOligopoly(data.dashboard);
+    else {
+      deal = null;
+      drawDeal(null);
+      drawSale({ sale:null });
+    }
+    const trivial = data.dashboard?.kind === "trivial";
+    if (trivial) drawTrivial(data.dashboard);
+    const fleet = data.dashboard?.kind === "fleet";
+    if (fleet) drawFleet(data.dashboard);
+    if (world) drawScreen(data.dashboard);
     const isCodewords = data.title === "Codewords";
     const isGuessWhich = data.title === "Guess Which";
     privacyKind = isGuessWhich ? "mystery" : "clues";
-    const fleet = data.title === "Battlefleet" && data.dashboard && typeof data.dashboard === "object" ? data.dashboard : null;
-    const hasPrivate = data.secret.length > 0 || (isGuessWhich && Boolean(data.dashboard)) || Boolean(fleet);
+    const hasPrivate = data.secret.length > 0 || (isGuessWhich && Boolean(data.dashboard));
+    if (!profile.hidden) el("sale").hidden = el("deal").hidden = true;
     privacy.hidden = !hasPrivate;
     privateInfo.textContent = !isCodewords && typeof data.dashboard === "string" ? data.dashboard : "";
     statusNote.textContent = isCodewords && data.dashboard ? data.dashboard : "";
-    if (fleet) {
-      setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
-      const map = document.createElement("div");
-      map.className = "bf-map";
-      map.append(document.createElement("i"));
-      for (let c = 1; c <= 10; c++) map.append(Object.assign(document.createElement("b"), {textContent: c}));
-      fleet.rows.forEach((line, r) => {
-        map.append(Object.assign(document.createElement("b"), {textContent: "ABCDEFGHIJ"[r]}));
-        for (const ch of line) {
-          const square = document.createElement("i");
-          square.className = "c-" + ch.replace(/[^SHMK.]/g, ".");
-          map.append(square);
-        }
-      });
-      const note = document.createElement("strong");
-      note.textContent = fleet.note;
-      privateInfo.append(map, note);
-    } else if (data.secret.length) {
+    if (data.secret.length) {
       setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
       privateInfo.textContent = "Secret targets · " + data.secret.join(" · ");
       if (data.danger?.length) {
@@ -270,9 +865,10 @@
       clueWord.value = "";
     }
     activeClueSubmit = null;
-    box.className = data.title === "Battlefleet" && data.controls.length >= 100 ? "fleet" :
-      data.title === "Trivial Chase" ? "quiz" : data.controls.length > 10 ? "words" : "";
-    for (const c of data.controls) {
+    box.className = data.title === "Trivial Chase" ? "quiz" : data.clueInput ? "words clue" : data.controls.length > 10 && data.title !== "Oligopoly" ? "words" : "";
+    for (const c of trivial || fleet || world ? [] : data.controls) {
+      // Deeds and trades have their own place on the phone, so the TV's buttons for them are not needed here.
+      if (data.dashboard?.kind === "oligopoly" && (data.dashboard.offer || ["My deeds","Trade"].includes(c.label))) continue;
       const b = document.createElement("button");
       b.textContent = c.label;
       b.disabled = c.off;
@@ -302,7 +898,7 @@
     while (!signal.aborted) {
       try {
         const response = await request("state?wait=1&seat=" + n + "&last=" + last, null, signal);
-        if (response.status === 403 && !signal.aborted) return leaveReleasedSeat(n);
+        if (response.status === 403 && !signal.aborted) return leaveSeat("The host freed your seat. Choose another one.");
         if (!response.ok) throw Error();
         if (response.status === 204) continue;
         const data = await response.json();
@@ -315,7 +911,10 @@
       }
     }
   }
+  showProfile(!mySeat);
   heartbeat();
-  setInterval(heartbeat, 8000);
+  setInterval(heartbeat, 5000);
+  // A phone that wakes up catches up at once.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
 </script>
 </html>

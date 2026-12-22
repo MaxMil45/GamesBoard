@@ -94,7 +94,217 @@ Science|What is the SI unit of electric current?|Ampere|Watt|Volt|Ohm|An ampere 
 General|How many pieces does each side start with in chess?|16|12|8|20|Eight pawns stand in front of eight other pieces.
 General|Which month gains an extra day in a leap year?|February|March|April|January|Leap years have a 29 February.
 General|How many dots are on all faces of a standard six-sided die?|21|18|24|36|The three opposite pairs each total seven.
-General|Which compass point is opposite south-east?|North-west|South-west|North-east|East|A half turn reverses both components.`.split('\n');
+General|Which compass point is opposite south-east?|North-west|South-west|North-east|East|A half turn reverses both components.
+Geography|What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth|Canberra was planned as a compromise between rivals Sydney and Melbourne.
+Geography|Which country is shaped like a boot?|Italy|Greece|Portugal|Croatia|The toe of the boot points at Sicily.
+Geography|Which is the largest ocean on Earth?|Pacific|Atlantic|Indian|Arctic|The Pacific covers more area than all the land on Earth.
+Geography|Which river flows through the Grand Canyon?|Colorado|Mississippi|Rio Grande|Missouri|The Colorado River carved the canyon over millions of years.
+Geography|Which country has a maple leaf on its flag?|Canada|Norway|New Zealand|Switzerland|The maple leaf flag was first raised in 1965.
+Geography|What is the capital of Turkey?|Ankara|Istanbul|Izmir|Antalya|Istanbul is the largest city, but Ankara has been the capital since 1923.
+Geography|Which city straddles both Europe and Asia?|Istanbul|Athens|Cairo|Vienna|The Bosphorus strait divides its two halves.
+Geography|Which mountain range contains Mount Everest?|Himalayas|Andes|Alps|Rockies|Everest stands on the border of Nepal and China.
+Geography|What is the smallest country in the world by area?|Vatican City|Monaco|San Marino|Malta|Vatican City sits entirely inside Rome.
+Geography|Which is the world’s largest hot desert?|Sahara|Gobi|Kalahari|Mojave|The Sahara spreads across much of North Africa.
+Geography|On which continent is Chile?|South America|Africa|Europe|Asia|Chile runs down the Pacific side of South America.
+Geography|What is the capital of New Zealand?|Wellington|Auckland|Christchurch|Dunedin|Wellington sits at the southern end of the North Island.
+Geography|Which sea separates Great Britain from Denmark?|North Sea|Irish Sea|Baltic Sea|Celtic Sea|The North Sea lies between Britain and mainland northern Europe.
+Geography|Which Scottish loch is famous for its monster?|Loch Ness|Loch Lomond|Loch Awe|Loch Fyne|Loch Ness holds more fresh water than all the lakes of England and Wales together.
+Geography|What is the capital of Portugal?|Lisbon|Porto|Madrid|Faro|Lisbon sits where the River Tagus meets the Atlantic.
+Geography|Which US state is made up entirely of islands?|Hawaii|Florida|Alaska|Maine|Hawaii became the fiftieth state in 1959.
+Geography|In which country would you find Petra, the city carved in rock?|Jordan|Egypt|Turkey|Morocco|Petra was the capital of the Nabataean kingdom.
+Geography|Which imaginary line lies at zero degrees latitude?|Equator|Prime Meridian|Tropic of Cancer|Arctic Circle|The Equator divides the world into northern and southern hemispheres.
+Food|Which fruit gives guacamole its green colour?|Avocado|Pea|Cucumber|Spinach|Guacamole is mashed avocado, usually with lime and salt.
+Food|Which country does feta cheese come from?|Greece|France|Italy|Spain|Feta is traditionally made from sheep’s milk, sometimes with goat’s milk.
+Food|What pulse is the main ingredient of dal?|Lentils|Rice|Barley|Potatoes|Dal can also mean split peas and similar pulses.
+Food|Which fruit is dried to make a prune?|Plum|Grape|Fig|Apricot|Certain plum varieties dry well without fermenting.
+Food|Which fruit is dried to make a raisin?|Grape|Plum|Date|Cherry|Sultanas and currants are dried grapes too.
+Food|What gives a Margherita pizza its white colour?|Mozzarella|Cream|Garlic|Ricotta|Tomato, mozzarella and basil echo the Italian flag.
+Food|Which paste gives sushi its green, fiery kick?|Wasabi|Miso|Pesto|Harissa|True wasabi is grated from the stem of a Japanese plant.
+Food|Which nut is used to make a traditional pesto?|Pine nut|Peanut|Cashew|Chestnut|Classic Genoese pesto blends pine nuts with basil, garlic, cheese and oil.
+Food|What is the main ingredient of sauerkraut?|Cabbage|Beetroot|Onion|Turnip|The cabbage is finely cut, salted and fermented.
+Food|Which country gave the world the croissant’s ancestor, the kipferl?|Austria|Belgium|Spain|Denmark|The crescent-shaped kipferl was baked in Austria long before the French croissant.
+Food|Which spice is ground from dried red peppers and colours goulash?|Paprika|Turmeric|Cumin|Nutmeg|Paprika is closely linked with Hungarian cooking.
+Food|What is tahini made from?|Sesame seeds|Sunflower seeds|Chickpeas|Almonds|The seeds are hulled, toasted and ground to a paste.
+Food|Which bean does chocolate come from?|Cacao|Coffee|Vanilla|Carob|Cacao beans are fermented, dried and roasted.
+Food|Paella comes from which country?|Spain|Mexico|Italy|Brazil|The dish has its roots in the Valencia region.
+Food|Which grain is Japanese sake brewed from?|Rice|Barley|Wheat|Millet|The rice is polished before brewing.
+Food|What type of pasta is shaped like little ears?|Orecchiette|Penne|Farfalle|Fusilli|Orecchiette comes from the Italian word for ear.
+Food|Which sweet is traditionally toasted over a campfire?|Marshmallow|Nougat|Fudge|Liquorice|The sweet was once made using the root of the marsh mallow plant.
+Food|Which food do bees make from nectar?|Honey|Jam|Treacle|Butter|Bees fan the nectar with their wings to thicken it.
+Film|Which film features a snowman called Olaf?|Frozen|Tangled|Moana|Brave|Olaf is brought to life by Elsa’s magic.
+Film|Who directed Jurassic Park?|Steven Spielberg|James Cameron|George Lucas|Ridley Scott|The film was released in 1993, the same year as Schindler’s List.
+Film|In The Lion King, what is the name of Simba’s father?|Mufasa|Scar|Rafiki|Zazu|Scar is Mufasa’s jealous brother.
+Film|What kind of animal is Remy in Ratatouille?|Rat|Mouse|Squirrel|Cat|Remy dreams of becoming a chef in Paris.
+Film|Which ship is at the heart of a 1997 James Cameron film?|Titanic|Lusitania|Bounty|Poseidon|Titanic won eleven Academy Awards.
+Film|What is the name of the cowboy in Toy Story?|Woody|Buzz|Rex|Hamm|Woody has a pull string and belongs to Andy.
+Film|Who played Mary Poppins in the 1964 film?|Julie Andrews|Audrey Hepburn|Angela Lansbury|Maggie Smith|Julie Andrews won the Academy Award for Best Actress.
+Film|Which metal is James Bond’s enemy Goldfinger obsessed with?|Gold|Silver|Platinum|Titanium|He plans to raid Fort Knox.
+Film|What colour pill does Neo take in The Matrix?|Red|Blue|Green|Yellow|The blue pill would have returned him to ordinary life.
+Film|In Finding Nemo, what kind of fish is Nemo?|Clownfish|Goldfish|Angelfish|Pufferfish|Clownfish live among the stinging arms of sea anemones.
+Film|Which actor played Jack Sparrow in Pirates of the Caribbean?|Johnny Depp|Orlando Bloom|Geoffrey Rush|Russell Crowe|Depp first played the role in 2003.
+Film|Which studio made Spirited Away?|Studio Ghibli|Pixar|Aardman|DreamWorks|Hayao Miyazaki wrote and directed the film.
+Television|What is Doctor Who’s time machine called?|TARDIS|Enterprise|Galactica|Red Dwarf|From the outside it looks like a British police box.
+Television|Which animated family lives in Springfield?|The Simpsons|The Flintstones|The Jetsons|The Griffins|Homer, Marge, Bart, Lisa and Maggie first got their own series in 1989.
+Television|In Friends, what is the name of the coffee house?|Central Perk|Café Nervosa|The Peach Pit|MacLaren’s|The name is a pun on Central Park.
+Television|Which country house drama follows the Crawley family?|Downton Abbey|Brideshead Revisited|The Crown|Bridgerton|Highclere Castle in Hampshire was used for filming.
+Television|What is the best contestant each week called on The Great British Bake Off?|Star Baker|Top Chef|Head Cook|Golden Whisk|Paul Hollywood is also known for his rare handshakes.
+Television|What colour is Teletubby Laa-Laa?|Yellow|Purple|Green|Red|Tinky Winky is purple, Dipsy green and Po red.
+Television|Which fictional London square is home to EastEnders?|Albert Square|Coronation Square|Ramsay Square|Trafalgar Square|The Queen Vic pub stands on the square.
+Television|What sort of animal is Peppa’s friend Suzy?|Sheep|Rabbit|Pony|Cat|Suzy Sheep is Peppa Pig’s best friend.
+Music|Which band recorded Bohemian Rhapsody?|Queen|The Beatles|ABBA|Pink Floyd|Freddie Mercury wrote the song, released in 1975.
+Music|Which country does the band ABBA come from?|Sweden|Norway|Denmark|Germany|ABBA won the Eurovision Song Contest in 1974 with Waterloo.
+Music|Which instrument did Louis Armstrong famously play?|Trumpet|Saxophone|Piano|Trombone|He started out on the cornet, a close relative.
+Music|Who recorded the album Thriller?|Michael Jackson|Prince|Stevie Wonder|Lionel Richie|Thriller is usually listed as the best-selling album ever.
+Music|How many musicians play in a quartet?|4|3|5|6|A string quartet has two violins, a viola and a cello.
+Music|Which city did The Beatles come from?|Liverpool|Manchester|London|Leeds|They played many early shows at the Cavern Club.
+Music|Which composer went deaf but wrote the Ninth Symphony?|Beethoven|Haydn|Handel|Schubert|The final movement sets the poem Ode to Joy.
+Music|Which family of instruments does the oboe belong to?|Woodwind|Brass|Strings|Percussion|An oboe is played through a double reed.
+Music|Which singer released the album 21?|Adele|Dido|Duffy|Amy Winehouse|She has named several albums after her age.
+Music|What is the lowest male singing voice called?|Bass|Tenor|Baritone|Alto|Baritone sits between bass and tenor.
+Music|Who composed The Nutcracker?|Tchaikovsky|Stravinsky|Prokofiev|Rachmaninoff|The ballet was first performed in 1892.
+Music|Which musical features the song Memory?|Cats|Evita|Oliver!|Grease|Grizabella the Glamour Cat sings it.
+Music|Which instrument has black and white keys and is worn on the chest?|Accordion|Bagpipes|Harmonica|Banjo|Squeezing the bellows pushes air over metal reeds.
+Music|Who sang Rocket Man?|Elton John|David Bowie|Rod Stewart|Cliff Richard|Bernie Taupin wrote the words.
+Music|What does the word forte tell a musician to do?|Play loudly|Play quickly|Play softly|Play slowly|The opposite marking is piano, meaning softly.
+Music|Which wooden instrument is traditional among Aboriginal Australians?|Didgeridoo|Sitar|Balalaika|Djembe|Players use circular breathing to keep the drone going.
+History|In which year did the Second World War end?|1945|1918|1939|1950|Fighting ended in Europe in May and in the Pacific in August.
+History|Which king had six wives?|Henry VIII|Henry V|Charles I|George III|The old rhyme begins: divorced, beheaded, died.
+History|In which year was the Battle of Hastings?|1066|1215|1415|1666|William of Normandy defeated King Harold.
+History|Which queen ruled Egypt and allied with Mark Antony?|Cleopatra|Nefertiti|Hatshepsut|Boudica|Cleopatra VII was the last active ruler of the Ptolemaic kingdom.
+History|What did the Great Fire of 1666 destroy much of?|London|Paris|Rome|Edinburgh|The fire began in a bakery on Pudding Lane.
+History|Who was the first woman to be UK Prime Minister?|Margaret Thatcher|Theresa May|Liz Truss|Barbara Castle|She held office from 1979 to 1990.
+History|Which ship carried the Pilgrims to America in 1620?|Mayflower|Santa Maria|Golden Hind|Victory|The Mayflower sailed from Plymouth in England.
+History|Who was the first President of the United States?|George Washington|Abraham Lincoln|Thomas Jefferson|John Adams|Washington took office in 1789.
+History|Which wall did the Romans build across northern England?|Hadrian’s Wall|Offa’s Dyke|Antonine Wall|London Wall|Building began in AD 122.
+History|Which document did King John seal in 1215?|Magna Carta|Domesday Book|Bill of Rights|Act of Union|It was sealed at Runnymede, beside the Thames.
+History|Which French leader was defeated at Waterloo?|Napoleon|Louis XIV|Charlemagne|Robespierre|Waterloo lies in modern Belgium.
+History|Who tried to blow up Parliament in 1605?|Guy Fawkes|Oliver Cromwell|Dick Turpin|Wat Tyler|He was caught guarding gunpowder beneath the House of Lords.
+History|Which explorer’s 1492 voyage reached the Caribbean?|Christopher Columbus|Vasco da Gama|Marco Polo|James Cook|He was seeking a westward route to Asia.
+History|What did the ancient Egyptians use to write on?|Papyrus|Silk|Slate|Vellum|Papyrus was made from reeds that grew beside the Nile.
+History|Which nurse became known as the Lady with the Lamp?|Florence Nightingale|Edith Cavell|Mary Seacole|Clara Barton|She cared for soldiers during the Crimean War.
+History|Which wooden animal hid Greek soldiers at Troy?|Horse|Bull|Lion|Elephant|The tale is told in Virgil’s Aeneid.
+History|Which Russian city was once called Leningrad?|Saint Petersburg|Moscow|Kazan|Volgograd|It took back its old name in 1991.
+History|Which civil rights leader gave the I Have a Dream speech?|Martin Luther King Jr.|Malcolm X|Nelson Mandela|Jesse Jackson|He spoke in Washington in August 1963.
+History|Nelson Mandela was president of which country?|South Africa|Kenya|Zimbabwe|Ghana|He was elected in 1994 after 27 years in prison.
+History|Which sea battle did Admiral Nelson die winning in 1805?|Trafalgar|The Nile|Copenhagen|Jutland|His flagship was HMS Victory.
+History|What was the first artificial satellite called?|Sputnik 1|Apollo 1|Explorer 1|Voyager 1|The Soviet Union launched it in October 1957.
+History|Which people sailed in longships and raided Lindisfarne in 793?|Vikings|Romans|Normans|Picts|The raid is often taken as the start of the Viking Age.
+General|How many days are there in a leap year?|366|365|364|360|The extra day is 29 February.
+General|What colour do you get by mixing red and white?|Pink|Orange|Purple|Brown|A lighter version of any colour is called a tint.
+General|What is the name of King Arthur’s sword?|Excalibur|Mjölnir|Sting|Durendal|In one tale the Lady of the Lake gives it to him.
+General|Which Greek god ruled the sea?|Poseidon|Zeus|Hades|Apollo|The Romans called him Neptune.
+General|Which Norse god carries a hammer?|Thor|Odin|Loki|Baldur|Thursday is named after him.
+General|What does a philatelist collect?|Stamps|Coins|Butterflies|Postcards|A coin collector is a numismatist.
+General|Which gemstone is red and is July’s birthstone?|Ruby|Emerald|Sapphire|Topaz|Ruby and sapphire are the same mineral in different colours.
+General|How many years are in a millennium?|1,000|100|10,000|500|A century is a hundred years, and a decade is ten.
+General|Which hero stole from the rich to give to the poor?|Robin Hood|William Tell|Ivanhoe|Lancelot|Legend places him in Sherwood Forest.
+General|What is the monster with snakes for hair?|Medusa|Minotaur|Cyclops|Hydra|Meeting her gaze turned people to stone.
+General|Which wedding anniversary is golden?|50th|25th|40th|60th|Silver marks 25 years and diamond 60.
+General|What does the Latin phrase carpe diem mean?|Seize the day|Buyer beware|Time flies|In good faith|The phrase comes from the Roman poet Horace.
+General|Which animal stands for the zodiac sign Leo?|Lion|Bull|Ram|Crab|Taurus is the bull, Aries the ram and Cancer the crab.
+General|Which currency is used in Japan?|Yen|Won|Yuan|Baht|Won is used in Korea, yuan in China and baht in Thailand.
+Art|Who painted the Mona Lisa?|Leonardo da Vinci|Michelangelo|Raphael|Rembrandt|She hangs in the Louvre in Paris.
+Art|Which artist is known for painting water lilies at Giverny?|Claude Monet|Paul Cézanne|Edgar Degas|Paul Gauguin|He painted around 250 pictures of the lilies.
+Art|Which artist painted melting clocks?|Salvador Dalí|René Magritte|Joan Miró|Max Ernst|The Persistence of Memory dates from 1931.
+Art|Which artist painted The Scream?|Edvard Munch|Gustav Klimt|Paul Klee|Egon Schiele|Munch made several versions of the picture.
+Art|Which pop artist painted Campbell’s soup cans?|Andy Warhol|Roy Lichtenstein|David Hockney|Jasper Johns|He first showed them in 1962.
+Art|What are the three primary colours of paint?|Red, yellow, blue|Red, green, blue|Orange, green, purple|Black, white, grey|Red, green and blue are the primaries of light, not paint.
+Art|Which material is a potter most likely to use?|Clay|Marble|Bronze|Glass|Firing the clay in a kiln makes it hard.
+Art|Which Mexican artist is famous for her self-portraits?|Frida Kahlo|Georgia O’Keeffe|Mary Cassatt|Tamara de Lempicka|About a third of her paintings are self-portraits.
+Art|What is a picture made from many small tiles called?|Mosaic|Fresco|Collage|Etching|Roman floors were often decorated this way.
+Art|Which street artist made Girl with Balloon?|Banksy|Keith Haring|Shepard Fairey|Invader|One copy shredded itself just after being sold in 2018.
+Art|Who painted Girl with a Pearl Earring?|Johannes Vermeer|Rembrandt|Frans Hals|Jan Steen|Vermeer worked in the Dutch city of Delft.
+Art|In which Spanish city is the Guernica painting displayed?|Madrid|Barcelona|Seville|Bilbao|Picasso’s painting hangs in the Reina Sofía museum.
+Books|Who created Sherlock Holmes?|Arthur Conan Doyle|Agatha Christie|Wilkie Collins|G. K. Chesterton|Holmes lodges at 221B Baker Street.
+Books|What is the name of the boy who never grows up?|Peter Pan|Oliver Twist|Tom Sawyer|Pinocchio|J. M. Barrie’s hero lives in Neverland.
+Books|Who wrote Romeo and Juliet?|William Shakespeare|Christopher Marlowe|Ben Jonson|John Milton|The lovers come from rival families in Verona.
+Books|Which hobbit sets out to destroy the One Ring?|Frodo|Bilbo|Pippin|Merry|Frodo travels to Mordor with his friend Sam.
+Books|Who wrote Matilda and The BFG?|Roald Dahl|Enid Blyton|David Walliams|Michael Rosen|Quentin Blake drew the famous illustrations.
+Books|Which Dickens character says “Bah! Humbug!”?|Ebenezer Scrooge|Fagin|Mr Micawber|Uriah Heep|He appears in A Christmas Carol.
+Books|What is the name of the whale in Herman Melville’s novel?|Moby Dick|Monstro|Leviathan|Willy|Captain Ahab hunts the white whale.
+Books|Which wizard school does Harry Potter attend?|Hogwarts|Durmstrang|Beauxbatons|Ilvermorny|The train leaves from platform nine and three-quarters.
+Books|Who wrote Nineteen Eighty-Four?|George Orwell|Aldous Huxley|Ray Bradbury|Graham Greene|The novel gave us Big Brother and Room 101.
+Books|Which detective was invented by Agatha Christie?|Hercule Poirot|Father Brown|Lord Peter Wimsey|Philip Marlowe|The Belgian detective is proud of his little grey cells.
+Books|Who wrote Wuthering Heights?|Emily Brontë|Charlotte Brontë|Anne Brontë|Jane Austen|It was her only novel.
+Books|Who follows a White Rabbit down a hole?|Alice|Dorothy|Wendy|Lucy|Lewis Carroll published the story in 1865.
+Books|How does Lucy first enter Narnia?|Through a wardrobe|Through a mirror|Through a painting|Through a tunnel|Her brothers and sister do not believe her at first.
+Words|What do you call a word that means the opposite of another?|Antonym|Synonym|Homonym|Acronym|Hot and cold are antonyms.
+Words|What is a word that reads the same backwards called?|Palindrome|Anagram|Pangram|Pseudonym|Level, civic and racecar are examples.
+Words|What is a baby kangaroo called?|Joey|Cub|Kit|Calf|A newborn joey is about the size of a jelly bean.
+Words|What is a group of crows called?|Murder|Parliament|Gaggle|Covey|A parliament is the word for owls.
+Words|How many syllables are in a haiku?|17|14|12|21|The usual English pattern is five, seven, five.
+Words|Which language gave English the word kindergarten?|German|Dutch|Swedish|Polish|It means children’s garden.
+Words|What does the word nocturnal describe?|Active at night|Living in water|Eating only plants|Sleeping in winter|Owls, badgers and bats are nocturnal.
+Words|What is the only number spelled with its letters in alphabetical order?|Forty|Ninety|Six|Eight|F, O, R, T, Y runs in alphabetical order.
+Words|What is an adult female fox called?|Vixen|Sow|Doe|Ewe|A male fox is called a dog.
+Words|What do you call a phrase such as “as brave as a lion”?|Simile|Metaphor|Proverb|Limerick|A simile compares two things using like or as.
+Words|How many letters are in the English alphabet?|26|24|25|28|The Greek alphabet has 24.
+Science|What is the chemical formula for water?|H₂O|CO₂|O₂|NaCl|Each molecule has two hydrogen atoms and one oxygen atom.
+Science|How many bones does an adult human usually have?|206|186|226|306|Babies are born with more, and some fuse as they grow.
+Science|What force pulls objects towards the Earth?|Gravity|Friction|Magnetism|Tension|Isaac Newton described its law in 1687.
+Science|What is the hardest natural substance?|Diamond|Quartz|Granite|Topaz|Diamond scores 10 on the Mohs scale.
+Science|At what temperature does water boil at sea level?|100°C|90°C|110°C|120°C|It boils at a lower temperature high up a mountain.
+Science|Which vitamin does sunlight help our skin make?|Vitamin D|Vitamin C|Vitamin A|Vitamin K|Vitamin D helps the body absorb calcium.
+Science|Which gas do plants take in to make food?|Carbon dioxide|Nitrogen|Helium|Methane|Plants use it with water and light in photosynthesis.
+Science|What is the largest organ of the human body?|Skin|Liver|Brain|Lungs|The liver is the largest organ inside the body.
+Science|Which metal is liquid at room temperature?|Mercury|Lead|Tin|Zinc|Old thermometers used mercury for this reason.
+Science|Who developed the theory of general relativity?|Albert Einstein|Niels Bohr|Isaac Newton|Marie Curie|He presented it in 1915.
+Science|What does DNA stand for?|Deoxyribonucleic acid|Dinitrogen acid|Dual nuclear acid|Dynamic nucleic atom|DNA carries genetic instructions in a double helix.
+Science|Which cells carry oxygen around the body?|Red blood cells|White blood cells|Platelets|Nerve cells|Haemoglobin in the cells binds to oxygen.
+Science|What is the chemical symbol for iron?|Fe|Ir|In|I|It comes from the Latin word ferrum.
+Nature|What is the largest animal ever known to have lived?|Blue whale|African elephant|Giant squid|Whale shark|A blue whale can grow to around 30 metres long.
+Nature|Which is the fastest land animal?|Cheetah|Lion|Greyhound|Racehorse|A cheetah can only keep up its top speed for a short sprint.
+Nature|How many legs does a spider have?|8|6|10|12|Insects have six.
+Nature|Which bird is the tallest in the world?|Ostrich|Emu|Flamingo|Stork|Ostriches also lay the largest eggs of any living bird.
+Nature|What do caterpillars turn into?|Butterflies or moths|Beetles|Dragonflies|Wasps|The change happens inside a chrysalis or cocoon.
+Nature|What do giant pandas mainly eat?|Bamboo|Eucalyptus|Fish|Honey|They may spend more than ten hours a day eating.
+Nature|Which mammal can truly fly?|Bat|Flying squirrel|Colugo|Sugar glider|The others glide rather than flap.
+Nature|What is a female deer called?|Doe|Stag|Fawn|Mare|A female red deer is called a hind.
+Nature|Which tree loses its needles in autumn?|Larch|Scots pine|Norway spruce|Yew|Most conifers keep their needles through the winter.
+Nature|What do we call a scientist who studies insects?|Entomologist|Ornithologist|Botanist|Geologist|An ornithologist studies birds.
+Nature|Which animal builds dams across streams?|Beaver|Otter|Badger|Water vole|The pond behind the dam protects the beaver’s lodge.
+Space|Which planet is known as the Red Planet?|Mars|Venus|Jupiter|Mercury|Iron oxide, or rust, colours its surface.
+Space|How many planets are in our Solar System?|8|7|9|10|Pluto was reclassified as a dwarf planet in 2006.
+Space|What is the name of our galaxy?|Milky Way|Andromeda|Whirlpool|Sombrero|Andromeda is our nearest large neighbour.
+Space|Which is the largest planet in our Solar System?|Jupiter|Saturn|Neptune|Uranus|All the other planets together would weigh less.
+Space|Who was the first person in space?|Yuri Gagarin|Alan Shepard|Buzz Aldrin|Valentina Tereshkova|He orbited the Earth in April 1961.
+Space|Which planet is the hottest in the Solar System?|Venus|Mercury|Mars|Jupiter|Its thick atmosphere traps heat, making it hotter than Mercury.
+Space|About how long does sunlight take to reach the Earth?|8 minutes|8 seconds|8 hours|8 days|Light covers roughly 150 million kilometres in that time.
+Sport|How many players does a football team have on the pitch?|11|10|12|15|One of them is the goalkeeper.
+Sport|In which sport would you perform a slam dunk?|Basketball|Volleyball|Handball|Netball|The hoop stands ten feet above the floor.
+Sport|Which tennis Grand Slam is played on grass?|Wimbledon|French Open|US Open|Australian Open|The first championship was held in 1877.
+Sport|How many holes are in a full round of golf?|18|9|12|21|The Old Course at St Andrews helped set the standard.
+Sport|Which colour jersey does the Tour de France leader wear?|Yellow|Green|White|Pink|The Giro d’Italia leader wears pink.
+Sport|In cricket, how many balls are in a standard over?|6|5|8|10|The umpire calls over after six legal deliveries.
+Sport|What is a score of zero called in tennis?|Love|Duck|Nil|Blank|Duck is the cricket word for a batter out without scoring.
+Sport|Which country has won the most men’s football World Cups?|Brazil|Germany|Italy|Argentina|Brazil has won five times.
+Sport|How many red balls start a frame of snooker?|15|10|12|21|Six coloured balls and the white complete the set.
+Sport|What do you call three strikes in a row in tenpin bowling?|Turkey|Spare|Eagle|Hat-trick|An eagle is a golf score of two under par.
+Sport|How long is a marathon, to the nearest kilometre?|42 km|26 km|40 km|50 km|The exact distance is 42.195 kilometres, or just over 26 miles.
+Sport|Which martial art has a name meaning gentle way?|Judo|Karate|Taekwondo|Kendo|Karate means empty hand.
+Sport|In which city were the 2012 Summer Olympics held?|London|Beijing|Rio de Janeiro|Athens|London was the first city to host the Games three times.
+Sport|Which chess piece can only move diagonally?|Bishop|Rook|Knight|Queen|Each bishop stays on one colour for the whole game.
+Technology|What does WWW stand for?|World Wide Web|World Web Wire|Wide Web Works|Western Wire Web|Tim Berners-Lee proposed it at CERN in 1989.
+Technology|Which company makes the iPhone?|Apple|Samsung|Google|Nokia|The first model went on sale in 2007.
+Technology|What does CPU stand for?|Central processing unit|Computer power unit|Core program utility|Central print unit|The CPU carries out a program’s instructions.
+Technology|Who is credited with patenting the telephone in 1876?|Alexander Graham Bell|Thomas Edison|Nikola Tesla|Guglielmo Marconi|Bell was born in Edinburgh.
+Technology|What does the Q in QR code stand for?|Quick|Quality|Query|Quantum|QR is short for quick response.
+Technology|Which mathematician described a machine test for imitation in 1950?|Alan Turing|Ada Lovelace|Charles Babbage|John von Neumann|The Turing test asks whether a machine can pass as human.
+Technology|Which brothers made the first powered aeroplane flight in 1903?|Wright|Montgolfier|Lumière|Grimm|The first flight lasted twelve seconds.
+Technology|Which key usually removes the character to the left of the cursor?|Backspace|Shift|Tab|Escape|The name comes from typewriters, which moved back one space.
+Technology|Which device turns sunlight directly into electricity?|Solar panel|Wind turbine|Dynamo|Transformer|Its cells are usually made from silicon.
+Numbers|What is the square root of 81?|9|8|7|18|Nine nines are eighty-one.
+Numbers|How many degrees are in a right angle?|90|45|180|360|Four right angles make a full turn.
+Numbers|What is the only even prime number?|2|4|6|0|Every other even number can be divided by two.
+Numbers|What is 25% of 200?|50|25|40|75|A quarter of two hundred is fifty.
+Numbers|How many sides does a hexagon have?|6|5|7|8|Honeycomb cells are hexagons.
+Numbers|What number does the Roman numeral L stand for?|50|100|500|10|C is one hundred and D is five hundred.
+Numbers|What is the next number: 1, 1, 2, 3, 5, 8?|13|11|12|16|Each Fibonacci number is the sum of the two before it.
+Numbers|How many minutes are there in a day?|1,440|1,240|2,400|3,600|That is 24 hours of 60 minutes.
+Numbers|What do the angles inside a triangle add up to?|180°|90°|270°|360°|This holds for any triangle drawn on a flat surface.
+Numbers|What is seven multiplied by eight?|56|54|48|63|A handy memory aid is 5, 6, 7, 8: 56 is 7 times 8.
+Numbers|How many zeros are in one million?|6|5|7|9|A billion has nine.
+Numbers|What is a shape with five sides called?|Pentagon|Octagon|Heptagon|Decagon|The US defence headquarters is named after its shape.`.split('\n');
   const base = original.split('\n');
   const hints = new Map(base.map((line, i) => [line, notes[i]]));
   for (const row of additional) {

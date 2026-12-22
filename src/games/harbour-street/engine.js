@@ -4,7 +4,16 @@ globalThis.GamesBoardHarbour = (() => {
   const { board, decks, deckNames, stationRents, utilityRates, salary, fee } = OligopolyData;
   const group = space => board.filter(b => space.kind === "street" ? b.set === space.set : b.kind === space.kind);
   const owned = (g, id) => board.filter(b => g.deeds[b.index].owner === id);
-  const actor = g => g.offer?.to ?? g.auction?.bidder ?? g.current;
+  // Teams still able to raise the bid: solvent, not leading, not out of this lot.
+  const contenders = g => g.players.flatMap((p,i) =>
+    p.out || i === g.auction.leader || g.auction.passed.includes(i) ? [] : [i]);
+  // An auction is open to everyone at once. The actor is only whom to ask next when nobody is racing.
+  function actor(g) {
+    if (g.offer) return g.offer.to;
+    if (!g.auction) return g.current;
+    const open = contenders(g), from = g.auction.leader < 0 ? g.current : g.auction.leader + 1;
+    return open.find(i => i >= from) ?? open[0] ?? g.current;
+  }
   const full = (g, space, id) => group(space).every(b => g.deeds[b.index].owner === id);
   const loan = b => b.price / 2;
   const redemption = b => loan(b) + loan(b) / 10;
@@ -64,19 +73,24 @@ globalThis.GamesBoardHarbour = (() => {
   // Mortgaged deeds may change hands. Whoever receives one pays the bank 10% of its loan at once.
   const tradable = (g, id) => owned(g, id).filter(b => group(b).every(x => !g.deeds[x.index].level));
   // Offers carry deed lists. Single give/take indexes from earlier saves still read as one-deed lists.
+  // `from` names a team that offers out of turn. Without it the offer is from the team whose turn it is.
+  const proposer = (g, o) => o.from ?? g.current;
   function terms(o) {
     const list = (many, one) => Array.isArray(many) ? many : one === null || one === undefined ? [] : [one];
-    return { to:o?.to, cash:o?.cash, gives:list(o?.gives, o?.give), takes:list(o?.takes, o?.take) };
+    return { ...(o?.from !== undefined && { from:o.from }), to:o?.to, cash:o?.cash, gives:list(o?.gives, o?.give), takes:list(o?.takes, o?.take) };
   }
   const transferFee = (g, list) => list.reduce((sum, i) => sum + (g.deeds[i].mortgaged ? loan(board[i]) / 10 : 0), 0);
   function legalOffer(g, offer) {
-    const o = terms(offer), p = g.players[g.current], other = g.players[o.to];
+    const o = terms(offer), from = proposer(g, o), p = g.players[from], other = g.players[o.to];
     const holds = (id, xs) => xs.every(i => tradable(g, id).some(b => b.index === i)) && new Set(xs).size === xs.length;
-    return !!other && !other.out && o.to !== g.current && Number.isInteger(o.to) &&
-      o.gives.length + o.takes.length > 0 && holds(g.current, o.gives) && holds(o.to, o.takes) &&
+    return Number.isInteger(from) && !!p && !p.out && !!other && !other.out && o.to !== from && Number.isInteger(o.to) &&
+      o.gives.length + o.takes.length > 0 && holds(from, o.gives) && holds(o.to, o.takes) &&
       Number.isInteger(o.cash) && o.cash + transferFee(g, o.takes) <= p.cash && transferFee(g, o.gives) - o.cash <= other.cash &&
-      (!g.debt || o.cash < 0);
+      // Whoever owes money may only deal for cash.
+      (!g.debt || (from === g.current ? o.cash < 0 : o.to !== g.current || o.cash > 0));
   }
+  // Any team may offer at any time between moves. One that is turned down out of turn waits for the next turn.
+  const mayOffer = (g, id) => id === g.current || !g.refused?.includes(id);
 
   function log(g, message) {
     g.log = [...g.log.slice(-4), message];
@@ -97,6 +111,7 @@ globalThis.GamesBoardHarbour = (() => {
     g.phase = g.limit && g.round > g.limit ? "over" : "roll";
     g.doubles = 0;
     g.traded = false;
+    delete g.refused;
   }
   // Keep an unpaid bill separate until sale, mortgage or trade proceeds cover it.
   function charge(g, amount, creditor = -1, move = 0) {
@@ -189,27 +204,26 @@ globalThis.GamesBoardHarbour = (() => {
   }
   function auction(g, lots) {
     g.phase = "auction";
-    g.auction = { lots, bidder:g.current, leader:-1, bid:0, passed:[] };
-    while (g.players[g.auction.bidder].out) {
-      g.auction.bidder = (g.auction.bidder + 1) % g.players.length;
-    }
+    g.auction = { lots, leader:-1, bid:0, passed:[] };
   }
-  function bid(g, amount) {
-    const a = g.auction, id = a.bidder;
-    if (amount === 0) a.passed.push(id);
-    else {
-      check(Number.isInteger(amount) && amount > a.bid && amount <= g.players[id].cash);
+  // Any team may bid at any moment, and a team that dropped out may change its mind.
+  // The lot closes when the hammer falls or when nobody is left to raise.
+  function bid(g, id, amount) {
+    const a = g.auction, p = g.players[id];
+    check(p && !p.out && id !== a.leader);
+    if (amount === 0) {
+      check(!a.passed.includes(id));
+      a.passed.push(id);
+    } else {
+      check(Number.isInteger(amount) && amount > a.bid && amount <= p.cash);
+      a.passed = a.passed.filter(i => i !== id);
       a.bid = amount;
       a.leader = id;
     }
-    for (let step = 1; step <= g.players.length; step++) {
-      const next = (id + step) % g.players.length;
-      if (!g.players[next].out && next !== a.leader && !a.passed.includes(next)) {
-        a.bidder = next;
-        return;
-      }
-    }
-    const index = a.lots.shift();
+    if (!contenders(g).length) hammer(g);
+  }
+  function hammer(g) {
+    const a = g.auction, index = a.lots.shift();
     if (a.leader >= 0) {
       g.deeds[index].owner = a.leader;
       g.players[a.leader].cash -= a.bid;
@@ -268,24 +282,29 @@ globalThis.GamesBoardHarbour = (() => {
     const p = g.players[g.current], { type } = action;
     check(g.phase !== "over");
     if (g.offer) {
-      check(type === "accept" || type === "decline");
-      const { gives, takes, to, cash } = terms(g.offer);
+      check(["accept","decline","withdraw"].includes(type));
+      const { gives, takes, to, cash } = terms(g.offer), from = proposer(g, g.offer);
       if (type === "accept") {
         check(legalOffer(g, g.offer));
         gives.forEach(i => g.deeds[i].owner = to);
-        takes.forEach(i => g.deeds[i].owner = g.current);
-        p.cash -= cash + transferFee(g, takes);
+        takes.forEach(i => g.deeds[i].owner = from);
+        g.players[from].cash -= cash + transferFee(g, takes);
         g.players[to].cash += cash - transferFee(g, gives);
-      } else (g.snubs ||= {})[snub(g.current,to,takes)] = g.round;
-      log(g, "T" + (to + 1) + (type === "accept" ? " accepted the trade" : " declined the trade"));
+      } else {
+        if (type === "decline") (g.snubs ||= {})[snub(from,to,takes)] = g.round;
+        if (from !== g.current) g.refused = [...(g.refused || []), from];
+      }
+      log(g, type === "withdraw" ? "T" + (from + 1) + " took back the offer" :
+        "T" + (to + 1) + (type === "accept" ? " accepted the trade" : " declined the trade"));
       delete g.offer;
     } else if (g.auction) {
-      check(type === "bid");
-      bid(g, action.amount);
+      check(type === "bid" || type === "hammer");
+      if (type === "bid") bid(g, action.seat ?? actor(g), action.amount);
+      else hammer(g);
     } else if (type === "trade") {
-      check(funding(g) && legalOffer(g, action));
+      check(funding(g) && legalOffer(g, action) && mayOffer(g, proposer(g, action)));
       g.offer = terms(action);
-      g.traded = true;
+      if (proposer(g, action) === g.current) g.traded = true;
     } else if (["mortgage","redeem","build","sell","clear"].includes(type)) {
       manage(g, type, action.index);
     } else if (g.debt) {
@@ -407,11 +426,12 @@ globalThis.GamesBoardHarbour = (() => {
   }
 
   // An offer's cash is signed from the proposer's perspective. Positive means paying.
-  function ai(g, skill) {
-    const id = actor(g), p = g.players[id], level = levels[skill];
+  // In an auction any seat may be asked, since they all bid at once.
+  function ai(g, skill, id = actor(g)) {
+    const p = g.players[id], level = levels[skill];
     const completes = b => b.kind === "street" && group(b).every(x => x === b || g.deeds[x.index].owner === id);
     if (g.offer) {
-      const o = terms(g.offer), [them, me] = swing(g, g.current, o, skill);
+      const o = terms(g.offer), [them, me] = swing(g, proposer(g, o), o, skill);
       const score = me + o.cash - level.rival * (them - o.cash);
       const affordable = o.cash >= 0 || p.cash + o.cash >= level.keep;
       return { type:score >= 0 && affordable ? "accept" : "decline" };
@@ -422,8 +442,8 @@ globalThis.GamesBoardHarbour = (() => {
       const denial = Math.max(0, ...g.players.map((x, i) => i === id || x.out ? 0 : gainFrom(g, i, b, skill) - b.price));
       const worthIt = (gainFrom(g, id, b, skill) + level.rival * denial * .6) * level.bid;
       const limit = Math.floor(Math.min(p.cash - level.keep / 2, worthIt));
-      const amount = Math.min(limit, g.auction.bid + Math.max(10, Math.floor(b.price / 5)));
-      return { type:"bid", amount:amount > g.auction.bid ? amount : 0 };
+      const amount = Math.min(limit, g.auction.bid + Math.max(10, Math.round(b.price / 50) * 10));
+      return { type:"bid", seat:id, amount:amount > g.auction.bid ? amount : 0 };
     }
     const assets = owned(g, id), can = type => b => options(g, b.index).includes(type);
     if (g.debt) {
@@ -487,6 +507,7 @@ globalThis.GamesBoardHarbour = (() => {
       Object.values(o).every(n => integer(n,max));
     if (!counts(g.earned) || !counts(g.snubs) || g.history !== undefined &&
         !(Array.isArray(g.history) && g.history.every(row => list(row,count,n => integer(n))))) return false;
+    if (g.refused !== undefined && !(Array.isArray(g.refused) && g.refused.every(seat))) return false;
     const {houses, hotels} = supply(g);
     if (houses < 0 || hotels < 0 || g.deeds.some((d,i) => d.level && group(board[i]).some(b => {
       const other = g.deeds[b.index];
@@ -499,17 +520,17 @@ globalThis.GamesBoardHarbour = (() => {
       if (!list(ids,16,n => integer(n,16)) || new Set(ids).size !== 16) return false;
     }
     const p = g.players[g.current], a = g.auction, debt = g.debt;
-    if (g.phase === "auction") return !!a && !g.offer && !debt && live(a.bidder) &&
+    if (g.phase === "auction") return !!a && !g.offer && !debt &&
       Array.isArray(a.lots) && a.lots.length > 0 && new Set(a.lots).size === a.lots.length &&
       a.lots.every(i => integer(i,40) && board[i].price && g.deeds[i].owner < 0) &&
-      Array.isArray(a.passed) && a.passed.every(live) && !a.passed.includes(a.bidder) &&
-      (a.leader === -1 ? a.bid === 0 : live(a.leader) && a.bidder !== a.leader && !a.passed.includes(a.leader) &&
-        integer(a.bid) && a.bid <= g.players[a.leader].cash);
+      Array.isArray(a.passed) && a.passed.every(live) && new Set(a.passed).size === a.passed.length &&
+      (a.leader === -1 ? a.bid === 0 : live(a.leader) && !a.passed.includes(a.leader) &&
+        integer(a.bid) && a.bid > 0 && a.bid <= g.players[a.leader].cash) && contenders(g).length > 0;
     return !a && !p.out && (!g.offer || legalOffer(g,g.offer)) &&
       (g.phase !== "buy" || (!!board[p.pos].price && g.deeds[p.pos].owner === -1)) &&
       (!debt || (g.phase === "end" && integer(debt.amount) && debt.amount > p.cash &&
         (debt.creditor === -1 || live(debt.creditor)) && integer(debt.move,13)));
   }
   return { create, apply, valid, ai, actor, ...OligopolyData, owned, tradable,
-    legalOffer, transferFee, terms, options, estate, rent, worth, finalScores, loan, redemption, supply };
+    legalOffer, mayOffer, funding, proposer, transferFee, terms, options, estate, rent, worth, finalScores, loan, redemption, supply };
 })();

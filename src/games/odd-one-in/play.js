@@ -42,7 +42,7 @@ function guessWhichSettings() {
   const diffBtns = D.difficulties
     .map(opt =>
       btn(
-        "AI · " + opt.label,
+        "Computer · " + opt.label,
         () => {
           localStorage.setItem("gamesboard:gw-difficulty", opt.id);
           intro(5);
@@ -153,12 +153,12 @@ function faces() {
   }
 
   function sideName(sideIndex) {
-    if (g.mode === "solo") return sideIndex === 0 ? "You" : "AI (" + g.difficulty + ")";
+    if (g.mode === "solo") return sideIndex === 0 ? "You" : "Computer (" + g.difficulty + ")";
     return "Team " + (sideIndex + 1);
   }
 
   function sideShort(sideIndex) {
-    if (g.mode === "solo") return sideIndex === 0 ? "You" : "AI";
+    if (g.mode === "solo") return sideIndex === 0 ? "You" : "Computer";
     return "Team " + (sideIndex + 1);
   }
 
@@ -281,7 +281,7 @@ function faces() {
           </div>`
         : `<div class="gw-note">Pick your mystery face to start.</div>`;
       return `<section class="gw-panel gw-mystery" data-tv>
-        <div class="gw-label"><span>Your mystery face</span><span>AI target</span></div>
+        <div class="gw-label"><span>Your mystery face</span><span>Computer’s target</span></div>
         ${card}
         ${btn(g.autoFlip ? "Auto-flip · On" : "Auto-flip · Off", () => act({ type: "setAutoFlip", enabled: !g.autoFlip }))}
         ${table ? `<div class="gw-btn-row">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}
@@ -332,7 +332,7 @@ function faces() {
     if (busy || (g.mode === "solo" && g.current === 1 && (g.phase === "ask" || g.phase === "flip"))) {
       return `<section class="gw-panel gw-action" style="--side:${activeStyle.color};--ink:${activeStyle.ink}">
         <div class="gw-label"><span>${activeStyle.symbol} ${safeText(sideShort(g.current))}</span><span>In motion</span></div>
-        <div class="gw-prompt">${busy ? "Flipping frames on the tray…" : "AI is weighing the remaining faces…"}</div>
+        <div class="gw-prompt">${busy ? "Flipping frames on the tray…" : "The computer is weighing the remaining faces…"}</div>
       </section>`;
     }
 
@@ -490,7 +490,7 @@ function faces() {
     } else if (g.phase === "flip") {
       bannerText = `<em>${activeStyle.symbol} ${safeText(sideShort(g.current))}</em> Flip down ruled-out faces, then End turn`;
     } else if (g.mode === "solo" && g.current === 1) {
-      bannerText = `<em>${activeStyle.symbol} AI</em> Choosing next question…`;
+      bannerText = `<em>${activeStyle.symbol} Computer</em> Choosing next question…`;
     } else if (s.guessMode) {
       bannerText = `<em>${activeStyle.symbol} ${safeText(sideShort(g.current))}</em> Name the opponent's mystery face`;
     } else {
@@ -622,7 +622,7 @@ function guessWhichFlat(state, peekSide, guessMode, onFramePick) {
     ctx.translate(1800 - 92 - mysW, midY);
     guessWhichMysteryCard(
       ctx, img, state.sides[1].secret >= 0 ? D.characters[state.sides[1].secret] : null,
-      D.sides[1], state.mode === "solo" ? "AI SECRET" : "TEAM 2", reveal1, mysW, mysH
+      D.sides[1], state.mode === "solo" ? "COMPUTER’S" : "TEAM 2", reveal1, mysW, mysH
     );
     ctx.restore();
   }

@@ -3,20 +3,6 @@ function islesCard(id) {
   const card = cards[id];
   return card.suit + (card.territory == null ? "" : " · " + territories[card.territory].name);
 }
-function islesDashboards(g) {
-  const C = GamesBoardIsles;
-  const info = {};
-  const matchup = [...$.querySelectorAll(".ri-duel b")].map(b => b.textContent).join(" → ");
-  g.hands.forEach((hand,p) => {
-    const count = C.owned(g,p).length;
-    info[p+1] = !count ? "Eliminated" : count + " territories · " +
-      (hand.map(islesCard).join(", ") || "No cards") +
-      (p === C.actor(g) ? " · " + (matchup ? matchup+" · " : "") +
-        ($.querySelector(".ri-prompt")?.innerText || "") : "");
-  });
-  return info;
-}
-
 function isles() {
   const C = GamesBoardIsles, session = s;
   const colors = ["#28c6bc","#f27059","#ab84e9","#f2bd48"];
@@ -24,9 +10,15 @@ function isles() {
   let g = s.match ||= C.create(teams,prefs.rounds,shuffle(C.territories.map(t => t.id)),
     shuffle(C.cards.map((_,i) => i)));
   let table, timer, from, to, amount, count, trading, notice, busy = false;
+  let past = null; // what the phones may show while the dice are still rolling
+  let here = false; // a team with a phone has asked for the controls on this screen instead
   const name = i => C.territories[i].name;
   const armies = n => n + (n === 1 ? " army" : " armies");
   const auto = () => s.solo && C.actor(g) === 1;
+  const onPhone = p => !here && !!phoneNames[p] && !(s.solo && p === 1);
+  const remote = () => !auto() && onPhone(C.actor(g));
+  // Log lines name teams as T1 to T4. Show the name the table uses.
+  const named = text => text.replace(/\bT([1-4])\b/g,(_,n) => holder(n - 1));
   const own = () => C.owned(g);
   const hand = () => g.hands[g.current];
   const setup = () => g.phase === "setup";
@@ -58,6 +50,7 @@ function isles() {
   function act(move) {
     if (s !== session || busy) return;
     const prepared = C.prepare(g,move,gameRandom);
+    past = g;
     g = s.match = C.apply(g,prepared);
     s.step++;
     reset();
@@ -73,6 +66,69 @@ function isles() {
     }
     render(!!prepared.attack);
   }
+  // Each phone has its own map, orders and cards. It sends whole orders, and the rules check every one.
+  companion = {
+    session,
+    together:() => setup(),
+    open(p) {
+      if (busy || s.solo && p === 1 || g.phase === "over" || p >= g.hands.length) return [];
+      if (setup()) return g.reserve[p] ? ["deploy","auto"] : [];
+      if (p !== C.actor(g)) return [];
+      return { reinforce:["place","trade"], attack:["aim","attack","cease"], defend:["defend"], advance:["advance"],
+        fortify:["aim","fortify","end"] }[g.phase];
+    },
+    act(p, kind, value) {
+      if (!Array.isArray(value) || !this.open(p).includes(kind)) return;
+      if (kind === "aim") {
+        const [a,b] = value, reach = g.owners[a] !== p ? [] : g.phase === "attack" ? C.enemies(g,a) : C.connected(g,a);
+        reset();
+        if (reach.length) from = a;
+        if (reach.includes(b)) to = b;
+        return render();
+      }
+      const [step,...n] = value;
+      // Teams deploy at the same time, so only later orders belong to one exact step.
+      if (!setup() && step !== s.step) return;
+      try {
+        if (kind === "place") {
+          const moves = [];
+          for (let i=0; i<n.length; i+=2) moves.push({type:"place",to:n[i],amount:n[i+1]});
+          // Try the whole order first, so a bad one changes nothing.
+          moves.reduce(C.apply,g);
+          const last = moves.pop();
+          g = s.match = moves.reduce(C.apply,g);
+          if (last) act(last);
+        } else act({
+          deploy:() => ({type:"deploy",seat:p,places:n}),
+          auto:() => ({...C.ai({...g,current:p},2,gameRandom),seat:p}),
+          trade:() => ({type:"trade",set:n.slice(0,3),to:n[3]}),
+          attack:() => ({type:"attack",from:n[0],to:n[1],count:n[2]}),
+          defend:() => ({type:"defend",count:n[0]}),
+          advance:() => ({type:"advance",amount:n[0]}),
+          cease:() => ({type:"cease"}),
+          fortify:() => ({type:"fortify",from:n[0],to:n[1],amount:n[2]}),
+          end:() => ({type:"end"}),
+        }[kind]());
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        broadcast();
+      }
+    },
+    view(p) {
+      const at = busy ? past : g, r = g.last, land = i => C.owned(at,i);
+      const b = at.battle || (busy || at.phase === "advance" ? r : null);
+      return { kind:"isles", step:s.step, seat:p, busy, phase:at.phase, mine:this.open(p).length > 0, out:!land(p).length,
+        current:at.current, round:at.round, limit:at.limit, owners:at.owners, armies:at.armies,
+        colors, names:colors.map((_,i) => i < teams || i === teams && teams === 2 ? holder(i) : ""),
+        reserve:at.reserve[p], waiting:at.reserve.flatMap((n,i) => n ? [holder(i)] : []), pool:at.pool, forced:at.forced, conquered:at.conquered,
+        hand:at.hands[p], tradeValue:C.tradeValue(at.trades), aim:[from,to].filter(i => i !== undefined),
+        battle:b ? [b.from,b.to] : [], dice:at.battle?.count || 0,
+        last:!busy && r && ["attack","advance"].includes(at.phase) ? { attack:r.attack, defence:r.defence, lost:r.lost, killed:r.killed } : null,
+        news:named(at.log[0] || ""),
+        players:at.hands.map((hand,i) => ({ name:holder(i), lands:land(i).length, armies:land(i).reduce((sum,j) => sum + at.armies[j],0),
+          income:land(i).length ? C.reinforcements(at,i) : 0, cards:hand.length })) };
+    },
+  };
   function choices() {
     if (auto() || busy || mandatory() || trading) return [];
     if (placing()) return own();
@@ -83,7 +139,8 @@ function isles() {
   function select(i) {
     if (s !== session || auto() || busy || trading) return;
     notice = undefined;
-    if (!choices().includes(i)) {
+    if (remote()) notice = name(i) + " · " + holder(g.owners[i]) + " · " + armies(g.armies[i]);
+    else if (!choices().includes(i)) {
       if (from != null && i === from) reset();
       else if (g.phase === "attack" && g.owners[i] === g.current && g.armies[i]>1 && C.enemies(g,i).length) {
         reset();
@@ -133,21 +190,36 @@ function isles() {
     const pct = Math.round(C.odds(attack,defence).hit*100);
     const prompt = attack+" vs "+defence+" dice · "+pct+"% chance the defender loses at least one army" +
       (!defending && defence>1 ? " if they roll two." : ".");
-    const matchup = '<div class="ri-duel">' + [a,b].map(i =>
-      `<div style="--team:${colors[g.owners[i]]}"><b>${name(i)}</b><span>${armies(g.armies[i])}</span></div>`
-    ).join("<strong>→</strong>") + "</div>";
     const label = defending ? "Defend" : "Attack";
     const dice = Array.from({length:max},(_,i) => btn(i ? (i+1)+" dice" : "1 die",
       () => { count = i+1; render(); },i+1 === count ? "ri-selected" : "")).join("");
-    return [defending ? "Defence dice" : "Attack dice",prompt,matchup +
+    return [defending ? "Defence dice" : "Attack dice",prompt,matchup(a,b) +
       (max>1 ? '<div class="ri-adjust">'+dice+'</div>' : "") +
       command(label + " with " + count + (count === 1 ? " die" : " dice"),
         defending ? {type:"defend",count} : {type:"attack",from:a,to:b,count},true) +
       (defending ? "" : back())];
   }
+  const matchup = (a,b) => '<div class="ri-duel">' + [a,b].map(i =>
+    `<div style="--team:${colors[g.owners[i]]}"><b>${name(i)}</b><span>${armies(g.armies[i])}</span></div>`
+  ).join("<strong>→</strong>") + "</div>";
+  // While a team plays on its phone, this panel tells the room what is going on.
+  function watchPanel() {
+    const who = player(C.actor(g)), attacking = g.phase === "attack";
+    const swap = "<div data-tv>" + btn("Use this screen instead",() => { here = true; render(); }) + "</div>";
+    if (setup()) return ["Place your armies","Everyone places at the same time.",
+      '<div class="ri-waits">' + g.reserve.map((n,p) => `<div style="--team:${colors[p]}"><b>${player(p)}</b><span>${n ? n + " to place" : "Ready"}</span></div>`).join("") + "</div>" + swap];
+    if (g.phase === "defend") return [who+" defends",player(g.current)+" attacks with "+g.battle.count+(g.battle.count === 1 ? " die." : " dice."),matchup(g.battle.from,g.battle.to) + swap];
+    if (g.phase === "advance") return [name(g.last.to)+" taken",who+" is moving armies in.",matchup(g.last.from,g.last.to) + swap];
+    if (mandatory()) return [who+" must trade cards","Nobody may keep five.",swap];
+    if (g.phase === "reinforce") return [who+" has "+armies(g.pool),"Placing them now.",swap];
+    if (to != null) return [(attacking ? "Attack " : "Move to ")+name(to)+"?",attacking ?
+      Math.round(C.odds(C.attackDice(g,from),C.defenceDice(g,to)).hit*100)+"% chance the defender loses an army." : "This ends the turn.",matchup(from,to) + swap];
+    return [who+(attacking ? " is attacking" : " may move armies"),from != null ? "From "+name(from)+"." : attacking ? "Where next?" : "One move, then the turn ends.",swap];
+  }
   function panelContent() {
     if (busy) return ["Rolling dice",name(g.last.from)+" → "+name(g.last.to),""];
-    if (auto()) return ["AI · "+g.phase,"Choosing a move…",""];
+    if (auto()) return ["Computer · "+g.phase,"Choosing a move…",""];
+    if (remote()) return watchPanel();
     if (trading) return tradePanel();
     if (setup()) return ["Deploy armies","Your territories have one army each. Select a territory to add one, or deploy the rest automatically.",
       btn("Auto-deploy "+available(),() => act(C.ai(g,prefs.skill,gameRandom)),"primary") + list(own())];
@@ -197,6 +269,8 @@ function isles() {
   }
   function cardsPanel() {
     const cards = g.hands[turn];
+    if (onPhone(turn)) return `<section class="ri-hand"><div class="ri-kicker">${player(turn)} holds ${cards.length}${cards.length === 1 ? " card" : " cards"}
+      <span>Next set +${C.tradeValue(g.trades)}</span></div></section>`;
     return `<section class="ri-hand"><div class="ri-kicker">Hand · ${cards.length}
       <span>Next set +${C.tradeValue(g.trades)}</span></div>
       <div>${cards.map(i => {
@@ -231,11 +305,11 @@ function isles() {
       <aside class="ri-rail">
         <div class="ri-kicker">Round ${g.round}${g.limit ? " / "+g.limit : ""} <span>${g.limit ? "Most territories" : "World domination"}</span></div>
         <div class="ri-steps">${steps}</div>
-        <section class="ri-orders"><div class="ri-kicker">${player(turn)} <span>${available()} in reserve</span></div>
+        <section class="ri-orders"><div class="ri-kicker">${remote() && setup() ? "Everyone" : player(turn) + ` <span>${available()} in reserve</span>`}</div>
           <h2>${title}</h2><div class="ri-prompt" aria-live="polite">${hint}${notice ? "<br>"+notice : ""}</div>
           <div class="ri-controls">${controls}</div></section>
         ${results()}${cardsPanel()}
-        ${g.log.length ? '<div class="ri-log">'+g.log.slice(0,2).map(safeText).join("<br>")+"</div>" : ""}
+        ${g.log.length ? '<div class="ri-log">'+g.log.slice(0,2).map(line => named(safeText(line))).join("<br>")+"</div>" : ""}
       </aside>
       <div class="ri-board">
         <div class="ri-tools" data-tv><span>${table.zoom ? "Drag to orbit · Scroll to zoom" : "Select a territory"}</span>${camera}</div>

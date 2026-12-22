@@ -21,8 +21,8 @@ GamesBoardTable.createBoard = function (options) {
       }
     });
     cloth.map.wrapS = cloth.map.wrapT = TableThree.RepeatWrapping;
-    cloth.map.repeat.set(24, 24);
-    decal(scene, cloth, 90, 90, 0, -.52, 0);
+    cloth.map.repeat.set(64, 64);
+    decal(scene, cloth, 240, 240, 0, -.52, 0);
     const wood = print(1024, 1024, ctx => {
       ctx.fillStyle = "#86401f";
       ctx.fillRect(0, 0, 1024, 1024);

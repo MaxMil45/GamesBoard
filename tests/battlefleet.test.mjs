@@ -403,13 +403,36 @@ test("saves validate placement, battle and finished states, and reject tampering
   flipped.winner = 1;
   assert.ok(!F.valid(flipped, 2));
 
-  // Placement saves: teams side 2 cannot already have ships while side 1 is still placing.
+  // On phones both sides place at once, so either may have ships first. Only a full fleet can be ready.
   const early = structuredClone(teams);
   early.sides[1].ships[0] = { cells: [0, 1, 2, 3, 4] };
-  assert.ok(!F.valid(early, 2));
+  assert.ok(F.valid(early, 2));
+  assert.ok(!F.valid({ ...early, ready: [false, true], placing: 0 }, 2));
   assert.ok(!F.valid(null, 1));
   assert.ok(!F.valid({}, 1));
   assert.ok(!F.valid("battle", 1));
+});
+
+test("both sides can place at once and the battle starts when the second is ready", () => {
+  let g = F.create({ mode: "teams", starter: 0, random: seeded(3) });
+  const act = action => {
+    const res = F.apply(g, action);
+    assert.notEqual(res.events[0]?.type, "invalid", res.events[0]?.reason);
+    g = res.state;
+    assert.ok(F.valid(g, 2));
+  };
+  act({ type: "place", side: 1, ship: 0, cell: 0, horizontal: true });
+  act({ type: "place", side: 0, ship: 4, cell: 0, horizontal: true });
+  assert.equal(F.apply(g, { type: "ready", side: 1 }).events[0].type, "invalid");
+  act({ type: "shuffle", side: 1, fleet: F.randomFleet(seeded(4)) });
+  act({ type: "ready", side: 1 });
+  assert.equal(g.placing, 0);
+  assert.equal(F.apply(g, { type: "clear", side: 1 }).events[0].type, "invalid", "a ready fleet stays put");
+  act({ type: "shuffle", fleet: F.randomFleet(seeded(5)) });
+  act({ type: "ready" });
+  assert.equal(g.phase, "battle");
+  const solo = F.create({ mode: "ai", random: seeded(3) });
+  assert.equal(F.apply(solo, { type: "clear", side: 1 }).events[0].type, "invalid");
 });
 
 test("private fleet rows show water, ships, hits, misses and sunk ships for one side only", () => {

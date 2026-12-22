@@ -206,12 +206,14 @@
   <link rel="stylesheet" href="src/games/crown-isles/strategy.css" />
   <link rel="stylesheet" href="src/games/word-orbit/party.css" />
   <link rel="stylesheet" href="src/core/tabletop.css" />
+  <link rel="stylesheet" href="src/core/home.css" />
   <link rel="stylesheet" href="src/games/harbour-street/table.css" />
   <link rel="stylesheet" href="src/games/scenic-route/table.css" />
   <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
   <link rel="stylesheet" href="src/games/word-orbit/table.css" />
   <link rel="stylesheet" href="src/games/odd-one-in/table.css" />
   <link rel="stylesheet" href="src/games/sonar-sweep/table.css" />
+  <link rel="stylesheet" href="src/games/last-card/table.css" />
   <main></main>
   <script src="src/vendor/lucide.js"></script>
   <script src="src/core/tabletop.js"></script>
@@ -228,7 +230,9 @@
   <script src="src/games/sonar-sweep/engine.js"></script>
   <script src="src/vendor/doot-random.js"></script>
   <script src="src/vendor/qrcode.js"></script>
+  <script src="src/core/box-art.js"></script>
   <script src="src/core/console.js"></script>
+  <script src="src/core/home.js"></script>
   <script src="src/core/settings.js"></script>
   <script src="src/games/word-orbit/board-data.js"></script>
   <script src="src/games/word-orbit/engine.js"></script>
@@ -255,6 +259,10 @@
   <script src="src/games/odd-one-in/play.js"></script>
   <script src="src/games/sonar-sweep/table.js"></script>
   <script src="src/games/sonar-sweep/play.js"></script>
+  <script src="src/games/last-card/engine.js"></script>
+  <script src="src/games/last-card/cards.js"></script>
+  <script src="src/games/last-card/table.js"></script>
+  <script src="src/games/last-card/play.js"></script>
   <script>
     const $ = document.querySelector("main"),
       gameRandom = () => Number.isInteger(s.step) ? nextGameRandom(s) : Math.random(),
@@ -268,6 +276,11 @@
         }
         return a;
       };
+    // Names typed on the phones, by seat. A game may set `companion` to give each phone its own screen
+    // and let every seat act at once: { session, view(seat), open(seat), act(seat, kind, value) }.
+    let phoneNames = [], companion = null;
+    // Table names pick each game's play-screen styles.
+    const tables = ["orbit", "sparks", "harbour", "route", "isles", "odd", "sonar", "know"];
     let actions = [],
       game = -1,
       s = {},
@@ -293,7 +306,12 @@
         '<div class="grid ' + cl + '" style="--n:' + n + '">' + html + "</div>",
       row = (h) => "<div class=row>" + h + "</div>",
       panel = (h) => "<div class=panel>" + h + "</div>",
-      player = (i = turn) => (s.solo && i > 0 ? (teams > 2 ? "AI " + i : "AI") : "Team " + (i + 1)),
+      // Seats a computer plays. Older saves only say that everyone after the first seat is one.
+      isBot = (i) => Array.isArray(s.bots) ? s.bots.includes(i) : !!s.solo && i > 0,
+      seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
+      player = (i = turn) => isBot(i)
+        ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
+        : phoneNames[i] || (game === 7 ? "Player " : "Team ") + (i + 1),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
@@ -358,11 +376,8 @@
     }
     function show(html, index = 0) {
       $.dataset.game = game;
-      $.dataset.table = Number.isInteger(s.step) && !s.completed ? covers[game] : "";
-      document.body.style.setProperty(
-        "--back",
-        "url(" + cover(game < 0 ? 7 : game) + ")",
-      );
+      $.dataset.table = Number.isInteger(s.step) && !s.completed ? tables[game] : "";
+      document.body.style.setProperty("--back", "url(" + GamesBoardBoxArt[Math.max(0, game)] + ")");
       document.body.style.setProperty(
         "--accent",
         games[game]?.[2] || "#ffdb82",
@@ -371,8 +386,8 @@
         "<header><strong><span class=logo>" + symbol("dices") + "</span>GamesBoard</strong>" +
         (game < 0
           ? host
-            ? btn(symbol("qr-code")+" Scan to join", joinRoom, "primary")
-            : "<span class=tag>LOCAL PLAY</span>"
+            ? btn(symbol("qr-code")+" Players", joinRoom)
+            : ""
           : btn(symbol("library")+" Library", home)) +
         "</header>" +
         html +
@@ -391,93 +406,12 @@
       "Naval tactics · 1–2 teams",
       "#8ee6ee",
       "Place a fleet of five ships on a 10×10 grid, then take turns calling shots at your rival. A white peg is a miss, a red peg is a hit. Sink all five enemy ships first. Play the Computer, or two teams with private fleets on their phones.",
+    ], [
+      "You Know",
+      "Card shedding · 2–6 players",
+      "#ffd98a",
+      "Match the colour, number or symbol on the pile and get rid of your cards first. Skip, reverse and draw cards trip up the others. Down to one card? Shout “You know!” before the next player starts, or anyone can catch you and make you draw two.",
     ]);
-    function intro(i) {
-      selectedGame = game = i;
-      s = {};
-      actions = [];
-      let favourites = readData("favourites", []);
-      let favourite = favourites.includes(i);
-      show(
-        '<section class="intro"><div class="tag">' +
-          minutes[i] +
-          " MIN &nbsp; / &nbsp; " +
-          [
-            "SOCIAL",
-            "CASUAL",
-            "STRATEGY",
-            "CASUAL",
-            "STRATEGY",
-            "CASUAL",
-            "TACTICAL",
-          ][i] +
-          "</div><h1>" +
-          games[i][0] +
-          "</h1>" +
-          panel(
-            "<small>" +
-              games[i][1] +
-              "</small><p>" +
-              games[i][3] +
-              "</p>" +
-              (i === 0
-                ? row(
-                    btn("Play 2-Team Classic", () => start(2), "primary") +
-                      btn("Cooperative", () => start(1)),
-                  )
-                : i === 6
-                  ? seaSetup()
-                  : i === 1
-                    ? row(
-                        btn("Solo", () => start(1), "primary") +
-                          [2, 3, 4, 5, 6]
-                            .map((n) =>
-                              btn(
-                                n + " teams",
-                                () => start(n),
-                                n === 2 ? "primary" : "",
-                              ),
-                            )
-                            .join(""),
-                      )
-                  : [2, 3, 4].includes(i)
-                    ? row(
-                        [2, 3, 4]
-                          .map((n) =>
-                            btn(
-                              "Play with " + n + " teams",
-                              () => start(n),
-                              "primary",
-                            ),
-                          )
-                          .join(""),
-                      )
-                    : i === 5
-                      ? row(btn("Solo vs Computer", () => start(1, true), "primary") + btn("2-Team Duel", () => start(2)))
-                      : row(btn("Start game", () => start(1), "primary") + btn("2-Team Duel", () => start(2)))) +
-              ([2, 4].includes(i)
-                ? strategySetup(i)
-                : i === 3
-                  ? lifeSetup()
-                : i === 1
-                  ? quizSettings()
-                  : i === 0
-                    ? orbitSettings()
-                    : i === 5
-                      ? guessWhichSettings()
-                      : "") +
-              row(
-                btn(
-                  symbol("star") + (favourite ? " Favourite" : " Add favourite"),
-                  () => toggleFavourite(i),
-                  favourite ? "primary" : "",
-                ),
-              ),
-          ) +
-          "</section>",
-        1,
-      );
-    }
     function end(msg, summary) {
       actions = [];
       s.completed = true;
@@ -545,7 +479,7 @@
           [game]: ((achievements.games || {})[game] || 0) + 1,
         };
         if (teams >= 4 && !s.solo) achievements.groupNight = true;
-        if (winners.length === 1 && s.solo && !winners[0].startsWith("AI"))
+        if (winners.length === 1 && s.solo && !winners[0].startsWith("Computer"))
           achievements.soloWins = (achievements.soloWins || 0) + 1;
         localStorage.setItem(
           "gamesboard:achievements",
@@ -569,7 +503,10 @@
           "<h2>" +
             games[game][0] +
             "</h2>" +
-            (teams > 1 ? "<b class=active>" + player() + " to play</b>" : ""),
+            (teams > 1
+              ? "<b class=active>" + (phoneNames.filter(Boolean).length > 1 && companion?.session === s && !s.completed && companion.together()
+                ? "Everyone plays" : player() + " to play") + "</b>"
+              : ""),
         ) +
           (teams > 1 ? standings() : "") +
           h,
@@ -623,7 +560,7 @@
           snapshot.payload && typeof snapshot.payload === "object"
             ? snapshot.payload
             : { step: 0, log: "" };
-        [words, quiz, oligopoly, life, isles, faces, sea][game]();
+        [words, quiz, oligopoly, life, isles, faces, sea, know][game]();
       } catch (error) {
         home();
         $.querySelector(".shelf small").textContent =
@@ -692,7 +629,7 @@
           document.body.classList.add(cls);
       },
     );
-    function start(n, solo = false) {
+    function start(n, solo = false, bots = null) {
       localStorage.setItem(
         "gamesboard:recents",
         JSON.stringify(
@@ -705,9 +642,9 @@
       teams = n;
       turn = 0;
       score = Array(n).fill(0);
-      s = { step: 0, log: "", solo };
+      s = { step: 0, log: "", solo, ...(bots && { bots }) };
       actions = [];
-      [words, quiz, oligopoly, life, isles, faces, sea][game]();
+      [words, quiz, oligopoly, life, isles, faces, sea, know][game]();
     }
     document.onkeydown = (e) => {
       if (document.querySelector("dialog[open]")) return;
@@ -748,7 +685,8 @@
           x = t.left + t.width / 2 - r.left - r.width / 2,
           y = t.top + t.height / 2 - r.top - r.height / 2,
           f = [-x, x, -y, y][d],
-          side = Math.abs(d < 2 ? y : x);
+          // Left and right stay in the same row while it has anywhere to go.
+          side = Math.abs(d < 2 ? y : x) + (d < 2 && (t.bottom <= r.top || t.top >= r.bottom) ? 1e4 : 0);
         if (f > 4 && f + side * 2 < best) {
           best = f + side * 2;
           target = b;
@@ -822,23 +760,16 @@
         const T = GamesBoardTrivial;
         s.match.players.forEach((p, i) => {
           const gems = p.tokens.map(id => T.categories[id].short).join(", ") || "No gems yet";
-          const active = i === turn;
-          const heading = active ? $.querySelector(".tc-action h2")?.innerText || "" : "";
-          state.dashboards[i + 1] =
-            p.tokens.length + "/6 gems (" + gems + ") · " + T.board[p.pos].name +
-            (heading ? " · " + heading : "");
+          state.dashboards[i + 1] = p.tokens.length + "/6 gems (" + gems + ")";
         });
       }
-      if (game === 2 && s.match) {
-        const H = GamesBoardHarbour;
-        s.match.players.forEach((p, i) => {
-          const names = H.owned(s.match, i).map(b => b.name);
-          const space = i === turn ? s.match.auction?.lots[0] ?? p.pos : p.pos;
-          state.dashboards[i + 1] = p.out ? "Bankrupt" :
-            "£" + p.cash + " cash · " + H.board[space].name + " · " +
-            (names.join(", ") || "No deeds yet") +
-            (i === turn ? " · " + ($.querySelector(".op-prompt")?.innerText || "") : "");
-        });
+      if (companion?.session === s && !s.completed) {
+        state.open = {};
+        for (let i = 0; i < teams; i++) {
+          state.dashboards[i + 1] = companion.view(i);
+          state.open[i + 1] = companion.open(i);
+        }
+        if (companion.together()) state.seat = 0;
       }
       if (game === 3 && s.match && !s.completed) {
         const Road = GamesBoardRoad;
@@ -849,27 +780,14 @@
             (i === turn ? " · " + ($.querySelector(".rl-prompt")?.innerText || "") : "");
         });
       }
-      if (game === 4 && s.match && !s.completed) {
-        state.dashboards = islesDashboards(s.match);
-      }
       if (game === 5 && !s.completed && s.match && s.match.phase !== "over") {
         state.dashboards = guessWhichDashboards(s.match);
-      }
-      if (game === 6 && s.match && !s.completed) {
-        state.dashboards = seaDashboards(s.match);
       }
       let save =
         game >= 0 && Number.isInteger(s.step) && !s.completed
           ? JSON.stringify({ payload: matchSnapshot() })
           : null;
-      let note = document.createElement("small");
-      note.className = "join-link";
-      let joinUrl = new URL("./", location.href).href;
-      note.innerHTML =
-        '<a target="_blank" rel="noopener" href="' +
-        joinUrl +
-        '" style="color:inherit">Join on phone</a>';
-      $.querySelector("header").append(note);
+      paintSeats();
       pending = pending.then(async () => {
         while (rev === id || state.completed) {
           try {
@@ -879,8 +797,9 @@
               return;
             }
             if (res.status < 500) {
-              note.textContent =
-                "Offline · open the private TV link from the launcher";
+              const note = document.createElement("small");
+              note.textContent = "Phones are offline · open the private TV link from the launcher";
+              $.querySelector("header").append(note);
               return;
             }
           } catch {}
@@ -912,6 +831,24 @@
             }
           }
         } catch {}
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
+    // Bids arrive on their own line, so they never wait for the screen or for each other.
+    async function listenTogether() {
+      while (true) {
+        try {
+          const res = await hostRequest("acts?wait=1");
+          if (res.status === 403) return;
+          if (res.status === 204) continue;
+          if (res.status === 200) {
+            for (const { seat, kind, value } of await res.json())
+              if (companion?.session === s) companion.act(seat - 1, kind, value);
+            continue;
+          }
+        } catch (error) {
+          console.warn("Could not read phone actions", error);
+        }
         await new Promise((r) => setTimeout(r, 200));
       }
     }
@@ -953,43 +890,21 @@
               "Lobby refresh failed with HTTP " + response.status,
             );
           let lobby = await response.json();
-          let entries = Object.entries(lobby.players);
-          let status = document.createElement("small");
-          status.className = "lobby-status";
-          status.textContent = entries.length
-            ? entries
-                .map(
-                  ([seat, participant]) =>
-                    "T" +
-                    seat +
-                    " " +
-                    participant.name +
-                    (participant.ready ? " ✓" : ""),
-                )
-                .join(" · ") +
-              " · " +
-              lobby.ready +
-              "/" +
-              entries.length +
-              " ready"
-            : "Lobby · waiting for players";
-          let header = $.querySelector("header");
-          let previous = header.querySelector(".lobby-status");
-          if (previous) previous.remove();
-          header.append(status);
+          seatsChanged(lobby.players);
         } catch (error) {
           console.warn("Could not refresh the room lobby", error);
         }
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await new Promise((resolve) => setTimeout(resolve, game < 0 || $.querySelector(".setup") ? 1000 : 3000));
       }
     }
     home();
     if (host) {
       listen();
+      listenTogether();
       restoreServerSnapshot().then(() => {
         if (
           game < 0 &&
-          $.querySelector(".hero") &&
+          $.querySelector(".lobby") &&
           !$.querySelector(".settings-overlay")
         )
           home();
