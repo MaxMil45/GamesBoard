@@ -118,12 +118,12 @@ server.stderr.pipe(process.stderr);
     // The TV follows the aim but leaves the controls and the cards to the phone.
     await tv.locator('.ri-duel').getByText('Prairies').waitFor();
     assert.equal(await tv.locator('.ri-list').count(),0);
-    await land(0,/^Attack$/);
+    await land(0,/^Roll once$/);
     await phones[1].getByText('Ana attacks Prairies').waitFor();
     await capture(phones[1],'isles-defend');
     await land(1,'Defend');
     await phones[0].locator('.rolled').waitFor();
-    await phones[0].getByRole('button',{name:'Attack',exact:true}).waitFor();
+    await phones[0].getByRole('button',{name:'Roll once',exact:true}).waitFor();
     // An order from an earlier step, or from the wrong seat, changes nothing.
     await tv.evaluate(()=>{companion.act(0,'attack',[s.step-1,0,1,1]);companion.act(1,'cease',[s.step]);companion.act(0,'attack',[s.step,0,40,3]);});
     assert.equal(await tv.evaluate(()=>s.match.phase),'attack');
@@ -137,6 +137,22 @@ server.stderr.pipe(process.stderr);
     await phones[1].getByText('Waiting for Ana.').waitFor();
     await land(0,'Place for me');
     await phones[0].getByText('Reinforce',{exact:true}).waitFor();
+    // Choosing countries in turns, then an auto-attack that settles a border in one order.
+    await tv.evaluate(()=>{intro(4);teams=2;s={match:GamesBoardIsles.create(2,0,undefined,undefined,{draft:true,quick:true}),settings:strategyPreferences(4),step:0,randomState:27};isles();});
+    await phones[0].getByText('Claim a country').waitFor();
+    await capture(phones[0],'isles-claim');
+    const bare = await tv.evaluate(()=>GamesBoardIsles.territories[GamesBoardIsles.open(s.match)[3]].name);
+    await land(0,new RegExp('^'+bare));
+    await phones[1].getByText('Claim a country').waitFor();
+    await land(1,'Deal out the rest');
+    await phones[1].getByText('Place your armies').waitFor();
+    await tv.evaluate(()=>{const match=GamesBoardIsles.create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';match.armies[0]=30;s={match,settings:strategyPreferences(4),step:4,randomState:27};isles();});
+    await land(0,/^Yukon/);
+    await land(0,/^Prairies/);
+    await capture(phones[0],'isles-attack');
+    await land(0,/Auto-attack/);
+    await phones[0].getByText('You took Prairies').waitFor({timeout:15000});
+    assert.equal(await tv.evaluate(()=>s.match.owners[1]),0);
     console.log('Risky Isles controller attack and defence passed');
     // The Road of Life: start choice, a spin and the hand-over to the next seat.
     await tv.evaluate(()=>{

@@ -13,6 +13,9 @@ const islesPhone = (() => {
     }
     return p;
   });
+  // The same three phases as the TV, in the same colours.
+  const PHASES = { claim:["⚑ Claim","#ffd36b"], setup:["✚ Deploy","#5fd68b"], reinforce:["✚ Reinforce","#5fd68b"], attack:["⚔ Attack","#ff6a55"],
+    advance:["⚔ Attack","#ff6a55"], defend:["⛊ Defend","#ff6a55"], fortify:["⛨ Fortify","#5db4ff"] };
   const icons = { Anchor:"⚓︎", Crown:"♛", Star:"★", Wild:"✦" };
   const armies = n => n + (n === 1 ? " army" : " armies");
   const name = i => lands[i].name;
@@ -83,14 +86,19 @@ const islesPhone = (() => {
     ctx.lineJoin = "round";
     shapes.forEach((p, i) => {
       // Lands that cannot be chosen now stay in the background.
-      ctx.globalAlpha = !open.length || open.includes(i) || focus.includes(i) ? 1 : .38;
-      ctx.fillStyle = d.colors[g.owners[i]];
+      ctx.globalAlpha = !open.length || open.includes(i) || focus.includes(i) ? 1 : .3;
+      ctx.fillStyle = d.colors[g.owners[i]] || "#d3c59c";
       ctx.fill(p, "evenodd");
       ctx.globalAlpha = 1;
       ctx.lineWidth = 1.6 / k;
       ctx.strokeStyle = "#08263e";
       ctx.stroke(p);
     });
+    for (const i of open) {
+      ctx.lineWidth = 2.6 / k;
+      ctx.strokeStyle = PHASES[d.phase]?.[1] || "#fff";
+      ctx.stroke(shapes[i]);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = "#ffd783aa";
@@ -113,7 +121,7 @@ const islesPhone = (() => {
       disc(r, more ? "#ffd977" : "#0b1d25");
       ctx.fillStyle = more ? "#0b1d25" : "#fff";
       ctx.font = "bold " + Math.round(r * 1.15) + "px system-ui";
-      ctx.fillText(g.armies[i] + more, x, y + .5);
+      ctx.fillText(g.armies[i] + more || "", x, y + .5);
       if (k < .5) return;
       ctx.font = "bold 12px system-ui";
       ctx.lineWidth = 3;
@@ -170,12 +178,14 @@ const islesPhone = (() => {
   const movable = i => g.owners[i] === d.seat && g.armies[i] > 1 && targets(i).length > 0;
   function choices() {
     if (!d.mine) return [];
+    if (d.phase === "claim") return C.open(g);
     if (placing()) return budget() ? C.owned(g) : [];
     if (d.phase !== "attack" && d.phase !== "fortify") return [];
     return from === null ? C.owned(g).filter(movable) : to === null ? targets(from) : [];
   }
   function tap(i) {
     if (!d.mine) return;
+    if (d.phase === "claim") return g.owners[i] === -1 ? order("claim", i) : buzz(60);
     if (placing()) {
       if (g.owners[i] !== d.seat || !budget()) return buzz(60);
       draft.push(i);
@@ -208,7 +218,7 @@ const islesPhone = (() => {
   }
   const tint = (node, i) => { node.style.setProperty("--seat", d.colors[g.owners[i]]); return node; };
   const chooser = ids => make("div", "lands", ...ids.map(i =>
-    tint(button(name(i), "", () => tap(i)), i)).map((b, n) => { b.append(make("b", "", String(g.armies[ids[n]] + added(ids[n])))); return b; }));
+    tint(button(name(i), "", () => tap(i)), i)).map((b, n) => { b.append(make("b", "", d.phase === "claim" ? "+" + C.continents[lands[ids[n]].continent].bonus : String(g.armies[ids[n]] + added(ids[n])))); return b; }));
   const side = i => tint(make("div", "", name(i), make("strong", "", String(g.armies[i])), make("small", "", d.names[g.owners[i]])), i);
   const duel = (a, b) => make("div", "duel", side(a), "→", side(b));
   function dicePicker(max, label, go) {
@@ -237,6 +247,7 @@ const islesPhone = (() => {
   function rolled() {
     const r = d.last;
     if (!r) return null;
+    if (r.blitz) return make("div", "rolled", "Auto-attack, " + r.blitz.rounds + (r.blitz.rounds === 1 ? " roll" : " rolls") + ": attackers lost " + r.blitz.lost + ", defenders lost " + r.blitz.killed + ".");
     const line = (label, dice, loss, className) => make("div", className, make("span", "", label), ...dice.map(n => make("b", "", String(n))), make("em", "", loss ? "Lost " + loss : "Lost none"));
     return make("div", "rolled", line("Attack", r.attack, r.lost, ""), line("Defence", r.defence, r.killed, "def"));
   }
@@ -246,6 +257,11 @@ const islesPhone = (() => {
     if (d.out) return ["Your armies are gone", "Thanks for playing.", [], []];
     if (d.busy) return ["Dice are rolling", name(d.battle[0]) + " → " + name(d.battle[1]), d.battle, [duel(...d.battle)]];
     if (!d.mine) return waiting();
+    if (d.phase === "claim") {
+      const open = C.open(g), near = i => lands[i].neighbours.filter(j => g.owners[j] === d.seat).length;
+      return ["Claim a country", open.length + " left. Tap a bare one. A whole continent earns bonus armies.", [],
+        [button("Deal out the rest", "", () => order("claimAll")), chooser(open.sort((a, b) => near(b) - near(a)))]];
+    }
     if (placing()) return placePage();
     if (d.phase === "defend") {
       const [a, b] = d.battle;
@@ -263,7 +279,7 @@ const islesPhone = (() => {
   }
   function waiting() {
     if (d.phase === "setup") return ["Armies placed", "Waiting for " + d.waiting.join(" and ") + ".", [], []];
-    const word = { reinforce:" is placing armies", attack:" is attacking", defend:" is attacking", advance:" took " + name(d.battle[1]), fortify:" may move armies" }[d.phase];
+    const word = { claim:" is choosing a country", reinforce:" is placing armies", attack:" is attacking", defend:" is attacking", advance:" took " + name(d.battle[1]), fortify:" may move armies" }[d.phase];
     const shown = d.battle.length ? d.battle : d.aim;
     return [d.names[d.current] + word, d.news, shown, [shown.length > 1 ? duel(...shown) : null, rolled()]];
   }
@@ -297,13 +313,16 @@ const islesPhone = (() => {
     if (!attacking) return ["Move to " + name(to), "This ends your turn.", [from, to], [
       ...slider(1, g.armies[from] - 1, () => [name(from) + " " + (g.armies[from] - amount), name(to) + " " + (g.armies[to] + amount)]),
       button("Move and end turn", "primary big", () => order("fortify", from, to, amount)), back]];
-    const picker = dicePicker(C.attackDice(g, from), "Attack", () => order("attack", from, to, count)), defence = C.defenceDice(g, to);
-    const chance = Math.round(C.odds(count, defence).hit * 100);
-    return ["Attack " + name(to), chance + "% chance they lose an army" + (defence > 1 ? " if they roll two dice." : "."), [from, to],
-      [duel(from, to), ...picker, rolled(), make("div", "two", back, done)]];
+    const max = C.attackDice(g, from), fall = Math.round(C.conquest(g.armies[from], g.armies[to]) * 100);
+    const chance = make("div", "chance", make("i"), make("b", "", fall + "% to take it"));
+    chance.style.setProperty("--win", fall + "%");
+    const some = g.armies[from] > 4 ? button("Keep 3 back", "", () => order("blitz", from, to, 3)) : null;
+    return ["Attack " + name(to), "Auto-attack keeps rolling until it falls or you run out.", [from, to],
+      [duel(from, to), chance, button("⚔ Auto-attack", "blitz big", () => order("blitz", from, to, 1)),
+        make("div", some ? "two" : "", button("Roll once", "", () => order("attack", from, to, max)), some), rolled(), make("div", "two", back, done)]];
   }
   function handBox() {
-    if (d.out || d.phase === "setup") return [];
+    if (d.out || ["claim","setup"].includes(d.phase)) return [];
     const trading = d.mine && d.phase === "reinforce" && (!d.forced || d.hand.length >= 5) && !draft.length;
     const box = make("div", "hand", ...d.hand.map(i => {
       const card = C.cards[i], b = button("", "", () => {
@@ -333,7 +352,10 @@ const islesPhone = (() => {
   function draw() {
     const [title, hint, shown, controls] = page();
     root.classList.toggle("alarm", d.mine && d.phase === "defend");
-    head.replaceChildren(make("h2", "", title), make("p", "hint", hint));
+    const [phase, tint] = PHASES[d.phase] || [];
+    root.style.setProperty("--tint", tint || "#fff");
+    const strip = make("div", "phase", make("b", "", phase || ""), make("span", "", d.mine ? "Your move" : d.phase === "setup" ? "Everyone" : d.names[d.current]));
+    head.replaceChildren(...(phase && !d.out ? [strip] : []), make("h2", "", title), make("p", "hint", hint));
     whole.disabled = false;
     orders.replaceChildren(...controls.filter(Boolean));
     rest.replaceChildren(...handBox(), ...ledger());

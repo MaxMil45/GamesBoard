@@ -125,6 +125,8 @@ function islesTable(colors, select, onLost) {
       const [x,y] = xy(c.lon,c.lat);
       text(ctx,c.name.toUpperCase()+"  +"+c.bonus,x,y,23,brass,260,"Georgia");
     }
+  }
+  function names(ctx) {
     for (const t of territories) {
       const [x,y] = centers[t.id];
       text(ctx,t.name,x,y+37,19,"#fff9e8",125);
@@ -165,6 +167,32 @@ function islesTable(colors, select, onLost) {
       ctx.restore();
     }
   }
+  // Land nobody has claimed yet is bare parchment.
+  const tone = owner => colors[owner] || "#d3c59c";
+  // Lands in play stand bright inside a coloured outline. The rest of the world falls into shadow.
+  function spotlight(ctx,lit,choices,accent) {
+    if (!lit?.length || lit.length === lands.length) return;
+    const on = new Set(lit), pick = new Set(choices);
+    ctx.lineJoin = "round";
+    lands.forEach((p,i) => {
+      if (on.has(i)) return;
+      ctx.fillStyle = "#04101cb0";
+      ctx.fill(p,"evenodd");
+    });
+    for (const i of on) {
+      ctx.fillStyle = pick.has(i) ? "#ffffff1f" : "#ffffff12";
+      ctx.fill(lands[i],"evenodd");
+      ctx.save();
+      ctx.clip(lands[i],"evenodd");
+      ctx.strokeStyle = accent + "66";
+      ctx.lineWidth = 17;
+      ctx.stroke(lands[i]);
+      ctx.strokeStyle = pick.has(i) || !pick.size ? "#fffbe8" : accent;
+      ctx.lineWidth = 6;
+      ctx.stroke(lands[i]);
+      ctx.restore();
+    }
+  }
   function flat() {
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
     canvas.width = 3600;
@@ -177,25 +205,23 @@ function islesTable(colors, select, onLost) {
       const i = token >= 0 ? token : lands.findIndex(p => ctx.isPointInPath(p,x*2,y*2,"evenodd"));
       if (i >= 0) select(i);
     };
-    function update(g,from,to,choices) {
+    function update(g,from,to,choices,lit,accent) {
       ctx.setTransform(2,0,0,2,0,0);
       ocean(ctx);
       lands.forEach((p,i) => {
-        ctx.fillStyle = colors[g.owners[i]];
+        ctx.fillStyle = tone(g.owners[i]);
         ctx.fill(p,"evenodd");
       });
       chart(ctx);
+      spotlight(ctx,lit,choices,accent);
+      names(ctx);
       routeArrows(ctx,g,from,to);
       centers.forEach(([x,y],i) => {
         circle(ctx,x,y,23,ring(i,from,to,choices));
-        circle(ctx,x,y,19,colors[g.owners[i]]);
+        circle(ctx,x,y,19,tone(g.owners[i]));
         circle(ctx,x,y,16,ink);
-        text(ctx,g.armies[i],x,y,24,"white",31);
+        text(ctx,g.armies[i] || "",x,y,24,"white",31);
       });
-      if (g.last) {
-        text(ctx,"Attack    " + g.last.attack.join("  "),210,762,34,brass);
-        text(ctx,"Defence    " + g.last.defence.join("  "),210,827,34,"white");
-      }
     }
     return {canvas,update,dispose() {}};
   }
@@ -204,7 +230,7 @@ function islesTable(colors, select, onLost) {
   }
   let kit;
   try {
-    kit = GamesBoardTable.createScene(onLost,{width:19.45,height:10.2,yaw:0,elevation:1.04,zoom:1});
+    kit = GamesBoardTable.createScene(onLost,{width:19.1,height:10.75,yaw:0,elevation:1.22,zoom:1,slack:1.03});
     if (!kit) return flat();
     return build();
   } catch (error) {
@@ -258,6 +284,8 @@ function islesTable(colors, select, onLost) {
     }
     sheet(ocean,.062);
     sheet(chart,.201,true);
+    const glow = sheet(() => {},.206,true,1);
+    sheet(names,.21,true);
     const route = sheet(() => {},.348,true,1);
 
     // Reuse the bundled PlaneGeometry attributes as indexed cap and wall buffers.
@@ -297,13 +325,15 @@ function islesTable(colors, select, onLost) {
       disc(crown,ink,.193,.024,0,.026,0);
       const label = print(128,128,() => {});
       label.transparent = true;
+      label.depthWrite = false;
       const face = decal(crown,label,.38,.38,0,.04,0);
       face.receiveShadow = false;
       for (const obj of [land,face,base]) pickable(obj,() => select(i));
       let previous;
       return (g,from,to,choices) => {
         const count = g.armies[i], height = Math.min(count,4);
-        const color = paint(colors[g.owners[i]]);
+        const color = paint(tone(g.owners[i]));
+        stack.visible = count > 0;
         land.material = color;
         base.material = paint(ring(i,from,to,choices));
         base.scale.setScalar(i === from || i === to ? 1.22 : choices.includes(i) ? 1.12 : 1);
@@ -317,14 +347,16 @@ function islesTable(colors, select, onLost) {
         label.map.needsUpdate = true;
       };
     });
-    const roll = islesDice(kit);
-    function update(g,from,to,choices,tumble) {
+    function update(g,from,to,choices,lit,accent) {
+      const light = glow.image.getContext("2d");
+      light.clearRect(0,0,1800,1000);
+      spotlight(light,lit,choices,accent);
+      glow.needsUpdate = true;
       models.forEach(render => render(g,from,to,choices));
       const ctx = route.image.getContext("2d");
       ctx.clearRect(0,0,1800,1000);
       routeArrows(ctx,g,from,to);
       route.needsUpdate = true;
-      roll(g.last,tumble);
       invalidate();
     }
     function zoom(id) {
@@ -333,63 +365,4 @@ function islesTable(colors, select, onLost) {
     }
     return {canvas:kit.canvas,dispose:kit.dispose,update,zoom,flat};
   }
-}
-
-
-function islesDice({scene,group,box,disc,print,animate}) {
-  const brass = "#e7ad59", wood = "#613527", slate = "#15283a";
-  const tray = group(scene,-6.53,.07,3.23);
-  box(tray,wood,3.94,.12,2.32,0,.06,0,.06);
-  box(tray,brass,3.85,.055,2.25,0,.12,0,.025);
-  box(tray,"#183737",3.72,.06,2.12,0,.15,0);
-  for (const z of [-1.08,1.08]) box(tray,wood,3.86,.26,.12,0,.22,z,.04);
-  for (const x of [-1.86,.31,1.86]) box(tray,wood,.1,.2,2.1,x,.21,0,.04);
-  const dice = [];
-  for (const defending of [false,true]) {
-    const x = defending ? 1.07 : -.76;
-    const tint = defending ? "#fff2cf" : "#b32f36";
-    const tower = group(tray,x,.13,-.85);
-    box(tower,slate,1.02,.95,.81,0,.46,0,.06);
-    box(tower,brass,1.12,.08,.89,0,.85,0,.03);
-    box(tower,"#030f19",.67,.58,.05,0,.32,.408,.02);
-    box(tower,tint,1.04,.07,.86,0,.7,0,.02);
-    box(tower,wood,.83,.06,.7,0,.126,.67,.02).rotation.x = .18;
-    for (const z of [-.33,.33]) for (const a of [-.43,0,.43])
-      box(tower,slate,.23,.26,.19,a,.98,z,.03);
-    for (const a of [-.45,.45]) disc(tower,brass,.125,.17,a,.962,0,.1,8);
-    const faces = [3,4,1,6,2,5].map(n => print(128,128,ctx => {
-      ctx.fillStyle = tint;
-      ctx.fillRect(0,0,128,128);
-      ctx.fillStyle = defending ? slate : "#fff4dc";
-      function pip(a,b) {
-        ctx.beginPath();
-        ctx.arc(64+a*33,64+b*33,n===1 ? 16 : 10,0,2*Math.PI);
-        ctx.fill();
-      }
-      if (n%2) pip(0,0);
-      for (const sign of [-1,1]) {
-        if (n>=2) pip(sign,sign);
-        if (n>=4) pip(sign,-sign);
-        if (n===6) pip(sign,0);
-      }
-    }));
-    const side = defending ? "defence" : "attack";
-    for (let i=0;i<(defending ? 2 : 3);i++) {
-      const die = box(tray,faces,.54,.54,.54,0,0,0,.07);
-      const offset = (i-(defending ? .5 : 1))*.66;
-      dice.push((last,tumble) => {
-        const n = last?.[side][i];
-        die.visible = !!n;
-        if (!n) return;
-        const [rx,rz] = [[0,0],[-1,0],[0,1],[0,-1],[1,0],[2,0]][n-1];
-        animate(die,tumble ? 690 : 0,t => {
-          const u = Math.max(0,t*1.24-i*.12), k = Math.min(1,u);
-          const bounce = Math.abs(Math.sin(3*Math.PI*k))*(1-k);
-          die.position.set(x+offset*k,.45+.48*bounce,.48-1.13*(1-k)**2);
-          die.rotation.set((rx*.5+4)*Math.PI*k,0,(rz*.5-2)*Math.PI*k);
-        });
-      });
-    }
-  }
-  return (last,tumble) => dice.forEach(fn => fn(last,tumble));
 }

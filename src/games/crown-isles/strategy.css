@@ -69,20 +69,41 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   cursor: pointer;
   touch-action: auto;
 }
-.ri-tools, .ri-kicker, .ri-steps, .ri-team, .ri-duel, .ri-adjust, .ri-ledger, .ri-result > div {
+.ri-kicker, .ri-steps, .ri-team, .ri-duel, .ri-adjust, .ri-ledger, .ri-result > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: .6em;
 }
-.ri-tools {
-  justify-content: end;
-  font-size: .85em;
-  padding: .55em 1.55em;
-  background: #102534;
-  color: #c4dae2;
+/* The banner names the phase, asks its question and counts what is left to place. */
+.ri-banner {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 1.1em;
+  padding: .55em 1.1em;
+  background: linear-gradient(90deg,color-mix(in srgb,var(--tint) 34%,#0d2231),#0d2231 72%);
+  border-bottom: .2em solid var(--tint);
 }
-.ri-tools span { margin-right: auto; }
+.ri-banner h2 {
+  margin: 0;
+  color: #fff8e6;
+  font: clamp(1.2em,2.15cqw,1.75em)/1.12 Atlas,Georgia,serif;
+  text-align: center;
+}
+.ri-banner h2 i { font-style: normal; color: var(--tint); margin-right: .45em; }
+.ri-banner strong {
+  display: flex;
+  align-items: baseline;
+  gap: .3em;
+  padding: .12em .5em;
+  border-radius: .3em;
+  background: var(--tint);
+  color: #0d2231;
+  font: 1.9em/1.15 Atlas,Georgia,serif;
+}
+.ri-banner strong small { font: 700 .45em Signal,sans-serif; }
+.ri-tools { display: flex; gap: .4em; font-size: .85em; }
 .ri-game button {
   background: #254859;
   font-size: .94em;
@@ -121,26 +142,55 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   color: #f2ce8b;
 }
 .ri-kicker span { color: #ccdee4; letter-spacing: .04em; }
-.ri-steps {
-  gap: .18em;
-  font-weight: 650;
-  color: #a4c0cb;
-  font-size: .88em;
-}
+.ri-steps { gap: .3em; font-weight: 750; font-size: .9em; }
 .ri-steps span {
-  flex: 1;
-  text-align: center;
-  padding-bottom: .67em;
-  border-bottom: .18em solid #ffffff30;
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  padding: .32em .7em .32em .4em;
+  border-radius: 2em;
+  background: #0a1c2a;
+  color: #89a5b2;
 }
-.ri-steps span.ri-current { color: #ffde98; border-color: currentColor; }
+.ri-steps i {
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: #ffffff1c;
+  font-style: normal;
+}
+.ri-steps span.ri-current { background: var(--tint); color: #0c1f2c; }
+.ri-steps span.ri-current i { background: #0c1f2c; color: var(--tint); }
 .ri-orders, .ri-hand, .ri-result {
   padding: .86em;
   border: 1px solid #fff2d429;
   border-radius: .73em;
   background: #06192894;
 }
-.ri-orders { border-top: .26em solid var(--team); }
+.ri-orders { border-top: .26em solid var(--tint); background: color-mix(in srgb,var(--tint) 9%,#081b2a); }
+.ri-income { display: flex; flex-wrap: wrap; gap: .35em; margin-top: .3em; }
+.ri-income span { padding: .2em .6em; border-radius: 1em; background: #ffffff14; }
+.ri-income b { color: var(--tint); }
+.ri-game button.ri-blitz {
+  padding: .72em .5em;
+  background: linear-gradient(#ff8a63,#d83a35);
+  color: #fff;
+  font-size: 1.12em;
+  font-weight: 800;
+  text-shadow: 0 1px 2px #5c0f0f;
+}
+.ri-chance { position: relative; height: 2em; border-radius: .45em; overflow: hidden; background: #0a1c2c; box-shadow: inset 0 0 0 1px #ffffff24; }
+.ri-chance i { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--win)) 0 0); background: linear-gradient(90deg,#c9403a,#e9b44a 55%,#4fbf79); }
+.ri-chance b { position: absolute; inset: 0; display: grid; place-items: center; text-shadow: 0 1px 3px #000; }
+.ri-realms > div + div { display: grid; grid-template-columns: 1fr 1fr; gap: .4em .7em; margin-top: .6em; font-size: .82em; }
+.ri-realms > div + div div { display: grid; grid-template-columns: 1fr auto; gap: .1em .3em; align-items: baseline; }
+.ri-realms > div + div b { color: #ffd98c; }
+.ri-realms > div + div i { height: .42em; border-radius: .3em; background: linear-gradient(90deg,var(--team) var(--share),#ffffff1f var(--share)); }
+.ri-realms > div + div small { color: #a9c3cf; font-size: .85em; }
+.ri-realms .ri-whole { color: var(--team); }
+.ri-realms .ri-whole i { box-shadow: 0 0 .5em var(--team); }
 .ri-orders .ri-kicker { color: var(--team); }
 .ri-orders h2 {
   font: 1.84em/1.14 Atlas,Georgia,serif;
@@ -195,7 +245,8 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 }
 .ri-result > div:last-child b { background: #fff3d6; color: #192c39; }
 .ri-result em { font-style: normal; font-weight: 700; margin-left: auto; }
-.ri-hand { margin-top: auto; }
+.ri-realms { padding: .7em .86em; border: 1px solid #fff2d429; border-radius: .73em; background: #06192894; }
+.ri-realms { margin-top: auto; }
 .ri-hand > div + div { display: flex; gap: .42em; margin-top: .76em; flex-wrap: wrap; }
 .ri-hand > div + div div {
   flex: 1;
@@ -224,6 +275,96 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 .ri-team b, .ri-team strong { color: var(--team); white-space: nowrap; }
 .ri-team strong { font-size: 1.2em; }
 .ri-team span { font-size: .9em; color: #d0e0ea; }
+.ri-share { flex-basis: 100%; height: .28em; border-radius: .2em; background: linear-gradient(90deg,var(--team) var(--share),#ffffff1f var(--share)); }
+
+/* A phase sweeping in over the map. */
+.ri-sweep {
+  position: absolute;
+  z-index: 3;
+  inset: 36% 0 auto;
+  padding: .5em 0 .6em;
+  text-align: center;
+  color: #0c1f2c;
+  background: linear-gradient(90deg,transparent,var(--tint) 22% 78%,transparent);
+  pointer-events: none;
+  animation: ri-sweep 1.7s cubic-bezier(.2,.8,.3,1) forwards;
+}
+.ri-sweep b { display: block; font: 3.6em/1.05 Atlas,Georgia,serif; }
+.ri-sweep span { font-weight: 750; font-size: 1.25em; }
+@keyframes ri-sweep {
+  0% { transform: translateX(-60%); opacity: 0; }
+  20%, 74% { transform: none; opacity: 1; }
+  100% { transform: translateX(60%); opacity: 0; }
+}
+
+/* The battle scene. Dice are cubes 4em across; --die colours the attacker's. */
+.ri-battle {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,2.1fr) minmax(0,1fr);
+  align-items: center;
+  gap: 1em;
+  padding: 0 1.4em;
+  background: radial-gradient(ellipse at center,#07131fe8 35%,#07131fa0);
+  color: #fff;
+  animation: rb-in .25s ease-out;
+}
+@keyframes rb-in { from { opacity: 0; } }
+.rb-side {
+  position: relative;
+  padding: 1em .7em;
+  text-align: center;
+  border-radius: 1em;
+  background: linear-gradient(#0c2234,#081826);
+  box-shadow: inset 0 .35em var(--team), 0 .6em 2em #0009;
+}
+.rb-side small { color: #b9ccd6; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .75em; }
+.rb-side h3 { margin: .15em 0 0; font: 1.55em/1.1 Atlas,Georgia,serif; color: var(--team); overflow-wrap: anywhere; }
+.rb-side strong { display: block; font: 4.6em/1 Atlas,Georgia,serif; }
+.rb-side p { margin: .3em 0 0; font-weight: 700; }
+.rb-side em { position: absolute; inset: 1.1em 0 auto; font: 4em/1 Atlas,Georgia,serif; color: #ff6a55; opacity: 0; text-shadow: 0 .06em .2em #000; }
+.rb-troops { display: flex; flex-wrap: wrap; justify-content: center; gap: .22em; min-height: 3.1em; margin-top: .5em; }
+.rb-troops i {
+  width: .72em;
+  height: 1.05em;
+  border-radius: .36em .36em .12em .12em;
+  background: radial-gradient(circle at 50% .22em,#ffe9c9 .2em,transparent .22em), linear-gradient(transparent .42em,var(--team) .42em);
+  transition: transform .3s, opacity .3s;
+}
+.rb-troops .rb-gone { transform: rotate(80deg) translateY(.3em); opacity: .13; }
+.rb-arena { position: relative; display: grid; justify-items: center; gap: .8em; }
+.rb-row { display: flex; gap: 1.9em; min-height: 5em; }
+.rb-versus { font: 1.5em Atlas,Georgia,serif; color: #ffd98c; }
+.rb-verdict { min-height: 1.3em; font: 1.9em/1.2 Atlas,Georgia,serif; color: #ffe9b8; text-align: center; }
+.rb-taken .rb-verdict, .rb-held .rb-verdict { font-size: 2.6em; animation: rb-stamp .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes rb-stamp { from { transform: scale(2.2); opacity: 0; } }
+.rb-die { position: relative; width: 4em; height: 4em; perspective: 22em; transition: transform .25s, filter .25s; }
+.rb-lift, .rb-cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.rb-shadow { position: absolute; inset: 78% -6% -22%; border-radius: 50%; background: radial-gradient(#000c,transparent 68%); }
+.rb-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid: repeat(3,1fr) / repeat(3,1fr);
+  padding: .5em;
+  border-radius: .62em;
+  background: radial-gradient(circle at 32% 26%,#ffffff70,transparent 58%), var(--die,#fbf1d9);
+  box-shadow: inset 0 0 .7em #0006, inset 0 0 0 .07em #ffffff66;
+  backface-visibility: hidden;
+}
+.rb-face i { width: .74em; height: .74em; margin: auto; border-radius: 50%; background: #fff8e6; box-shadow: inset 0 .1em .15em #0005; }
+.rb-defence .rb-face i { background: #1a2c3a; }
+.rb-defence .rb-face-1 i { background: #c0392b; width: 1.1em; height: 1.1em; }
+.rb-face-1 { transform: translateZ(2em); }
+.rb-face-6 { transform: rotateY(180deg) translateZ(2em); }
+.rb-face-3 { transform: rotateY(90deg) translateZ(2em); }
+.rb-face-4 { transform: rotateY(-90deg) translateZ(2em); }
+.rb-face-2 { transform: rotateX(90deg) translateZ(2em); }
+.rb-face-5 { transform: rotateX(-90deg) translateZ(2em); }
+.rb-won { transform: scale(1.13); filter: drop-shadow(0 0 .55em #ffe28a); }
+.rb-lost { transform: scale(.86) rotate(7deg); filter: grayscale(.75) brightness(.5); }
 .high-contrast .ri-rail, .high-contrast .ri-orders { background: #000; }
 @media (max-aspect-ratio: 4/3), (max-width: 900px) {
   main:has(.ri-game) > header + .row { position: static; }

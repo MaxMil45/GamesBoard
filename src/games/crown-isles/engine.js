@@ -17,19 +17,24 @@ globalThis.GamesBoardIsles = (() => {
   function check(ok) {
     if (!ok) throw new RangeError("Illegal Risky Isles action");
   }
-  function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i)) {
+  // rules.draft: teams pick their lands in turns instead of being dealt them.
+  // rules.quick: defenders always roll every die they may, so an attack never waits for them.
+  function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i), { draft = false, quick = false } = {}) {
     check(between(count,2,4) && between(limit,0,1000) && permutation(deal,ids.length) &&
       permutation(deck,cards.length));
     const seats = count === 2 ? 3 : count, owners = [], reserve = Array(count).fill(startingArmies[count]);
     const armies = ids.map(() => 1);
     deal.forEach((id,i) => {
-      owners[id] = i % seats;
-      if (i % seats < count) reserve[i%seats]--;
+      const seat = i % seats;
+      owners[id] = seat;
+      if (seat === count) return;
+      if (draft) { owners[id] = -1; armies[id] = 0; }
+      else reserve[seat]--;
     });
     // The neutral army spreads its own starting force evenly over its territories.
     if (count === 2) deal.filter((_,i) => i % seats === 2).forEach((id,k,list) =>
       armies[id] = Math.floor(startingArmies[2]/list.length) + (k < startingArmies[2] % list.length ? 1 : 0));
-    return { current:0, phase:"setup", round:1, limit, owners, armies, reserve,
+    return { current:0, phase:draft ? "claim" : "setup", quick, round:1, limit, owners, armies, reserve,
       hands:reserve.map(() => []), deck:deck.slice(), discard:[], trades:0, pool:0,
       conquered:false, forced:false, battle:null, last:null, log:[] };
   }
@@ -101,6 +106,25 @@ globalThis.GamesBoardIsles = (() => {
     }
     return cache.get(key);
   }
+  // The chance that rolling every die until one side runs out takes the land.
+  const chances = new Map();
+  function conquest(a,d) {
+    if (d < 1) return 1;
+    if (a < 2) return 0;
+    const key = a*1000+d;
+    if (!chances.has(key)) {
+      const x = Math.min(3,a-1), y = Math.min(2,d), total = 6**(x+y), ends = new Map();
+      for (let n=0; n<total; n++) {
+        const roll = Array.from({length:x+y},(_,i) => 1+Math.floor(n/6**i)%6);
+        const {lost,killed} = combat(roll.slice(0,x),roll.slice(x));
+        ends.set(lost*10+killed,(ends.get(lost*10+killed) || 0)+1);
+      }
+      let sum = 0;
+      for (const [end,ways] of ends) sum += ways/total*conquest(a-Math.floor(end/10),d-end%10);
+      chances.set(key,sum);
+    }
+    return chances.get(key);
+  }
   const attackDice = (g,i) => Math.min(3,g.armies[i]-1);
   const defenceDice = (g,i) => Math.min(2,g.armies[i]);
   function legalAttack(g,from,to,count) {
@@ -154,11 +178,31 @@ globalThis.GamesBoardIsles = (() => {
     if (g.armies[from] > 1) g.phase = "advance";
     else if (g.forced) g.phase = "reinforce";
   }
+  const open = g => ids.filter(i => g.owners[i] === -1);
+  function settle(g,i) {
+    g.owners[i] = g.current;
+    g.armies[i] = 1;
+    g.reserve[g.current]--;
+    g.current = (g.current+1)%g.hands.length;
+    if (open(g).length) return;
+    g.phase = "setup";
+    g.current = 0;
+  }
   function apply(state,action) {
     const g = structuredClone(state);
     const { type, from, to, amount, count, set } = action;
     const p = g.current, hand = g.hands[p];
     switch (type) {
+      case "claim":
+        // One land each in turn. Every claim uses an army from the reserve.
+        check(g.phase === "claim" && site(to) && g.owners[to] === -1);
+        settle(g,to);
+        break;
+      case "claimAll":
+        // Deal out whatever is left. The caller supplies the order.
+        check(g.phase === "claim" && Array.isArray(action.order) && permutation(action.order.map(i => open(g).indexOf(i)),open(g).length));
+        for (const i of action.order) settle(g,i);
+        break;
       case "deploy": {
         // Teams take turns on a shared screen. On phones they all place at once, so a deployment may name its seat.
         const seat = action.seat ?? p;
@@ -203,9 +247,24 @@ globalThis.GamesBoardIsles = (() => {
       case "attack":
         check(g.phase === "attack" && legalAttack(g,from,to,count));
         g.battle = {from,to,count};
-        if (g.armies[to] === 1 || neutral(g,to)) resolve(g,action.attack,action.defence);
+        if (g.armies[to] === 1 || neutral(g,to) || g.quick) resolve(g,action.attack,action.defence);
         else g.phase = "defend";
         break;
+      case "blitz": {
+        // Every die, again and again, until the land falls or the attackers are down to `keep`.
+        const {rolls, keep} = action, before = [g.armies[from],g.armies[to]], owner = g.owners[to];
+        check(g.phase === "attack" && between(keep,1,1000000) && Array.isArray(rolls) && rolls.length && g.armies[from] > keep);
+        for (const roll of rolls) {
+          check(g.phase === "attack" && g.owners[to] === owner && g.armies[from] > keep && legalAttack(g,from,to,attackDice(g,from)));
+          g.battle = {from,to,count:attackDice(g,from)};
+          resolve(g,roll.attack,roll.defence);
+        }
+        const fell = g.owners[to] !== owner;
+        check(fell || g.armies[from] <= keep);
+        g.last.blitz = { rounds:rolls.length, killed:fell ? before[1] : before[1]-g.armies[to],
+          lost:rolls.reduce((sum,roll) => sum+combat(roll.attack,roll.defence).lost,0) };
+        break;
+      }
       case "defend":
         check(g.phase === "defend");
         resolve(g,action.attack,action.defence);
@@ -253,7 +312,26 @@ globalThis.GamesBoardIsles = (() => {
   // Take randomness only when the action is committed, never during previews.
   function prepare(g,move,random) {
     const roll = n => Array.from({length:n},() => 1+Math.floor(random()*6));
-    if (move.type === "attack" && (g.armies[move.to] === 1 || neutral(g,move.to)))
+    if (move.type === "blitz") {
+      let a = g.armies[move.from], d = g.armies[move.to];
+      const rolls = [], keep = Math.max(1,move.keep ?? 1);
+      while (d > 0 && a > keep) {
+        const next = { attack:roll(Math.min(3,a-1)), defence:roll(Math.min(2,d)) }, {lost,killed} = combat(next.attack,next.defence);
+        rolls.push(next);
+        a -= lost;
+        d -= killed;
+      }
+      return { ...move, keep, rolls };
+    }
+    if (move.type === "claimAll") {
+      const order = open(g);
+      for (let i=order.length-1; i>0; i--) {
+        const j = Math.floor(random()*(i+1));
+        [order[i],order[j]] = [order[j],order[i]];
+      }
+      return { ...move, order };
+    }
+    if (move.type === "attack" && (g.armies[move.to] === 1 || neutral(g,move.to) || g.quick))
       return { ...move, attack:roll(move.count), defence:roll(defenceDice(g,move.to)) };
     if (move.type === "defend") {
       check(between(move.count,1,defenceDice(g,g.battle.to)));
@@ -292,6 +370,13 @@ globalThis.GamesBoardIsles = (() => {
       Math.max(0,...enemies(g,i).map(j => value(j)));
     const front = mine.filter(i => border(g,i));
     switch (g.phase) {
+      case "claim": {
+        // Finish continents that are nearly won, spoil a rival's, and stay close to home.
+        const free = open(g), near = i => territories[i].neighbours.filter(j => g.owners[j] === p).length;
+        const share = i => { const c = region(i); return c.ids.filter(j => g.owners[j] === p).length / c.ids.length; };
+        const threat = i => Math.max(...g.hands.map((_,q) => q === p ? 0 : region(i).ids.filter(j => g.owners[j] === q).length / region(i).ids.length));
+        return {type:"claim",to:best(free,i => share(i)*8 + near(i)*.9 + threat(i)*3 + (12-region(i).ids.length)*.35)};
+      }
       case "setup": {
         const places = [], copy = structuredClone(g);
         for (let n=0; n<g.reserve[p]; n++) {
@@ -326,7 +411,10 @@ globalThis.GamesBoardIsles = (() => {
           if (rating > (g.conquered ? 1.7 : .15) + skill*.12 && (count >= 2 || !g.conquered || finish))
             moves.push({type:"attack",from,to,count,rating});
         }
-        return best(moves,m => m.rating) || {type:"cease"};
+        const move = best(moves,m => m.rating);
+        if (!move) return {type:"cease"};
+        // With numbers on its side a computer presses on instead of rolling once at a time.
+        return move.count === 3 && g.armies[move.from]-1 > g.armies[move.to] ? {type:"blitz",from:move.from,to:move.to,keep:3} : move;
       }
       case "defend": return {type:"defend",count:defenceDice(g,g.battle.to)};
       case "advance": {
@@ -348,10 +436,12 @@ globalThis.GamesBoardIsles = (() => {
     const integer = x => between(x,0,1000000);
     const list = (a,size,fn) => Array.isArray(a) && a.length === size && a.every(fn);
     if (!g || !between(n,2,4) || !between(g.current,0,n-1) ||
-        !["setup","reinforce","attack","defend","advance","fortify"].includes(g.phase) ||
+        !["claim","setup","reinforce","attack","defend","advance","fortify"].includes(g.phase) ||
         !between(g.limit,0,1000) || !between(g.round,1,g.limit || 1000000) ||
-        !list(g.owners,ids.length,x => between(x,0,n === 2 ? 2 : n-1)) || !g.owners.includes(g.current) ||
-        new Set(g.owners).size < 2 || !list(g.armies,ids.length,x => integer(x) && x>0) ||
+        g.quick !== undefined && typeof g.quick !== "boolean" ||
+        !list(g.owners,ids.length,x => between(x,g.phase === "claim" ? -1 : 0,n === 2 ? 2 : n-1)) ||
+        g.phase !== "claim" && !g.owners.includes(g.current) || new Set(g.owners).size < 2 && g.phase !== "claim" ||
+        !list(g.armies,ids.length,(x,i) => integer(x) && (x>0) === (g.owners[i] >= 0)) ||
         !list(g.reserve,n,integer) || !list(g.hands,n,Array.isArray) ||
         !Array.isArray(g.deck) || !Array.isArray(g.discard) ||
         !permutation([...g.deck,...g.discard,...g.hands.flat()],cards.length) ||
@@ -365,11 +455,14 @@ globalThis.GamesBoardIsles = (() => {
         !dice(r.attack,3) || !dice(r.defence,2) || !integer(r.lost) || !integer(r.killed))) return false;
     if (g.phase === "advance" && (!r || !g.conquered || g.owners[r.from] !== g.current ||
         g.owners[r.to] !== g.current || g.armies[r.from] < 2)) return false;
+    if (g.phase === "claim") return open(g).length > 0 && !g.pool && !g.last && g.owners.every((p,i) => p < 0 || p === n || g.armies[i] === 1) &&
+      g.reserve.every((x,i) => x + owned(g,i).length === startingArmies[n]) &&
+      owned(g,0).length - owned(g,g.current).length === (g.current ? 1 : 0);
     if (g.phase === "setup") return g.reserve[g.current] > 0 && !g.pool && !g.last &&
       g.reserve.every((x,i) => owned(g,i).reduce((sum,j) => sum+g.armies[j],x) === startingArmies[n]);
     return !g.reserve.some(Boolean) && (g.phase === "reinforce" ?
       g.pool > 0 || g.hands[g.current].length >= 5 : g.pool === 0);
   }
   return { ...RiskyIslesData, create, apply, prepare, ai, valid, actor, connected, owned, enemies,
-    reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, attackDice, defenceDice };
+    reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, conquest, attackDice, defenceDice, open };
 })();

@@ -259,3 +259,63 @@ test("Two-team matches deal a third of the world to a neutral army that defends 
   assert.equal(end.phase,"over");
   assert.ok(end.owners.includes(2));
 });
+
+test("Teams may choose their lands in turns, or deal out what is left, before deploying", () => {
+  const order = [...C.territories.keys()].reverse();
+  for (const n of [2,3,4]) {
+    let g = C.create(n,0,order,undefined,{draft:true});
+    assert.equal(g.phase,"claim");
+    assert.equal(C.open(g).length,n === 2 ? 28 : 42);
+    assert.ok(C.valid(g,n));
+    assert.throws(() => C.apply(g,{type:"deploy",places:[0]}));
+    for (let i=0; i<7; i++) {
+      const move = C.ai(g,i%4,() => .5), next = C.apply(g,move);
+      assert.equal(move.type,"claim");
+      assert.equal(next.owners[move.to],g.current);
+      assert.throws(() => C.apply(next,move));
+      assert.ok(C.valid(next,n));
+      g = next;
+    }
+    assert.throws(() => C.apply(g,{type:"claimAll",order:C.open(g).slice(1)}));
+    g = C.apply(g,C.prepare(g,{type:"claimAll"},() => .3));
+    assert.deepEqual([g.phase,g.current],["setup",0]);
+    assert.ok(C.valid(g,n));
+    const counts = g.hands.map((_,p) => C.owned(g,p).length);
+    assert.ok(Math.max(...counts)-Math.min(...counts) <= 1);
+  }
+});
+
+test("Auto-attack rolls until the land falls or the attackers reach their limit", () => {
+  let seed = 5;
+  const random = () => (seed = (seed*16807)%2147483647)/2147483647;
+  let won = 0;
+  for (let i=0; i<200; i++) {
+    const g = battle();
+    g.armies[0] = 9;
+    g.armies[1] = 4;
+    const move = C.prepare(g,{type:"blitz",from:0,to:1,keep:i%2 ? 1 : 4},random), end = C.apply(g,move);
+    const {blitz} = end.last;
+    assert.equal(blitz.rounds,move.rolls.length);
+    if (end.owners[1] === 0) {
+      assert.equal(blitz.killed,4);
+      assert.equal(end.armies[0]+end.armies[1],9-blitz.lost);
+      if (i%2) won++;
+    } else {
+      assert.ok(end.armies[0] <= (i%2 ? 1 : 4));
+      assert.equal(end.phase,"attack");
+    }
+    assert.throws(() => C.apply(g,{...move,rolls:move.rolls.slice(0,-1)}));
+    assert.throws(() => C.apply(g,{...move,rolls:[...move.rolls,move.rolls[0]]}));
+  }
+  assert.ok(Math.abs(won/100-C.conquest(9,4)) < .12, won + " vs " + C.conquest(9,4));
+  assert.equal(C.conquest(1,3),0);
+  assert.equal(C.conquest(2,1),15/36);
+});
+
+test("With automatic defence an attack is settled at once", () => {
+  const g = {...battle(),quick:true};
+  g.armies[1] = 3;
+  const move = C.prepare(g,{type:"attack",from:0,to:1,count:3},() => .99);
+  const end = C.apply(g,move);
+  assert.deepEqual([end.phase,end.last.defence.length,end.armies[0]],["attack",2,5]);
+});
