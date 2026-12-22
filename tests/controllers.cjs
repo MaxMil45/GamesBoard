@@ -18,6 +18,8 @@ server.stderr.pipe(process.stderr);
     browser=await chromium.launch({channel:'msedge'});
     const tv=await browser.newPage({viewport:{width:1280,height:720}});
     tv.on('pageerror',console.error);
+    // This is a test of the phones, so the TV draws as little as it can on machines without a graphics chip.
+    await tv.addInitScript(()=>localStorage.setItem('gamesboard:quality','Low'));
     await tv.goto(url);
     await tv.getByRole('button',{name:'Players'}).click();
     assert.equal(await tv.locator('dialog b').textContent(),base);
@@ -53,15 +55,9 @@ server.stderr.pipe(process.stderr);
     await Promise.all([paddle(0,'Bid £10').waitFor(),paddle(1,'Bid £10').waitFor()]);
     await capture(phones[1],'auction');
     await capture(tv,'auction-tv');
-    // A redraw that lands while the finger is down waits for it to lift, so the tap is not lost.
-    const spot = await paddle(1,'£50').boundingBox();
-    await phones[1].mouse.move(spot.x+spot.width/2,spot.y+spot.height/2);
-    await phones[1].mouse.down();
-    await phones[1].evaluate(()=>window.pressed=document.querySelector('#bids button:nth-child(2)'));
-    await tv.evaluate(()=>broadcast());
-    await phones[1].waitForTimeout(700);
-    assert(await phones[1].evaluate(()=>window.pressed.isConnected));
-    await phones[1].mouse.up();
+    // A TV that freezes for longer than the whole clock must not knock the lot down unbid.
+    await tv.evaluate(()=>{const until=Date.now()+15000;while(Date.now()<until);});
+    await paddle(1,'£50').click();
     await phones[1].locator('#sale.lead').waitFor();
     await phones[0].locator('#sale').getByText('Ben is winning').waitFor();
     // The same price from both phones at the same instant: one bid counts and nothing breaks.
@@ -151,7 +147,16 @@ server.stderr.pipe(process.stderr);
       s.randomState=2;
     });
     await press(0,'College · borrow £60,000');
-    await press(0,'Spin the wheel');
+    // A redraw that lands while a finger is down waits for it to lift, so the tap is not lost.
+    const wheel = phones[0].locator('#pad').getByRole('button',{name:'Spin the wheel',exact:true});
+    await wheel.waitFor();
+    const held = await wheel.elementHandle();
+    await wheel.hover();
+    await phones[0].mouse.down();
+    await tv.evaluate(()=>broadcast());
+    await phones[0].waitForTimeout(700);
+    assert(await held.evaluate(node=>node.isConnected));
+    await phones[0].mouse.up();
     await press(0,'End turn');
     await phones[1].locator('#pad').getByRole('button',{name:'College · borrow £60,000',exact:true}).waitFor();
     await phones[0].locator('#private').filter({hasText:'3 loans'}).waitFor();

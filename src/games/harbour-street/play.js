@@ -274,9 +274,13 @@ function oligopoly() {
     saleTimer = setInterval(() => {
       if (s !== session) return stopSale();
       const now = performance.now();
-      // Nobody loses a lot while the join code or the settings are open.
-      if (document.querySelector("dialog[open]")) mine.ends += now - last;
+      // Nobody loses a lot while the join code or the settings are open. Nor does time pass while a slow
+      // TV is frozen and cannot take a bid: only a quarter of a second counts for any one gap.
+      const gap = now - last, frozen = document.querySelector("dialog[open]") ? gap : Math.max(0, gap - 250);
+      mine.ends += frozen;
       last = now;
+      // The phones run their own countdown, so send them the time again after a long freeze.
+      if (gap > 1000) broadcast();
       const left = mine.ends - now, call = !g.auction?.bid && left > 4000 ? 0 : left < 2000 ? 2 : left < 4200 ? 1 : 0;
       if (left <= 0) return act({type:"hammer"});
       if (call > mine.call) sfx("knock");

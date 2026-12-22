@@ -2,6 +2,7 @@
 
 ## Friendlier game night
 
+- Fixed an auction on a slow TV ending before anyone could bid, because the clock kept running while the TV was frozen.
 - Fixed phone taps that could silently do nothing when the TV redrew at the same moment: the server no longer drops a waiting tap, a tap on unchanged buttons still counts, and a phone holds its redraw until your finger lifts.
 - How to play is one press away during every game, on the TV and on phones.
 - Winners get confetti, and each phone says who won. Play again is on the phones too.

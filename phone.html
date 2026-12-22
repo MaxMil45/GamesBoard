@@ -917,7 +917,7 @@
     if (touching) return;
     touching = new Promise(done => {
       // A lift that never arrives must not freeze the phone.
-      const giveUp = setTimeout(() => lift(), 4000);
+      const giveUp = setTimeout(() => lift(), 8000);
       lift = () => { clearTimeout(giveUp); touching = null; lift = () => {}; done(); };
     });
   }, true);
