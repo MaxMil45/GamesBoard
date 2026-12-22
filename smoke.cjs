@@ -124,12 +124,10 @@
           else if (i === 7) ($.querySelector(".yk-colors button") || $.querySelector(".yk-card:enabled") || b[0]).click();
           else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
           else if (i === 5) {
-            if (j === 0) (b.find(x => x.innerText === "Hat?") || b[0]).click();
-            else if (s.guessMode) {
-              const targetName = GuessWhichData.characters[s.match.sides[1 - s.match.current].secret].name;
-              (b.find(x => x.innerText === targetName) || b[0]).click();
-            } else {
-              (b.find(x => x.innerText === "Guess a face") || b[0]).click();
+            if (j === 0) $.querySelector(".gw-ideas button").click();
+            else {
+              b.filter(x => x.matches(".gw-card"))[s.match.sides[1 - s.match.current].secret].click();
+              $.querySelector(".gw-final button").click();
             }
           }
           else b[i === 0 ? 1 : 0].click();
@@ -180,16 +178,19 @@
       intro(5);
       start(1, true);
     });
-    await page.getByRole("button", { name: "Hat?", exact: true }).click();
+    const askFace = async text => {
+      await page.getByLabel("Your question", { exact: true }).fill(text);
+      await page.getByRole("button", { name: "Ask", exact: true }).click();
+    };
+    await askFace("Is there a hat on their head?");
     await page.reload();
     await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
-    assert.match(await page.locator("main").innerText(), /Hat · (Yes|No)/);
-    const aiSecretName = await page.evaluate(
-      () => GuessWhichData.characters[s.match.sides[1].secret].name,
-    );
-    await page.getByRole("button", { name: "Guess a face", exact: true }).click();
-    await page.locator(".gw-face-grid").getByRole("button", { name: aiSecretName, exact: true }).click();
+    assert.match(await page.locator(".gw-asked").innerText(), /Is there a hat on their head\?\s+(Yes|No)/);
+    await page.evaluate(() => document.body.classList.add("reduced-motion"));
+    const aiSecretName = await page.evaluate(() => GuessWhichFaces.people[s.match.sides[1].secret].name);
+    await askFace("Is it " + aiSecretName + "?");
+    await page.getByRole("button", { name: "Guess " + aiSecretName, exact: true }).click();
     assert.match(await page.locator("main").innerText(), /You win!/);
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
@@ -227,21 +228,22 @@
     });
     await page.getByRole("button", { name: "2 players" }).click();
     await page.getByRole("button", { name: "Start game" }).click();
-    await page.getByRole("button", { name: "Hat?", exact: true }).click();
+    await askFace("glasses");
     await page.reload();
     await page.getByRole("button", { name: /Continue · Guess Which/ }).click();
+    await page.evaluate(() => document.body.classList.add("reduced-motion"));
     assert.equal(await page.evaluate(() => turn), 1);
     // Win Round 1 and Round 2 as Team 2 via correct guesses in Best of 3
     for (let r = 0; r < 2; r++) {
       if (r === 1) {
-        await page.getByRole("button", { name: "Start Round 2", exact: true }).click();
+        await page.getByRole("button", { name: "Next round", exact: true }).click();
       }
       const targetName = await page.evaluate(() => {
         if (!validSave(matchSnapshot())) throw Error("Invalid Guess Which duel save");
-        return GuessWhichData.characters[s.match.sides[1 - s.match.current].secret].name;
+        return GuessWhichFaces.people[s.match.sides[1 - s.match.current].secret].name;
       });
-      await page.getByRole("button", { name: "Guess a face", exact: true }).click();
-      await page.locator(".gw-face-grid").getByRole("button", { name: targetName, exact: true }).click();
+      await askFace(targetName);
+      await page.getByRole("button", { name: "Guess " + targetName, exact: true }).click();
     }
     assert.equal(await page.getByText("Play again",{exact:true}).count(),1);
     if (process.argv[2]) {

@@ -293,25 +293,6 @@ body.large-text {
     display: none;
   }
 }
-.portrait {
-  display: block;
-  background: url(../art/portraits.webp) no-repeat;
-  background-size: 400%;
-  width: min(9vw, 16vh);
-  aspect-ratio: 1;
-  border-radius: 0.5em;
-  margin: auto;
-}
-.suspect {
-  padding: 0.25em;
-}
-.suspect.out {
-  opacity: 0.26;
-  filter: grayscale(1);
-}
-.suspect:disabled:not(.out) {
-  opacity: 1;
-}
 .naval {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
@@ -353,12 +334,6 @@ body.large-text {
   line-height: 1.6;
 }
 @media (max-width: 740px) {
-  .suspects {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .portrait {
-    width: 17vw;
-  }
   .naval {
     display: block;
   }

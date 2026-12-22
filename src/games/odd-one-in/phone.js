@@ -1,0 +1,140 @@
+// The Guess Which phone screen: your secret face, a box for any question, and a small board of your own.
+// phone.html loads this with the faces and the question rules when a match starts.
+const facesPhone = (() => {
+  const { people, picture, count } = GuessWhichFaces, { understand } = GuessWhichQuestions, LONGEST = 60;
+  const root = make("div", "faces");
+  let d, key = "", draft = "", target = null, sent = false, hidden = false, heard = "";
+  const nameOf = id => d.photos[id]?.name ?? people[id].name;
+  const mine = () => d.actor === d.seat && !d.guess;
+  const other = () => d.names[1 - d.seat];
+
+  function order(kind, ...values) {
+    if (sent) return;
+    // Knocking faces down is quick work, so only the other orders wait for the TV.
+    sent = kind !== "toggle";
+    if (sent) root.querySelectorAll("button").forEach(b => b.disabled = true);
+    buzz(20);
+    send(kind, [d.mark, ...values]);
+    const was = key;
+    if (sent) setTimeout(() => { if (key === was) { sent = false; draw(); } }, 2500);
+  }
+  function button(label, className, tapped) {
+    const b = make("button", className, label);
+    b.onclick = tapped;
+    return b;
+  }
+  function portrait(id) {
+    const photo = d.photos[id];
+    if (photo && !photo.src) return make("i", "initial", photo.name[0]);
+    const img = make("img");
+    img.src = photo ? photo.src : picture(id);
+    img.alt = "";
+    return img;
+  }
+  function ask(text) {
+    const typed = text.replace(/[<>]/g, "").trim();
+    if (!typed) return;
+    const just = typed.toLowerCase().replace(/^(is it|is he|is she|are they)\s+|[?!. ]+$/g, "");
+    const named = people.findIndex((_, id) => nameOf(id).toLowerCase() === just);
+    if (named >= 0) {
+      target = named;
+      draft = "";
+      return draw();
+    }
+    draft = "";
+    order("ask", ...Array.from(typed.slice(0, LONGEST), c => c.codePointAt(0)));
+  }
+
+  const note = text => !text.trim() ? "Know who it is? Tap the face to guess." : !d.photos.length && understand(text) ? "✓ The board can answer that." :
+    d.solo ? "Keep typing. Ask about anything you can see." : other() + " will answer that one.";
+  function asking() {
+    const form = make("form"), box = make("input"), hint = make("p", "hint", d.hint || note(draft));
+    Object.assign(box, { value:draft, maxLength:LONGEST, placeholder:"Type any yes or no question…", autocomplete:"off", enterKeyHint:"send" });
+    box.setAttribute("aria-label", "Your question");
+    box.oninput = () => { draft = box.value; hint.textContent = note(draft); };
+    form.onsubmit = e => { e.preventDefault(); ask(box.value); };
+    form.append(box, make("button", "primary", "Ask"));
+    return [form, hint, make("div", "ideas", ...d.ideas.map(text => button(text, "", () => ask(text))))];
+  }
+  // The heading, and what can be done about it.
+  function page() {
+    if (d.guess) return [d.names[d.guess.winner] + (d.names[d.guess.winner] === "You" ? " take" : " takes") + " the round",
+      [make("p", "", d.names[d.guess.side] + " guessed " + nameOf(d.guess.face) + (d.guess.right ? ". Correct!" : ". It was " + nameOf(d.guess.secret) + ".")), button("Next round", "primary", () => order("next"))]];
+    if (d.busy) return ["Watch the TV!", []];
+    if (d.phase === "pick") return mine() ? ["Choose your mystery face", [make("p", "", other() + " will try to find them. Tap a face below.")]] : [d.names[d.current] + " is choosing", []];
+    if (!mine()) return [d.phase === "answer" ? other() + " is answering" : d.solo ? "The computer is thinking" : other() + "’s turn", []];
+    if (d.phase === "answer") return [d.pending, [make("p", "", "Look at your mystery face and answer truthfully."),
+      make("div", "pair", button("Yes", "yes", () => order("answer", 1)), button("No", "no", () => order("answer", 0)))]];
+    if (d.phase === "flip") return [(d.last.answer ? "Yes! " : "No! ") + "Knock them down", [make("p", "", d.last.text + " Tap everyone it rules out."), button("Done", "primary", () => order("done"))]];
+    if (target !== null) return ["Is it " + nameOf(target) + "?", [make("p", "", "Right wins the round. Wrong loses it."),
+      make("div", "pair", button("Keep asking", "", () => { target = null; draw(); }), button("Guess " + nameOf(target), "primary", () => order("guess", target)))]];
+    return ["Your turn", asking()];
+  }
+  function secret() {
+    if (d.secret < 0) return [];
+    const card = make("div", "secret" + (hidden ? " shut" : ""), hidden ? make("i", "initial", "?") : portrait(d.secret),
+      make("div", "", make("small", "", "Your mystery face"), make("b", "", hidden ? "Hidden" : nameOf(d.secret))));
+    const cover = button(hidden ? "Show" : "Hide", "", () => { hidden = !hidden; draw(); });
+    cover.setAttribute("aria-label", (hidden ? "Show" : "Hide") + " your mystery face");
+    card.append(cover);
+    return [card];
+  }
+  function board() {
+    const live = mine() && !d.busy && ["pick", "ask", "flip"].includes(d.phase);
+    return make("div", "crowd", ...Array.from({ length:count }, (_, id) => {
+      const down = d.flipped[id], b = button("", (down ? "down" : "") + (id === target ? " aim" : ""), () => {
+        if (d.phase === "pick") return order("pick", id);
+        if (d.phase === "flip") {
+          d.flipped[id] = !d.flipped[id];
+          b.classList.toggle("down");
+          return order("toggle", id);
+        }
+        target = target === id ? null : id;
+        draw();
+        root.scrollIntoView({ block:"start", behavior:"smooth" });
+      });
+      b.replaceChildren(portrait(id), make("span", "", nameOf(id)));
+      b.setAttribute("aria-label", nameOf(id) + (down ? ", ruled out" : ""));
+      b.disabled = !live;
+      return b;
+    }));
+  }
+  function draw() {
+    const [title, moves] = page(), typing = root.contains(document.activeElement) && document.activeElement.matches("input");
+    root.classList.toggle("mine", mine() && !d.busy);
+    root.replaceChildren(make("h2", "", title), make("div", "moves", ...moves), ...secret(),
+      make("div", "label", "Your board · " + d.flipped.filter(down => !down).length + " left · " + other() + " " + d.left[1 - d.seat] + " left"), board(),
+      ...(d.asked.length ? [make("div", "label", "You asked"), make("ol", "", ...[...d.asked].reverse().map(q =>
+        make("li", "", make("span", "", q.text), make("b", q.answer ? "yes" : "no", q.answer ? "Yes" : "No"))))] : []));
+    const box = root.querySelector("form input");
+    if (typing && box) {
+      box.focus({ preventScroll:true });
+      box.setSelectionRange(draft.length, draft.length);
+    }
+  }
+  function flash(big, small, good) {
+    document.querySelector(".faces-flash")?.remove();
+    const node = make("div", "faces-flash " + (good ? "yes" : "no"), make("span", "", small), make("strong", "", big));
+    document.body.append(node);
+    setTimeout(() => node.remove(), 1800);
+  }
+  return {
+    root,
+    show(next) {
+      const fresh = JSON.stringify(next), before = d;
+      // The page is left alone when nothing changed, so typing is never interrupted.
+      if (fresh === key) return;
+      key = fresh;
+      sent = false;
+      d = next;
+      if (before?.mark !== d.mark || d.phase !== "ask") target = null;
+      const said = d.last && d.mark + d.last.text;
+      if (before && said && said !== heard && d.last.side === d.seat) {
+        flash(d.last.answer ? "YES!" : "NO!", d.last.text, d.last.answer);
+        buzz(d.last.answer ? [40,40,90] : 90);
+      } else if (before && mine() && !d.busy && (before.actor !== d.actor || before.busy)) buzz(35);
+      heard = said || heard;
+      draw();
+    },
+  };
+})();

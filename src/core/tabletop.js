@@ -1,23 +1,4 @@
 ﻿// Static SVG artwork with live markers. All input remains on native controls.
-const portraitNames = [
-  "Ada",
-  "Mei",
-  "Iris",
-  "Noor",
-  "Zoe",
-  "Bea",
-  "Rose",
-  "June",
-  "Leo",
-  "Finn",
-  "Otis",
-  "Hugo",
-  "Felix",
-  "Raj",
-  "Ken",
-  "Amir",
-];
-
 function chartFrame(board) {
   return (
     '<div class="chart"><div class="longitude">' +

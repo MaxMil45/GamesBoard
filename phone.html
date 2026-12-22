@@ -7,6 +7,7 @@
 <title>GamesBoard</title>
 <link rel="stylesheet" href="src/games/crown-isles/phone.css">
 <link rel="stylesheet" href="src/games/last-card/phone.css">
+<link rel="stylesheet" href="src/games/odd-one-in/phone.css">
 <link rel="stylesheet" href="src/core/party.css">
 <script src="src/core/party.js"></script>
 <script src="src/games/harbour-street/flags.js"></script>
@@ -300,10 +301,9 @@
       activeClueSubmit();
     }
   };
-  let privacyKind = "clues";
   function setCluesHidden(hidden) {
     privateInfo.hidden = hidden;
-    privacy.textContent = (hidden ? "Show " : "Hide ") + privacyKind;
+    privacy.textContent = (hidden ? "Show " : "Hide ") + "clues";
     privacy.setAttribute("aria-expanded", String(!hidden));
   }
   privacy.onclick = () => {
@@ -735,6 +735,7 @@
   const screens = {
     isles:{ folder:"crown-isles", files:["board-data","engine","map","phone"], ready:() => islesPhone },
     know:{ folder:"last-card", files:["engine","cards","phone"], ready:() => KnowCards.ready.then(() => knowPhone) },
+    faces:{ folder:"odd-one-in", files:["faces","questions","phone"], ready:() => facesPhone },
   };
   let screenNow = null;
   function drawScreen(d) {
@@ -805,7 +806,7 @@
     clockTimer = setInterval(tick, 80);
   }
   function render(data, n) {
-    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know"].includes(data.dashboard?.kind)) buzz(35);
+    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces"].includes(data.dashboard?.kind)) buzz(35);
     last = data.id;
     box.replaceChildren();
     const heading = document.querySelector("main > h2"), who = taken[data.seat]?.name;
@@ -855,11 +856,8 @@
     if (fleet) drawFleet(data.dashboard);
     if (world) drawScreen(data.dashboard);
     const isCodewords = data.title === "Codewords";
-    const isGuessWhich = data.title === "Guess Which";
-    privacyKind = isGuessWhich ? "mystery" : "clues";
-    const hasPrivate = data.secret.length > 0 || (isGuessWhich && Boolean(data.dashboard));
     if (!profile.hidden) el("sale").hidden = el("deal").hidden = true;
-    privacy.hidden = !hasPrivate;
+    privacy.hidden = !data.secret.length;
     privateInfo.textContent = !isCodewords && typeof data.dashboard === "string" ? data.dashboard : "";
     statusNote.textContent = isCodewords && data.dashboard ? data.dashboard : "";
     if (data.secret.length) {
@@ -875,8 +873,6 @@
         rival.textContent = "Opponent · " + data.rivals.join(" · ");
         privateInfo.append(rival);
       }
-    } else if (hasPrivate) {
-      setCluesHidden(sessionStorage.getItem(room + ":privacy") === "hide");
     } else setCluesHidden(false);
     if (data.clueInput) {
       clueEntry.hidden = false;

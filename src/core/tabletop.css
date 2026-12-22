@@ -333,44 +333,6 @@ body:has([data-table="odd"]):before {
     linear-gradient(100deg, #220e09df, #34130aa8),
     var(--back) center/cover;
 }
-.suspects {
-  padding: 1em;
-  background: linear-gradient(160deg, #0a7468, #07463f);
-  border: 0.45em ridge #d7904e;
-  border-radius: 0.8em;
-  box-shadow:
-    inset 0 0 1em #001b17,
-    0 0.55em #38160f;
-  gap: 1em 0.8em;
-  perspective: 1200px;
-}
-.suspects .suspect {
-  padding: 0.24em 0.24em 0.15em;
-  background: #ffe9b5;
-  border: 0.09em solid #ffefcd;
-  box-shadow:
-    0 0.3em #be743e,
-    0 0.5em 0.24em #04261d99;
-  border-radius: 0.42em;
-  transform-origin: bottom;
-}
-.suspects .portrait {
-  width: 100%;
-  border-radius: 0.25em;
-}
-.suspect small {
-  color: #402219;
-  font-weight: 800;
-  line-height: 1.65;
-}
-.suspects .out {
-  transform: rotateX(-57deg);
-  opacity: 0.32;
-}
-.suspects .suspect:focus {
-  outline-color: #fff584;
-  transform: translateY(-0.32em);
-}
 body:has([data-table="route"]):before {
   background:
     linear-gradient(#1e2837d9, #27211dcc),
@@ -456,9 +418,6 @@ body:has([data-table="route"]):before {
   .orbit {
     width: 100%;
   }
-  .suspects {
-    grid-template-columns: repeat(4, 1fr);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .quiz-dial svg {
@@ -537,7 +496,6 @@ main[data-table]:not([data-table=""]) header + .row h2 {
   font-family: Atlas, Georgia, serif;
   font-weight: 400;
 }
-.suspect small,
 .journey button b {
   font:
     400 1em Picnic,

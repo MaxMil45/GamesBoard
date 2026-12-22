@@ -4,7 +4,7 @@ OpenAI image generation produced three original illustration sheets for GamesBoa
 
 - harbour, isles, route and orbit use the first landscape sheet.
 - sparks, odd, sonar and world use the second. Each scene includes a small variant.
-- portraits.webp uses a 4×4 grid. Columns encode hats and glasses. Rows encode smiles and beards. All 16 combinations were visually checked.
+- The 24 Guess Which characters are drawn in code by src/games/odd-one-in/faces.js. Photos players add are kept in their own browser.
 - The start screen no longer uses the painted covers. src/core/box-art.js holds photographs of the real 3D boards, made by `node tools/box-art.cjs`. Run it again after changing how a board looks.
 - Interface CSS, vector property symbols and synthesized audio were developed for the project.
 

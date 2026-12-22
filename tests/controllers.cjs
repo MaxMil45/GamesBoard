@@ -225,33 +225,41 @@ server.stderr.pipe(process.stderr);
     await phones[1].locator('#private').getByText(/Secret targets/).waitFor();
     assert.equal(await phones[0].locator('#private').innerText(),'');
     console.log('Codewords controller clues, validation, privacy and turn handoff passed');
-    // Guess Which: each team phone privately displays its own mystery face and never the opponent's.
+    // Guess Which: every phone has its own secret face, question box and board, and never learns the other face.
     await tv.evaluate(()=>{
-      document.body.classList.add('reduced-motion');
-      localStorage.setItem('gamesboard:gw-bestof','1');
-      localStorage.setItem('gamesboard:gw-autoflip','1');
-      localStorage.setItem('gamesboard:gw-pickmode','deal');
+      for (const key of Object.keys(localStorage)) if (key.startsWith('gamesboard:gw-')) localStorage.removeItem(key);
       intro(5);
       start(2);
     });
-    const gwSecrets = await tv.evaluate(()=>[
-      GuessWhichData.characters[s.match.sides[0].secret].name,
-      GuessWhichData.characters[s.match.sides[1].secret].name,
-    ]);
-    await phones[0].locator('#private').filter({hasText:'Your mystery face · '+gwSecrets[0]}).waitFor();
-    await phones[1].locator('#private').filter({hasText:'Your mystery face · '+gwSecrets[1]}).waitFor();
-    // Whole words only: the name Bea is also inside the trait "Beard".
-    const names = async p => (await p.locator('#private').innerText()).split(/[^A-Za-z]+/);
-    assert(!(await names(phones[0])).includes(gwSecrets[1]));
-    assert(!(await names(phones[1])).includes(gwSecrets[0]));
-    await phones[0].getByRole('button',{name:'Hide mystery'}).click();
-    assert(await phones[0].locator('#private').isHidden());
-    await phones[0].getByRole('button',{name:'Show mystery'}).click();
-    assert(!(await phones[0].locator('#private').isHidden()));
-    await press(0,'Hat?');
+    const gwSecrets = await tv.evaluate(()=>s.match.sides.map(side=>GuessWhichFaces.people[side.secret].name));
+    for (const n of [0,1]) await phones[n].locator('.faces .secret b').filter({hasText:gwSecrets[n]}).waitFor();
+    const told = n => tv.evaluate(n=>JSON.stringify(companion.view(n)),n);
+    for (const n of [0,1]) assert.equal(JSON.parse(await told(n)).secret,await tv.evaluate(n=>s.match.sides[n].secret,n));
+    assert(!(await told(0)).includes('"sides"'));
+    await phones[0].getByRole('button',{name:'Hide your mystery face'}).click();
+    assert.equal(await phones[0].locator('.faces .secret b').innerText(),'Hidden');
+    await phones[0].getByLabel('Your question').fill('Do they have a hat or glasses?');
+    await phones[0].getByText('The board can answer that').waitFor();
+    if (process.env.GAMESBOARD_CAPTURES) await phones[0].screenshot({path:process.env.GAMESBOARD_CAPTURES+'/guess-which-phone.png',fullPage:true});
+    await phones[0].getByRole('button',{name:'Ask',exact:true}).click();
     await tv.waitForFunction(()=>s.match.current===1);
-    await phones[1].locator('#pad').getByRole('button',{name:'Glasses?',exact:true}).waitFor();
-    console.log('Guess Which private mystery cards and turn handoff passed');
+    assert.equal(await tv.evaluate(()=>s.match.sides[0].asked[0].text),'Do they have a hat or glasses?');
+    // Something no picture can tell goes to the other team, whose phone answers it.
+    await phones[1].getByLabel('Your question').fill('Would they win a quiz?');
+    await phones[1].getByRole('button',{name:'Ask',exact:true}).click();
+    await phones[0].getByRole('heading',{name:'Would they win a quiz?'}).waitFor();
+    if (process.env.GAMESBOARD_CAPTURES) await phones[0].screenshot({path:process.env.GAMESBOARD_CAPTURES+'/guess-which-answer.png'});
+    await phones[0].getByRole('button',{name:'Yes',exact:true}).click();
+    await phones[1].locator('.crowd button').nth(4).click();
+    await tv.waitForFunction(()=>s.match.sides[1].flipped[4]);
+    await phones[1].getByRole('button',{name:'Done',exact:true}).click();
+    // Typing a name lines up a guess instead of asking.
+    await phones[0].getByLabel('Your question').fill('is it '+gwSecrets[1]+'?');
+    await phones[0].getByRole('button',{name:'Ask',exact:true}).click();
+    await phones[0].getByRole('button',{name:'Guess '+gwSecrets[1],exact:true}).click();
+    await tv.waitForFunction(()=>s.completed);
+    assert.match(await tv.locator('main').innerText(),/wins!/);
+    console.log('Guess Which phone questions, answers, private faces and guesses passed');
     // Battlefleet: each team places and sees only its own fleet; the TV keeps fleets hidden.
     await tv.evaluate(()=>{document.body.classList.add('reduced-motion');intro(6);start(2)});
     await phones[0].locator('.tray .ship').first().waitFor();

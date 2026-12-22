@@ -226,8 +226,8 @@
   <script src="src/games/scenic-route/engine.js"></script>
   <script src="src/games/crown-isles/board-data.js"></script>
   <script src="src/games/crown-isles/engine.js"></script>
-  <script src="src/games/odd-one-in/board-data.js"></script>
-  <script src="src/games/odd-one-in/portraits-data.js"></script>
+  <script src="src/games/odd-one-in/faces.js"></script>
+  <script src="src/games/odd-one-in/questions.js"></script>
   <script src="src/games/odd-one-in/engine.js"></script>
   <script src="src/games/sonar-sweep/board-data.js"></script>
   <script src="src/games/sonar-sweep/engine.js"></script>
@@ -260,7 +260,7 @@
   <script src="src/games/scenic-route/world.js"></script>
   <script src="src/games/scenic-route/table.js"></script>
   <script src="src/games/scenic-route/play.js"></script>
-  <script src="src/games/odd-one-in/table.js"></script>
+  <script src="src/games/odd-one-in/photos.js"></script>
   <script src="src/games/odd-one-in/play.js"></script>
   <script src="src/games/sonar-sweep/table.js"></script>
   <script src="src/games/sonar-sweep/play.js"></script>
@@ -353,7 +353,7 @@
         "Guess Which",
         "Face deduction · 1–2 sides",
         "#f1a6d4",
-        "Two facing trays of 16 portraits. Each side holds a secret mystery face. Ask one yes/no trait question per turn to flip down ruled-out faces, or use your turn to name the opponent's mystery face — right wins the round, wrong loses immediately.",
+        "Someone in the crowd is the mystery face. Type any yes or no question you like and watch the faces fall, then name them before the other side names yours. Play with 24 characters or your own photos.",
       ],
     ];
     function matchSnapshot() {
@@ -801,9 +801,6 @@
             " · " + (p.house === null ? "No house" : Road.houses[p.house].name) + " · " + p.loans + " loans · " + Road.passengers(p) + " passengers" +
             (i === turn ? " · " + ($.querySelector(".rl-prompt")?.innerText || "") : "");
         });
-      }
-      if (game === 5 && !s.completed && s.match && s.match.phase !== "over") {
-        state.dashboards = guessWhichDashboards(s.match);
       }
       const now = JSON.stringify([game, s.step, state.seat, state.secretSeat, state.controls, state.clueInput]);
       if (now !== buttonsNow) {
