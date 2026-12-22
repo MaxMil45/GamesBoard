@@ -277,3 +277,32 @@ test("supports up to 6 teams, recycles exhausted category decks and validates sa
   badFinal.phase = "finalCategory";
   assert.equal(T.valid(badFinal, 6), false);
 });
+
+test("a roll offers at most three topics, all different, and always the best one for the next gem", () => {
+  let seed = 9;
+  const die = () => 1 + (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 6;
+  for (const goal of [3, 6]) {
+    let g = T.create(2, { goal }), turns = 0;
+    while (g.phase !== "over" && turns++ < 4000) {
+      if (g.phase === "roll") g = act(g, "roll", { die: die() });
+      else if (g.phase === "choose") {
+        const all = T.reachable(g.players[g.current].pos, g.die).map(t => t.to), offer = T.choices(g);
+        assert.ok(offer.length >= 1 && offer.length <= 3);
+        assert.equal(new Set(offer.map(t => t.topic)).size, offer.length);
+        assert.ok(offer.every(t => all.includes(t.to)));
+        const wins = all.filter(to => T.ready(g) ? to === 0 : T.board[to].kind === "hq" && !g.players[g.current].tokens.includes(T.board[to].category));
+        assert.equal(offer[0].prize, wins.length > 0);
+        g = act(g, "move", { to: offer[0].to });
+      } else if (g.phase === "question") g = act(g, "answer", { choice: g.question.line.split("|")[turns % 5 ? 2 : 3] });
+      else if (g.phase === "reveal") g = act(g, "continue");
+      else g = act(g, "pickCategory", { category: turns % 6 });
+      if (g.phase !== "over") assert.ok(T.valid(g, 2));
+    }
+    assert.equal(g.phase, "over");
+    assert.ok(g.players[g.winner].tokens.length >= goal);
+  }
+  assert.throws(() => T.create(2, { goal: 7 }));
+  const old = T.create(2);
+  delete old.goal;
+  assert.ok(T.valid(old, 2) && T.goal(old) === 6);
+});

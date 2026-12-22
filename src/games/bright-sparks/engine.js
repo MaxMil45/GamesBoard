@@ -492,6 +492,39 @@ globalThis.GamesBoardTrivial = (() => {
       .map(([to, hops]) => ({ to, path: hops }));
   }
 
+  // Gems needed before the Final Question. Older saves always played for all six.
+  const goal = g => g.goal || data().categories.length;
+  const ready = (g, i = g.current) => g.players[i].tokens.length >= goal(g);
+
+  // Fewest spaces from a space to each target, walking the wheel.
+  function distance(from, targets) {
+    const { board } = data(), seen = new Map([[from, 0]]), queue = [from];
+    for (const node of queue) {
+      if (targets.includes(node)) return seen.get(node);
+      for (const next of board[node].neighbors) if (!seen.has(next)) {
+        seen.set(next, seen.get(node) + 1);
+        queue.push(next);
+      }
+    }
+    return Infinity;
+  }
+
+  // The wheel offers up to a dozen landing spaces. Players see only the best three, each a different topic:
+  // gems first, then whatever brings the next gem (or the Hub) closest.
+  function choices(g) {
+    const { board } = data(), p = g.players[g.current], home = ready(g);
+    const wanted = home ? [0] : board.filter(s => s.kind === "hq" && !p.tokens.includes(s.category)).map(s => s.index);
+    const ranked = reachable(p.pos, g.die).map(target => {
+      const space = board[target.to], gap = distance(target.to, wanted), prize = gap === 0;
+      const fresh = space.category >= 0 && !p.tokens.includes(space.category) ? 1 : 0;
+      return { ...target, prize, gap, topic: space.kind === "hub" ? "hub" : space.kind === "rollAgain" ? "roll" : space.category,
+        value: (prize ? 100 : 0) - gap * 2 + fresh };
+    }).sort((a, b) => b.value - a.value || a.to - b.to);
+    const picked = [];
+    for (const target of ranked) if (picked.length < 3 && !picked.some(other => other.topic === target.topic)) picked.push(target);
+    return picked;
+  }
+
   function actor(g) {
     return g.phase === "finalCategory" ? g.chooser : g.current;
   }
@@ -502,6 +535,7 @@ globalThis.GamesBoardTrivial = (() => {
     const decks = options.decks
       ? options.decks.map(list => [...list])
       : buildDecks(options.extraPack, options.history);
+    check(options.goal === undefined || Number.isInteger(options.goal) && options.goal >= 1 && options.goal <= categories.length);
     check(Array.isArray(decks) && decks.length === categories.length && decks.every(d => d.length > 0));
     const players = Array.from({ length: count }, () => ({
       pos: 0,
@@ -517,6 +551,7 @@ globalThis.GamesBoardTrivial = (() => {
       phase: "roll",
       die: 1,
       timed: Boolean(options.timed),
+      goal: options.goal || categories.length,
       decks,
       used: [],
       question: null,
@@ -599,7 +634,7 @@ globalThis.GamesBoardTrivial = (() => {
         g.phase = "roll";
         log(g, teamTag + " landed on Roll Again — roll once more!");
       } else if (space.kind === "hub") {
-        if (p.tokens.length === categories.length) {
+        if (ready(g)) {
           if (g.players.length === 1) {
             const cat = action.category === undefined ? 0 : action.category;
             check(Number.isInteger(cat) && cat >= 0 && cat < categories.length);
@@ -698,6 +733,7 @@ globalThis.GamesBoardTrivial = (() => {
     if (!integer(g.die, 7) || g.die < 1) return false;
     if (!["roll", "choose", "hubCategory", "finalCategory", "question", "reveal"].includes(g.phase)) return false;
     if (typeof g.timed !== "boolean" || g.winner !== -1) return false;
+    if (g.goal !== undefined && (!integer(g.goal, categories.length + 1) || g.goal < 1)) return false;
     if (!Array.isArray(g.log) || !g.log.every(x => typeof x === "string")) return false;
     if (!Array.isArray(g.used) || !g.used.every(questionLine)) return false;
     if (!Array.isArray(g.stats)) return false;
@@ -711,10 +747,10 @@ globalThis.GamesBoardTrivial = (() => {
     if (!list(g.players, count, validPlayer)) return false;
     const cur = g.players[g.current];
     if (g.phase === "hubCategory") {
-      if (cur.pos !== 0 || cur.tokens.length >= categories.length) return false;
+      if (cur.pos !== 0 || ready(g)) return false;
     }
     if (g.phase === "finalCategory") {
-      if (count < 2 || cur.pos !== 0 || cur.tokens.length !== categories.length || g.chooser === g.current) return false;
+      if (count < 2 || cur.pos !== 0 || !ready(g) || g.chooser === g.current) return false;
     }
     if (g.phase === "question" || g.phase === "reveal") {
       const q = g.question;
@@ -735,7 +771,7 @@ globalThis.GamesBoardTrivial = (() => {
     return true;
   }
 
-  const api = { create, apply, valid, actor, reachable, buildDecks };
+  const api = { create, apply, valid, actor, reachable, choices, goal, ready, buildDecks };
   Object.defineProperties(api, {
     board: { enumerable: true, get: () => data().board },
     categories: { enumerable: true, get: () => data().categories },

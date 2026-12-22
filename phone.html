@@ -454,7 +454,7 @@
         gem.title = c.gem;
         return gem;
       }));
-      line.setAttribute("aria-label", p.gems.length + " of 6 gems");
+      line.setAttribute("aria-label", p.gems.length + " of " + d.goal + " gems");
       return line;
     };
     const tint = (node, c) => { node.style.setProperty("--cat", c.color); node.style.setProperty("--ink", c.ink); return node; };
@@ -476,7 +476,7 @@
       return wrap;
     };
     const mine = gems(d.players.find(p => p.me));
-    mine.append(make("b", "", d.players.find(p => p.me).gems.length + " of 6 gems"));
+    mine.append(make("b", "", d.players.find(p => p.me).gems.length + " of " + d.goal + " gems"));
     const page = [mine], list = make("div", "choices");
     if (d.ask) {
       const c = d.categories[d.ask.category], r = d.result, live = !r && d.ask.picked < 0;
@@ -504,8 +504,8 @@
     } else if (d.mine && d.phase === "roll") {
       page.push(say("Your turn", "You’re on " + d.space), rollButton("Roll"));
     } else if (d.mine && d.phase === "choose") {
-      page.push(say("You rolled " + d.die, "Where to?"));
-      for (const m of d.moves) list.append(choose("move", m.to, tint(make("button", "cat" + (m.prize ? " prize" : ""), make("span", "", m.name), make("small", "", m.tag)), m), list));
+      page.push(say("You rolled " + d.die, "Pick your topic"));
+      for (const m of d.moves) list.append(choose("move", m.to, tint(make("button", "cat" + (m.prize ? " prize" : ""), make("span", "", m.icon + " " + m.name), make("small", "", m.tag)), m), list));
       list.style.marginTop = "16px";
       page.push(list);
     } else if (d.mine) {

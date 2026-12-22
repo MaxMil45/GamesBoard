@@ -16,6 +16,7 @@ globalThis.TrivialChaseData = (() => {
       color: "#e8634a",
       ink: "#fff8f4",
       symbol: "◈",
+      icon: "🌍",
       sources: ["Geography", "Food", "World & Food"],
     },
     {
@@ -26,6 +27,7 @@ globalThis.TrivialChaseData = (() => {
       color: "#19b5a6",
       ink: "#072022",
       symbol: "♪",
+      icon: "🎬",
       sources: ["Film", "Television", "Music", "Screen & Sound"],
     },
     {
@@ -36,6 +38,7 @@ globalThis.TrivialChaseData = (() => {
       color: "#9a68f0",
       ink: "#fbf8ff",
       symbol: "⚑",
+      icon: "🏛️",
       sources: ["History", "General", "History & Lore"],
     },
     {
@@ -46,6 +49,7 @@ globalThis.TrivialChaseData = (() => {
       color: "#e8ad26",
       ink: "#1c1403",
       symbol: "✦",
+      icon: "🎨",
       sources: ["Art", "Books", "Words", "Arts & Words"],
     },
     {
@@ -56,6 +60,7 @@ globalThis.TrivialChaseData = (() => {
       color: "#3b86eb",
       ink: "#f4f9ff",
       symbol: "❖",
+      icon: "🔬",
       sources: ["Science", "Nature", "Space", "Science & Nature"],
     },
     {
@@ -66,6 +71,7 @@ globalThis.TrivialChaseData = (() => {
       color: "#36b56c",
       ink: "#072112",
       symbol: "▲",
+      icon: "🏆",
       sources: ["Sport", "Technology", "Numbers", "Sport & Logic"],
     },
   ];
