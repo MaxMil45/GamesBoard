@@ -171,12 +171,31 @@ class RelayTests(unittest.TestCase):
         self.rejected(409, self.post, "moves", dict(action, seat=1), self.player)
         self.rejected(409, self.post, "moves", dict(action, i=1), self.other)
         self.post("moves", action, self.other)
-        self.assertEqual(self.get("moves", self.host)[1], action)
+        taken = self.get("moves", self.host)[1]
+        self.assertEqual({k: taken[k] for k in action}, action)
         self.rejected(409, self.post, "moves", action, self.other)
         self.post("state", dict(view, id=2), self.host)
         self.assertEqual(self.get("moves", self.host)[0], 204)
         self.rejected(409, self.post, "moves", action, self.other)
         self.rejected(409, self.post, "state", view, self.host)
+
+    def test_a_redraw_does_not_swallow_a_tap(self):
+        self.post("lobby", self.join, self.player)
+        view = dict(id=1, since=1, title="Game", seat=1, controls=[dict(i=0, label="Roll", off=False)])
+        self.post("state", view, self.host)
+        self.post("moves", dict(id=1, i=0, seat=1), self.player)
+        # The TV redraws with the same buttons before it has picked the tap up.
+        self.post("state", dict(view, id=2), self.host)
+        taken = self.get("moves", self.host)[1]
+        self.assertEqual(taken["id"], 1)
+        # Once handled it is not delivered again, and a tap on the older view still counts.
+        self.post("state", dict(view, id=3, ack=taken["n"]), self.host)
+        self.assertEqual(self.get("moves", self.host)[0], 204)
+        self.post("moves", dict(id=2, i=0, seat=1), self.player)
+        # New buttons make old taps stale.
+        self.post("state", dict(view, id=4, since=4), self.host)
+        self.assertEqual(self.get("moves", self.host)[0], 204)
+        self.rejected(409, self.post, "moves", dict(id=3, i=0, seat=1), self.player)
 
 
 if __name__ == "__main__":

@@ -894,6 +894,18 @@
       box.append(b);
     }
   }
+  // The page never changes under a finger: a button swapped out mid-tap would swallow the tap.
+  let touching = null, lift = () => {};
+  addEventListener("pointerdown", () => {
+    if (touching) return;
+    touching = new Promise(done => {
+      // A lift that never arrives must not freeze the phone.
+      const giveUp = setTimeout(() => lift(), 4000);
+      lift = () => { clearTimeout(giveUp); touching = null; lift = () => {}; done(); };
+    });
+  }, true);
+  // The tap itself is delivered straight after the finger lifts, so wait one turn.
+  for (const type of ["pointerup","pointercancel"]) addEventListener(type, () => setTimeout(() => lift()), true);
   async function poll(n, signal) {
     while (!signal.aborted) {
       try {
@@ -901,7 +913,9 @@
         if (response.status === 403 && !signal.aborted) return leaveSeat("The host freed your seat. Choose another one.");
         if (!response.ok) throw Error();
         if (response.status === 204) continue;
-        const data = await response.json();
+        const data = await response.json(), arrived = performance.now();
+        while (touching) await touching;
+        data.age = (data.age || 0) + Math.round(performance.now() - arrived);
         if (!signal.aborted) render(data, n);
       } catch {
         if (signal.aborted) return;

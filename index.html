@@ -698,6 +698,8 @@
       }
     };
 
+    // `since` is the oldest view whose buttons are the same as now, so a tap made on it still counts.
+    let since = 0, buttonsNow = "", handled = 0;
     let rev = Date.now(),
       pending = Promise.resolve(),
       host = location.pathname.endsWith("/tv");
@@ -783,6 +785,13 @@
       if (game === 5 && !s.completed && s.match && s.match.phase !== "over") {
         state.dashboards = guessWhichDashboards(s.match);
       }
+      const now = JSON.stringify([game, s.step, state.seat, state.secretSeat, state.controls, state.clueInput]);
+      if (now !== buttonsNow) {
+        buttonsNow = now;
+        since = id;
+      }
+      state.since = since;
+      state.ack = handled;
       let save =
         game >= 0 && Number.isInteger(s.step) && !s.completed
           ? JSON.stringify({ payload: matchSnapshot() })
@@ -815,7 +824,9 @@
           if (res.status === 204) continue;
           if (res.status === 200) {
             let m = await res.json();
-            if (m.id === rev) {
+            handled = m.n;
+            if (m.id >= since && m.id <= rev) {
+              const at = rev;
               if (typeof m.text === "string") {
                 const clueBox = $.querySelector("#cw-clue-word");
                 if (clueBox) {
@@ -825,10 +836,14 @@
               }
               let b = $.querySelectorAll("button")[m.i];
               if (b && !b.disabled) b.click();
-              if (rev === m.id) broadcast();
+              if (rev === at) broadcast();
               await pending;
               continue;
             }
+            // Too late: say so, and the phone can tap again.
+            broadcast();
+            await pending;
+            continue;
           }
         } catch {}
         await new Promise((r) => setTimeout(r, 200));

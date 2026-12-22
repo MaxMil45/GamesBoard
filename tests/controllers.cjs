@@ -53,7 +53,15 @@ server.stderr.pipe(process.stderr);
     await Promise.all([paddle(0,'Bid £10').waitFor(),paddle(1,'Bid £10').waitFor()]);
     await capture(phones[1],'auction');
     await capture(tv,'auction-tv');
-    await paddle(1,'£50').click();
+    // A redraw that lands while the finger is down waits for it to lift, so the tap is not lost.
+    const spot = await paddle(1,'£50').boundingBox();
+    await phones[1].mouse.move(spot.x+spot.width/2,spot.y+spot.height/2);
+    await phones[1].mouse.down();
+    await phones[1].evaluate(()=>window.pressed=document.querySelector('#bids button:nth-child(2)'));
+    await tv.evaluate(()=>broadcast());
+    await phones[1].waitForTimeout(700);
+    assert(await phones[1].evaluate(()=>window.pressed.isConnected));
+    await phones[1].mouse.up();
     await phones[1].locator('#sale.lead').waitFor();
     await phones[0].locator('#sale').getByText('Ben is winning').waitFor();
     // The same price from both phones at the same instant: one bid counts and nothing breaks.

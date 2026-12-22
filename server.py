@@ -27,6 +27,7 @@ state = {}
 state_time = 0
 move = None
 acts = []  # Simultaneous actions such as auction bids, oldest first.
+moves_taken = 0  # Numbers each accepted move, so the TV can say which one it has handled.
 started = time.monotonic()
 request_count = 0
 lobby = {}
@@ -77,7 +78,7 @@ def active_players():
 def valid_state(data):
     controls = data.get("controls")
     if not (isinstance(controls, list) and len(controls) <= 150 and
-            type(data.get("id")) is int and isinstance(data.get("title"), str)
+            type(data.get("id")) is int and type(data.get("since", 0)) is int and isinstance(data.get("title"), str)
             and len(data["title"]) <= 80 and type(data.get("seat")) is int
             and 0 <= data["seat"] <= 12):
         return False
@@ -230,13 +231,16 @@ class Relay(BaseHTTPRequestHandler):
         self.reply(status=status)
 
     def update(self, data):
-        global state, state_time, move, room_save
+        global state, state_time, move, room_save, moves_taken
         if self.path == ROOM + "state":
             if not valid_state(data) or not isinstance(data.get("dashboards", {}), dict):
                 return 400
             if state and data["id"] <= state["id"]:
                 return 204 if state == data else 409
-            state, move, state_time = data, None, time.monotonic()
+            # A redraw that leaves the buttons as they were must not swallow a tap still on its way.
+            if move and (move["id"] < data.get("since", data["id"]) or data.get("ack") == move["n"]):
+                move = None
+            state, state_time = data, time.monotonic()
             if state.get("completed") is True:
                 store_save(None)
             changed.notify_all()
@@ -281,14 +285,16 @@ class Relay(BaseHTTPRequestHandler):
             index = data.get("i")
             if type(seat) is not int or not self.owns(seat):
                 return 403
-            if (move or not state or type(data.get("id")) is not int or data["id"] != state["id"]
+            if (move or not state or type(data.get("id")) is not int
+                    or not state.get("since", state["id"]) <= data["id"] <= state["id"]
                     or type(index) is not int or state["seat"] not in (0, seat)
                     or not any(c["i"] == index and not c["off"] for c in state["controls"])):
                 return 409
             text = data.get("text")
             if text is not None and (not isinstance(text, str) or len(text) > 40):
                 return 400
-            move = {"i": index, "seat": seat, "id": data["id"]}
+            moves_taken += 1
+            move = {"i": index, "seat": seat, "id": data["id"], "n": moves_taken}
             if text is not None:
                 move["text"] = text
             changed.notify_all()
