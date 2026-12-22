@@ -159,8 +159,11 @@ server.stderr.pipe(process.stderr);
     await phones[0].mouse.up();
     await press(0,'End turn');
     await phones[1].locator('#pad').getByRole('button',{name:'College · borrow £60,000',exact:true}).waitFor();
-    await phones[0].locator('#private').filter({hasText:'3 loans'}).waitFor();
-    assert.deepEqual(await tv.evaluate(()=>[s.match.players[0].loans,s.match.current,s.match.players[0].pos>0]),[3,1,true]);
+    // Tuition is three loans. The card drawn on the way is random and can cost a fourth, so ask the TV.
+    const loans = await tv.evaluate(()=>s.match.players[0].loans);
+    assert(loans>=3);
+    await phones[0].locator('#private').filter({hasText:loans+' loans'}).waitFor();
+    assert.deepEqual(await tv.evaluate(()=>[s.match.current,s.match.players[0].pos>0]),[1,true]);
     console.log('Road of Life controller start, spin and turn handoff passed');
     await tv.evaluate(()=>{
       document.body.classList.add('reduced-motion');
