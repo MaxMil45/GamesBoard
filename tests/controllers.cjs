@@ -147,6 +147,8 @@ server.stderr.pipe(process.stderr);
     await land(1,'Deal out the rest');
     await phones[1].getByText('Place your armies').waitFor();
     await tv.evaluate(()=>{const match=GamesBoardIsles.create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';match.armies[0]=30;s={match,settings:strategyPreferences(4),step:4,randomState:27};isles();});
+    // The screen before this one lists the same lands, so wait for the attack to reach the phone.
+    await phones[0].getByText('Tap a land to attack from.').waitFor();
     await land(0,/^Yukon/);
     await land(0,/^Prairies/);
     await capture(phones[0],'isles-attack');
