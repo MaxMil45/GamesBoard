@@ -222,7 +222,7 @@ function oligopoly() {
     const owner = d.owner < 0 ? "Available" :
       `<i style="--team:${colors[d.owner]}"></i>` + player(d.owner) + (d.mortgaged ? " · Mortgaged" : "");
     return `<article class="op-deed ${d.mortgaged ? "op-lapsed" : ""}" style="--band:${color(b)}">
-      <header><small>${b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility"}</small><b>${b.name}</b></header>
+      <header><small>${b.kind === "street" ? H.sets[b.set][0] + " set · " + H.sets[b.set][3] : b.kind === "station" ? "Rail hub" : "Utility"}</small><b>${GamesBoardFlags.image(b.country)}${b.name}</b></header>
       ${rows.join("")}
       <footer><span>Price <b>${money(b.price)}</b></span>${b.cost ? `<span>House <b>${money(b.cost)}</b></span>` : ""}<span>Mortgage <b>${money(H.loan(b))}</b></span></footer>
       <p>${owner}</p></article>`;
@@ -324,7 +324,7 @@ function oligopoly() {
   let panel = ["","",""];
   function deedFacts(b, id) {
     const d = g.deeds[b.index], peers = kin(b);
-    return { index:b.index, free:H.tradable(g,d.owner).includes(b), name:b.name, color:color(b), group:b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility",
+    return { index:b.index, free:H.tradable(g,d.owner).includes(b), name:b.name, country:b.country || "", color:color(b), group:b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility",
       price:b.price, level:d.level, mortgaged:d.mortgaged, rent:b.kind === "utility" ? 0 : H.rent(g,b.index), loan:H.loan(b), cost:b.cost || 0,
       held:peers.filter(c => c.index !== b.index && g.deeds[c.index].owner === id).length, total:peers.length,
       table:b.kind === "station" ? H.stationRents.map((r,i) => [(i + 1) + (i ? " hubs" : " hub"),money(r)]) :
@@ -427,7 +427,7 @@ function oligopoly() {
       ${skyline(index)}
       <div class="op-take-stage"></div>
       <div class="op-take-title"><small>${group} · ${status}</small>
-        <h2>${b.name.toUpperCase()}</h2></div>
+        <h2>${GamesBoardFlags.image(b.country)}${b.name.toUpperCase()}</h2></div>
       ${kind === "auction" ? saleRoom() + "</section>" : `
       <div class="op-take-deal">${deedCard(b)}<div class="op-take-word">${prompt}</div><div class="op-controls">${controls}</div></div>
     </section>`}`;
@@ -464,7 +464,7 @@ function oligopoly() {
     scene?.querySelector(".op-peek")?.remove();
     if (!info) return;
     const b = H.board[inspected];
-    info.innerHTML = b ? `<b>${b.name}</b><span>${b.price ? "Select it again to put the deed away" : describe(b)}</span>` :
+    info.innerHTML = b ? `<b>${GamesBoardFlags.image(b.country)}${b.name}</b><span>${b.price ? "Select it again to put the deed away" : describe(b)}</span>` :
       `<b>${busy ? "Rolling…" : "On the table"}</b><span>${table ? "Drag to turn · Scroll to zoom<br>" : ""}Select a space to see its deed</span>`;
     if (!b?.price) return;
     const peek = document.createElement("div");

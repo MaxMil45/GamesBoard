@@ -56,9 +56,9 @@ globalThis.GamesBoardLandmarks = (() => {
     box(4, bronze, .16, .05, .16, 0, 1.89, 0),
     box(4, iron, .09, .12, .09, 0, 1.975, 0),
     disc(4, iron, .06, .05, 0, 2.06, 0, .018, 8),
-    // Stage 5: antenna, a Ruby pennant and lamps on each platform.
+    // Stage 5: antenna, a Sapphire pennant and lamps on each platform.
     disc(5, iron, .013, .3, 0, 2.24, 0, .007, 6),
-    box(5, ruby, .12, .07, .012, .065, 2.29, 0),
+    box(5, "#397bcd", .12, .07, .012, .065, 2.29, 0),
     ...[-1, 1].flatMap(sx => [-1, 1].flatMap(sz => [
       glow(lamp, .026, .04, sx * .26, .48, sz * .26), glow(lamp, .02, .035, sx * .16, .91, sz * .16)])),
     glow(lamp, .028, .05, 0, 2.1, 0),
@@ -193,7 +193,7 @@ globalThis.GamesBoardLandmarks = (() => {
     glow(lamp, .02, .03, -.2, .2, .24), glow(lamp, .02, .03, .2, .2, .24), glow(lamp, .03, .04, 0, .45, .16),
   ];
 
-  // Lima (Jade): an ochre cathedral front with twin towers that rise storey by storey.
+  // Lima (Amethyst): an ochre cathedral front with twin towers that rise storey by storey.
   const ochre = "#e3c27a", trim = "#f4efe2", wood = "#5b3a29";
   const lima = [
     box(0, ochre, .48, .32, .66, 0, .16, -.1), ...gable(0, "#a0522d", .66, .48, 0, .32, -.1, true),
@@ -205,11 +205,11 @@ globalThis.GamesBoardLandmarks = (() => {
     ...[-1, 1].flatMap(s => [box(3, ochre, .16, .18, .16, s * .32, .72, .3), box(3, dark, .06, .1, .165, s * .32, .72, .3)]),
     ...[-1, 1].flatMap(s => [...dome(4, "#d9b46a", .08, s * .32, .81, .3), disc(4, trim, .03, .08, s * .32, .94, .3, .03, 8)]),
     ...[-1, 1].flatMap(s => [disc(5, "#3a3a3a", .008, .16, s * .32, 1.06, .3, .008, 6), box(5, "#3a3a3a", .06, .01, .01, s * .32, 1.1, .3)]),
-    ...pennant("#6a9f35", 0, .58, .3),
+    ...pennant("#9670d6", 0, .58, .3),
     glow(lamp, .02, .03, -.32, .72, .39), glow(lamp, .02, .03, .32, .72, .39), glow(lamp, .025, .03, 0, .3, .35),
   ];
 
-  // Quito (Jade): a grey neo-gothic basilica whose twin front spires come last.
+  // Quito (Amethyst): a grey neo-gothic basilica whose twin front spires come last.
   const gothic = "#a3a7ab", slate = "#4d5359";
   const quito = [
     box(0, gothic, .36, .3, .78, 0, .15, -.1), ...gable(0, slate, .78, .36, 0, .3, -.1, true),
@@ -222,11 +222,11 @@ globalThis.GamesBoardLandmarks = (() => {
       disc(3, gothic, .025, .12, s * .2 + t * .06, .86, .38 - .06, .005, 6)])),
     spire(4, slate, .09, .55, -.2, .8, .38), spire(4, slate, .09, .55, .2, .8, .38),
     ...[-1, 1].flatMap(s => [disc(5, "#3a3a3a", .008, .14, s * .2, 1.42, .38, .008, 6), box(5, "#3a3a3a", .05, .01, .01, s * .2, 1.45, .38)]),
-    ...pennant("#6a9f35", .3, .26, -.18),
+    ...pennant("#9670d6", .3, .26, -.18),
     glow("#b58cff", .03, .02, 0, .28, .42), glow(lamp, .02, .03, -.2, .55, .47), glow(lamp, .02, .03, .2, .55, .47),
   ];
 
-  // Bogotá (Jade): Monserrate — a green mountain that grows, a white church on top and a cable car.
+  // Bogotá (Amethyst): Monserrate — a green mountain that grows, a white church on top and a cable car.
   const bogota = [
     disc(0, "#4f7d3a", .52, .25, 0, .125, 0, .4, 12),
     disc(1, "#5f8f45", .38, .25, -.04, .375, -.04, .26, 12),
@@ -238,11 +238,11 @@ globalThis.GamesBoardLandmarks = (() => {
     box(4, "#2b2b2b", .647, .008, .008, .255, .55, .2, [0, 0, -.884]),
     box(4, "#d92b2b", .06, .06, .05, .3, .46, .2), box(4, "#d8d4c8", .1, .1, .1, .44, .2, .2),
     disc(5, whitewash, .008, .16, -.06, 1.0, -.06, .008, 6), box(5, whitewash, .06, .01, .01, -.06, 1.04, -.06),
-    ...pennant("#6a9f35", .2, .45, -.2),
+    ...pennant("#9670d6", .2, .45, -.2),
     glow(lamp, .02, .03, -.06, .78, .0), glow(lamp, .02, .03, .3, .46, .23), glow(lamp, .02, .03, .44, .2, .25),
   ];
 
-  // Tunis (Amethyst): a whitewashed prayer hall and a square limestone minaret with green bands.
+  // Tunis (Jade): a whitewashed prayer hall and a square limestone minaret with green bands.
   const limestone = "#d8c39a", tileGreen = "#3f8f5e";
   const tunis = [
     box(0, whitewash, .6, .2, .34, -.15, .1, -.2),
@@ -256,11 +256,11 @@ globalThis.GamesBoardLandmarks = (() => {
     ...dome(4, whitewash, .07, -.38, .2, -.2), ...dome(4, whitewash, .07, .08, .2, -.2),
     disc(5, gold, .022, .04, .3, 1.39, .28, .022, 8), disc(5, gold, .02, .04, .3, 1.44, .28, .02, 8),
     disc(5, gold, .016, .04, .3, 1.49, .28, .016, 8), box(5, gold, .04, .03, .01, .3, 1.535, .28),
-    ...pennant("#9670d6", -.4, .2, -.2),
+    ...pennant("#6a9f35", -.4, .2, -.2),
     glow(lamp, .02, .03, .3, .95, .4), glow(lamp, .02, .03, -.15, .1, -.02),
   ];
 
-  // Rabat (Amethyst): the unfinished red sandstone tower beside a field of white column stumps.
+  // Rabat (Jade): the unfinished red sandstone tower beside a field of white column stumps.
   const ochreRed = "#c07a4a", marble = "#e9e1d0";
   const rabat = [
     box(0, "#e7dcc6", 1.0, .02, 1.0, 0, .01, 0),
@@ -273,11 +273,11 @@ globalThis.GamesBoardLandmarks = (() => {
     box(3, ochreRed, .34, .26, .34, .25, .97, -.25), box(3, "#8e4e2c", .2, .14, .01, .25, .97, -.075),
     box(4, marble, .26, .2, .26, -.27, .12, -.27), spire(4, "#2f7d55", .2, .14, -.27, .22, -.27),
     ...[-1, 1].flatMap(s => [-1, 1].map(t => box(4, ochreRed, .06, .07, .06, .25 + s * .13, 1.135, -.25 + t * .13))),
-    ...pennant("#9670d6", .25, 1.1, -.25, .35),
+    ...pennant("#6a9f35", .25, 1.1, -.25, .35),
     glow(lamp, .02, .03, -.42, .16, .42), glow(lamp, .02, .03, -.12, .16, .12), glow(lamp, .02, .03, .25, .55, -.07),
   ];
 
-  // Hanoi (Turquoise): a little lacquered shrine standing on one pillar in a lotus pond.
+  // Hanoi (Rose): a little lacquered shrine standing on one pillar in a lotus pond.
   const roofTile = "#4a4a44";
   const hanoi = [
     box(0, "#3b6e8f", .9, .04, .9, 0, .02, 0),
@@ -293,11 +293,11 @@ globalThis.GamesBoardLandmarks = (() => {
     ...[-1, 1].flatMap(s => [-1, 1].map(t => disc(4, roofTile, .02, .05, s * .18, .755, t * .18, .005, 6))),
     box(4, "#9a948a", .1, .02, .54, 0, .28, .315, [.957, 0, 0]),
     disc(5, gold, .02, .08, 0, .89, 0, .005, 6),
-    ...pennant("#15aaa3", .38, .06, -.38),
+    ...pennant("#e24e81", .38, .06, -.38),
     ...[-1, 1].flatMap(s => [-1, 1].map(t => glow("#ffb347", .02, .03, s * .14, .56, t * .14))),
   ];
 
-  // Bangkok (Turquoise): a porcelain temple whose central spire rises tier by tier.
+  // Bangkok (Rose): a porcelain temple whose central spire rises tier by tier.
   const porcelain = "#ebe6dc", blush = "#d9a7a0", sky = "#9fc5d8";
   const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
   const bangkok = [
@@ -312,11 +312,11 @@ globalThis.GamesBoardLandmarks = (() => {
       disc(3, blush, .05, .12, x, .32, z, .005, 4)]),
     disc(4, porcelain, .1, .22, 0, 1.11, 0, .07, 8), disc(4, blush, .07, .22, 0, 1.33, 0, .035, 8),
     disc(5, gold, .03, .1, 0, 1.49, 0, .015, 8), disc(5, gold, .01, .3, 0, 1.69, 0, .004, 6),
-    ...pennant("#15aaa3", -.2, .16, .42),
+    ...pennant("#e24e81", -.2, .16, .42),
     ...corners.map(([s, t]) => glow(gold, .018, .03, s * .42, .52, t * .42)),
   ];
 
-  // Manila (Turquoise): a Romanesque cathedral with a green dome and a corner bell tower.
+  // Manila (Rose): a Romanesque cathedral with a green dome and a corner bell tower.
   const adobe = "#e3d5b8", adobeDark = "#d4c3a0", greenDome = "#3e8a6a";
   const manila = [
     box(0, adobe, .4, .32, .72, -.08, .16, -.08), ...gable(0, "#8c5a3c", .72, .4, -.08, .32, -.08, true),
@@ -329,11 +329,11 @@ globalThis.GamesBoardLandmarks = (() => {
     ...dome(4, greenDome, .17, -.08, .65, -.18), ...dome(4, greenDome, .09, .34, .75, .25),
     disc(5, adobe, .04, .1, -.08, .9, -.18, .04, 8), disc(5, gold, .008, .18, -.08, 1.04, -.18, .008, 6),
     box(5, gold, .06, .01, .01, -.08, 1.08, -.18), disc(5, gold, .008, .14, .34, .92, .25, .008, 6),
-    ...pennant("#15aaa3", .25, 0, -.4),
+    ...pennant("#e24e81", .25, 0, -.4),
     glow("#b58cff", .03, .02, -.08, .34, .38), glow(lamp, .02, .03, .34, .65, .35),
   ];
 
-  // Lisbon (Rose): a limestone river fort — the bastion first, then the tower and its little turrets.
+  // Lisbon (Turquoise): a limestone river fort — the bastion first, then the tower and its little turrets.
   const lioz = "#e9e0c9";
   const lisbon = [
     box(0, water, 1.04, .03, 1.04, 0, .015, 0),
@@ -345,11 +345,11 @@ globalThis.GamesBoardLandmarks = (() => {
     ...corners.flatMap(([s, t]) => [disc(4, lioz, .03, .1, s * .13, .94, -.2 + t * .13, .03, 8),
       disc(4, lioz, .035, .05, s * .13, 1.015, -.2 + t * .13, .006, 8)]),
     ...[-1, 1].flatMap(s => [disc(4, lioz, .03, .1, s * .22, .26, .26, .03, 8), disc(4, lioz, .035, .05, s * .22, .335, .26, .006, 8)]),
-    ...pennant("#e24e81", 0, .89, -.2, .35),
+    ...pennant("#15aaa3", 0, .89, -.2, .35),
     glow(lamp, .02, .03, 0, .6, -.05), glow(lamp, .02, .03, -.22, .25, .3), glow(lamp, .02, .03, .22, .25, .3),
   ];
 
-  // Vienna (Rose): a giant Ferris wheel — legs, then the hub, the rim in two halves, spokes and cabins.
+  // Vienna (Turquoise): a giant Ferris wheel — legs, then the hub, the rim in two halves, spokes and cabins.
   const vienna = (() => {
     const steel = "#5c6670", CY = 1.12, RR = .48, out = [
       box(0, "#d8cbb0", .5, .14, .26, 0, .07, .26), box(0, "#8c3b2f", .54, .04, .3, 0, .16, .26)];
@@ -370,11 +370,11 @@ globalThis.GamesBoardLandmarks = (() => {
       out.push(box(4, "#c0392b", .09, .08, .07, RR * Math.sin(c), CY + RR * Math.cos(c) - .07, 0));
       out.push(glow(lamp, .015, .025, RR * Math.sin(c), CY + RR * Math.cos(c) - .07, .04));
     }
-    out.push(...pennant("#e24e81", 0, CY + RR, 0, .25));
+    out.push(...pennant("#15aaa3", 0, CY + RR, 0, .25));
     return out;
   })();
 
-  // Prague (Rose): a stone bridge over the river, its statues, then the gothic bridge tower.
+  // Prague (Turquoise): a stone bridge over the river, its statues, then the gothic bridge tower.
   const pragueStone = "#8a7d6a", bridgeStone = "#9b8f7d", slateDark = "#353a40";
   const prague = [
     box(0, "#4a7fa0", 1.04, .03, .5, 0, .015, .15), box(0, bridgeStone, 1.04, .06, .18, 0, .27, .15),
@@ -386,11 +386,11 @@ globalThis.GamesBoardLandmarks = (() => {
     spire(4, slateDark, .19, .46, -.37, .89, .15),
     ...corners.map(([s, t]) => disc(4, slateDark, .03, .2, -.37 + s * .11, .99, .15 + t * .1, .004, 6)),
     disc(5, gold, .015, .1, -.37, 1.4, .15, .004, 6),
-    ...pennant("#e24e81", .3, 0, -.3),
+    ...pennant("#15aaa3", .3, 0, -.3),
     ...[.03, .28].map(x => glow(lamp, .018, .03, x, .38, .07)),
   ];
 
-  // Ottawa (Amber): a sandstone parliament with copper roofs and a clock tower with a copper spire.
+  // Ottawa (Ruby): a sandstone parliament with copper roofs and a clock tower with a copper spire.
   const gothicSand = "#d8c9a3";
   const ottawa = [
     box(0, gothicSand, .9, .26, .32, 0, .13, -.2), box(0, verd, .86, .08, .28, 0, .3, -.2),
@@ -399,7 +399,7 @@ globalThis.GamesBoardLandmarks = (() => {
     box(3, gothicSand, .18, .38, .18, 0, .79, .05), box(3, "#f4efe2", .09, .09, .01, 0, .86, .145),
     spire(4, verd, .13, .5, 0, .98, .05),
     ...corners.map(([s, t]) => disc(4, verd, .02, .14, s * .08, 1.05, .05 + t * .08, .004, 6)),
-    ...pennant("#e9a413", 0, 1.48, .05),
+    ...pennant("#a22f47", 0, 1.48, .05),
     glow(lamp, .03, .02, 0, .86, .16), glow(lamp, .02, .03, -.3, .14, -.03), glow(lamp, .02, .03, .3, .14, -.03),
   ];
 
@@ -431,22 +431,7 @@ globalThis.GamesBoardLandmarks = (() => {
     ...[[.15, 0], [-.15, 0], [0, .15], [0, -.15]].map(([x, z]) => glow(lamp, .02, .03, x, 1.27, z)),
   ];
 
-  // Madrid (Sapphire): a granite triumphal gate — piers, arches, entablature, attic and crown.
-  const granite = "#d9d0bf", graniteDark = "#bfb4a0", PIERS = [-.45, -.27, -.09, .09, .27, .45];
-  const madrid = [
-    box(0, "#cfc4ae", 1.06, .03, .4, 0, .015, 0),
-    ...PIERS.map(x => box(0, granite, .1, .4, .22, x, .23, 0)),
-    box(1, granite, 1.0, .07, .22, 0, .465, 0),
-    ...[-.36, -.18, 0, .18, .36].map(x => part(1, "disc", graniteDark, [.08, .22, .08, 12], [x, .4, 0], [Math.PI / 2, 0, 0])),
-    box(2, graniteDark, 1.04, .06, .26, 0, .53, 0),
-    ...PIERS.map(x => disc(2, "#ece6d8", .025, .4, x, .23, .125, .025, 8)),
-    box(3, granite, .62, .18, .22, 0, .65, 0),
-    box(4, graniteDark, .3, .12, .18, 0, .8, 0),
-    disc(4, graniteDark, .04, .12, -.27, .62, 0, .02, 8), disc(4, graniteDark, .04, .12, .27, .62, 0, .02, 8),
-    box(5, gold, .12, .14, .02, 0, .93, 0), disc(5, gold, .04, .06, 0, 1.03, 0, .03, 8),
-    ...pennant("#397bcd", .3, .56, 0),
-    ...[-.18, .18].map(x => glow(lamp, .02, .03, x, .3, .13)),
-  ];
+  const PIERS = [-.45, -.27, -.09, .09, .27, .45];
 
   // Berlin (Sapphire): a columned gate — two rows of columns, the entablature, the attic and the chariot.
   const sandBerlin = "#e0d2b0", quadriga = "#4f8f78";
@@ -549,9 +534,29 @@ globalThis.GamesBoardLandmarks = (() => {
     ...LAMPS.map(z => glow(lamp, .022, .03, 0, .86, z)),
   ];
 
-  const landmarks = { 1: riga, 2: sofia, 5: lima, 7: quito, 9: bogota, 11: giza, 13: tunis, 15: rabat, 16: hanoi,
-    18: bangkok, 19: manila, 21: lisbon, 23: vienna, 24: prague, 26: ottawa, 27: canberra, 29: seoul, 31: madrid,
-    33: colosseum, 34: berlin, 37: tokyo, 39: eiffel, 4: doha, 14: oslo, 25: dublin, 36: london };
+  // Washington (Ruby): a white domed capitol — the steps and wings, the portico, the drum, then the dome and its statue.
+  const capitol = "#f3f1ea", capShade = "#dcd8cc";
+  const washington = [
+    box(0, capShade, 1.08, .04, .6, 0, .02, 0), box(0, capitol, .34, .22, .34, -.36, .15, -.06), box(0, capitol, .34, .22, .34, .36, .15, -.06),
+    box(0, capitol, .42, .26, .36, 0, .17, -.06),
+    ...[-.48, -.4, -.32, -.24, .24, .32, .4, .48].map(x => disc(0, "#ffffff", .016, .2, x, .14, .13, .016, 8)),
+    ...[0, 1, 2].map(k => box(1, capShade, .36 - k * .02, .03, .07, 0, .055 + k * .03, .34 - k * .07)),
+    ...[-.15, -.09, -.03, .03, .09, .15].map(x => disc(1, "#ffffff", .018, .22, x, .24, .17, .018, 8)),
+    box(1, capitol, .4, .04, .16, 0, .37, .12), ...gable(1, capShade, .4, .16, 0, .39, .12),
+    box(1, capShade, .36, .03, .36, -.36, .275, -.06), box(1, capShade, .36, .03, .36, .36, .275, -.06),
+    disc(2, capShade, .2, .1, 0, .43, -.06, .2, 20), disc(2, capitol, .155, .22, 0, .59, -.06, .155, 20),
+    ...Array.from({ length:12 }, (_, i) => disc(2, "#ffffff", .014, .2, .18 * Math.cos(i * Math.PI / 6), .58, -.06 + .18 * Math.sin(i * Math.PI / 6), .014, 6)),
+    disc(3, capShade, .205, .04, 0, .72, -.06, .205, 20), disc(3, capitol, .17, .08, 0, .78, -.06, .17, 20),
+    disc(4, capitol, .165, .12, 0, .88, -.06, .14, 20), disc(4, capitol, .14, .1, 0, .99, -.06, .085, 20), disc(4, capitol, .085, .05, 0, 1.065, -.06, .04, 16),
+    disc(4, "#ffffff", .04, .1, 0, 1.14, -.06, .036, 10),
+    disc(5, "#4a5f56", .02, .13, 0, 1.255, -.06, .008, 8), ...pennant("#a22f47", -.36, .29, -.06), ...pennant("#a22f47", .3, .29, -.06),
+    glow(lamp, .03, .04, 0, 1.13, -.02), ...[-.36, .36].map(x => glow(lamp, .02, .03, x, .16, .115)),
+  ];
+
+  // The square and stages are fixed to a space, so renaming a city keeps its landmark.
+  const landmarks = { 1: riga, 3: sofia, 5: doha, 6: tunis, 8: rabat, 9: giza, 11: quito, 13: lima, 14: bogota,
+    15: oslo, 16: lisbon, 18: prague, 19: vienna, 21: hanoi, 23: manila, 24: bangkok, 25: dublin, 26: seoul,
+    27: canberra, 29: tokyo, 31: colosseum, 32: eiffel, 34: berlin, 35: london, 37: ottawa, 39: washington };
 
   // Scenery: the little world around each landmark, in the same frame (within ±0.84, kept low).
   // Stage tags work as for landmarks, so a city gets busier as it is built up.
@@ -599,15 +604,23 @@ globalThis.GamesBoardLandmarks = (() => {
     box(stage, color, .2, .12, .1, x - .11, .1, z), box(stage, color, .2, .12, .1, x + .11, .1, z),
     box(stage, "#f4efe2", .42, .02, .102, x, .12, z)];
   const scenery = {
+    // Washington: a tall stone needle, a long pool and cherry trees, then a yellow school bus, a food truck and flowers.
+    39: [
+      box(0, "#efece2", .08, .66, .08, -.7, .33, -.66), spire(0, "#efece2", .056, .09, -.7, .66, -.66),
+      box(0, "#d8d2c0", .52, .02, .2, -.5, .01, .72), box(0, water, .46, .012, .14, -.5, .024, .72),
+      ...blossom(0, .7, -.68), ...blossom(1, .74, -.2),
+      ...vehicle(2, "#f2b632", .56, .74, .3), ...stall(3, "#ffffff", "#397bcd", .1, .76),
+      ...flowers(4, "#c0392b", -.76, .1, .14), ...flowers(4, "#ffffff", -.76, .2, .14),
+    ],
     // London Hub: a train at the platform and a red phone box, then a red bus, a black cab, a plane tree and a lamp.
-    36: [
+    35: [
       ...train(0, "#3b5c8c", .45, -.76), box(0, "#c0392b", .07, .22, .07, -.76, .11, .3), box(0, "#f4d03f", .05, .03, .072, -.76, .18, .3),
       box(1, "#c0392b", .28, .1, .11, .62, .1, .7), box(1, "#c0392b", .28, .09, .11, .62, .2, .7), box(1, "#2b3a44", .26, .03, .112, .62, .21, .7),
       wheel(1, .53, .65), wheel(1, .71, .65), wheel(1, .53, .75), wheel(1, .71, .75),
       ...vehicle(2, "#1c1c1c", -.66, .72, .2), ...tree(3, -.72, -.6, "#4f7f3a"), ...post(4, .76, .1),
     ],
     // Doha Hub: a metro train, a wooden dhow and palms, then a lantern stall, a slim tower and a falcon on its perch.
-    4: [
+    5: [
       ...train(0, "#7d2c3b", -.45, -.76), ...palmTree(0, .72, -.7), ...palmTree(0, -.76, .1),
       box(0, water, .34, .012, .2, .66, .006, .7), box(0, "#8b5a2b", .26, .05, .08, .66, .04, .7),
       disc(0, "#5b3a29", .008, .3, .64, .2, .7, .008, 5), box(0, "#f4efe2", .02, .2, .14, .64, .22, .7, [0, .3, 0]),
@@ -616,7 +629,7 @@ globalThis.GamesBoardLandmarks = (() => {
       glow(lamp, .02, .03, -.68, .25, .78),
     ],
     // Oslo Hub: a blue tram and pines, a little sailboat, then a floating sauna, a bike and a lamp.
-    14: [
+    15: [
       ...train(0, "#2f5d9c", .45, -.76), ...pine(0, -.72, -.7), ...pine(0, -.76, -.4),
       box(0, "#4a7fa0", .34, .012, .22, .66, .006, .7), box(0, "#f4f4f4", .22, .04, .07, .66, .03, .7),
       disc(0, "#8b5a2b", .008, .34, .66, .2, .7, .008, 5), box(0, "#f4efe2", .01, .22, .12, .66, .2, .66, [0, 0, 0]),
@@ -640,7 +653,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...flowers(1, "#d94f70", 0, .78), ...post(4, .3, .78),
     ],
     // Sofia: rose beds, a linden tree and a fountain, then a bench and a lamp.
-    2: [
+    3: [
       ...flowers(0, "#e24e81", -.68, -.74), ...flowers(0, "#c0392b", .68, -.74), ...tree(0, -.7, .66, "#5e9a3a"),
       disc(0, "#cfc6b4", .14, .08, .68, .04, .66, .15, 16), disc(0, "#6fb7d9", .11, .02, .68, .085, .66),
       disc(1, "#cfc6b4", .03, .18, .68, .17, .66, .02, 8),
@@ -648,7 +661,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...flowers(3, "#f5a6c0", .74, .05, .2), ...post(4, 0, .78, "#2c3e50"),
     ],
     // Lima: palms, a wall with a carved wooden balcony and a bronze fountain, then a taxi.
-    5: [
+    13: [
       ...palmTree(0, -.7, -.7), ...palmTree(0, .72, -.68),
       box(0, "#e8b04a", .3, .3, .06, -.68, .15, .76), box(0, "#4a2c1a", .22, .1, .07, -.68, .2, .7),
       disc(0, "#8a6a3a", .13, .07, .68, .035, .68, .14, 14), disc(0, "#4aa3c8", .1, .02, .68, .075, .68),
@@ -656,13 +669,13 @@ globalThis.GamesBoardLandmarks = (() => {
       ...vehicle(2, "#f2c12e", 0, .78), ...palmTree(3, .76, 0), glow(lamp, .02, .03, .68, .28, .68),
     ],
     // Quito: a snowy volcano, a llama and a white house, then a second llama, flowers and a lamp.
-    7: [
+    11: [
       disc(0, "#6b5a4a", .22, .42, -.66, .21, -.66, .05, 10), disc(0, "#f4f4f4", .055, .06, -.66, .45, -.66, .02, 8),
       ...animal(0, "#efe6d6", .64, .68), ...house(0, whitewash, "#b5452f", .68, -.7, "#3e8a5a"),
       ...animal(2, "#8b6b4a", -.7, .64), ...flowers(3, "#e74c3c", 0, .78), ...post(4, -.76, .05),
     ],
     // Bogotá: coffee bushes, sacks of beans and a yellow house, then a painted bus.
-    9: [
+    14: [
       ...bush(0, -.7, -.72), ...bush(0, -.76, -.46), ...bush(0, .72, -.72),
       box(0, "#b89a6a", .08, .1, .06, .62, .05, .7), box(0, "#b89a6a", .08, .1, .06, .72, .05, .7), box(0, "#a8895a", .08, .1, .06, .67, .15, .7),
       ...house(0, "#f2d16b", "#b5452f", -.68, .7, "#2e7d4f"),
@@ -670,7 +683,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...bush(4, .76, .05),
     ],
     // Tunis: a white house with a blue door, an olive tree, a date palm and pots, then a domed house.
-    13: [
+    6: [
       box(0, "#f7f4ec", .2, .18, .16, -.68, .09, .7), box(0, "#2a6fb5", .05, .09, .01, -.68, .045, .785),
       box(0, "#2a6fb5", .04, .04, .01, -.62, .12, .785),
       ...tree(0, .7, -.7, "#8a9a5b", "#6b5a45"), ...palmTree(0, -.72, -.72),
@@ -680,7 +693,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...tree(4, 0, -.78, "#8a9a5b", "#6b5a45"),
     ],
     // Rabat: a tagine stall, a tiled fountain and a palm, then a lamp, a rug and a cart.
-    15: [
+    8: [
       box(0, "#7a5634", .28, .12, .12, .66, .06, .7),
       ...[.58, .66, .74].flatMap(x => [disc(0, "#b5532d", .04, .02, x, .13, .7, .04, 10), disc(0, "#c8643a", .035, .06, x, .17, .7, .004, 10)]),
       box(0, "#2e8b7a", .28, .3, .06, -.7, .15, .76), box(0, "#f2efe8", .08, .12, .01, -.7, .18, .725),
@@ -689,7 +702,7 @@ globalThis.GamesBoardLandmarks = (() => {
       box(4, "#8b5a2b", .2, .06, .12, .74, .13, .05), wheel(4, .74, -.02), wheel(4, .74, .12),
     ],
     // Hanoi: a banana plant, a motorbike and conical hats, then a street-food stool set, lanterns and a second bike.
-    16: [
+    21: [
       disc(0, "#7a8a3a", .025, .25, -.7, .125, -.7, .02, 6),
       box(0, "#5f9a3a", .3, .02, .08, -.7, .28, -.7, [0, .6, .4]), box(0, "#5f9a3a", .3, .02, .08, -.7, .28, -.7, [0, -.9, -.4]),
       ...bike(0, "#c0392b", .66, .7),
@@ -699,7 +712,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...bike(4, "#2e86de", .68, .05), glow("#f4b400", .03, .04, .74, .3, -.7),
     ],
     // Bangkok: a tuk-tuk, a long-tail boat on a canal and a golden spirit house, then a palm, a cart and a second tuk-tuk.
-    18: [
+    24: [
       ...tuktuk(0, "#1f8a70", .66, .7),
       box(0, water, .5, .012, .16, -.6, .006, .74), box(0, "#8b4a2b", .34, .04, .06, -.6, .03, .74), box(0, "#e74c3c", .04, .06, .04, -.45, .07, .74),
       box(0, "#d4a537", .04, .2, .04, .7, .1, -.7), box(0, "#e8c25a", .12, .08, .1, .7, .24, -.7), disc(0, "#d4a537", .08, .08, .7, .32, -.7, .005, 4),
@@ -707,7 +720,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...tuktuk(4, "#2a5fa8", -.7, .05), glow("#ffcf5a", .02, .03, .7, .3, -.64),
     ],
     // Manila: a jeepney, fiesta bunting and coconut palms, then a corner shop and a tricycle.
-    19: [
+    23: [
       ...vehicle(0, "#d9d9d9", .6, .72, .3, "#f4f4f4"), box(0, "#e74c3c", .3, .015, .102, .6, .1, .72),
       box(0, "#2e86de", .3, .015, .102, .6, .12, .72), box(0, "#d4a537", .02, .04, .02, .74, .15, .72),
       disc(0, "#5b3a29", .01, .5, -.8, .25, -.76, .01, 5), disc(0, "#5b3a29", .01, .5, -.3, .25, -.76, .01, 5),
@@ -718,7 +731,7 @@ globalThis.GamesBoardLandmarks = (() => {
       box(3, "#2e86de", .12, .1, .1, 0, .1, .78), wheel(3, -.04, .73), wheel(3, .05, .83),
     ],
     // Lisbon: a yellow tram, a blue-tiled wall and a jacaranda, then a pink house, a sardine grill and a yellow house.
-    21: [
+    16: [
       box(0, "#f2c12e", .3, .14, .12, .62, .12, .72), box(0, "#f4efe2", .3, .03, .12, .62, .205, .72),
       box(0, "#3d5f7a", .24, .05, .122, .62, .15, .72), wheel(0, .52, .72), wheel(0, .72, .72),
       box(0, "#333333", .01, .16, .01, .62, .29, .72, [0, 0, .5]),
@@ -730,7 +743,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...house(4, "#f2d16b", "#c0552d", -.76, -.2),
     ],
     // Vienna: a horse carriage and chestnut trees, then a café table with a chocolate cake, a lamp and a bench.
-    23: [
+    19: [
       box(0, "#1c1c1c", .16, .1, .12, .74, .14, .7), box(0, "#1c1c1c", .18, .02, .14, .74, .22, .7),
       wheel(0, .69, .63), wheel(0, .79, .63), wheel(0, .69, .77), wheel(0, .79, .77),
       ...animal(0, "#6b4a35", .56, .7, .08),
@@ -741,7 +754,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...tree(4, .76, 0, "#5a9a46"),
     ],
     // Prague: red-roofed houses and a statue, then a second statue, a lamp, a pastry stall and a tree.
-    24: [
+    18: [
       ...house(0, "#f2e2b8", "#a63a2a", -.7, -.7, "#5b3a29"), ...house(0, "#e8c4a0", "#a63a2a", -.4, -.74),
       box(0, bridgeStone, .08, .1, .08, .66, .05, .7), box(0, "#3b3b3b", .04, .14, .04, .66, .17, .7),
       box(1, bridgeStone, .08, .1, .08, -.66, .05, .7), box(1, "#3b3b3b", .04, .14, .04, -.66, .17, .7),
@@ -750,7 +763,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...tree(4, -.76, .1, "#4f7d3a"),
     ],
     // Ottawa: red maples, a canoe on the water and tulips, then more tulips, a bench and a pine.
-    26: [
+    37: [
       ...tree(0, -.72, -.7, "#c0392b"), ...tree(0, .72, -.7, "#e67e22"),
       box(0, water, .4, .012, .2, .62, .006, .72), box(0, "#b23a1e", .3, .04, .07, .62, .03, .72),
       box(0, "#c8a165", .02, .01, .18, .62, .06, .72, [0, .6, 0]),
@@ -766,22 +779,13 @@ globalThis.GamesBoardLandmarks = (() => {
       ...flowers(2, "#d35400", 0, .78), ...kangaroo(4, -.76, .05, "#8a5a32"),
     ],
     // Seoul: a tiled-roof house, a fence of padlocks and a pine, then a second pine, a street cart and a lantern.
-    29: [
+    26: [
       box(0, "#f2ece0", .24, .14, .14, -.68, .07, .7), ...gable(0, "#3a3f45", .3, .2, -.68, .14, .7),
       box(0, "#5c6670", .26, .02, .02, .66, .18, .74), box(0, "#5c6670", .02, .18, .02, .54, .09, .74), box(0, "#5c6670", .02, .18, .02, .78, .09, .74),
       ...["#e74c3c", "#f1c40f", "#e84a8a", "#2e86de", "#2ecc71"].map((c, i) => box(0, c, .025, .03, .015, .58 + i * .04, .15, .75)),
       ...pine(0, .72, -.7, "#2d5a3c"), ...pine(2, -.72, -.7, "#2d5a3c"),
       box(3, "#c0392b", .18, .1, .1, 0, .1, .78), box(3, "#e74c3c", .2, .02, .12, 0, .26, .78),
       ...post(4, -.76, .05, "#5b3a29"),
-    ],
-    // Madrid: a fountain and orange trees, a churros stand, then a figure, a second orange tree, a lamp and a terrace.
-    31: [
-      disc(0, "#cfc6b4", .15, .07, .66, .035, .68, .16, 16), disc(0, "#5fb0d9", .12, .02, .66, .07, .68),
-      box(0, "#cfc6b4", .08, .12, .06, .66, .13, .68), disc(1, "#e0d8c8", .03, .12, .66, .25, .68, .02, 8),
-      ...tree(0, -.72, -.7, "#2f6b34"), disc(0, "#f39c12", .02, .02, -.68, .34, -.64), disc(0, "#f39c12", .02, .02, -.76, .3, -.74),
-      ...tree(2, .72, -.7, "#2f6b34"), disc(2, "#f39c12", .02, .02, .68, .34, -.64),
-      ...stall(0, "#8b5a2b", "#c0392b", -.68, .72), disc(0, "#5b3a29", .02, .03, -.72, .135, .72), box(0, "#d9a45b", .1, .015, .015, -.64, .13, .72),
-      ...post(3, -.76, .05, "#2c2c2c"), ...parasol(4, "#f1c40f", 0, .78),
     ],
     // Berlin: a little two-stroke car, a sausage stand, a painted wall slab and a lime tree, then a crossing light and a bike.
     34: [
@@ -794,7 +798,7 @@ globalThis.GamesBoardLandmarks = (() => {
       ...bike(3, "#2e86de", -.66, .05), ...tree(4, .76, .1, "#6a9a3a"),
     ],
     // Rome: cypress trees, a pizza table, a mint Vespa, then a parasol, a fountain and a second table.
-    33: [
+    31: [
       ...cypress(0, -.74, -.72), ...cypress(0, .74, -.72), ...cypress(2, -.76, -.15),
       disc(0, "#7a5634", .03, .16, .66, .08, .64), disc(0, "#f2efe8", .16, .02, .66, .17, .64),
       disc(0, "#e9b96e", .12, .02, .66, .19, .64), disc(0, "#c0392b", .1, .012, .66, .205, .64),
@@ -810,7 +814,7 @@ globalThis.GamesBoardLandmarks = (() => {
       glow("#ffd27a", .02, .03, 0, .26, .76),
     ],
     // Paris: a café with a red parasol, a lamp post, flower boxes, then baguettes, a bench and more tables.
-    39: [
+    32: [
       ...cafeTable(0, .64, .64), ...parasol(0, "#c0392b", .64, .64),
       disc(0, "#1f2a2e", .015, .5, -.7, .25, .66, .015, 6), box(0, "#1f2a2e", .06, .07, .06, -.7, .53, .66),
       box(0, "#6b4a35", .26, .06, .08, -.66, .03, -.74), box(0, "#e84a8a", .24, .05, .06, -.66, .085, -.74),
@@ -822,7 +826,7 @@ globalThis.GamesBoardLandmarks = (() => {
       glow("#ffd27a", .03, .04, -.7, .49, .66),
     ],
     // Tokyo: cherry blossom, a red torii gate and lanterns, then a stone lantern, a koi pond and more blossom.
-    37: [
+    29: [
       ...blossom(0, -.7, -.66), ...blossom(0, .7, -.66),
       box(0, "#d1342f", .035, .34, .035, .54, .17, .64), box(0, "#d1342f", .035, .34, .035, .78, .17, .64),
       box(0, "#d1342f", .34, .04, .05, .66, .36, .64), box(0, "#222222", .4, .03, .06, .66, .395, .64),
@@ -837,7 +841,7 @@ globalThis.GamesBoardLandmarks = (() => {
       glow("#ffb347", .03, .05, -.66, .3, .7), glow("#ffb347", .03, .05, -.52, .3, .78),
     ],
     // Cairo: a camel, a spice stall and a water jar, then a rug, an obelisk and a second camel.
-    11: [
+    9: [
       box(0, "#c8955a", .2, .09, .08, .62, .2, .68), box(0, "#b8854a", .08, .06, .07, .6, .27, .68),
       box(0, "#c8955a", .04, .1, .04, .73, .27, .68), box(0, "#c8955a", .07, .04, .04, .76, .32, .68),
       ...[[.54, .65], [.54, .71], [.7, .65], [.7, .71]].map(([x, z]) => box(0, "#a87b4a", .02, .15, .02, x, .075, z)),
@@ -924,9 +928,9 @@ globalThis.GamesBoardLandmarks = (() => {
       box(0, "#f4f1ea", .09, .4, .09, .1, .2, -.06), ...Array.from({ length:8 }, (_, i) => box(0, i % 2 ? "#d8443a" : "#f7f2e6", .13, .05, .05, .17 + i * .125, .38, -.06)), box(0, "#f4f1ea", .06, .36, .06, 1.12, .18, -.06),
       ...[-.2, .05, .3].flatMap(x => [disc(0, "#f07b3f", .05, .14, x, .08, .68, .01, 10), box(0, "#f07b3f", .12, .015, .12, x, .008, .68)]),
       vehicle(0, navy, .72, .3, .42, "#f4f1ea"), disc(0, "#d8443a", .025, .05, .66, .205, .3), tree(0, 1.25, -.6), tree(0, .75, -.65), post(0, .3, -.6)],
-    3: fairground, 22: fairground, 35: fairground, 8: vault, 12: vault, 28: vault,
+    7: fairground, 22: fairground, 36: fairground, 2: vault, 17: vault, 33: vault,
     // Civic Tax: a town hall with a clock tower.
-    6: [hall("#d9a38f", "#6d2f28", 1.1), box(0, "#d9a38f", .24, .42, .24, 0, 1.02, -.05), box(0, "#f6f0e0", .29, .05, .29, 0, 1.24, -.05), spire(0, "#6d2f28", .2, .3, 0, 1.26, -.05),
+    4: [hall("#d9a38f", "#6d2f28", 1.1), box(0, "#d9a38f", .24, .42, .24, 0, 1.02, -.05), box(0, "#f6f0e0", .29, .05, .29, 0, 1.24, -.05), spire(0, "#6d2f28", .2, .3, 0, 1.26, -.05),
       part(0, "disc", "#fff6d8", [.08, .02, .08, 16], [0, 1.05, .08], [Math.PI / 2, 0, 0]), box(0, dark, .012, .06, .01, 0, 1.075, .095), box(0, dark, .045, .012, .01, .02, 1.05, .095), coins(.6, .66, 6), post(0, -.6, .66), bush(0, -.2, .72)],
     // Estate Tax: a manor behind clipped hedges.
     38: [box(0, "#e6d3ae", 1.05, .46, .4, 0, .23, -.36), ...gable(0, "#5d6f7d", 1.15, .5, 0, .46, -.36), ...[-.42, .42].flatMap(x => [box(0, "#e6d3ae", .26, .6, .48, x, .3, -.32), spire(0, "#5d6f7d", .25, .24, x, .6, -.32)]),
@@ -934,10 +938,10 @@ globalThis.GamesBoardLandmarks = (() => {
       box(0, "#e8dcc0", .2, .015, .9, 0, .01, .35), ...[-.45, .45].flatMap(x => [box(0, "#3f7d3a", .5, .1, .08, x, .05, .12), box(0, "#3f7d3a", .5, .1, .08, x, .05, .62), box(0, "#3f7d3a", .08, .1, .5, x + Math.sign(x) * .24, .05, .37), disc(0, "#4f8f45", .1, .3, x, .15, .37, .01, 10)]),
       coins(.16, .76, 4)],
     // Power Grid: cooling towers with steam, a pylon and wind turbines.
-    17: [cooling(-.42, -.34, .78, .28), cooling(.1, -.46, .66, .24), box(0, "#8d6f5b", .5, .24, .28, -.3, .12, .26), box(0, hazard, .5, .03, .285, -.3, .2, .26), disc(0, "#c25b45", .045, .5, -.02, .25, .28, .035, 10), disc(0, "#fff3cf", .042, .07, -.02, .42, .28, .04, 10),
+    12: [cooling(-.42, -.34, .78, .28), cooling(.1, -.46, .66, .24), box(0, "#8d6f5b", .5, .24, .28, -.3, .12, .26), box(0, hazard, .5, .03, .285, -.3, .2, .26), disc(0, "#c25b45", .045, .5, -.02, .25, .28, .035, 10), disc(0, "#fff3cf", .042, .07, -.02, .42, .28, .04, 10),
       turbine(.62, -.4, .9, .3), turbine(.7, .18, .72, 1), ...legs(0, steel, .13, .03, 0, .6, .018).map(q => ({ ...q, at:[q.at[0] + .32, q.at[1], q.at[2] + .58] })), box(0, steel, .4, .02, .02, .32, .48, .58), box(0, steel, .28, .02, .02, .32, .58, .58), glow(lamp, .025, .04, -.45, .27, .41)],
     // Water Network: a dam with spillways, a reservoir and a water tower.
-    32: [box(0, water, 1.6, .24, .5, 0, .12, -.55), box(0, concrete, 1.62, .42, .14, 0, .21, -.25), ...[-.6, -.2, .2, .6].map(x => box(0, "#b9b5a9", .08, .46, .24, x, .23, -.2)),
+    28: [box(0, water, 1.6, .24, .5, 0, .12, -.55), box(0, concrete, 1.62, .42, .14, 0, .21, -.25), ...[-.6, -.2, .2, .6].map(x => box(0, "#b9b5a9", .08, .46, .24, x, .23, -.2)),
       ...[-.4, 0, .4].map(x => box(0, "#d8eef5", .26, .34, .03, x, .16, -.14, [-.2, 0, 0])), box(0, "#8fc7dc", 1.5, .02, .34, 0, .012, .08), box(0, "#f7fcff", 1.3, .02, .06, 0, .026, -.04), box(0, water, .34, .02, .6, -.4, .012, .5),
       ...legs(0, steel, .17, .13, 0, .5, .025).map(q => ({ ...q, at:[q.at[0] + .5, q.at[1], q.at[2] + .5] })), disc(0, "#4f93b8", .22, .3, .5, .65, .5, .22, 16), disc(0, "#2f6c8f", .24, .14, .5, .87, .5, .02, 16),
       pine(0, .05, .66), pine(0, -.72, .7), tree(0, .1, .38)],
@@ -947,11 +951,10 @@ globalThis.GamesBoardLandmarks = (() => {
   const parts = index => landmarks[index] || [];
   const sceneryOf = index => scenery[index] || [];
   // The ground each city's scene stands on, printed on the inner part of its space.
-  const grounds = { 1:"#b9a48a", 2:"#e8cf6a", 5:"#d9b98a", 7:"#b3a98e", 9:"#8fb36a", 11:"#e3c48a", 13:"#ece4d2",
-    15:"#d9a77a", 16:"#9fbf8a", 18:"#e6cf9a", 19:"#c9b48a", 21:"#e8e2d4", 23:"#c8c2b4", 24:"#a8a096", 26:"#9fbf7a",
-    27:"#c9b27a", 29:"#b8b0a2", 31:"#d9c49a", 33:"#c98b5a", 34:"#b5b0a8", 37:"#dcc9c4", 39:"#aaa59b",
-    0:"#8fb36a", 10:"#b9ad95", 20:"#8fbf6a", 30:"#c3b9a6", 3:"#a9bf7a", 22:"#a9bf7a", 35:"#a9bf7a", 8:"#cfc8b6", 12:"#cfc8b6", 28:"#cfc8b6",
-    6:"#c9bfae", 38:"#8fb36a", 17:"#a7ad8c", 32:"#8fb36a", 4:"#e2d3b0", 14:"#c9d0d4", 25:"#9c9a92", 36:"#b7b1a6" };
+  const grounds = { 0:"#8fb36a", 1:"#b9a48a", 2:"#cfc8b6", 3:"#e8cf6a", 4:"#c9bfae", 5:"#e2d3b0", 6:"#ece4d2", 7:"#a9bf7a", 8:"#d9a77a", 9:"#e3c48a",
+    10:"#b9ad95", 11:"#b3a98e", 12:"#a7ad8c", 13:"#d9b98a", 14:"#8fb36a", 15:"#c9d0d4", 16:"#e8e2d4", 17:"#cfc8b6", 18:"#a8a096", 19:"#c8c2b4",
+    20:"#8fbf6a", 21:"#9fbf8a", 22:"#a9bf7a", 23:"#c9b48a", 24:"#e6cf9a", 25:"#9c9a92", 26:"#b8b0a2", 27:"#c9b27a", 28:"#8fb36a", 29:"#dcc9c4",
+    30:"#c3b9a6", 31:"#c98b5a", 32:"#aaa59b", 33:"#cfc8b6", 34:"#b5b0a8", 35:"#b7b1a6", 36:"#a9bf7a", 37:"#9fbf7a", 38:"#8fb36a", 39:"#a9c088" };
   const ground = index => grounds[index] || null;
   const stage = level => Math.max(0, Math.min(5, level | 0));
   // Hubs held by a hub's owner (0 when nobody owns it).

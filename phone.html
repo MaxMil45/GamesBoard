@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="src/games/last-card/phone.css">
 <link rel="stylesheet" href="src/core/party.css">
 <script src="src/core/party.js"></script>
+<script src="src/games/harbour-street/flags.js"></script>
 <style>
   @font-face {font-family:Atlas;src:url(src/fonts/fraunces.woff2)}
   @font-face {font-family:Harbour;src:url(src/fonts/archivo-black.woff2)}
@@ -80,6 +81,7 @@
   .deeds {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .deed {display:block;width:100%;padding:0 0 10px;text-align:left;background:#fbf3df;color:#142a38;overflow:hidden;font-weight:500}
   .deed > b {display:block;padding:8px 12px;margin-bottom:8px;background:var(--band);color:#fff;font:19px/1.15 Atlas,Georgia,serif;text-shadow:0 1px 2px #0009}
+  .flag {height:.8em;margin-right:.4em;border-radius:2px;vertical-align:-.04em}
   .deed > span,.deed > div {display:flex;justify-content:space-between;gap:8px;padding:1px 12px;font-size:14px}
   .deed.off {filter:grayscale(.85) brightness(.75)}
   .deed.open {grid-column:1/-1}
@@ -391,7 +393,9 @@
     const open = full || opened === d.name;
     const card = make(full ? "div" : "button", "deed" + (d.mortgaged ? " off" : "") + (open ? " open" : ""));
     card.style.setProperty("--band", d.color);
-    card.append(make("b", "", d.name));
+    const title = make("b", "", d.name);
+    title.insertAdjacentHTML("afterbegin", GamesBoardFlags.image(d.country));
+    card.append(title);
     if (open) {
       card.append(...d.table.map(([label, value], i) => make("div", d.color && d.cost && i === d.level && !full ? "now" : "", make("span", "", label), make("b", "", value))),
         make("span", "", make("small", "", "Price " + money(d.price)), make("small", "", "Mortgage " + money(d.loan))));
@@ -674,6 +678,7 @@
     const row = (tag, x, detail, extra) => {
       const node = make(tag, "", make("i"), make("span", "", x.name + (x.mortgaged ? " · Mortgaged" : ""), make("small", extra ? "gain" : "", extra || detail)), make("b", "", money(x.price)));
       node.firstChild.style.setProperty("--band", x.color);
+      node.children[1].insertAdjacentHTML("afterbegin", GamesBoardFlags.image(x.country));
       return node;
     };
     const cashRow = n => make("div", "", make("span", "", "Cash"), make("b", "", money(n)));

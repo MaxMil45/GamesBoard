@@ -15,7 +15,7 @@ const assert = require("node:assert/strict");
     const click = name => page.getByRole("button",{name,exact:true}).click({timeout:10000});
     await page.evaluate(() => {
       const H = GamesBoardHarbour;
-      let seed = 25;
+      let seed = 40;
       const die = () => 1 + Math.floor(((seed = Math.imul(seed,1664525)+1013904223 >>> 0)/2**32)*6);
       let match = H.create(3,24), step = 0;
       while (step++ < 400) {
@@ -25,7 +25,7 @@ const assert = require("node:assert/strict");
         if (match.phase === "buy" && H.supply(match).houses < 30 &&
             H.board[match.players[match.current].pos].cost && match.players[match.current].cash > 400) break;
       }
-      resumeMatchSnapshot({version:2,game:2,turn:H.actor(match),teams:3,score:match.players.map(p=>p.cash),
+      resumeMatchSnapshot({version:3,game:2,turn:H.actor(match),teams:3,score:match.players.map(p=>p.cash),
         payload:{step,match,settings:{skill:2},solo:false}});
     });
     await page.locator("canvas").waitFor({timeout:6000});
@@ -58,7 +58,7 @@ const assert = require("node:assert/strict");
       show(39, g.deeds[39].level);
       return { keys:[...table.landmarks.keys()].sort((a,b) => a-b), pips, worst };
     });
-    assert.deepEqual(tiles.keys,[1,2,4,5,7,9,11,13,14,15,16,18,19,21,23,24,25,26,27,29,31,33,34,36,37,39]);
+    assert.deepEqual(tiles.keys,[1,3,5,6,8,9,11,13,14,15,16,18,19,21,23,24,25,26,27,29,31,32,34,35,37,39]);
     assert.equal(tiles.pips,2);
     assert.ok(tiles.worst.triangles < 3000,"City " + tiles.worst.index + " hotel uses " + tiles.worst.triangles + " triangles");
     await click("Auction");
@@ -70,17 +70,17 @@ const assert = require("node:assert/strict");
     await click("Continue · Oligopoly");
     await paddle(2,"Out");
     assert.equal(await page.evaluate(() => s.match.phase),"end");
-    await click("Next roll");
+    await page.getByRole("button",{name:/^(Next roll|End turn)$/}).click({timeout:10000});
     await page.evaluate(() => {
-      // A 1 + 2 from 32 reaches Fortune. Use a cash card for a short animation.
-      s.match.players[s.match.current].pos = 32;
+      // A 1 + 2 from 33 reaches Fortune. Use a cash card for a short animation.
+      s.match.players[s.match.current].pos = 33;
       s.match.decks.Fortune.sort((a,b) => Number(b === 8) - Number(a === 8));
       s.randomState = 19;
     });
     await click("Roll dice");
     await page.getByRole("button",{name:"End turn",exact:true}).waitFor({timeout:12000});
     assert.match(await page.locator(".op-history").innerText(),/mural/);
-    await page.evaluate(() => resumeMatchSnapshot({version:1,game:2,payload:{auction:{}}}));
+    await page.evaluate(() => resumeMatchSnapshot({version:2,game:2,payload:{auction:{}}}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version/);
     await page.evaluate(() => {
       const original = HTMLCanvasElement.prototype.getContext;

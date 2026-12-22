@@ -44,9 +44,9 @@ server.stderr.pipe(process.stderr);
     const getLobby=()=>tv.evaluate(()=>fetch('lobby').then(res=>res.json()));
     await tv.waitForFunction(async n=>(await (await fetch('lobby')).json()).ready===n,count);
     assert.equal((await getLobby()).ready,count);
-    // A 3 + 1 reaches the first hub. Check the phone seat follows bids and offers.
-    await tv.evaluate(()=>{intro(2);start(2);s.randomState=27;});
-    const hub = await tv.evaluate(()=>GamesBoardHarbour.board[4].name);
+    // A 2 + 3 reaches the first hub. Check the phone seat follows bids and offers.
+    await tv.evaluate(()=>{intro(2);start(2);const real=nextGameRandom,dice=[.2,.4];nextGameRandom=x=>dice.length?dice.shift():real(x);});
+    const hub = await tv.evaluate(()=>GamesBoardHarbour.board[5].name);
     const press = (i,name) => phones[i].locator('#pad').getByRole('button',{name,exact:true}).click();
     await press(0,'Roll dice');
     await press(0,'Auction');
@@ -98,7 +98,7 @@ server.stderr.pipe(process.stderr);
     await deal(1,'Accept');
     await press(0,'End turn');
     await phones[1].getByText('Roll dice',{exact:true}).waitFor();
-    assert.deepEqual(await tv.evaluate(()=>[s.match.deeds[4].owner,...s.match.players.map(p=>p.cash)]),[1,1540,1400]);
+    assert.deepEqual(await tv.evaluate(()=>[s.match.deeds[5].owner,...s.match.players.map(p=>p.cash)]),[1,1540,1400]);
     console.log('Oligopoly live auction on two phones, wallet and trade passed');
     // A border battle hands control to the defender, then back to the attacker.
     await tv.evaluate(() => {

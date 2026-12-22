@@ -13,27 +13,27 @@ const top = (parts, n) => Math.max(...parts.filter(p => p.stage <= n).map(p => p
 
 test("every city and hub has a landmark and no other space does", () => {
   assert.equal(CITIES.length, 22);
-  assert.deepEqual(HUBS, [4, 14, 25, 36]);
+  assert.deepEqual(HUBS, [5, 15, 25, 35]);
   assert.ok(PILOT.every(L.has));
   for (const index of BOARD.keys()) if (!PILOT.includes(index)) assert.equal(L.has(index), false, `space ${index}`);
-  assert.deepEqual(L.parts(3), []);
+  assert.deepEqual(L.parts(2), []);
 });
 
 test("a city shows its houses and a hub grows with the hubs its owner holds", () => {
   const deeds = BOARD.map(() => ({ owner:-1, level:0, mortgaged:false }));
   deeds[39] = { owner:0, level:3, mortgaged:false };
   assert.equal(L.levelOf(BOARD, deeds, 39), 3);
-  assert.equal(L.levelOf(BOARD, deeds, 36), 0);
+  assert.equal(L.levelOf(BOARD, deeds, 35), 0);
   const held = [];
   for (const [n, hub] of HUBS.entries()) {
     deeds[hub].owner = 1;
-    held.push(L.levelOf(BOARD, deeds, 4));
-    assert.equal(L.hubs(BOARD, deeds, 4), n + 1);
+    held.push(L.levelOf(BOARD, deeds, 5));
+    assert.equal(L.hubs(BOARD, deeds, 5), n + 1);
   }
   assert.deepEqual(held, [1, 2, 3, 5]);
-  deeds[14].owner = 0;
-  assert.equal(L.levelOf(BOARD, deeds, 14), 1);
-  assert.equal(L.levelOf(BOARD, deeds, 4), 3);
+  deeds[15].owner = 0;
+  assert.equal(L.levelOf(BOARD, deeds, 15), 1);
+  assert.equal(L.levelOf(BOARD, deeds, 5), 3);
 });
 
 test("stage maps house levels", () => {
@@ -106,7 +106,7 @@ test("each city and hub has its own scenery around the landmark", () => {
     seen.add(JSON.stringify(props.map(p => p.color).sort()));
   }
   assert.equal(seen.size, PILOT.length, "every city's scenery is different");
-  assert.deepEqual(L.scenery(3), []);
+  assert.deepEqual(L.scenery(2), []);
   for (const index of PILOT) assert.match(L.ground(index) || "", /^#[0-9a-f]{6}$/i, `space ${index} has a ground`);
 });
 

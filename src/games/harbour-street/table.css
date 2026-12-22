@@ -432,3 +432,5 @@ main:has(.op-result) .result h2:empty { display: none; }
   .op-notice { position: fixed; }
   .op-peek { position: static; width: 100%; }
 }
+/* The country's flag beside a city's name. */
+:is(.op-deed, .op-take-title, .op-inspect) .flag { height: .78em; margin-right: .35em; border-radius: .1em; vertical-align: -.02em; box-shadow: 0 1px 3px #0007; }

@@ -9,7 +9,7 @@ async function setup(page, mutate, dice = [], { teams = 2, solo = false, skill =
   await page.evaluate(([mutate, dice, teams, solo, skill, pace]) => {
     const H = GamesBoardHarbour, g = H.create(teams, 0);
     new Function("g", "H", mutate)(g, H);
-    resumeMatchSnapshot({version:2, game:2, turn:H.actor(g), teams, score:g.players.map(p => p.cash),
+    resumeMatchSnapshot({version:3, game:2, turn:H.actor(g), teams, score:g.players.map(p => p.cash),
       payload:{step:1, match:g, settings:{skill, rounds:0, pace}, solo}});
     const queue = dice.map(d => (d - 1) / 6 + .01);
     globalThis.nextGameRandom = () => queue.length ? queue.shift() : Math.random();
@@ -53,8 +53,8 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await setup(page, own(0, 37, 5) + own(1, 39, 11) + "g.phase = 'end';");
     await button("Trade").click();
     const sheet = page.locator(".op-sheet");
-    await sheet.getByRole("button", {name:"Paris"}).click();
-    assert.match(await page.evaluate(() => document.activeElement.innerText), /Paris/);
+    await sheet.getByRole("button", {name:"Washington"}).click();
+    assert.match(await page.evaluate(() => document.activeElement.innerText), /Washington/);
     assert.match(await sheet.innerText(), /Completes the Ruby set/);
     for (const name of ["+£100", "+£100", "+£10"]) await button(name).click();
     assert.match(await sheet.innerText(), /Team 1 pays £210/);
@@ -68,9 +68,9 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
 
     // Building keeps the list open for the next house.
     await button("Build").click();
-    await button("Paris · House 1 £200").click();
+    await button("Washington · House 1 £200").click();
     await button("Continue").click();
-    await button("Tokyo · House 1 £200").waitFor({timeout:3000});
+    await button("Ottawa · House 1 £200").waitFor({timeout:3000});
     console.log("Build list passed");
 
     // The auction room shows who leads, and a computer bids by itself.
@@ -102,7 +102,7 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     console.log("News passed");
 
     // A card is shown large while it is drawn, and cash is not given away before the piece arrives.
-    await setup(page, "g.players[0].pos = 32; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
+    await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
     await button("Roll dice").click();
     await page.locator(".op-card").waitFor({timeout:6000});
     assert.match(await page.locator(".op-card").innerText(), /mural/);

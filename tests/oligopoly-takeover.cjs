@@ -13,7 +13,7 @@ async function setup(page, mutate, dice) {
   await page.evaluate(([mutate, dice]) => {
     const H = GamesBoardHarbour, g = H.create(2, 0);
     new Function("g", "H", mutate)(g, H);
-    resumeMatchSnapshot({version:2, game:2, turn:H.actor(g), teams:2, score:g.players.map(p => p.cash),
+    resumeMatchSnapshot({version:3, game:2, turn:H.actor(g), teams:2, score:g.players.map(p => p.cash),
       payload:{step:1, match:g, settings:{skill:1, rounds:0}, solo:false}});
     // Each die is floor(value × 6) + 1, so 1 → 0.01 and 2 → 0.2.
     const queue = dice.map(d => (d - 1) / 6 + .01);
@@ -49,7 +49,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
         return Math.hypot(cam.aimX - point.x, cam.aimZ - point.z) < .5 && turned && Math.abs(cam.x) <= 16.5 && Math.abs(cam.z) <= 16.5;
       }, [cam, i]);
     };
-    await setup(page, "", [2, 4]);
+    await setup(page, "", [1, 3]);
     // With every city built the first frame can take a while on the software renderer; wait for the close-up.
     await page.waitForFunction(() => Math.abs(__oligopolyTable.cameraState().zoom - 3.5) < .05, null, {timeout:5000}).catch(() => {});
     let cam = await camera();
@@ -58,11 +58,11 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await roll();
     await page.getByRole("button", {name:"End turn", exact:true}).waitFor({timeout:8000});
     await page.waitForTimeout(600);
-    assert.ok(await near(await camera(), 6), "follows the piece to Civic Tax");
+    assert.ok(await near(await camera(), 4), "follows the piece to Civic Tax");
     await page.getByRole("button", {name:"Overview", exact:true}).click();
     await page.waitForTimeout(600);
     assert.ok(Math.abs((await camera()).zoom - 1) < .05, "overview zoom");
-    await page.evaluate(() => { const q = [.01, .68]; globalThis.nextGameRandom = () => q.length ? q.shift() : Math.random(); });
+    await page.evaluate(() => { const q = [.01, .35]; globalThis.nextGameRandom = () => q.length ? q.shift() : Math.random(); });
     await page.getByRole("button", {name:"End turn", exact:true}).click();
     await page.getByRole("button", {name:"Roll dice", exact:true}).click();
     await page.getByRole("button", {name:"End turn", exact:true}).waitFor({timeout:8000});
@@ -70,11 +70,11 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     assert.ok(Math.abs((await camera()).zoom - 1) < .05, "overview kept after a roll");
     console.log("Camera passed");
 
-    // Buy: an unowned Paris opens the takeover with Buy and Auction inside it, and nowhere else.
+    // Buy: an unowned Washington opens the takeover with Buy and Auction inside it, and nowhere else.
     await setup(page, "g.players[0].pos = 36;", [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:8000});
-    assert.match(await takeover(page).locator("h2").innerText(), /P\s*A\s*R\s*I\s*S/i);
+    assert.match(await takeover(page).locator("h2").innerText(), /W\s*A\s*S\s*H\s*I\s*N\s*G\s*T\s*O\s*N/i);
     await inTakeover(page, "Auction").waitFor();
     assert.equal(await page.locator(".op-action .op-controls button").count(), 0);
     const labels = await phoneLabels(page);
@@ -94,7 +94,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await page.locator(".op-action").getByRole("button", {name:"Buy £420", exact:true}).waitFor();
     console.log("Resume passed");
 
-    // Rent: another team's Paris shows the rent and continues by itself.
+    // Rent: another team's Washington shows the rent and continues by itself.
     await setup(page, "g.players[0].pos = 36;" + ownSet(39, 1, 1), [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:8000});
@@ -116,7 +116,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     assert.doesNotMatch(mortgaged, /£99/);
     assert.match(mortgaged, /mortgaged/i);
     await inTakeover(page, "Continue").click();
-    await setup(page, "g.players[0].pos = 36; g.players[0].cash = 100;" + ownSet(39, 1, 1) + ownSet(5, 0, 0), [1, 2]);
+    await setup(page, "g.players[0].pos = 36; g.players[0].cash = 100;" + ownSet(39, 1, 1) + ownSet(6, 0, 0), [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:8000});
     assert.match(await takeover(page).innerText(), /Owes? £210 rent/i);
@@ -124,7 +124,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     console.log("Rent text passed");
 
     // Short of cash: the buy takeover can step back to the board to mortgage, then buy.
-    await setup(page, "g.players[0].pos = 36; g.players[0].cash = 300;" + ownSet(5, 0, 0), [1, 2]);
+    await setup(page, "g.players[0].pos = 36; g.players[0].cash = 300;" + ownSet(6, 0, 0), [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:8000});
     assert.equal(await inTakeover(page, "Buy £420").isDisabled(), true);
@@ -139,11 +139,11 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     assert.equal((await phoneLabels(page)).filter(l => l === "Buy £420").length, 1);
     console.log("Back to board passed");
 
-    // Card: Fortune card 2 sends the piece on to Paris, which opens the takeover too.
-    await setup(page, "g.players[0].pos = 32; g.decks.Fortune = [2, ...g.decks.Fortune.filter(i => i !== 2)];", [1, 2]);
+    // Card: Fortune card 2 sends the piece on to Washington, which opens the takeover too.
+    await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [2, ...g.decks.Fortune.filter(i => i !== 2)];", [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:12000});
-    assert.match(await takeover(page).locator("h2").innerText(), /P\s*A\s*R\s*I\s*S/i);
+    assert.match(await takeover(page).locator("h2").innerText(), /W\s*A\s*S\s*H\s*I\s*N\s*G\s*T\s*O\s*N/i);
     assert.equal(await page.evaluate(() => s.match.players[0].pos), 39);
     console.log("Card passed");
 
@@ -157,17 +157,17 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     assert.equal(await takeover(page).count(), 0);
     console.log("Doubles passed");
 
-    // Grow: building a house on Paris opens a short takeover that closes by itself.
+    // Grow: building a house on Washington opens a short takeover that closes by itself.
     await setup(page, "g.players[0].pos = 20;" + ownSet(39, 0, 0), []);
     await page.getByRole("button", {name:"Build", exact:true}).click();
-    await page.getByRole("button", {name:"Paris · House 1 £200", exact:true}).click();
+    await page.getByRole("button", {name:"Washington · House 1 £200", exact:true}).click();
     await takeover(page).waitFor({timeout:3000});
     await takeover(page).waitFor({state:"detached", timeout:2500});
     assert.equal(await page.evaluate(() => s.match.deeds[39].level), 1);
     console.log("Grow passed");
 
     // Hub: landing on London Hub opens the takeover; buying it plays the hub's growth and the pips count hubs held.
-    await setup(page, "g.players[0].pos = 33; g.deeds[4].owner = 0;", [1, 2]);
+    await setup(page, "g.players[0].pos = 32; g.deeds[5].owner = 0;", [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:8000});
     assert.match(await takeover(page).locator("h2").innerText(), /L\s*O\s*N\s*D\s*O\s*N/i);
@@ -176,8 +176,8 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await page.locator(".op-takeover.op-take-grow").waitFor({timeout:3000});
     await takeover(page).waitFor({state:"detached", timeout:2500});
     const hub = await page.evaluate(() => {
-      const table = __oligopolyTable, pips = table.landmarks.get(36).root.parent.userData.pips;
-      return { owner:s.match.deeds[36].owner, pips };
+      const table = __oligopolyTable, pips = table.landmarks.get(35).root.parent.userData.pips;
+      return { owner:s.match.deeds[35].owner, pips };
     });
     assert.deepEqual(hub, { owner:0, pips:2 });
     console.log("Hub passed");
@@ -210,7 +210,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await setup(flat, "g.players[0].pos = 36;", [1, 2]);
     await flat.getByRole("button", {name:"Roll dice", exact:true}).click();
     await takeover(flat).waitFor({timeout:8000});
-    assert.match(await takeover(flat).locator("h2").innerText(), /P\s*A\s*R\s*I\s*S/i);
+    assert.match(await takeover(flat).locator("h2").innerText(), /W\s*A\s*S\s*H\s*I\s*N\s*G\s*T\s*O\s*N/i);
     assert.equal(await takeover(flat).locator("canvas").count(), 0);
     await inTakeover(flat, "Buy £420").waitFor();
     console.log("No WebGL passed");

@@ -1,5 +1,6 @@
-// Edit names in board order below. city(name, set index, price, base rent,
-// rents for 1–4 houses, hotel rent). Each set lists its name, colour and build cost.
+// Edit names in board order below. city(name, country, set index, price, base rent,
+// rents for 1–4 houses, hotel rent). Each set lists its name, colour, build cost and region.
+// Flags are drawn in flags.js by country name.
 // Keep the order for saved matches. Travel cards insert the destination name
 // at {city}. Change deck display names in deckNames and card wording in decks.
 globalThis.OligopolyData = (() => {
@@ -7,54 +8,58 @@ globalThis.OligopolyData = (() => {
   const stationRents = [25,50,100,200], utilityRates = [4,10];
   const deckNames = { Fortune:"Fortune", Treasury:"Treasury" };
   const sets = [
-    ["Copper", "#ce6841", 50], ["Jade", "#6a9f35", 50],
-    ["Amethyst", "#9670d6", 100], ["Turquoise", "#15aaa3", 100],
-    ["Rose", "#e24e81", 150], ["Amber", "#e9a413", 150],
-    ["Sapphire", "#397bcd", 200], ["Ruby", "#a22f47", 200],
+    ["Copper", "#ce6841", 50, "Eastern Europe"], ["Jade", "#6a9f35", 50, "North Africa"],
+    ["Amethyst", "#9670d6", 100, "The Andes"], ["Turquoise", "#15aaa3", 100, "Historic Europe"],
+    ["Rose", "#e24e81", 150, "South-East Asia"], ["Amber", "#e9a413", 150, "Asia-Pacific"],
+    ["Sapphire", "#397bcd", 200, "Western Europe"], ["Ruby", "#a22f47", 200, "North America"],
   ];
-  const city = (name, set, price, ...rents) => ({ name, kind:"street", set, price, rents, cost:sets[set][2] });
-  const station = name => ({ name, kind:"station", price:180 });
+  const city = (name, country, set, price, ...rents) => ({ name, country, kind:"street", set, price, rents, cost:sets[set][2] });
+  const station = (name, country) => ({ name, country, kind:"station", price:180 });
   const utility = name => ({ name, kind:"utility", price:160 });
   const event = deck => ({ name:deckNames[deck], kind:"event", deck });
+  // Each set is one part of the world, and a dearer set is a richer one: Eastern Europe, North Africa,
+  // the Andes, historic Europe, South-East Asia, Asia-Pacific, Western Europe, North America.
   const board = [
     { name:"Start", kind:"start" },
-    city("Riga", 0, 60, 3,14,42,110,175,265),
-    city("Sofia", 0, 80, 5,24,68,180,265,350),
-    event("Fortune"), station("Doha Hub"),
-    city("Lima", 1, 100, 7,32,94,255,345,445),
+    city("Riga", "Latvia", 0, 60, 3,14,42,110,175,265),
+    event("Treasury"),
+    city("Sofia", "Bulgaria", 0, 80, 5,24,68,180,265,350),
     { name:"Civic Tax", kind:"tax", tax:150 },
-    city("Quito", 1, 100, 7,32,94,255,345,445),
-    event("Treasury"),
-    city("Bogotá", 1, 120, 9,42,120,310,415,525),
-    { name:"Lock-up", kind:"cell" },
-    city("Cairo", 2, 140, 11,52,152,415,550,665),
-    event("Treasury"),
-    city("Tunis", 2, 140, 11,52,152,415,550,665),
-    station("Oslo Hub"),
-    city("Rabat", 2, 160, 13,62,184,475,610,730),
-    city("Hanoi", 3, 180, 15,72,215,530,695,850),
-    utility("Power Grid"),
-    city("Bangkok", 3, 180, 15,72,215,530,695,850),
-    city("Manila", 3, 200, 17,85,245,590,765,930),
-    { name:"Rest Stop", kind:"rest" },
-    city("Lisbon", 4, 220, 19,95,275,665,820,975),
+    station("Doha Hub", "Qatar"),
+    city("Tunis", "Tunisia", 1, 100, 7,32,94,255,345,445),
     event("Fortune"),
-    city("Vienna", 4, 220, 19,95,275,665,820,975),
-    city("Prague", 4, 240, 21,110,315,715,895,1060),
-    station("Dublin Hub"),
-    city("Ottawa", 5, 260, 23,115,345,780,945,1110),
-    city("Canberra", 5, 260, 23,115,345,780,945,1110),
+    city("Rabat", "Morocco", 1, 100, 7,32,94,255,345,445),
+    city("Cairo", "Egypt", 1, 120, 9,42,120,310,415,525),
+    { name:"Lock-up", kind:"cell" },
+    city("Quito", "Ecuador", 2, 140, 11,52,152,415,550,665),
+    utility("Power Grid"),
+    city("Lima", "Peru", 2, 140, 11,52,152,415,550,665),
+    city("Bogotá", "Colombia", 2, 160, 13,62,184,475,610,730),
+    station("Oslo Hub", "Norway"),
+    city("Lisbon", "Portugal", 3, 180, 15,72,215,530,695,850),
     event("Treasury"),
-    city("Seoul", 5, 280, 25,130,380,840,1010,1180),
-    { name:"To Lock-up", kind:"arrest" },
-    city("Madrid", 6, 300, 27,135,410,905,1090,1275),
+    city("Prague", "Czechia", 3, 180, 15,72,215,530,695,850),
+    city("Vienna", "Austria", 3, 200, 17,85,245,590,765,930),
+    { name:"Rest Stop", kind:"rest" },
+    city("Hanoi", "Vietnam", 4, 220, 19,95,275,665,820,975),
+    event("Fortune"),
+    city("Manila", "Philippines", 4, 220, 19,95,275,665,820,975),
+    city("Bangkok", "Thailand", 4, 240, 21,110,315,715,895,1060),
+    station("Dublin Hub", "Ireland"),
+    city("Seoul", "South Korea", 5, 260, 23,115,345,780,945,1110),
+    city("Canberra", "Australia", 5, 260, 23,115,345,780,945,1110),
     utility("Water Network"),
-    city("Rome", 6, 300, 27,135,410,905,1090,1275),
-    city("Berlin", 6, 320, 30,155,460,980,1190,1400),
-    event("Fortune"), station("London Hub"),
-    city("Tokyo", 7, 360, 37,185,530,1120,1360,1610),
+    city("Tokyo", "Japan", 5, 280, 25,130,380,840,1010,1180),
+    { name:"To Lock-up", kind:"arrest" },
+    city("Rome", "Italy", 6, 300, 27,135,410,905,1090,1275),
+    city("Paris", "France", 6, 300, 27,135,410,905,1090,1275),
+    event("Treasury"),
+    city("Berlin", "Germany", 6, 320, 30,155,460,980,1190,1400),
+    station("London Hub", "United Kingdom"),
+    event("Fortune"),
+    city("Ottawa", "Canada", 7, 360, 37,185,530,1120,1360,1610),
     { name:"Estate Tax", kind:"tax", tax:100 },
-    city("Paris", 7, 420, 52,210,625,1380,1710,2050),
+    city("Washington", "United States", 7, 420, 52,210,625,1380,1710,2050),
   ].map((space, index) => ({ ...space, index }));
   const travel = (to, text) => ({ to, text:text.replace("{city}",board[to].name) });
   const cell = board[10].name;
@@ -62,8 +67,8 @@ globalThis.OligopolyData = (() => {
   const decks = {
     Fortune: [
       travel(0, "Lead the parade to {city}. Take your salary."),
-      travel(15, "Fly to {city} for opening night."),
-      travel(39, "Visit the art fair in {city}."),
+      travel(24, "Fly to {city} for opening night."),
+      travel(39, "Join the state dinner in {city}."),
       { text:"Your train is due. Advance to the next rail hub.", next:"station" },
       { text:"Take a shortcut. Step back three spaces.", steps:-3 },
       { text:"Join the fun run. Advance five spaces.", steps:5 },
@@ -76,9 +81,9 @@ globalThis.OligopolyData = (() => {
     ],
     Treasury: [
       travel(0, "Collect your salary at {city}. Advance there now."),
-      travel(6, "Advance to {city}. Pay the levy."),
+      travel(4, "Advance to {city}. Pay the levy."),
       { text:"Survey the next utility. Advance to it.", next:"utility" },
-      travel(7, "Visit the flower show in {city}."),
+      travel(11, "Visit the flower show in {city}."),
       { text:"Unfiled permits. Report directly to " + cell + ".", arrest:true },
       { text:"Keep this court order to leave " + cell + ".", release:true },
       { text:"Street lighting levy. Pay £20 per house and £85 per hotel.", repairs:{house:20,hotel:85} },

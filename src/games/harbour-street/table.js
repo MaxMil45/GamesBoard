@@ -61,6 +61,11 @@ function oligopolyFace(ctx, b, width, height, outer = "top", scene = false) {
   }
   ctx.fillStyle = ink;
   words.forEach((word,k) => line(word.toUpperCase(),mid,top + size*(.7 + k*1.08),size,along*.88,"Georgia"));
+  // The country's flag sits under the city's name; a hub's goes at its foot, beside its symbol.
+  if (b.country) {
+    const wide = band ? Math.min(along * .44, deep * .3) : along * .24;
+    GamesBoardFlags.paint(ctx,b.country,band ? mid - wide / 2 : along * .08,band ? deep * .42 : deep * .5,wide);
+  }
   if (price) line(price,mid,deep*.79,size*1.05,along*.88,"Georgia");
   ctx.restore();
 }
@@ -106,29 +111,105 @@ function oligopolyPlan(ctx, inner = 210) {
     ctx.translate(1536,0);
     ctx.rotate(Math.PI/2);
   }
+  oligopolyWorld(ctx);
   ctx.textAlign = "center";
-  ctx.font = "bold 138px Georgia";
+  ctx.font = "bold 104px Georgia";
   ctx.fillStyle = "#08202b";
-  ctx.fillText("Oligopoly",768,867);
+  ctx.fillText("Oligopoly",768,1172);
   ctx.fillStyle = "#ffe3a0";
-  ctx.fillText("Oligopoly",768,858);
-  for (const y of [714,913]) for (const sign of [-1,1]) {
-    ctx.fillStyle = "#e1ba74";
-    ctx.fillRect(768+sign*18,y,sign*350,3);
-    ctx.fillRect(768+sign*30,y+8,sign*325,2);
+  ctx.fillText("Oligopoly",768,1165);
+}
+
+// The world in the middle of the board: a chart with every country of the game coloured by its set and
+// joined to its flag. The table stands real flags on the same spots. Units are centre units (about 113 px
+// of the printed plan), measured from the middle of the board.
+const oligopolyChart = (() => {
+  const UNIT = 1536 / 33 * 20.8 / 8.6, WIDE = 6.7, MID = -1.1;
+  // The land comes from the Risky Isles chart: 18000 × 10000, cut here to the inhabited latitudes.
+  const place = (x, y) => [(x - 9000) / 18000 * WIDE, MID + (y - 5000) / 18000 * WIDE];
+  const spot = (lon, lat) => place(9000 + lon * 48, 5840 - lat * 61);
+  const homes = { Riga:[24.1,57], Sofia:[23.3,42.7], Tunis:[10.2,36.8], Rabat:[-6.8,34], Cairo:[31.2,30], Quito:[-78.5,-.2],
+    Lima:[-77,-12], "Bogotá":[-74,4.7], Lisbon:[-9.1,38.7], Prague:[14.4,50.1], Vienna:[16.4,48.2], Hanoi:[105.8,21], Manila:[121,14.6],
+    Bangkok:[100.5,13.7], Seoul:[127,37.5], Canberra:[149.1,-35.3], Tokyo:[139.7,35.7], Rome:[12.5,41.9], Paris:[2.3,48.9], Berlin:[13.4,52.5],
+    Ottawa:[-75.7,45.4], Washington:[-77,38.9] };
+  const cities = GamesBoardHarbour.board.filter(b => b.kind === "street");
+  // Flags stand in two rows, by set, roughly above or below their countries.
+  const rows = [[[7,6,3,0,5], -2.98], [[2,1,4], .62]], flags = [];
+  for (const [order, z] of rows) {
+    const list = order.flatMap((set, i) => [...(i ? [null] : []), ...cities.filter(b => b.set === set)]);
+    const slots = list.map(b => b ? 1 : .45), wide = z < 0 ? 5.1 : 5.6, total = slots.reduce((x, y) => x + y, 0) - 1;
+    let along = 0;
+    list.forEach((b, i) => {
+      if (i) along += (slots[i - 1] + slots[i]) / 2;
+      if (b) flags.push({ city:b, x:(along / total - .5) * wide, z, home:spot(...homes[b.name]) });
+    });
   }
-  for (const y of [714,916]) {
-    ctx.save();
-    ctx.translate(768,y);
-    ctx.rotate(Math.PI/4);
-    ctx.fillRect(-9,-9,18,18);
-    ctx.restore();
+  return { UNIT, place, flags, WIDE, MID };
+})();
+function oligopolyWorld(ctx) {
+  const { UNIT, place, flags, WIDE, MID } = oligopolyChart, { sets } = GamesBoardHarbour;
+  const px = ([x, z]) => [768 + x * UNIT, 768 + z * UNIT];
+  ctx.save();
+  // The sea, with lines of latitude and longitude.
+  const [left, top] = px([-WIDE / 2 - .1, MID - 1.6]), wide = (WIDE + .2) * UNIT, tall = 3.05 * UNIT;
+  ctx.beginPath();
+  ctx.roundRect(left, top, wide, tall, 36);
+  const sea = ctx.createLinearGradient(0, top, 0, top + tall);
+  sea.addColorStop(0, "#1b6c8c"); sea.addColorStop(.5, "#2b8fae"); sea.addColorStop(1, "#1a6483");
+  ctx.fillStyle = sea;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = "#ffffff1c";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let i = 1; i < 12; i++) { ctx.moveTo(left + wide * i / 12, top); ctx.lineTo(left + wide * i / 12, top + tall); }
+  for (let i = 1; i < 6; i++) { ctx.moveTo(left, top + tall * i / 6); ctx.lineTo(left + wide, top + tall * i / 6); }
+  ctx.stroke();
+  const land = new Path2D(), map = globalThis.RiskyIslesMap;
+  for (const outline of map?.outlines || []) for (const ring of outline) {
+    ring.forEach((point, i) => land[i ? "lineTo" : "moveTo"](...px(place(...point))));
+    land.closePath();
   }
+  ctx.strokeStyle = "#0b3b4f66";
+  ctx.lineWidth = 7;
+  ctx.stroke(land);
+  ctx.fillStyle = "#ecdcae";
+  ctx.fill(land, "evenodd");
+  ctx.strokeStyle = "#a98d55";
+  ctx.lineWidth = 1.2;
+  ctx.stroke(land);
+  ctx.restore();
+  ctx.strokeStyle = "#e3b972";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(left, top, wide, tall, 36);
+  ctx.stroke();
+  // Each country's thread runs to its flag in the colour of its set.
+  for (const under of [true, false]) for (const { city, x, z, home } of flags) {
+    const [hx, hy] = px(home), [fx, fy] = px([x, z]);
+    ctx.strokeStyle = under ? "#0d2c3bb0" : sets[city.set][1];
+    ctx.lineWidth = under ? 5.5 : 3;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.bezierCurveTo(hx, hy + (fy - hy) * .55, fx, hy + (fy - hy) * .5, fx, fy);
+    ctx.stroke();
+  }
+  for (const { city, home } of flags) {
+    ctx.beginPath();
+    ctx.arc(...px(home), 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = sets[city.set][1];
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fff8e4";
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
   const H = GamesBoardHarbour;
-  const landmarks = new Map();
+  const landmarks = new Map(), stands = {};
   // A big board: wide printed spaces on the track, and each space's city on its own plot just
   // inside it. Corners are squares as deep as a space and its plot together, like a real board's,
   // so no two plots ever share ground. The centre keeps the dice, the card decks and the skyline.
@@ -164,6 +245,8 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
   return board && { ...board, landmarks, update(view) {
     const spaces = view.spaces.map((d, i) => landmarks.has(i) ?
       { ...d, stage:GamesBoardLandmarks.levelOf(H.board, view.spaces, i), hubs:GamesBoardLandmarks.hubs(H.board, view.spaces, i) } : d);
+    for (const [i, { stand, set }] of Object.entries(stands))
+      stand.material = board.paint(view.spaces[i].owner < 0 ? set : colors[view.spaces[i].owner]);
     board.update({ ...view, spaces });
   } };
 
@@ -329,36 +412,103 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       });
     };
   }
-  function decorate({group,disc,box,scene,decal,print}) {
-    // A little civic skyline in painted wood, with stepped roofs and a clock.
-    const city = group(scene,0,.05,-1.65);
-    box(city,"#e0af5a",5.1,.09,1.59,0,.045,0,.04);
-    box(city,"#284f55",5,.09,1.49,0,.125,0,.04);
-    const ivory = "#f9de9e", slate = "#17364b";
-    for (const [x,z,w,h,color] of [[-1.76,0,.61,.77,"#d56b45"],[-1.12,-.21,.58,1.25,"#77b6aa"],
-        [-.65,.32,.53,.68,ivory],[.66,.19,.58,.98,"#d56b45"],[1.15,-.21,.53,1.39,ivory],
-        [1.77,.07,.62,.73,"#77b6aa"],[0,0,.74,1.86,ivory]]) {
-      const block = group(city,x,.16,z);
-      box(block,color,w,h,.65,0,h/2,0,.025);
-      box(block,slate,w+.06,.09,.71,0,h,0,.02);
-      box(block,color,w*.73,.14,.48,0,h+.09,0,.025);
-      for (let j=.17; j<h-.12; j+=.28) {
-        if (x === 0 && j>1.1) break;
-        for (const dx of [-.21,.21]) box(block,slate,.085,.15,.025,w*dx,j,.33);
-      }
-      if (!x) {
-        disc(block,"#20726c",.45,.57,0,h+.34,0,.05,4).rotation.y = Math.PI/4;
-        disc(block,"#ffbb44",.043,.32,0,h+.72,0);
-        disc(block,slate,.27,.07,0,1.48,.34).rotation.x = Math.PI/2;
-        disc(block,"#fff0b4",.223,.085,0,1.48,.35).rotation.x = Math.PI/2;
-        box(block,slate,.025,.17,.02,0,1.55,.4);
-        box(block,slate,.14,.025,.02,.06,1.48,.4);
-      }
+  function decorate({group,disc,box,scene,decal,print,paint}) {
+    const ivory = "#f9de9e", slate = "#17364b", brass = "#e9bd62", white = "#f6f1e4";
+    // Every country's flag flies over the chart. Its stand takes the owner's colour.
+    for (const { city, x, z } of oligopolyChart.flags) {
+      const pole = group(scene, x, .03, z), set = H.sets[city.set][1];
+      disc(pole, set, .125, .05, 0, .025, 0, .11, 20);
+      const stand = disc(pole, set, .085, .06, 0, .075, 0, .075, 20);
+      disc(pole, brass, .013, .5, 0, .32, 0, .011, 8);
+      disc(pole, brass, .026, .03, 0, .58, 0, .01, 8);
+      const cloth = print(180, 120, ctx => GamesBoardFlags.paint(ctx, city.country, 0, 0, 180));
+      box(pole, [white, white, white, white, cloth, cloth].map(paint), .3, .2, .014, .155, .45, 0);
+      stands[city.index] = { stand, set };
     }
-    for (const x of [-2.25,-1.25,1.42,2.21]) {
-      disc(city,"#795333",.045,.4,x,.35,.49);
-      disc(city,"#3c9257",.22,.62,x,.69,.49,.018,7);
+    // Four little districts fill the corners: finance, the airport, the docks and the fair.
+    const district = (x, z, ground) => {
+      const root = group(scene, x * 3.45, .03, z * 3.45);
+      box(root, "#e0af5a", 1.56, .07, 1.56, 0, .035, 0, .03);
+      box(root, ground, 1.48, .07, 1.48, 0, .06, 0, .03);
+      return group(root, 0, .095, 0);
+    };
+    const finance = district(-1, -1, "#33515a");
+    for (const [x,z,w,h,color] of [[-.5,-.45,.3,.75,"#d56b45"],[0,-.5,.32,1.3,"#77b6aa"],[.48,-.42,.3,1,ivory],
+        [-.48,.12,.34,1.05,"#77b6aa"],[.5,.14,.3,.7,"#d56b45"],[0,.02,.4,1.62,ivory]]) {
+      const block = group(finance,x,0,z);
+      box(block,color,w,h,w,0,h/2,0,.015);
+      box(block,slate,w+.04,.05,w+.04,0,h,0,.012);
+      box(block,color,w*.66,.1,w*.66,0,h+.07,0,.012);
+      for (let j=.14; j<h-.1; j+=.17) box(block,slate,w*.76,.07,w+.012,0,j,0);
+      for (let j=.14; j<h-.1; j+=.17) box(block,slate,w+.012,.07,w*.76,0,j,0);
+      if (!x && z > 0) { disc(block,"#20726c",.2,.3,0,h+.27,0,.02,4).rotation.y = Math.PI/4; disc(block,brass,.018,.2,0,h+.48,0); }
     }
+    for (const x of [-.55,-.18,.18,.55]) { disc(finance,"#795333",.02,.12,x,.06,.56); disc(finance,"#3c9257",.09,.24,x,.22,.56,.01,8); }
+
+    const airport = district(1, -1, "#7fa866");
+    const plane = (parent, x, y, z, color, turn, size = 1) => {
+      const jet = group(parent, x, y, z);
+      jet.rotation.y = turn;
+      jet.scale.setScalar(size);
+      const flat = obj => { obj.rotation.z = Math.PI / 2; return obj; };
+      flat(disc(jet, white, .055, .5, 0, .08, 0, .055, 14));
+      flat(disc(jet, white, .055, .1, -.3, .08, 0, .012, 14)); flat(disc(jet, color, .018, .09, .295, .08, 0, .055, 14));
+      box(jet, white, .13, .014, .6, 0, .07, 0); box(jet, white, .07, .012, .24, .28, .1, 0); box(jet, color, .08, .16, .014, .28, .18, 0);
+      for (const z2 of [-.15,.15]) flat(disc(jet, color, .024, .1, -.03, .045, z2, .024, 10));
+      return jet;
+    };
+    box(airport, "#4a545c", 1.36, .012, .36, 0, .006, .42);
+    for (let i = -4; i <= 4; i++) box(airport, white, .08, .006, .025, i * .145, .015, .42);
+    box(airport, "#dfe7ea", .86, .2, .3, -.2, .1, -.48, .02); box(airport, "#5aa9c9", .82, .09, .305, -.2, .12, -.475);
+    box(airport, "#d56b45", .9, .035, .34, -.2, .215, -.48, .01);
+    disc(airport, white, .06, .62, .5, .31, -.48, .05, 14); disc(airport, "#5aa9c9", .09, .13, .5, .68, -.48, .13, 12); disc(airport, "#d56b45", .14, .04, .5, .765, -.48, .1, 12);
+    plane(airport, -.3, 0, -.12, "#e24e81", .2, .85); plane(airport, .34, 0, -.1, "#e9a413", -.25, .85); plane(airport, .1, 0, .42, "#397bcd", 0, 1);
+    // One jet is up over the ocean, on a thin stand.
+    disc(scene, "#cfe6ee", .008, .9, -1.75, .45, -.9, .008, 6);
+    plane(scene, -1.75, .86, -.9, "#ce6841", .5, 1.15);
+
+    const docks = district(-1, 1, "#2b86a6");
+    box(docks, "#b9ad95", 1.46, .09, .5, 0, .045, -.48, .015);
+    const crates = ["#ce6841","#6a9f35","#397bcd","#e9a413","#9670d6"];
+    for (let i = 0; i < 9; i++) box(docks, crates[i * 3 % 5], .2, .1, .1, -.52 + i % 5 * .22, .14 + (i > 4 ? .1 : 0), -.6);
+    const crane = group(docks, .42, .09, -.36);
+    for (const x of [-.13,.13]) for (const z of [-.1,.1]) box(crane, "#e2622f", .025, .6, .025, x, .3, z);
+    box(crane, "#e2622f", .3, .04, .24, 0, .6, 0); box(crane, "#e2622f", .05, .04, .95, 0, .66, .26); box(crane, slate, .1, .08, .1, 0, .6, .26);
+    disc(crane, slate, .006, .3, 0, .5, .62);
+    const ship = group(docks, -.12, 0, .22);
+    box(ship, "#a22f47", 1.02, .13, .27, 0, .065, 0, .02); box(ship, white, 1.03, .02, .28, 0, .13, 0);
+    box(ship, white, .15, .24, .2, .36, .25, 0, .01); box(ship, slate, .155, .04, .205, .355, .3, 0); disc(ship, "#e2622f", .035, .14, .4, .43, 0);
+    for (let i = 0; i < 12; i++) box(ship, crates[(i * 2 + (i > 5)) % 5], .17, .09, .105, -.37 + i % 3 * .19, .185 + (i > 5 ? .09 : 0), i % 6 < 3 ? -.06 : .06);
+    const light = group(docks, .56, 0, .5);
+    disc(light, "#8b8172", .15, .09, 0, .045, 0, .12, 10);
+    for (let i = 0; i < 5; i++) disc(light, i % 2 ? "#d1342f" : white, .078 - i * .007, .12, 0, .15 + i * .12, 0, .071 - i * .007, 16);
+    disc(light, "#ffd27a", .035, .09, 0, .735, 0); disc(light, "#d1342f", .06, .07, 0, .815, 0, .01, 14);
+    const boat = group(docks, .1, 0, .6); boat.rotation.y = .4;
+    box(boat, white, .22, .05, .09, 0, .03, 0, .02); disc(boat, "#7a5634", .007, .3, 0, .19, 0); box(boat, "#e9a413", .1, .2, .008, .055, .2, 0);
+
+    const fair = district(1, 1, "#79a94f");
+    const hub = group(fair, -.24, .6, -.3), cabin = ["#e24e81","#ffcf5a","#42b3c8","#f07b3f","#9670d6","#6a9f35"];
+    hub.rotation.y = Math.PI / 4;
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, next = a + Math.PI / 12;
+      box(hub, white, .27, .018, .018, Math.cos(next) * .47, Math.sin(next) * .47, 0).rotation.z = next + Math.PI / 2;
+      if (i < 6) box(hub, "#cfd8dc", .96, .01, .01, 0, 0, 0).rotation.z = a;
+      box(hub, cabin[i % 6], .085, .08, .1, Math.cos(a) * .49, Math.sin(a) * .49 - .05, 0, .015);
+    }
+    for (const x of [-.18,.18]) box(hub, "#8d56a0", .03, .66, .03, x, -.29, x > 0 ? .06 : -.06).rotation.z = x > 0 ? .55 : -.55;
+    disc(hub, brass, .05, .12, 0, 0, 0).rotation.x = Math.PI / 2;
+    const top = group(fair, .4, 0, .3);
+    disc(top, "#fff0d2", .27, .22, 0, .11, 0, .27, 16); disc(top, "#c0392b", .31, .22, 0, .33, 0, .02, 16); disc(top, brass, .02, .1, 0, .47, 0);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; box(top, "#c0392b", .06, .22, .06, Math.cos(a) * .25, .11, Math.sin(a) * .25).rotation.y = -a; }
+    for (const [x,z,c] of [[-.52,.38,"#397bcd"],[-.25,.52,"#e9a413"],[-.58,.6,"#e24e81"]]) {
+      box(fair, white, .17, .12, .14, x, .06, z, .01); disc(fair, c, .15, .1, x, .2, z, .02, 4).rotation.y = Math.PI / 4;
+    }
+    for (const [x,z] of [[.5,-.55],[.28,-.62],[.62,-.28],[.02,.12],[.62,.62]]) { disc(fair,"#795333",.02,.12,x,.06,z); disc(fair,"#3c8a4a",.1,.2,x,.2,z,.04,9); }
+    // A balloon over the fair.
+    const balloon = group(fair, .3, .92, -.25);
+    disc(balloon, "#a9703f", .05, .07, 0, 0, 0, .06, 10); disc(balloon, "#e9a413", .06, .12, 0, .16, 0, .17, 18);
+    disc(balloon, "#e24e81", .17, .1, 0, .27, 0, .19, 18); disc(balloon, "#e9a413", .19, .09, 0, .365, 0, .14, 18); disc(balloon, "#e24e81", .14, .05, 0, .435, 0, .03, 18);
+    disc(fair, "#d8cbb0", .005, .9, .3, .45, -.25);
 
     const cards = {};
     for (const [i,deck] of Object.keys(H.decks).entries()) {

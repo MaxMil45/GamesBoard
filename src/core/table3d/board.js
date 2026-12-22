@@ -153,7 +153,7 @@ GamesBoardTable.createBoard = function (options) {
       });
     }
     if (close) closeUp(points[0]);
-    return { canvas:kit.canvas, dispose:kit.dispose, cameraState:kit.cameraState, points, follow, preset, update, play };
+    return { canvas:kit.canvas, paint:kit.paint, dispose:kit.dispose, cameraState:kit.cameraState, points, follow, preset, update, play };
   }
 
   // options.diceScale sizes the dice and their spot in the centre for a larger board.

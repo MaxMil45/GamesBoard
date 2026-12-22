@@ -183,10 +183,10 @@ function joinRoom() {
   refresh();
 }
 function saveVersion(id) {
-  return [0,1,2,3,4,5,6].includes(id) ? 2 : 1;
+  return [2,2,3,2,2,2,2,1][id];
 }
 function previousVersion(save) {
-  return save?.version === 1 && saveVersion(save.game) === 2;
+  return Number.isInteger(save?.version) && save.version > 0 && save.version < saveVersion(save.game);
 }
 function saveError(save) {
   return previousVersion(save)
