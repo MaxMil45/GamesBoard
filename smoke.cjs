@@ -51,7 +51,7 @@
     await page.evaluate(()=>localStorage.removeItem("gamesboard:effects"));
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    assert.equal(await page.locator("h1").innerText(), "Trivial Chase");
+    assert.equal(await page.locator("h1").innerText(), "Codewords");
     for (let i = 0; i < 8; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
@@ -81,7 +81,7 @@
             if (game !== i || JSON.stringify(controls()) !== before)
               throw Error("Controls changed after resume for game " + i);
           }
-          let b = [...document.querySelectorAll("button:enabled")].slice(1);
+          let b = [...document.querySelectorAll("button:enabled")].filter(x => !x.closest("header"));
           if (b.some((x) => x.innerText == "Play again")) return [i, j, height];
           if (!b.length) throw Error("No moves " + i);
           // Give a valid clue and reveal cards cleanly in Codewords.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Friendlier game night
+
+- Fixed phone taps that could silently do nothing when the TV redrew at the same moment: the server no longer drops a waiting tap, a tap on unchanged buttons still counts, and a phone holds its redraw until your finger lifts.
+- How to play is one press away during every game, on the TV and on phones.
+- Winners get confetti, and each phone says who won. Play again is on the phones too.
+- The shelf runs from the shortest game to the longest, has a Surprise us button, and dims games with too few seats for the phones at the table.
+- Fixed Trivial Chase trying to reach the phone server when played without one, and Oligopoly asking for artwork that does not exist.
+
 ## You Know, a new card game
 
 - Added You Know, a classic colour-and-number shedding game for 2–6 people and computers, with original cards. Every colour also has its own shape.

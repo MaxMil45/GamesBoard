@@ -1,10 +1,13 @@
 // The start screen, the seats and the setup page. The shelf is a small 3D scene of game boxes whose
 // covers are photographs of the real boards (tools/box-art.cjs). Every control is also a plain button,
 // so arrow keys, a TV remote and phones all work the same way with or without WebGL.
-const shelfOrder = [2,1,7,4,6,3,5,0];
+// Shortest first, so the shelf reads from a quick round to a whole evening.
+const shelfOrder = [5,7,0,3,1,6,4,2];
+// The most phones each game can seat.
+const mostPlayers = [12,12,4,4,4,2,2,6];
 const boxColors = ["#a5283c","#51308f","#0f6d5c","#3f7f2e","#1d5a86","#b9551c","#154770","#3b2a6b"];
 const boxFonts = ["Atlas","Atlas","Harbour","Picnic","Atlas","Picnic","Signal","Harbour"];
-let selectedGame = 2, shelf = null, lobbyPlayers = {};
+let selectedGame = 7, shelf = null, lobbyPlayers = {};
 
 function drawCover(ctx, i, image) {
   const W = 750, H = 960, font = boxFonts[i], title = games[i][0];
@@ -121,11 +124,24 @@ function spotlight(i) {
   selectedGame = i;
   if (!info) return;
   info.querySelector("p").textContent = pitches[i];
-  info.querySelector(".meta").textContent = playersLine(i);
+  const joined = phoneNames.filter(Boolean).length;
+  info.querySelector(".meta").textContent = playersLine(i) + (joined > mostPlayers[i] ? "  ·  too few seats for " + joined : "");
   info.querySelector(".lobby-play").innerHTML = symbol("play") + " Play " + games[i][0];
   $.querySelector(".lobby-stage").style.setProperty("--cover", "url(" + GamesBoardBoxArt[i] + ")");
   $.querySelectorAll(".tile").forEach(b => b.classList.toggle("chosen", +b.dataset.game === i));
   if (moved) shelf?.select(i);
+}
+// Picks something for the table: a game with a seat for everyone who has joined, and not the one just shown.
+function surprise() {
+  const joined = phoneNames.filter(Boolean).length;
+  const fits = shelfOrder.filter(i => i !== selectedGame && mostPlayers[i] >= joined);
+  if (!fits.length) return;
+  $.querySelector('.tile[data-game="' + fits[Math.floor(Math.random() * fits.length)] + '"]').focus();
+}
+// Games with too few seats for the phones at the table step back.
+function markFits() {
+  const joined = phoneNames.filter(Boolean).length;
+  $.querySelectorAll(".tile").forEach(b => b.classList.toggle("too-small", joined > mostPlayers[+b.dataset.game]));
 }
 function home() {
   game = -1;
@@ -136,7 +152,7 @@ function home() {
     .replace("<button", '<button data-game="' + i + '" onfocus="spotlight(' + i + ')"')).join("");
   show('<section class="lobby"><div class="lobby-stage"></div>' +
     '<div class="lobby-foot"><div class="lobby-info"><div class="meta"></div><p></p><div class="row"><span data-tv>' +
-    btn("", () => intro(selectedGame), "primary lobby-play") + "</span>" +
+    btn("", () => intro(selectedGame), "primary lobby-play") + btn("🎲 Surprise us", surprise) + "</span>" +
     (saved && games[saved.game] ? btn(symbol("play") + " Continue · " + games[saved.game][0], () => resumeMatchSnapshot(saved)) : "") +
     '</div><div class="shelf"><small role="status"></small></div></div>' +
     '<div class="lobby-join" data-tv>' + (host ? joinCode() +
@@ -148,6 +164,7 @@ function home() {
   mountShelf($.querySelector(".lobby-stage"));
   spotlight(selectedGame);
   paintSeats();
+  markFits();
   $.querySelector('.tile[data-game="' + selectedGame + '"]').focus();
 }
 function joinCode() {
@@ -181,6 +198,10 @@ function seatsChanged(players) {
   phoneNames = [];
   for (const [seat, p] of Object.entries(players)) phoneNames[seat - 1] = seatName(p.name);
   if (JSON.stringify(players) === before && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
+  if ($.querySelector(".lobby")) {
+    markFits();
+    spotlight(selectedGame);
+  }
   // A new player takes an open seat on the setup page at once.
   if ($.querySelector(".setup") && JSON.stringify(players) !== before) return intro(game);
   paintSeats();

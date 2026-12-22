@@ -6,7 +6,8 @@
     "test:relay": "python -m unittest tests/test_relay.py",
     "controllers": "node tests/controllers.cjs",
     "oligopoly": "node tests/oligopoly.cjs && node tests/oligopoly-takeover.cjs && node tests/oligopoly-table.cjs",
-    "smoke": "node smoke.cjs"
+    "smoke": "node smoke.cjs",
+    "monkey": "node tests/monkey.cjs"
   },
   "devDependencies": {
     "playwright": "^1.55.0"

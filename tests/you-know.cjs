@@ -61,6 +61,21 @@ const { pathToFileURL } = require("node:url");
     await deal([[2], [5,30,80]], 1, [1]);
     await card("Red 2").click();
     await page.getByText("Player 1 wins!").waitFor({ timeout:8000 });
+    assert.equal(await page.locator(".confetti i").count(), 110);
+
+    // How to play opens over a match and closes back onto it.
+    await deal([[2,3], [5,30,80]], 1, [1]);
+    await page.getByRole("button", { name:"How to play" }).click();
+    await page.getByRole("heading", { name:"How to play You Know" }).waitFor();
+    await page.getByRole("button", { name:"Got it" }).click();
+    assert.equal(await page.locator("dialog").count(), 0);
+
+    // The shelf runs from short games to long ones, and Surprise us picks another one.
+    await page.evaluate(() => home());
+    assert.deepEqual(await page.locator(".library .tile").first().innerText(), "Guess Which");
+    const shown = await page.evaluate(() => selectedGame);
+    await page.getByRole("button", { name:/Surprise us/ }).click();
+    assert.notEqual(await page.evaluate(() => selectedGame), shown);
 
     // Flat cards without WebGL
     await page.evaluate(() => {

@@ -7,6 +7,8 @@
 <title>GamesBoard</title>
 <link rel="stylesheet" href="src/games/crown-isles/phone.css">
 <link rel="stylesheet" href="src/games/last-card/phone.css">
+<link rel="stylesheet" href="src/core/party.css">
+<script src="src/core/party.js"></script>
 <style>
   @font-face {font-family:Atlas;src:url(src/fonts/fraunces.woff2)}
   @font-face {font-family:Harbour;src:url(src/fonts/archivo-black.woff2)}
@@ -200,7 +202,7 @@
   <label class="inline"><span>Vibrate on my turn</span><input id="buzz" type="checkbox"></label>
 </section>
 <div id="play" hidden>
-  <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="edit">Edit</button></div>
+  <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="rules" hidden aria-label="How to play">?</button><button id="edit">Edit</button></div>
   <main>
     <h2>GamesBoard</h2>
     <p id="turn" aria-live="polite">Waiting for the TV…</p>
@@ -269,6 +271,8 @@
     b.onclick = () => { badge = i; identity(); };
     el("badges").append(b);
   });
+  el("rules").onclick = () => GamesBoardParty.howTo(gameTitle);
+  let gameTitle = "", cheered = "";
   el("edit").onclick = () => { wanted = mySeat; identity(); showProfile(true); };
   nameInput.onkeydown = e => { if (e.key === "Enter") el("join").click(); };
   el("join").onclick = () => {
@@ -805,6 +809,19 @@
     document.body.classList.toggle("myturn", !!n && data.seat === n);
     msg.textContent = data.title === "GamesBoard" ? "Pick a game here or on the TV." :
       data.seat ? (data.seat === n ? "Your turn" : (who || "Team " + data.seat) + " to play") : "Follow the TV";
+    gameTitle = data.title;
+    el("rules").hidden = !GamesBoardParty.rules[gameTitle];
+    // The match is over: say who won, and celebrate on the winner's phone.
+    if (data.headline) {
+      const me = taken[n]?.name, mine = !!me && (data.headline + " ").includes(me + " wins");
+      heading.textContent = mine ? "You win! 🏆" : data.headline;
+      msg.textContent = mine ? data.headline : "Good game. Play again from the TV or your phone.";
+      if (mine && cheered !== data.headline) {
+        buzz([80,60,80,60,200]);
+        GamesBoardParty.confetti();
+      }
+    }
+    cheered = data.headline;
     // A ship being dragged keeps its page until it is dropped.
     const world = !!screens[data.dashboard?.kind];
     if (!world) screenNow = null;

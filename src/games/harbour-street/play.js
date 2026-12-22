@@ -421,7 +421,6 @@ function oligopoly() {
     }
     return `<section class="op-takeover op-take-${kind} ${takeover.shown ? "op-settled" : ""}" style="--band:${color(b)}">
       ${skyline(index)}
-      <img src="src/art/oligopoly/${index}.webp" alt="" onerror="this.remove()">
       <div class="op-take-stage"></div>
       <div class="op-take-title"><small>${group} · ${status}</small>
         <h2>${b.name.toUpperCase()}</h2></div>

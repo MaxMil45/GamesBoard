@@ -196,6 +196,7 @@ class Relay(BaseHTTPRequestHandler):
                 if fresh:
                     owner = self.owns(seat)
                     view = {k: state[k] for k in ("title", "seat", "id")}
+                    view["headline"] = str(state.get("headline", ""))[:200]
                     # Lets a phone that reconnects place a running clock correctly.
                     view["age"] = round((time.monotonic() - state_time) * 1000)
                     view["controls"] = state["controls"] if owner and state["seat"] in (0, seat) else []

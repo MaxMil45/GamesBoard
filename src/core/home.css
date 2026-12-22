@@ -27,6 +27,7 @@ main:has(.lobby) > footer, main:has(.setup) > footer { display: none; }
 .seat-pill { padding: .18em .65em; border-radius: .5em; background: #14272e; color: #fff; font-weight: 700; font-size: .92em; border-left: .3em solid var(--team); white-space: nowrap; }
 .library:has(.tile) { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .7em; }
 .lobby .library .tile { height: 3.1em; display: grid; place-items: center; padding: 0 .3em; border-radius: .6em; background: #1a2f38; color: #e8ecdf; font: 700 1em "Segoe UI", sans-serif; text-align: center; box-shadow: none; transform: none; outline-offset: .15em; }
+.lobby .library .tile.too-small { opacity: .42; }
 .lobby .library .tile.chosen { background: #f6efdc; color: #14272e; outline: none; }
 .lobby .library .tile:focus { outline: .18em solid #ffd98a; }
 .lobby .tools { position: absolute; top: 2.6vh; right: 3vw; margin: 0; z-index: 4; }
