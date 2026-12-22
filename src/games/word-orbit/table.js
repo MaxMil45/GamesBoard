@@ -9,206 +9,163 @@ function codewordsRoleStyle(role) {
   return D.roles.neutral;
 }
 
-function codewordsWordCard(ctx, word, coord, width, height, options = {}) {
-  const { peekRole = null, pending = false, selectable = false } = options;
-  ctx.clearRect(0, 0, width, height);
-
-  // Warm ivory cardstock gradient for maximum legibility at 3 m on a TV.
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, "#fdf8ec");
-  bg.addColorStop(0.55, "#f7eed8");
-  bg.addColorStop(1, "#ede0c2");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
-
-  // Crisp inner card border.
-  ctx.strokeStyle = pending ? "#d99b1e" : "#bfa67a";
-  ctx.lineWidth = pending ? 16 : 8;
-  ctx.strokeRect(14, 14, width - 28, height - 28);
-
-  // Top dossier strip with coordinate badge.
-  ctx.fillStyle = "#e6d6b5";
-  ctx.fillRect(24, 24, width - 48, 44);
-  ctx.fillStyle = "#6c5737";
-  ctx.font = "700 24px Consolas, 'Courier New', monospace";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(coord, 38, 46);
-
-  // Subtle decorative dossier divider dot on right.
-  ctx.fillStyle = selectable ? "#8a6d3f" : "#b09973";
-  ctx.beginPath();
-  ctx.arc(width - 46, 46, 7, 0, Math.PI * 2);
-  ctx.fill();
-
-  // If offline TV peek is active, paint a clear colour-coded spy key band and emblem.
-  if (peekRole !== null && peekRole !== undefined) {
-    const st = codewordsRoleStyle(peekRole);
-    ctx.fillStyle = st.color;
-    ctx.fillRect(24, 24, width - 48, 44);
-    ctx.strokeStyle = st.color;
-    ctx.lineWidth = 18;
-    ctx.strokeRect(13, 13, width - 26, height - 26);
-    ctx.fillStyle = st.ink;
-    ctx.font = "800 25px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const tag = peekRole === 0 ? "◆ TEAM 1" : peekRole === 1 ? "▲ TEAM 2" : peekRole === "loss" ? "✕ BLACKOUT" : "○ NEUTRAL";
-    ctx.fillText(tag, width / 2, 46);
+// Big lettering on one line, or on two when a name would otherwise be too small to read from the sofa.
+function codewordsLettering(ctx, label, x, y, width, height, biggest, color) {
+  const font = size => { ctx.font = "900 " + size + 'px "Segoe UI", Arial, sans-serif'; };
+  const parts = label.split(" ");
+  const splits = parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(" "), parts.slice(i + 1).join(" ")]);
+  const sizeOf = (lines, most) => {
+    font(100);
+    return Math.min(most, width / Math.max(...lines.map(line => ctx.measureText(line).width)) * 100, height / lines.length / 1.06);
+  };
+  let lines = [label], size = sizeOf(lines, biggest);
+  for (const pair of splits) {
+    const pairSize = sizeOf(pair, biggest);
+    if (size < biggest * .82 && pairSize > size) [lines, size] = [pair, pairSize];
   }
-
-  // Word nameplate recessed cream box for clean separation.
-  ctx.fillStyle = "#fffdf7";
-  ctx.fillRect(30, 84, width - 60, height - 114);
-  ctx.strokeStyle = "#d8c6a3";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(30, 84, width - 60, height - 114);
-
-  // Extra-large, bold, ultra-high-contrast uppercase word centered cleanly.
-  const label = String(word).toUpperCase();
-  ctx.fillStyle = "#121521";
+  font(size);
+  ctx.fillStyle = color;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let fontSize = 74;
-  if (label.length >= 11) fontSize = 54;
-  else if (label.length >= 9) fontSize = 62;
-  else if (label.length >= 7) fontSize = 68;
-  ctx.font = `900 ${fontSize}px "Segoe UI", Arial, sans-serif`;
-  while (ctx.measureText(label).width > width - 92 && fontSize > 36) {
-    fontSize -= 4;
-    ctx.font = `900 ${fontSize}px "Segoe UI", Arial, sans-serif`;
+  lines.forEach((line, i) => ctx.fillText(line, x, y + (i - (lines.length - 1) / 2) * size * 1.02 + size * .04));
+}
+
+function codewordsWordCard(ctx, word, coord, width, height, options = {}) {
+  const { peekRole = null, pending = false, theme = "classic" } = options;
+  const T = CodewordsThemes.of(theme), key = peekRole === null || peekRole === undefined ? null : codewordsRoleStyle(peekRole);
+  const seed = [...word].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 7);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#fffdf7";
+  ctx.fillRect(0, 0, width, height);
+  // The theme's own pictures, faint behind the word.
+  ctx.save();
+  ctx.globalAlpha = .13;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const [i, x, y, size] of [[0, .13, .76, 92], [1, .88, .8, 84], [2, .5, .52, 60]]) {
+    ctx.save();
+    ctx.translate(width * x, height * y);
+    ctx.rotate(((seed >> i * 2) % 9 - 4) * .09);
+    ctx.font = size + "px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    ctx.fillText(T.icons[(seed + i) % T.icons.length], 0, 0);
+    ctx.restore();
   }
-  ctx.fillText(label, width / 2, 84 + (height - 114) / 2 + 2, width - 84);
+  ctx.restore();
+
+  // The strip along the top: a grid reference, or the secret colour while a clue-giver looks.
+  ctx.fillStyle = key ? key.color : T.strip;
+  ctx.fillRect(0, 0, width, 62);
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = key ? key.ink : T.ink;
+  ctx.font = "900 30px 'Segoe UI', Arial, sans-serif";
+  if (key) {
+    ctx.textAlign = "center";
+    ctx.fillText({ 0:"◆ TEAM 1", 1:"▲ TEAM 2", loss:"✕ BLACKOUT", neutral:"○ NEUTRAL" }[peekRole], width / 2, 33);
+  } else {
+    ctx.textAlign = "left";
+    ctx.fillText(coord, 26, 33);
+    ctx.textAlign = "right";
+    ctx.font = "32px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    ctx.fillText(T.icon, width - 22, 33);
+    if (theme === "movies") {
+      // Film perforations.
+      ctx.fillStyle = "#fffdf7";
+      for (let x = 92; x < width - 92; x += 34) ctx.fillRect(x, 24, 18, 15);
+    } else {
+      ctx.globalAlpha = .35;
+      ctx.fillRect(92, 30, width - 184, 5);
+      ctx.globalAlpha = 1;
+    }
+  }
+  codewordsLettering(ctx, word.toUpperCase(), width / 2, 62 + (height - 62) / 2, width - 60, height - 104, 84, "#121521");
+  ctx.strokeStyle = key ? key.color : pending ? "#f0a91c" : "#00000026";
+  ctx.lineWidth = key || pending ? 26 : 8;
+  ctx.strokeRect(0, 0, width, height);
+}
+
+// Whoever was hiding behind the word: a spy in the team's colours, a passer-by, or the Blackout.
+function codewordsAgent(ctx, role, n, x, y, k) {
+  const st = codewordsRoleStyle(role), loss = role === "loss", spy = role === 0 || role === 1;
+  const skin = loss ? "#0b0d14" : ["#ffdcc0", "#f0b98d", "#c98b5c", "#9a6238", "#6b4226"][n % 5], dark = "#141827";
+  const hair = ["#2b2018", "#7a4522", "#d9a441", "#b9bcc7"][n % 4];
+  const fill = (color, path) => { ctx.fillStyle = color; ctx.fill(new Path2D(path)); };
+  const line = (color, width, path) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.stroke(new Path2D(path)); };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  // Coat with its collar turned up.
+  const coat = loss ? "#05060a" : spy ? dark : ["#5c7f6a", "#9a5b4a", "#4d6a94"][n % 3];
+  fill(coat, "M-88 110C-86 66 -58 48 -30 44H30C58 48 86 66 88 110Z");
+  fill(skin, "M-15 26H15V52L0 66L-15 52Z");
+  if (spy || loss) {
+    fill(loss ? "#11141f" : st.color, "M-16 50L-44 22L-52 62L-8 100L0 68ZM16 50L44 22L52 62L8 100L0 68Z");
+    line("#0003", 3, "M-8 100L0 68L8 100");
+  } else fill("#fff", "M-20 48L0 70L20 48L14 44L0 58L-14 44Z");
+  // Head.
+  if (!spy && !loss) fill(hair, n % 2 ? "M-42 4C-48 -50 48 -50 42 4L46 44H28L30 -4H-30L-28 44H-46Z" : "M-40 0C-46 -50 46 -50 40 0L32 -10H-32Z");
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 34, 38, 0, 0, 7);
+  ctx.fill();
+  if (loss) {
+    ctx.shadowColor = "#ff3b3b";
+    ctx.shadowBlur = 22;
+    fill("#ff4b4b", "M-25 -2L-6 6L-22 10ZM25 -2L6 6L22 10Z");
+    ctx.shadowBlur = 0;
+  } else if (spy) {
+    fill(dark, "M-34 -10H34L31 4Q28 13 17 13Q5 13 3 -1H-3Q-5 13 -17 13Q-28 13 -31 4Z");
+    line("#ffffffb0", 3, "M-24 -5L-18 6M10 -5L16 6");
+    if (n % 3 === 0) fill(n % 4 ? hair : "#2b2018", "M0 17C10 11 20 15 25 23C14 25 6 25 0 21C-6 25 -14 25 -25 23C-20 15 -10 11 0 17Z");
+    else line(n % 3 === 1 ? "#c0273a" : "#0007", n % 3 === 1 ? 6 : 4, "M-9 24Q3 30 13 20");
+  } else {
+    for (const at of [-13, 13]) { ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(at, 0, 4.5, 0, 7); ctx.fill(); }
+    line("#0008", 4, "M-12 17Q0 28 12 17");
+    fill(hair, "M-35 -6C-34 -44 34 -44 35 -6C22 -22 -10 -26 -35 -6Z");
+  }
+  // Hat.
+  if (spy || loss) {
+    const hat = loss ? "#05060a" : dark, band = loss ? "#ff4b4b" : st.color;
+    if (n % 3 === 2 && spy) {
+      fill(st.color, "M-46 -16C-56 -52 -6 -66 34 -52C54 -44 50 -20 40 -16C14 -30 -20 -28 -46 -16Z");
+      fill(st.light, "M-3 -60h6l2 -9h-9Z");
+    } else {
+      fill(hat, "M-60 -14C-52 -24 52 -24 60 -14C62 -8 40 -10 0 -12C-40 -10 -62 -8 -60 -14ZM-32 -18C-34 -44 -26 -58 -12 -56C-4 -54 4 -54 12 -56C26 -58 34 -44 32 -18Z");
+      fill(band, "M-33 -30H33L33 -19H-33Z");
+    }
+  }
+  ctx.restore();
 }
 
 function codewordsRevealedCard(ctx, word, role, width, height) {
-  const st = codewordsRoleStyle(role);
-  const isLoss = role === "loss";
-  const isNeutral = role === "neutral";
+  const st = codewordsRoleStyle(role), loss = role === "loss", neutral = role === "neutral";
+  const n = [...word].reduce((sum, c) => (sum * 31 + c.codePointAt(0)) % 9973, 7);
   ctx.clearRect(0, 0, width, height);
-
-  // Rich enamel gradient background.
-  const bg = ctx.createLinearGradient(0, 0, 0, height);
-  if (isLoss) {
-    bg.addColorStop(0, "#242736");
-    bg.addColorStop(0.5, "#141620");
-    bg.addColorStop(1, "#0a0c12");
-  } else if (isNeutral) {
-    bg.addColorStop(0, "#d7c7a5");
-    bg.addColorStop(1, "#b4a07c");
-  } else {
-    bg.addColorStop(0, st.color);
-    bg.addColorStop(1, st.dark);
-  }
-  ctx.fillStyle = bg;
+  const glow = ctx.createRadialGradient(width / 2, 110, 20, width / 2, 130, width * .62);
+  glow.addColorStop(0, loss ? "#8c1620" : neutral ? "#efe2c4" : st.light);
+  glow.addColorStop(.35, loss ? "#45101a" : neutral ? "#d9c7a0" : st.color);
+  glow.addColorStop(1, loss ? "#07080d" : neutral ? "#a8936c" : st.dark);
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
-
-  // Subtle geometric dossier line texture.
-  ctx.save();
-  ctx.strokeStyle = isLoss ? "#ff5c5c26" : isNeutral ? "#3c2f1d16" : "#ffffff1c";
-  ctx.lineWidth = 3;
-  for (let i = -height; i < width + height; i += 44) {
+  ctx.fillStyle = "#ffffff1c";
+  for (let i = 0; i < 14; i++) {
     ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i - height * 0.45, height);
-    ctx.stroke();
+    ctx.moveTo(width / 2, 120);
+    ctx.arc(width / 2, 120, width, i * Math.PI / 7, i * Math.PI / 7 + .2);
+    ctx.fill();
   }
-  ctx.restore();
-
-  // Outer brass / accent border.
-  ctx.strokeStyle = isLoss ? "#f0b443" : isNeutral ? "#847254" : "#ffe19e";
-  ctx.lineWidth = isLoss ? 14 : 10;
-  ctx.strokeRect(14, 14, width - 28, height - 28);
-
-  // Central geometric agency emblem (original, no third-party art).
-  const cx = width / 2, cy = height * 0.4;
-  ctx.save();
-  ctx.translate(cx, cy);
-  if (isLoss) {
-    // Octagonal hazard seal
-    ctx.fillStyle = "#2b1318";
-    ctx.strokeStyle = "#ff5c5c";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-      const rx = Math.cos(a) * 64, ry = Math.sin(a) * 64;
-      if (k === 0) ctx.moveTo(rx, ry);
-      else ctx.lineTo(rx, ry);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ff6e6e";
-    ctx.font = "900 72px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("✕", 0, 3);
-  } else if (role === 0) {
-    // Crimson diamond seal
-    ctx.fillStyle = "#ffffff22";
-    ctx.strokeStyle = "#ffe5a8";
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(0, -62);
-    ctx.lineTo(66, 0);
-    ctx.lineTo(0, 62);
-    ctx.lineTo(-66, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#fff8ee";
-    ctx.font = "900 62px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("◆", 0, 3);
-  } else if (role === 1) {
-    // Cobalt chevron / triangle shield
-    ctx.fillStyle = "#ffffff22";
-    ctx.strokeStyle = "#d9ecff";
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(0, -62);
-    ctx.lineTo(64, 48);
-    ctx.lineTo(-64, 48);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#f2f8ff";
-    ctx.font = "900 54px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("▲", 0, 12);
-  } else {
-    // Neutral bystander ring
-    ctx.fillStyle = "#ffffff24";
-    ctx.strokeStyle = "#5c4d35";
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(0, 0, 52, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#352b1d";
-    ctx.font = "900 58px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("○", 0, 2);
-  }
-  ctx.restore();
-
-  // Lower ribbon showing the role + original word so players still know what was uncovered.
-  ctx.fillStyle = isLoss ? "#2b1318" : isNeutral ? "#433827" : "#0e1524cc";
-  ctx.fillRect(24, height - 96, width - 48, 72);
+  codewordsAgent(ctx, role, n, width / 2, 104, 1.24);
+  ctx.font = "900 62px 'Segoe UI', Arial, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = isLoss ? "#ff7d7d" : isNeutral ? "#f2e5cb" : "#ffe6a6";
-  ctx.font = "800 21px Arial, sans-serif";
-  const roleTag = isLoss ? "BLACKOUT · LOSS" : isNeutral ? "BYSTANDER" : (role === 0 ? "TEAM 1 AGENT" : "TEAM 2 AGENT");
-  ctx.fillText(roleTag, width / 2, height - 76);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 32px 'Segoe UI', Arial, sans-serif";
-  ctx.fillText(String(word).toUpperCase(), width / 2, height - 43, width - 76);
+  ctx.fillStyle = loss ? "#ff6e6e" : neutral ? "#352b1d" : "#fff";
+  ctx.fillText(st.symbol, 58, 52);
+  ctx.fillText(st.symbol, width - 58, 52);
+  ctx.fillStyle = loss ? "#2b0a10" : neutral ? "#433827" : "#0e1524";
+  ctx.fillRect(0, height - 88, width, 88);
+  codewordsLettering(ctx, word.toUpperCase(), width / 2, height - 44, width - 50, 74, 54, loss ? "#ff9a9a" : "#fff");
+  ctx.strokeStyle = loss ? "#ff4b4b" : neutral ? "#847254" : "#ffe19e";
+  ctx.lineWidth = 12;
+  ctx.strokeRect(0, 0, width, height);
 }
 
 function codewordsPlacardFace(ctx, state, width, height) {
@@ -377,17 +334,16 @@ function codewordsKeyGrid(ctx, state, width, height) {
   }
 }
 
-function codewordsMatSurface(ctx) {
-  const W = 1800, H = 1320;
+function codewordsMatSurface(ctx, theme = "classic") {
+  const W = 1800, H = 1320, [near, far] = CodewordsThemes.of(theme).mat;
   const grad = ctx.createRadialGradient(W / 2, H * 0.54, 60, W / 2, H * 0.54, W * 0.65);
-  grad.addColorStop(0, "#1c3f46");
-  grad.addColorStop(0.65, "#142f36");
-  grad.addColorStop(1, "#0d1f25");
+  grad.addColorStop(0, near);
+  grad.addColorStop(1, far);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
   // Fine espionage briefing grid lines.
-  ctx.strokeStyle = "#8fd4c918";
+  ctx.strokeStyle = "#ffffff12";
   ctx.lineWidth = 2;
   for (let x = 60; x < W; x += 90) {
     ctx.beginPath();
@@ -411,7 +367,7 @@ function codewordsMatSurface(ctx) {
   ctx.strokeRect(40, 40, W - 80, H - 80);
 }
 
-function codewordsTable(onPick, onLost) {
+function codewordsTable(onPick, onLost, theme = "classic") {
   const T = TableThree;
   const D = CodewordsData;
   const points = GamesBoardTable.cardGrid(D.rows, D.cols, 11.2, 6.75, 0.2, 0.18, 0.88);
@@ -431,12 +387,12 @@ function codewordsTable(onPick, onLost) {
   }
 
   function build({ scene, box, disc, group, decal, paint, print, animate, pickable, view, invalidate }) {
-    // Deep smoked-teal baize tabletop cloth.
+    // The tabletop cloth, in the theme's colour.
     const cloth = print(512, 512, ctx => {
-      ctx.fillStyle = "#10272e";
+      ctx.fillStyle = CodewordsThemes.of(theme).cloth;
       ctx.fillRect(0, 0, 512, 512);
       for (let i = 0; i < 80000; i++) {
-        ctx.fillStyle = i % 2 ? "#7fb9b814" : "#04111578";
+        ctx.fillStyle = i % 2 ? "#ffffff12" : "#00000040";
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1);
       }
     });
@@ -461,7 +417,7 @@ function codewordsTable(onPick, onLost) {
     box(scene, "#d99d47", 12.54, 0.07, 9.39, 0, -0.22, 0, 0.03);
     box(scene, wood, 12.56, 0.2, 9.41, 0, -0.1, 0, 0.09);
     box(scene, "#e1ad58", 12.16, 0.04, 9.01, 0, 0, 0, 0.02);
-    decal(scene, print(1800, 1320, codewordsMatSurface), 12.06, 8.92, 0, 0.026, 0);
+    decal(scene, print(1800, 1320, ctx => codewordsMatSurface(ctx, theme)), 12.06, 8.92, 0, 0.026, 0);
     for (const x of [-6.12, 6.12]) {
       for (const z of [-4.54, 4.54]) {
         disc(scene, "#f5ca71", 0.07, 0.03, x, 0.012, z, 0.055);
@@ -606,7 +562,6 @@ function codewordsTable(onPick, onLost) {
         });
       });
 
-      const selectable = state.phase === "guess" && !peek;
       cards.forEach((card, i) => {
         const word = state.board[i];
         const role = state.key[i];
@@ -615,14 +570,14 @@ function codewordsTable(onPick, onLost) {
         const isLast = state.lastReveal?.index === i;
 
         const peekRole = peek && !isRevealed ? role : null;
-        const topSig = `${word}|${peekRole}|${isPending}|${selectable}`;
+        const topSig = `${word}|${peekRole}|${isPending}`;
         if (card.topKey !== topSig) {
           card.topKey = topSig;
           const ctx = card.topMat.map.image.getContext("2d");
           codewordsWordCard(ctx, word, card.coord, 512, 300, {
             peekRole,
             pending: isPending,
-            selectable,
+            theme,
           });
           card.topMat.map.needsUpdate = true;
         }

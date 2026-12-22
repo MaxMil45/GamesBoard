@@ -1,5 +1,16 @@
 # Changelog
 
+## More creative everywhere
+
+- **Guess Which** is rebuilt. Type any yes or no question in your own words, and watch the answer land and the faces fall. There are 24 new characters, a photo studio for your own faces, and a phone page with your secret face, question box and board.
+- **You Know** has new cards: four creatures, one for each colour, with a different mood on every number.
+- **Codewords** has themes: Movies, Celebrities, Music, Food, Sport, Animals, Places, Games and Fairy Tales, each with its own table, plus your own words. Turning a card shows the spy who was hiding there.
+- **The Road of Life** is now a world of eleven places, from the college campus to retirement, with a picture on every space.
+- **Trivial Chase** plays as a question show. A roll offers three topics at most, the board is one press away, and a quick game needs three gems.
+- **Risky Isles** has clear reinforce, attack and fortify phases, a map that lights up the lands you can use, dice battles, auto-attack, and lands dealt or chosen.
+- **Oligopoly** has a standard layout. Each colour set is a region, dearer cities come later, every city has its flag, and a world map fills the middle.
+- Saved Guess Which matches from before this update cannot be resumed.
+
 ## Friendlier game night
 
 - Fixed an auction on a slow TV ending before anyone could bid, because the clock kept running while the TV was frozen.

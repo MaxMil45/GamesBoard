@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "../src/games/word-orbit/board-data.js";
+import "../src/games/word-orbit/themes.js";
 import "../src/games/word-orbit/engine.js";
 import "../src/core/table3d/layout.js";
 
@@ -230,4 +231,23 @@ test("save validation rejects tampered keys, duplicate board words and impossibl
   const badGuessPhase = structuredClone(g);
   badGuessPhase.phase = "guess";
   assert.equal(G.valid(badGuessPhase, 2), false);
+});
+
+test("every theme fills a board, names may have two words, and no part of a name can be the clue", () => {
+  for (const id of CodewordsThemes.ids) {
+    const { words } = CodewordsThemes.themes[id];
+    if (!words) continue;
+    assert.ok(words.length >= 75, id);
+    assert.equal(new Set(words.map(w => w.toLowerCase())).size, words.length, id);
+    const first = G.create({ theme: id, pool: words });
+    assert.ok(G.valid(first, 2) && first.theme === id);
+    // Two matches in a row never share a word.
+    assert.ok(!G.create({ theme: id, pool: words, previous: first.board }).board.some(w => first.board.includes(w)));
+  }
+  const g = G.create({ pool: ["Star Wars", ...CodewordsThemes.themes.food.words], randomise: copy });
+  assert.equal(G.validateClue(g, "star", 2).ok, false);
+  assert.equal(G.validateClue(g, "galaxy", 2).ok, true);
+  assert.equal(G.valid({ ...g, theme: "<b>" }), false);
+  assert.deepEqual(G.parsePack("Uncle Bob, Aunt  May\nNan, nan, <b>"), ["Uncle Bob", "Aunt May", "nan"]);
+  assert.deepEqual(G.parsePack("one two three"), ["one", "two", "three"]);
 });

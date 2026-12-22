@@ -16,6 +16,13 @@ const GamesBoardOrbit = (() => {
     ];
   }
 
+  // A pasted pack. With commas or new lines between them, words may be whole names such as "Uncle Bob".
+  function parsePack(text) {
+    if (!/[,\n]/.test(text)) return parse(text);
+    const clean = text.split(/[,\n]+/).map(w => w.replace(/\s+/g, " ").trim()).filter(w => /^[\p{L}\p{N}][^<>]{0,21}$/u.test(w));
+    return [...new Map(clean.map(w => [w.toLowerCase(), w])).values()];
+  }
+
   function defaultShuffle(list) {
     const out = [...list];
     for (let i = out.length - 1; i > 0; i--) {
@@ -68,6 +75,7 @@ const GamesBoardOrbit = (() => {
 
     return {
       teams,
+      theme: options.theme || "classic",
       starter,
       current: starter,
       turnNumber: 1,
@@ -137,7 +145,8 @@ const GamesBoardOrbit = (() => {
     }
     const lower = word.toLowerCase();
     for (let i = 0; i < state.board.length; i++) {
-      if (!state.revealed[i] && normalizeWord(state.board[i]) === lower) {
+      // No part of a longer name may be the clue either.
+      if (!state.revealed[i] && (normalizeWord(state.board[i]) === lower || normalizeWord(state.board[i]).split(" ").includes(lower))) {
         return { ok: false, error: `"${word}" is still visible on the board. Choose a different clue.` };
       }
     }
@@ -310,12 +319,13 @@ const GamesBoardOrbit = (() => {
     const teams = state.teams;
     if (teams !== 1 && teams !== 2) return false;
     if (expectedTeams !== undefined && teams !== expectedTeams) return false;
+    if (state.theme !== undefined && !/^[a-z]{1,20}$/.test(state.theme)) return false;
     if (teams === 1 && state.starter !== 0) return false;
     if (teams === 2 && state.starter !== 0 && state.starter !== 1) return false;
     if (!Number.isInteger(state.current) || state.current < 0 || state.current >= teams) return false;
     if (!Number.isInteger(state.turnNumber) || state.turnNumber < 1) return false;
     if (!Array.isArray(state.board) || state.board.length !== SIZE) return false;
-    if (!state.board.every(w => typeof w === "string" && w.length > 0 && w.length <= 20 && !/[<>]/.test(w))) return false;
+    if (!state.board.every(w => typeof w === "string" && w.length > 0 && w.length <= 22 && !/[<>]/.test(w))) return false;
     if (new Set(state.board.map(w => w.toLowerCase())).size !== SIZE) return false;
     if (!Array.isArray(state.key) || state.key.length !== SIZE) return false;
     if (!Array.isArray(state.revealed) || state.revealed.length !== SIZE || !state.revealed.every(r => typeof r === "boolean")) {
@@ -374,6 +384,7 @@ const GamesBoardOrbit = (() => {
     roles: data ? data.roles : {},
     source,
     parse,
+    parsePack,
     create,
     remaining,
     teamRemaining,

@@ -1,36 +1,42 @@
 // TV controls, offline key peek with confirm step, phone relay support and flat 2D fallback for Codewords.
 
+// The chosen theme, "surprise" for a different one each match, or "custom" for a pasted pack.
+function codewordsTheme() {
+  const saved = localStorage.getItem("gamesboard:cw-theme");
+  if (saved === "custom" && !localStorage.getItem("gamesboard:orbit-pack")) return "classic";
+  if (!saved && localStorage.getItem("gamesboard:orbit-pack")) return "custom";
+  return saved === "custom" || saved === "surprise" || CodewordsThemes.ids.includes(saved) ? saved : "classic";
+}
+
 function orbitSettings() {
-  const saved = localStorage.getItem("gamesboard:orbit-pack");
-  const nextStarter = localStorage.getItem("gamesboard:codewords-starter") === "1" ? 1 : 0;
-  const starterInfo = CodewordsData.teams[nextStarter];
-  return (
-    row(
-      btn(localStorage.getItem("gamesboard:confirm") ? "Confirm guesses · On" : "Confirm guesses · Off", () => {
-        if (localStorage.getItem("gamesboard:confirm")) localStorage.removeItem("gamesboard:confirm");
-        else localStorage.setItem("gamesboard:confirm", "yes");
-        intro(0);
-      }) +
-        btn(
-          saved ? "Use built-in words" : "Custom words",
-          () => {
-            if (saved) localStorage.removeItem("gamesboard:orbit-pack");
-            else {
-              const text = prompt(
-                "Paste 25 or more different words, separated by commas or spaces. Maximum 14 letters each."
-              );
-              if (!text) return;
-              const list = GamesBoardOrbit.parse(text);
-              if (list.length < 25) return alert("Please include at least 25 unique, valid words.");
-              localStorage.setItem("gamesboard:orbit-pack", list.slice(0, 600).join(" "));
-            }
-            intro(0);
-          },
-          "tv-only"
-        )
-    ) +
-    `<small>Next starting team (9 cards): ${starterInfo.symbol} ${starterInfo.label} (${starterInfo.name}) — alternates automatically each match.</small>`
-  );
+  const now = codewordsTheme(), confirming = Boolean(localStorage.getItem("gamesboard:confirm"));
+  const choose = id => () => {
+    localStorage.setItem("gamesboard:cw-theme", id);
+    intro(0);
+  };
+  const tile = (id, icon, name) => btn("<b><i>" + icon + "</i>" + name + "</b>", choose(id), now === id ? "on" : "");
+  const writeOwn = () => {
+    const text = prompt(
+      "Make your own pack. Type at least 25 words or names, with commas between them. Up to 22 characters each.",
+      localStorage.getItem("gamesboard:orbit-pack") || ""
+    );
+    if (!text) return;
+    const list = GamesBoardOrbit.parsePack(text);
+    if (list.length < 25) return alert("That makes " + list.length + ". Please include at least 25 different words.");
+    localStorage.setItem("gamesboard:orbit-pack", list.slice(0, 600).join(", "));
+    choose("custom")();
+  };
+  const own = GamesBoardOrbit.parsePack(localStorage.getItem("gamesboard:orbit-pack") || "").length;
+  const about = now === "surprise" ? "A different theme every match." : now === "custom" ? "Your own words and names. Press again to change them." : CodewordsThemes.of(now).about;
+  return '<div class="yk-house cw-themes">' +
+    CodewordsThemes.ids.map(id => { const t = CodewordsThemes.themes[id]; return tile(id, t.icon, t.name); }).join("") +
+    tile("surprise", "🎲", "Surprise me") +
+    btn("<b><i>✏️</i>Your own" + (own ? " · " + own : "") + "</b>", writeOwn, "tv-only" + (now === "custom" ? " on" : "")) + "</div><p class=\"cw-about\">" + about + "</p>" +
+    row(btn("Confirm guesses · " + (confirming ? "On" : "Off"), () => {
+      if (confirming) localStorage.removeItem("gamesboard:confirm");
+      else localStorage.setItem("gamesboard:confirm", "yes");
+      intro(0);
+    }));
 }
 
 function codewordsDashboards(match, clueError) {
@@ -63,8 +69,10 @@ function words() {
   const session = s;
 
   if (!s.match) {
-    const pack = G.parse(localStorage.getItem("gamesboard:orbit-pack") || "");
-    const previous = (localStorage.getItem("gamesboard:last-words") || "").split(" ").filter(Boolean);
+    const choice = codewordsTheme(), ids = CodewordsThemes.ids;
+    const theme = choice === "surprise" ? ids[Math.floor(gameRandom() * ids.length)] : choice === "custom" ? "classic" : choice;
+    const pack = choice === "custom" ? G.parsePack(localStorage.getItem("gamesboard:orbit-pack")) : CodewordsThemes.of(theme).words || G.source;
+    const previous = (localStorage.getItem("gamesboard:last-words") || "").split("|");
     let starter = 0;
     if (teams === 2) {
       starter = localStorage.getItem("gamesboard:codewords-starter") === "1" ? 1 : 0;
@@ -76,12 +84,13 @@ function words() {
     s.match = G.create({
       teams,
       starter,
+      theme,
       pool: pack.length >= G.size ? pack : G.source,
       randomise: shuffle,
       previous,
     });
     try {
-      localStorage.setItem("gamesboard:last-words", s.match.board.join(" "));
+      localStorage.setItem("gamesboard:last-words", s.match.board.join("|"));
     } catch {}
   }
 
@@ -109,7 +118,7 @@ function words() {
   }
 
   try {
-    table = codewordsTable(onCardPick, fallback);
+    table = codewordsTable(onCardPick, fallback, g.theme);
     if (table) lifetime.observe($, { childList: true });
   } catch (error) {
     console.warn("Codewords is using the flat board", error);
@@ -172,7 +181,11 @@ function words() {
       render();
       table.playReveal(revealEv, g, () => {
         busy = false;
-        if (s === session) render();
+        // The last card stays on show for a moment before the result.
+        const calm = document.body.matches(".low-power,.reduced-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const show = () => { if (s === session) render(); };
+        if (g.phase === "over" && !calm) setTimeout(show, 1600);
+        else show();
       });
     } else {
       render();
@@ -386,7 +399,7 @@ function words() {
       <div class="cw-banner ${s.peek ? "cw-banner-peek" : ""}" style="--team:${activeTeam.color};--ink:${activeTeam.ink}" aria-live="polite">${bannerText}</div>
       <aside class="cw-left">
         <section class="cw-panel">
-          <div class="cw-label"><span>${g.teams === 2 ? "Cards remaining" : "Co-op mission"}</span><span>Turn ${g.turnNumber}${g.maxTurns ? "/" + g.maxTurns : ""}</span></div>
+          <div class="cw-label"><span>${CodewordsThemes.of(g.theme).icon} ${CodewordsThemes.of(g.theme).name}</span><span>Turn ${g.turnNumber}${g.maxTurns ? "/" + g.maxTurns : ""}</span></div>
           <div class="cw-scores">
             ${Array.from({ length: g.teams }, (_, i) => teamScoreCard(i)).join("")}
           </div>
@@ -443,7 +456,7 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
   canvas.setAttribute("aria-label", "Codewords flat 5 by 5 board. Select a word card to reveal it.");
   const ctx = canvas.getContext("2d");
 
-  codewordsMatSurface(ctx);
+  codewordsMatSurface(ctx, state.theme);
 
   // Draw top-left Key Card & top-center Clue Placard on the flat mat.
   ctx.save();
@@ -461,7 +474,6 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
   const gridLeft = 105, gridTop = 304, gapX = 22, gapY = 22;
   const cardW = (1800 - gridLeft * 2 - gapX * 4) / 5;
   const cardH = (1320 - gridTop - 88 - gapY * 4) / 5;
-  const selectable = state.phase === "guess" && !peek;
 
   const rects = [];
   for (let i = 0; i < D.size; i++) {
@@ -478,7 +490,7 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
       codewordsWordCard(ctx, state.board[i], cols[c] + (r + 1), cardW, cardH, {
         peekRole: peek ? state.key[i] : null,
         pending: pendingIndex === i,
-        selectable,
+        theme: state.theme,
       });
     }
     ctx.restore();

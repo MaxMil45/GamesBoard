@@ -355,12 +355,12 @@ main:has(.cw-scene) > footer {
 }
 .cw-scene .cw-card-picker button {
   padding: 0.34em 0.14em;
+  min-height: 2.9em;
   font-size: 0.62em;
   font-weight: 750;
   text-align: center;
   border-radius: 0.36em;
   line-height: 1.1;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -513,3 +513,9 @@ main:has(.cw-scene) > footer {
     flex: 1 1 18em;
   }
 }
+
+.cw-themes.yk-house { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.setup .cw-themes button { font-size: 0.95em; }
+.cw-themes i { font-style: normal; margin-right: 0.35em; }
+.setup .cw-about { margin: 0.5em 0; font-size: 1em; }
+@media (max-width: 700px) { .cw-themes.yk-house { grid-template-columns: 1fr 1fr; } }

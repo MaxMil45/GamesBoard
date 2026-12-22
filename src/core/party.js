@@ -6,11 +6,12 @@ const GamesBoardParty = (() => {
       ["Goal", "Find all of your team’s agents on the grid before the other team finds theirs."],
       ["Clue", "One player on each team sees the secret key on their phone and gives one word and a number."],
       ["Guess", "The rest of the team picks words, up to one more than the number. A wrong pick ends the turn."],
-      ["Careful", "Pick the Blackout card and your team loses at once."]],
+      ["Careful", "Pick the Blackout card and your team loses at once."],
+      ["Themes", "Before a match, choose movies, celebrities, music, food and more, or type your own words."]],
     "Trivial Chase": [
-      ["Goal", "Collect six gems, get back to the hub and answer one last question."],
-      ["Turn", "Roll, move, then answer. Get it right and you roll again."],
-      ["Gems", "You win a gem by answering correctly on that colour’s headquarters space."],
+      ["Goal", "Collect your gems, get back to the hub and answer one last question."],
+      ["Turn", "Roll, choose one of up to three topics, then answer. Get it right and you roll again."],
+      ["Gems", "A topic with a gem on it is worth that colour’s gem. A quick game needs three."],
       ["Phones", "Answer on your phone. Everyone else can guess along for fun."]],
     "Oligopoly": [
       ["Goal", "Be the last team with money, or the richest when the rounds run out."],
@@ -25,12 +26,14 @@ const GamesBoardParty = (() => {
     "Risky Isles": [
       ["Goal", "Take over the world, or hold the most when the rounds run out."],
       ["Reinforce", "You get armies for the lands you hold, with a bonus for a whole continent."],
-      ["Attack", "Roll against a neighbour. The highest dice are compared and ties go to the defender."],
+      ["Attack", "Roll against a neighbour, or attack until it is settled. The highest dice are compared and ties go to the defender."],
+      ["Fortify", "Finish by moving armies once along your own lands."],
       ["Cards", "Conquer at least one land to earn a card. Trade sets of three for more armies."]],
     "Guess Which": [
       ["Goal", "Name the other side’s mystery face first."],
-      ["Turn", "Ask one yes or no question. The faces it rules out flip down."],
-      ["Guess", "Instead of asking, you may name the face. Right wins, wrong loses."]],
+      ["Turn", "Type any yes or no question. The faces it rules out flip down."],
+      ["Answers", "The board answers what it can see. Anything else goes to the other team, so tell the truth."],
+      ["Guess", "Instead of asking, tap a face or type a name to guess. Right wins, wrong loses."]],
     "Battlefleet": [
       ["Goal", "Sink all five enemy ships."],
       ["Set up", "Place your fleet where nobody can see it: on your phone, drag to move and tap to turn."],

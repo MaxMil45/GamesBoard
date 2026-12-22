@@ -7,19 +7,19 @@ All eight games now run on a shared Three.js tabletop (src/core/table3d) with cl
 | Game | Table | Modes | Computer |
 |---|---|---|---|
 | Oligopoly | 40-space capital-city board, dice, houses and hotels, card decks | 2–4 teams, multi-deed trades, last solvent or 12/24 rounds | 1–3 opponents, 4 levels |
-| Trivial Chase | Six-spoke wheel, gem movers, rising question cards | 1–6 teams, optional timer | — |
+| Trivial Chase | Question show with topic cards and a gem wheel, over a six-spoke board | 1–6 teams, three or six gems, optional timer | — |
 | Risky Isles | Natural Earth world map, 42 territories, dice tray | 2–4 teams plus a neutral army for two teams | 4 levels |
-| Codewords | 5×5 word cards, key stand, flip reveals | Two teams, optional co-op | — |
-| The Road of Life | 111-space winding road, spinner, peg cars, follow camera | 2–4 teams | 1 level |
-| Guess Which | Two hinged face trays | Solo or two teams, best of 1/3/5 | 3 levels |
+| Codewords | 5×5 word cards, key stand, spies behind the cards, ten themes | Two teams, optional co-op, own words | — |
+| The Road of Life | 111-space road through eleven themed places, spinner, peg cars, follow camera | 2–4 teams | 1 level |
+| Guess Which | A wall of 24 flip-up faces and a question box | Typed questions, own photos, solo or two teams, best of 1/3/5 | 3 levels |
 | Battlefleet | Upright shot board and flat fleet board, ships and pegs | Solo or two teams, optional salvo | 3 levels |
 | You Know | Card table with a hand at every seat, deck, pile and direction ring | 2–6 people and computers, one round or first to 200/500, optional house rules | 3 levels |
 
-Every game saves at version 2, except You Know, which is on its first. Saves from the earlier flat versions show a "previous version" message instead of loading. Phones receive private information (Codewords key, Guess Which mystery face, Battlefleet fleet) through the existing relay and can hide it.
+Every game saves at version 2, except Oligopoly and Guess Which at 3 and You Know, which is on its first. Saves from the earlier flat versions show a "previous version" message instead of loading. Phones receive private information (Codewords key, Guess Which mystery face, Battlefleet fleet) through the existing relay and can hide it.
 
 ## Phones and live play
 
-- A game sets `companion` (index.html) to give each phone its own data and let several seats act at once. The relay carries those actions on `acts`, separate from `moves`, which still mirrors the TV's buttons one seat at a time. Oligopoly (bids and trades), Trivial Chase, Battlefleet, Risky Isles and You Know use it. Risky Isles and You Know have their own phone.js, which loads only when a match starts (`screens` in phone.html). The other games still mirror buttons.
+- A game sets `companion` (index.html) to give each phone its own data and let several seats act at once. The relay carries those actions on `acts`, separate from `moves`, which still mirrors the TV's buttons one seat at a time. Oligopoly (bids and trades), Trivial Chase, Battlefleet, Risky Isles, Guess Which and You Know use it. Risky Isles, Guess Which and You Know have their own phone.js, which loads only when a match starts (`screens` in phone.html). The other games still mirror buttons.
 - The auction clock and the computers' thinking time live in play.js (`runSale`). The engine only knows bids and the hammer, so saves and tests stay deterministic.
 - For a future TV app: the TV page is plain web code that works with arrow keys, OK and Back, and scales its own 3D resolution. server.py would need a home on the TV or on another device, because phones connect through it.
 
@@ -44,9 +44,9 @@ Next: the painted Colab backdrops (src/art/oligopoly/<index>.webp appear behind 
 
 ## Known limitations
 
-- Guess Which has 16 portraits rather than the classic 24. More faces need new art in the same style.
+- Guess Which understands questions with word rules, not a language model. A question it does not know goes to the other team, or gets a hint when playing alone.
 - Codewords and Battlefleet use one phone seat per team, so a team's clue-giver and guessers share a phone.
-- Codewords only rejects clues that exactly match a face-up word. Plurals and other forms are left to the table.
+- Codewords only rejects clues that match a face-up word or a whole word of a face-up name. Plurals and other forms are left to the table.
 - The Road of Life computer opponent has a single fixed strategy.
 - Battlefleet teams place at the same time on phones, and one after the other on a shared screen. Salvo results show shot by shot.
 - Old shared sonar hunt and 7×7 duel modes were removed with the Battlefleet rebuild.

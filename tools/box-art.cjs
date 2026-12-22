@@ -44,6 +44,19 @@ const stages = {
     }
     return g;
   },
+  // Armies going down. The map only lights the lands in play, so here every land counts.
+  4: () => {
+    const C = GamesBoardIsles;
+    let m = s.match;
+    for (let k = 0; k < 99 && m.reserve[m.current] > 2; k++) m = C.apply(m, C.ai(m, 2));
+    C.owned = () => C.territories.map((_, i) => i);
+    return m;
+  },
+  5: () => {
+    let m = GamesBoardOdd.create({ random:() => .3 });
+    for (const text of ["Do they wear glasses?", "Are they smiling?"]) m = GamesBoardOdd.apply(m, { type:"ask", text }).state;
+    return m;
+  },
   6: () => {
     const F = GamesBoardFleet, random = Math.random;
     let g = F.create({ mode:"ai", level:2, starter:0, random });
@@ -54,7 +67,7 @@ const stages = {
   },
 };
 // How far to swing the camera with the mouse, and how many wheel steps closer.
-const shots = { 0:[-60,-50,-2.6], 1:[70,-60,-.6], 2:[-110,-90,0], 3:[50,-50,-2.4], 4:[40,-50,-.7], 5:[-50,-40,-2.6], 6:[-30,-20,-.6], 7:[30,-30,-.7] };
+const shots = { 0:[-60,-50,-2.6], 1:[70,-60,-.6], 2:[-110,-90,0], 3:[50,-50,-2.4], 4:[40,-50,-.7], 5:[0,0,0], 6:[-30,-20,-.6], 7:[30,-30,-.7] };
 // Name game numbers on the command line to photograph only those.
 const wanted = process.argv.slice(2).map(Number);
 
@@ -65,7 +78,11 @@ const wanted = process.argv.slice(2).map(Number);
   await page.addInitScript(() => localStorage.setItem("gamesboard:quality", "High"));
   await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
   await page.addStyleTag({ content:`.shoot * { visibility:hidden !important; }
-    .shoot canvas { visibility:visible !important; position:fixed !important; inset:0 !important; width:100vw !important; height:100vh !important; z-index:99; }` });
+    .shoot canvas { visibility:visible !important; position:fixed !important; inset:0 !important; width:100vw !important; height:100vh !important; z-index:99; }
+    /* Guess Which has no camera, so its board is laid at an angle instead. */
+    .shoot:has(.gw-board) { background:#1b1340; }
+    .shoot .gw-board, .shoot .gw-board * { visibility:visible !important; }
+    .shoot .gw-board { position:fixed !important; inset:-90px -330px -60px 130px; z-index:99; transform:perspective(1500px) rotateX(22deg) rotateZ(9deg) rotateY(-10deg); font-size:18px; }` });
   const art = wanted.length ? await page.evaluate(() => GamesBoardBoxArt) : [];
   for (const i of wanted.length ? wanted : [0,1,2,3,4,5,6,7]) {
     await page.evaluate(([i, stage]) => {
@@ -78,15 +95,17 @@ const wanted = process.argv.slice(2).map(Number);
         s = { ...save.payload, match, step:1 };
         [words, quiz, oligopoly, life, isles, faces, sea, know][i]();
       }
-      [...document.querySelectorAll("button")].find(b => b.innerText === "Overview")?.click();
+      [...document.querySelectorAll("button")].find(b => b.innerText === "Overview" || b.innerText === "See the wheel")?.click();
       document.body.classList.add("shoot");
     }, [i, stages[i]?.toString()]);
     await page.waitForTimeout(3000);
     const [dx, dy, wheel] = shots[i];
-    await page.mouse.move(500, 700);
-    await page.mouse.down();
-    await page.mouse.move(500 + dx, 700 + dy, { steps:4 });
-    await page.mouse.up();
+    if (dx) {
+      await page.mouse.move(500, 700);
+      await page.mouse.down();
+      await page.mouse.move(500 + dx, 700 + dy, { steps:4 });
+      await page.mouse.up();
+    }
     if (wheel) await page.mouse.wheel(0, wheel * 180);
     await page.waitForTimeout(700);
     const png = (await page.screenshot()).toString("base64");
