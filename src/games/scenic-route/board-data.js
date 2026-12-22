@@ -8,6 +8,7 @@
 // - "next" joins lanes. A lane with two entries is a visible split in the road.
 // - route holds the drawing sketch (x, z) of each lane on the table. Spaces are spread
 //   evenly along the line, so a longer line only spaces them out more.
+// - places names and colours each part of the world; scenes gives every space its picture and name.
 // - Careers, houses, action cards and money amounts follow. Amounts are whole pounds.
 // All wording is original to this game.
 globalThis.RoadOfLifeData = (() => {
@@ -57,20 +58,51 @@ globalThis.RoadOfLifeData = (() => {
   };
 
   // Drawing sketch. The first point is where the lane begins, the last is its final space.
-  // The table is about 16 wide (x) and 9 deep (z). Negative z is towards the top.
+  // The world is about 44 wide (x) and 30 deep (z). Negative z is towards the top.
   const route = {
-    start:   [[-7.25,-3.7]],
-    college: [[-7.25,-3.7],[-7.65,-2.75],[-7,-1.85],[-5.85,-1.95],[-5.3,-2.85],[-4.75,-3.4]],
-    career:  [[-7.25,-3.7],[-6.55,-4.1],[-5.55,-3.7],[-4.65,-4.15]],
-    road1:   [[-4.65,-3.7],[-3.65,-3.95],[-2.65,-3.3],[-1.55,-3.95],[-0.45,-3.25],[0.75,-3.95],[1.95,-3.25],[3.25,-3.9]],
-    road2:   [[3.25,-3.9],[4.45,-3.3],[5.65,-3.95],[6.95,-3.5],[7.65,-2.6],[7.25,-1.8],[7.6,-0.9]],
-    road3:   [[7.6,-0.9],[7.15,-0.1],[7.65,0.6],[7.15,1.3],[7.55,2.0],[7.25,2.7]],
-    family:  [[7.25,2.7],[6.45,3.45],[5.25,3.9],[4.15,3.3],[2.95,3.9],[1.85,3.3],[0.75,3.8]],
-    risky:   [[7.25,2.7],[6.15,2.15],[5.05,1.6],[3.95,2.05],[2.95,1.5],[1.85,2.25],[0.75,3.1]],
-    road4:   [[0.75,3.5],[-0.45,3.95],[-1.75,3.4],[-3.05,3.9],[-4.35,3.4],[-5.55,3.9],[-6.65,3.2],
-              [-7.15,2.1],[-5.75,1.55],[-4.15,1.75],[-3.25,0.75],[-4.35,0.15],[-5.75,0.1],[-6.75,-0.55]],
-    meadow:  [[-6.75,-0.55],[-5.65,-1.25]],
-    summit:  [[-6.75,-0.55],[-7.5,-1.45]],
+    start:   [[-19.6,-11.2]],
+    college: [[-19.6,-11.2],[-20,-8],[-19.4,-4.6],[-16.4,-3],[-13,-4.2],[-11.4,-7]],
+    career:  [[-19.6,-11.2],[-17,-12.8],[-14,-12.4],[-11.4,-10.9]],
+    road1:   [[-11.2,-9.2],[-9.4,-9.4],[-7,-11.6],[-3.6,-9.6],[0,-11.7],[3.6,-9.6],[7,-11.6],[10,-10]],
+    road2:   [[10,-10],[12.6,-11.2],[16,-12],[19,-10.6],[20,-7.4],[17.8,-4.8],[19.8,-2.2]],
+    road3:   [[19.8,-2.2],[19.8,0],[17.6,2],[19.8,4.4],[18.2,6.8],[19.4,9.2]],
+    family:  [[19.4,9.2],[18.4,12],[15.2,13.2],[11.6,11.4],[8,13.2],[4.2,11.4],[0.4,13]],
+    risky:   [[19.4,9.2],[16.4,8.6],[14,6],[10.6,7.8],[7.4,5.4],[4,7.4],[0.8,5.8],[-1.2,8.4],[-0.6,10.8]],
+    road4:   [[-0.6,12.2],[-3,12],[-6.4,13.4],[-10,11.6],[-14,13.2],[-18,12.2],[-20,9.2],[-17.4,6.8],
+              [-13.4,8.4],[-9.6,7],[-6.4,4.8],[-8.6,1.8],[-12.6,2.8],[-16,2]],
+    meadow:  [[-16,2],[-18.8,3.4]],
+    summit:  [[-16,2],[-17.6,0]],
+  };
+
+  // The world is split into places. Every lane belongs to one; its colour paints that lane's
+  // action spaces and the ground around them.
+  const places = {
+    start:   { name:"Town Gate", icon:"🏁", color:"#2f9e6a", note:"Every journey starts here." },
+    college: { name:"College Campus", icon:"🎓", color:"#b8543f", note:"Lectures, late nights and one big exam." },
+    career:  { name:"Workshop Row", icon:"🧰", color:"#d08a2c", note:"Straight to work, straight to wages." },
+    road1:   { name:"The Big City", icon:"🏙️", color:"#4d6fc4", note:"Bright lights, first flats and first dates." },
+    road2:   { name:"Green Valley", icon:"🐑", color:"#5c9c3a", note:"Farms, fêtes and a place of your own." },
+    road3:   { name:"Snowy Peaks", icon:"🏔️", color:"#5a9cc4", note:"Mind the slopes. A big choice is ahead." },
+    family:  { name:"Funfair Park", icon:"🎡", color:"#d0609c", note:"Babies, birthdays and sticky fingers." },
+    risky:   { name:"Fortune Desert", icon:"🎰", color:"#b8452e", note:"Win big or lose big." },
+    road4:   { name:"Sunset Coast", icon:"⛵", color:"#1d93a0", note:"The long, lovely drive home." },
+    meadow:  { name:"Meadow Cottage", icon:"🏡", color:"#17a398", note:"Quiet, safe and yours." },
+    summit:  { name:"Summit Estate", icon:"🏰", color:"#7a56b8", note:"One last spin for a fortune." },
+  };
+  // One entry for every space, in travel order: a picture and a short name.
+  const pay = "💷|Pay Day";
+  const scenes = {
+    start:   ["🏁|Start"],
+    college: ["🎉|Freshers’ week","🛏️|Halls","📚|Library","🧪|Science lab","☕|Union café","🏃|Sports day","🎨|Art studio","🎸|Open mic","📝|Exam hall","🎓|Graduation"],
+    career:  ["👔|Interview",pay,"🧰|Tool shop","⏰|Early shift",pay,"🥾|New boots"],
+    road1:   ["🔑|Flat hunt",pay,"🧺|Market","🏋️|City gym",pay,"⚖️|Courthouse","🎬|Cinema","🌮|Food trucks",pay,"🎤|Concert","💼|Job fair","🐕|Dog park","🍝|First date",pay,"💍|Ring shop","💒|Wedding"],
+    road2:   ["✈️|Honeymoon","🚐|Road trip",pay,"🐑|Sheep farm","👶|New baby","🌾|Windmill","🧀|Picnic",pay,"🎪|Village fête","☔|Muddy walk","🏡|Buy a house"],
+    road3:   ["🚡|Cable car",pay,"⛷️|Ski lesson","☕|Hot cocoa",pay,"⛄|Snowball fight","⚖️|Ski-slope row","🔀|The fork"],
+    family:  ["👶|New baby","🤸|Playground",pay,"🚸|School run","👯|Twins","🦒|Zoo trip","⚽|Football club",pay,"🎂|Birthday","🍼|New baby","🎡|Big wheel",pay,"🍦|Ice creams","🐶|New puppy",pay,"🏰|Bouncy castle"],
+    risky:   ["🎰|Casino",pay,"🪂|Skydive","⚖️|Contract row","🃏|Poker night",pay,"⛏️|Gold rush","💼|Headhunter","🚀|Rocket launch",pay,"🏎️|Race day","🌋|Volcano tour",pay,"📈|Stock tip"],
+    road4:   ["⛵|Harbour",pay,"🌊|Lighthouse","🐟|Fish supper","👶|New baby","🏖️|Beach hut",pay,"🎨|Art class","🥕|Allotment","💼|New career","🏅|Half marathon",pay,"🍇|Vineyard","⛳|Golf club",pay,"🏺|Antiques fair","🥂|Reunion","⚖️|Fence dispute","🛳️|Cruise",pay,"📖|Book club","🧸|Adoption day","🎺|Bandstand",pay,"🎈|Balloon ride","🎁|Leaving party","🌅|Retire"],
+    meadow:  ["🏡|Meadow Cottage"],
+    summit:  ["🏰|Summit Estate"],
   };
 
   // Building the board once keeps the engine, table and tests in step.
@@ -78,7 +110,7 @@ globalThis.RoadOfLifeData = (() => {
   for (const [name, lane] of Object.entries(lanes)) {
     laneStart[name] = spaces.length;
     [...lane.spaces].forEach((letter, k) => spaces.push({ id:spaces.length, kind:letters[letter],
-      lane:name, k, next:[], ...(lane.dest !== undefined ? { dest:lane.dest } : {}) }));
+      lane:name, k, next:[], icon:scenes[name][k].split("|")[0], name:scenes[name][k].split("|")[1], ...(lane.dest !== undefined ? { dest:lane.dest } : {}) }));
     laneEnd[name] = spaces.length - 1;
   }
   for (const [name, lane] of Object.entries(lanes)) {
@@ -89,21 +121,21 @@ globalThis.RoadOfLifeData = (() => {
 
   // Salary is paid on every Pay Day passed or landed on. A degree is needed for the first deck.
   const careers = [
-    { name:"Surgeon", salary:90000, degree:true }, { name:"Barrister", salary:80000, degree:true },
-    { name:"Pilot", salary:75000, degree:true }, { name:"Engineer", salary:70000, degree:true },
-    { name:"Architect", salary:65000, degree:true }, { name:"Accountant", salary:60000, degree:true },
-    { name:"Teacher", salary:50000, degree:true }, { name:"Librarian", salary:42000, degree:true },
-    { name:"Electrician", salary:55000, degree:false }, { name:"Plumber", salary:52000, degree:false },
-    { name:"Chef", salary:46000, degree:false }, { name:"Carpenter", salary:44000, degree:false },
-    { name:"Mechanic", salary:42000, degree:false }, { name:"Farmer", salary:38000, degree:false },
-    { name:"Postal worker", salary:34000, degree:false }, { name:"Shop assistant", salary:30000, degree:false },
+    { name:"Surgeon", icon:"🩺", salary:90000, degree:true }, { name:"Barrister", icon:"⚖️", salary:80000, degree:true },
+    { name:"Pilot", icon:"✈️", salary:75000, degree:true }, { name:"Engineer", icon:"🏗️", salary:70000, degree:true },
+    { name:"Architect", icon:"📐", salary:65000, degree:true }, { name:"Accountant", icon:"🧮", salary:60000, degree:true },
+    { name:"Teacher", icon:"🍎", salary:50000, degree:true }, { name:"Librarian", icon:"📚", salary:42000, degree:true },
+    { name:"Electrician", icon:"💡", salary:55000, degree:false }, { name:"Plumber", icon:"🔧", salary:52000, degree:false },
+    { name:"Chef", icon:"🍳", salary:46000, degree:false }, { name:"Carpenter", icon:"🪚", salary:44000, degree:false },
+    { name:"Mechanic", icon:"🚗", salary:42000, degree:false }, { name:"Farmer", icon:"🚜", salary:38000, degree:false },
+    { name:"Postal worker", icon:"📮", salary:34000, degree:false }, { name:"Shop assistant", icon:"🛍️", salary:30000, degree:false },
   ];
   // House cards: what you pay now, and the sale value counted when you retire.
   const houses = [
-    { name:"Studio flat", price:60000, sale:80000 }, { name:"Terraced cottage", price:90000, sale:120000 },
-    { name:"Garden maisonette", price:120000, sale:150000 }, { name:"Town semi", price:150000, sale:200000 },
-    { name:"Farmhouse", price:200000, sale:240000 }, { name:"Lakeside lodge", price:240000, sale:300000 },
-    { name:"Clifftop villa", price:300000, sale:350000 }, { name:"Country manor", price:400000, sale:500000 },
+    { name:"Studio flat", icon:"🏢", price:60000, sale:80000 }, { name:"Terraced cottage", icon:"🏘️", price:90000, sale:120000 },
+    { name:"Garden maisonette", icon:"🌷", price:120000, sale:150000 }, { name:"Town semi", icon:"🏠", price:150000, sale:200000 },
+    { name:"Farmhouse", icon:"🐄", price:200000, sale:240000 }, { name:"Lakeside lodge", icon:"🛶", price:240000, sale:300000 },
+    { name:"Clifftop villa", icon:"🌴", price:300000, sale:350000 }, { name:"Country manor", icon:"🏛️", price:400000, sale:500000 },
   ];
 
   // cash: you collect (+) or pay (−). each: every other team pays you (+) or you pay each (−).
@@ -154,6 +186,6 @@ globalThis.RoadOfLifeData = (() => {
   ];
 
   return { startCash, loanUnit, loanRepay, tuitionLoans, giftPerTeam, lawsuit, childBonus,
-    arrivalBonus, retirement, kinds, letters, lanes, route, spaces, laneStart, laneEnd,
+    arrivalBonus, retirement, kinds, letters, lanes, route, places, spaces, laneStart, laneEnd,
     careers, houses, actions, risky };
 })();

@@ -205,17 +205,30 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     return limit > 0 ? Math.max(-limit, Math.min(limit, value)) : 0;
   }
   let aim = { x:0, z:0 };
+  function overBoard(point, zoomTo) {
+    const to = new T.Vector3(point.x, 0, point.z), { clientWidth:width, clientHeight:height } = canvas;
+    if (!framing.bounds || !width) return to;
+    const perUnit = fit(width, height) * zoomTo;
+    to.x = clampToBoard(to.x, width / 2 / perUnit, (framing.margin || 0) * width / perUnit);
+    to.z = clampToBoard(to.z, height / 2 / perUnit / Math.sin(.8), 0);
+    return to;
+  }
+  // Glide after a moving piece: call every frame with the share of the way to close, 0 to 1.
+  function track(point, zoomTo, share) {
+    const to = overBoard(point, zoomTo);
+    tweens.delete(camera);
+    aim = { x:point.x, z:point.z };
+    yaw -= yaw * share;
+    elevation += (.8 - elevation) * share;
+    zoom += (zoomTo - zoom) * share;
+    target.lerp(to, share);
+    position();
+  }
   // `angles` may give a close view its own { yaw, elevation }, to look across the board from any side.
   // Such a view is aimed by the caller and is not clamped to the board.
   function view(point, zoomTo = 2, angles = {}) {
-    const to = new T.Vector3(point?.x || 0, 0, point?.z || 0), from = target.clone();
-    aim = { x:to.x, z:to.z };
-    if (point && framing.bounds && canvas.clientWidth && angles.yaw === undefined) {
-      const width = canvas.clientWidth, height = canvas.clientHeight, perUnit = fit(width, height) * zoomTo;
-      const panel = (framing.margin || 0) * width / perUnit;
-      to.x = clampToBoard(to.x, width / 2 / perUnit, panel);
-      to.z = clampToBoard(to.z, height / 2 / perUnit / Math.sin(.8), 0);
-    }
+    const from = target.clone(), to = point && angles.yaw === undefined ? overBoard(point, zoomTo) : new T.Vector3(point?.x || 0, 0, point?.z || 0);
+    aim = { x:point?.x || 0, z:point?.z || 0 };
     const angle = yaw, height = elevation, size = zoom;
     // Turn the short way round, so following a piece round a corner swings by a quarter turn.
     const goal = point ? angles.yaw ?? 0 : overview.yaw;
@@ -301,5 +314,5 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // Where the camera settled, and the point it was asked to frame before staying over the board.
   const cameraState = () => ({ calls:renderer.info.render.calls, triangles:renderer.info.render.triangles, zoom, yaw, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
   return { scene, canvas, animate, invalidate, group, box, disc, decal, mesh, bake, print, paint,
-    pickable, view, cameraState, dispose };
+    pickable, view, track, cameraState, dispose };
 };

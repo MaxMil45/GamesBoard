@@ -9,7 +9,7 @@ function life() {
       plain:shuffle(R.careers.flatMap((c, i) => c.degree ? [] : [i])),
       house:shuffle(R.houses.map((_, i) => i)) });
   }
-  let g = s.match, table, timeout, busy = false, picked = g.players[g.current].pos;
+  let g = s.match, table, timeout, busy = false, prior = g, picked = g.players[g.current].pos;
   const current = () => g.players[g.current];
   const automated = () => s.solo && g.current === 1;
   const money = n => (n < 0 ? "−" : "") + "£" + Math.abs(n).toLocaleString("en-GB");
@@ -56,6 +56,8 @@ function life() {
     if (busy || s !== session) return;
     if (action.type === "spin" || (action.type === "retire" && action.dest === 1)) action.spin = rand(10) + 1;
     const mover = g.current, result = R.apply(g, action);
+    prior = g;
+    lane = R.spaces[g.players[mover].pos].lane;
     g = s.match = result.state;
     picked = g.players[g.current].pos;
     s.step++;
@@ -65,8 +67,61 @@ function life() {
       table.play(result.events, mover, () => {
         busy = false;
         if (s === session) render();
+      }, event => {
+        if (s === session) show(event, mover);
       });
     } else render();
+  }
+  // What the car is passing: the number spun, a new place, wages, a drawn card or a big day.
+  const kindNews = {
+    marriage:["💒", "Just married!", "Every other team gives " + money(R.giftPerTeam) + "."],
+    grad:["🎓", "You graduated!", "Time to choose a career."],
+    baby:["👶", "A new baby!", "Make room in the car."],
+    twins:["👯", "It’s twins!", "Two more for the back seat."],
+  };
+  let lane;
+  function show(event, mover) {
+    const big = $.querySelector(".rl-show"), toast = $.querySelector(".rl-toast"), wage = $.querySelector(".rl-wage");
+    if (!big) return;
+    const put = (name, html) => { big.className = "rl-show " + name; big.innerHTML = html; };
+    if (event.spin) {
+      put("rl-number", `<b>${event.spin}</b>`);
+      sfx("knock");
+    } else if (event.deck) {
+      const card = (event.deck === "risky" ? R.risky : R.actions)[event.id], good = [card.cash, card.each, card.house, card.raise].find(n => n) > 0;
+      const place = R.spaces[g.players[mover].pos];
+      put("rl-card " + (event.deck === "risky" ? "rl-risky " : "") + (good ? "rl-good" : "rl-bad"),
+        `<article><em>${event.deck === "risky" ? "Risky card" : "Action card"}</em><i>${place.icon}</i><p>${safeText(card.text)}</p><strong>${
+          money(Math.abs(card.cash || card.each || card.house || card.raise))} ${good ? "▲" : "▼"}</strong></article>`);
+      sfx("card");
+    } else if (event.moment !== undefined) {
+      const kind = R.spaces[event.moment].kind, [icon, title, note] = kindNews[kind];
+      put("rl-moment", `<div><i>${icon}</i><b>${title}</b><span>${note}</span></div>`);
+      sfx("set");
+      if (kind === "marriage" || kind === "grad") GamesBoardParty.confetti();
+    } else if (event.clear) put("", "");
+    else {
+      const space = R.spaces[event.hop], place = R.places[space.lane];
+      if (big.className !== "rl-show ") put("", "");
+      sfx("hop");
+      if (space.lane !== lane) {
+        lane = space.lane;
+        toast.innerHTML = `<i>${place.icon}</i><b>${place.name}</b><span>${place.note}</span>`;
+        toast.style.setProperty("--place", place.color);
+        restart(toast);
+      }
+      const p = g.players[mover];
+      if (space.kind === "payday" && p.career !== null) {
+        wage.textContent = "💷 Pay Day +" + money(R.salary(p));
+        restart(wage);
+        sfx("coins");
+      }
+    }
+  }
+  function restart(element) {
+    element.classList.remove("rl-on");
+    void element.offsetWidth;
+    element.classList.add("rl-on");
   }
   const command = (label, type, data = {}, primary = false, disabled = false) =>
     btn(label, () => act({ type, ...data }), primary ? "primary" : "", disabled);
@@ -75,11 +130,11 @@ function life() {
     picked = index;
     const info = $.querySelector(".rl-inspect"), sp = R.spaces[index];
     if (!info) return;
-    info.innerHTML = `<b>${R.kinds[sp.kind].name}</b><span>${describe[sp.kind]}</span>`;
+    info.innerHTML = `<b>${sp.icon} ${sp.name}</b><span>${sp.kind === "action" ? "" : R.kinds[sp.kind].name + " · "}${R.places[sp.lane].name}. ${describe[sp.kind]}</span>`;
     table?.update(view());
   }
   const view = () => ({ players:g.players, current:g.current, highlight:picked, spin:g.spin });
-  const careerLine = p => p.career === null ? "No career yet" : R.careers[p.career].name + " · " + money(R.salary(p)) + " Pay Day";
+  const careerLine = p => p.career === null ? "No career yet" : R.careers[p.career].icon + " " + R.careers[p.career].name + " · " + money(R.salary(p)) + " Pay Day";
 
   function ledger(p, i) {
     const crew = [`<i style="background:${colors[i]}" title="Driver"></i>`,
@@ -88,7 +143,7 @@ function life() {
     return `<div class="rl-player ${i === g.current ? "rl-active" : ""}" style="--team:${colors[i]}">
       <div><b>${player(i)}</b><strong>${money(p.cash)}</strong></div>
       <span>${p.home ? "Retired · " + R.retirement[p.home.dest].name : careerLine(p)}</span>
-      <span>${p.house === null ? "No house" : R.houses[p.house].name + " · sells " + money(R.sale(p))}</span>
+      <span>${p.house === null ? "No house" : R.houses[p.house].icon + " " + R.houses[p.house].name + " · sells " + money(R.sale(p))}</span>
       <span>${p.loans ? "Loans " + p.loans + " · owe " + money(p.loans * R.loanRepay) : "No loans"}</span>
       <div class="rl-crew"><em>${R.passengers(p) + 1} in car</em>${crew}</div></div>`;
   }
@@ -106,13 +161,13 @@ function life() {
           command("Career now · pick a job", "start", { lane:"career" })];
       case "career":
         return [g.offer.deck === "degree" ? "Graduation" : "Choose a career", "Pick one of two career cards. You earn the salary on every Pay Day.",
-          g.offer.cards.map(c => command(R.careers[c].name + " · " + money(R.careers[c].salary), "career", { card:c }, true)).join("")];
+          g.offer.cards.map(c => command(R.careers[c].icon + " " + R.careers[c].name + " · " + money(R.careers[c].salary), "career", { card:c }, true)).join("")];
       case "road":
         return ["Fork in the road", "Family road: babies and steady Pay Days. Risky road: big card wins and losses.",
           command("Family road", "road", { lane:"family" }, true) + command("Risky road", "road", { lane:"risky" })];
       case "house":
         return ["Buy a house", "You must buy one. Anything you cannot pay today becomes a bank loan.",
-          g.offer.cards.map(c => command(R.houses[c].name + " · pay " + money(R.houses[c].price) + " · sells " + money(R.houses[c].sale),
+          g.offer.cards.map(c => command(R.houses[c].icon + " " + R.houses[c].name + " · pay " + money(R.houses[c].price) + " · sells " + money(R.houses[c].sale),
             "house", { card:c }, true)).join("")];
       case "lawsuit":
         return ["Lawsuit", "Sue one team and collect " + money(R.lawsuit) + ".",
@@ -127,7 +182,7 @@ function life() {
           command(R.retirement[0].name + " · safe " + money(R.retirement[0].bonus), "retire", { dest:0 }, true) +
           command(R.retirement[1].name + " · spin for " + R.retirement[1].note.replace("Spin · ", ""), "retire", { dest:1 })];
       case "end":
-        return [R.kinds[b.kind].name, last, command("End turn", "end", {}, true)];
+        return [b.icon + " " + b.name, last, command("End turn", "end", {}, true)];
       default:
         return ["Spin the wheel", "Spin 1–10 and drive that many spaces. You must stop at every stop sign. " +
           (p.career === null ? "No Pay Day yet." : "Pay Day collects " + money(R.salary(p)) + "."),
@@ -147,13 +202,18 @@ function life() {
         return `<small><b>${player(i)}</b> · cash ${money(t.cash)} + house ${money(t.house)} + children ${money(t.children)} + retirement ${money(t.retirement)} − loans ${money(-t.loans)} = <b>${money(t.total)}</b></small><br>`;
       }).join(""));
     }
-    const [title, prompt, controls] = panelContent(), p = current(), b = R.spaces[p.pos];
-    const log = g.log.slice(-3).reverse().map(entry => `<div>${safeText(entry)}</div>`).join("");
+    const [title, prompt, controls] = panelContent(), told = busy ? prior : g, p = told.players[g.current], b = R.spaces[p.pos];
+    // While the car is moving, the panels keep the old totals so nothing gives the result away.
+    const log = told.log.slice(-3).reverse().map(entry => `<div>${safeText(entry)}</div>`).join("");
     draw(`<section class="rl-scene">
       <div class="rl-stage"></div>
+      <div class="rl-toast" aria-hidden="true"></div>
+      <div class="rl-wage" aria-hidden="true"></div>
+      <div class="rl-show " aria-live="polite"></div>
       <aside class="rl-right">
         <section class="rl-panel rl-action" style="--band:${R.kinds[b.kind].color}">
           <div class="rl-label">${player(turn)} · ${money(p.cash)} cash · Round ${g.round}</div>
+          <div class="rl-place" style="--place:${R.places[b.lane].color}">${R.places[b.lane].icon} ${R.places[b.lane].name}</div>
           <h2>${title}</h2>
           <div class="rl-prompt" aria-live="polite">${prompt}</div>
           <div class="rl-controls">${controls}</div>
@@ -168,7 +228,7 @@ function life() {
       <aside class="rl-left">
         <section class="rl-panel">
           <div class="rl-label">Teams</div>
-          ${g.players.map(ledger).join("")}
+          ${told.players.map(ledger).join("")}
           <div class="rl-bank">Loans are ${money(R.loanUnit)} each and repaid at ${money(R.loanRepay)}.</div>
         </section>
       </aside>

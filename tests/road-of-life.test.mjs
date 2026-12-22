@@ -38,12 +38,12 @@ test("table layout spreads every space apart, keeps roads smooth and inside the 
   R.spaces.forEach(s => s.next.forEach(n => { near.add(s.id + "-" + n); near.add(n + "-" + s.id); }));
   R.spaces.forEach(s => s.next.forEach(n => {
     const d = Math.hypot(L[s.id].x - L[n].x, L[s.id].z - L[n].z);
-    assert.ok(d > .38 && d < 1.9, s.id + "→" + n + " " + d);
+    assert.ok(d > 1.25 && d < 3.3, s.id + "→" + n + " " + d);
   }));
   for (const a of R.spaces) {
-    assert.ok(Math.abs(L[a.id].x) < 8 && Math.abs(L[a.id].z) < 4.3);
+    assert.ok(Math.abs(L[a.id].x) < 21 && Math.abs(L[a.id].z) < 14);
     for (const b of R.spaces.slice(a.id + 1)) if (!near.has(a.id + "-" + b.id))
-      assert.ok(Math.hypot(L[a.id].x - L[b.id].x, L[a.id].z - L[b.id].z) > .5, a.id + " " + b.id);
+      assert.ok(Math.hypot(L[a.id].x - L[b.id].x, L[a.id].z - L[b.id].z) > 1.6, a.id + " " + b.id);
   }
 });
 
