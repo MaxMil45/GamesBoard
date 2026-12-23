@@ -59,7 +59,7 @@ const assert = require("node:assert/strict");
       start(2,true);
     });
     assert.equal(await page.locator("canvas[aria-label*='flat']").count(),1);
-    await click("College · borrow £60,000");
+    await click("🎓 College · borrow £60,000");
     await page.getByRole("button",{name:"Spin the wheel",exact:true}).waitFor({timeout:5000});
     assert.ok(await page.evaluate(() => validSave(matchSnapshot())));
     assert.deepEqual(errors,[]);
