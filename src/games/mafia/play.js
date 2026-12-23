@@ -23,7 +23,7 @@ function mafia() {
   let g = s.match ||= M.create(teams, s.settings, gameRandom);
   const town = mafiaTown(seats.map(player), colors);
   // `turnOf` is who holds the screen, and `secret` is what only they may read.
-  let turnOf = null, secret = null, here = false, late = false, spoken = -1, ends = 0, timers = [], tick, lateTimer, stage = "";
+  let turnOf = null, secret = null, here = false, late = false, spoken = -1, ends = 0, timers = [], tick, lateTimer, stage = "", waking = 0;
   const humans = seats.filter(i => !isBot(i)), living = () => M.living(g), stamp = () => g.night * 10 + ["roles","night","morning","day","vote","verdict"].indexOf(g.phase);
   const sharing = () => humans.filter(p => here || !phoneNames[p]);
   const list = who => who.length < 2 ? who.join("") : who.slice(0, -1).join(", ") + " and " + who.at(-1);
@@ -36,16 +36,18 @@ function mafia() {
     if (s !== session) GamesBoardVoice.stop();
     calm();
     clearInterval(tick);
+    clearTimeout(waking);
     clearTimeout(lateTimer);
   }).observe($, { childList:true });
 
   const theRole = i => { const role = M.ROLES[g.roles[i]].name; return g.roles[i] === "villager" ? "a Villager" : g.roles[i] === "mafia" ? "in the Mafia" : "the " + role; };
   // The line everyone hears, and a second one to read. Never anything the table should not know.
   function story() {
+    if (waking) return ["The sun comes up", "One by one, the curtains open."];
     const was = i => g.rules.reveal ? player(i) + " was " + theRole(i) + "." : "Nobody knows who they were.";
     if (g.phase === "roles") return ["Find out who you are", "Look at your secret role, and show nobody."];
     if (g.phase === "night") return ["Night " + g.night + ". The town goes to sleep", "Everybody has something to choose."];
-    if (g.phase === "day") return ["Who did it?", "Talk it over, and point at the one you suspect."];
+    if (g.phase === "day") return ["Who do you suspect?", "Talk it over, and point at someone."];
     if (g.phase === "vote") return ["Time to vote", "Who should leave the town?"];
     const l = g.last;
     if (l.type === "dawn") return l.hit !== null ? [player(l.hit) + " did not wake up", was(l.hit)] :
@@ -70,6 +72,20 @@ function mafia() {
     if (g.phase !== before) changed();
     render();
   }
+  // At dawn the lights come on house by house, and for a moment nobody says whose stays dark.
+  const DAWN = 3200;
+  const shown = v => !waking || g.last.hit === null ? { ...v, waking:!!waking } :
+    { ...v, waking:true, dark:g.last.hit, last:{}, out:g.out.filter(o => o.seat !== g.last.hit), alive:v.alive.map((on, i) => on || i === g.last.hit), known:v.known.map((r, i) => i === g.last.hit && v.role !== r ? null : r) };
+  function wake() {
+    waking = 0;
+    if (s !== session || s.completed || g.phase !== "morning") return;
+    news();
+    render();
+  }
+  function news() {
+    if (g.last.hit !== null) GamesBoardParty.callout(player(g.last.hit), "did not wake up", "#ff7a86", { ms:3000 });
+    else GamesBoardParty.callout("Everyone woke up", g.last.safe ? "The Doctor was there" : "", "#8ff0b4", { ms:2600 });
+  }
   // Every new part of the story starts here.
   function changed() {
     calm();
@@ -79,8 +95,9 @@ function mafia() {
     if (g.phase === "night") sfx("dusk");
     if (g.phase === "morning") {
       sfx("dawn");
-      if (g.last.hit !== null) GamesBoardParty.callout(player(g.last.hit), "did not wake up", "#ff7a86", { ms:3000, after:1400 });
-      else GamesBoardParty.callout("Everyone woke up", g.last.safe ? "The Doctor was there" : "", "#8ff0b4", { ms:2600, after:1400 });
+      // Without the sunrise there is nothing to wait for.
+      if (document.body.matches(".reduced-motion,.low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches) news();
+      else waking = setTimeout(wake, DAWN);
     }
     if (g.phase === "day" && s.settings.talk) ends = performance.now() + s.settings.talk * 1000;
     if (g.phase === "vote") sfx("gavel");
@@ -109,7 +126,7 @@ function mafia() {
       if (g.phase === "night") return M.mayPick(g, p) ? ["pick"] : [];
       if (g.phase === "day") return g.alive[p] ? ["point","ready"] : [];
       if (g.phase === "vote") return g.alive[p] && g.votes[p] === null ? ["vote"] : [];
-      return ["next"];
+      return waking ? [] : ["next"];
     },
     act(p, kind, value) {
       // Each order carries the moment it belongs to, so a late tap cannot count towards the next one.
@@ -124,7 +141,7 @@ function mafia() {
     },
     view(p) {
       const [title, text] = story(), clock = g.phase === "day" && s.settings.talk ? { left:Math.max(0, Math.round(ends - performance.now())), total:s.settings.talk * 1000 } : null;
-      return { kind:"mafia", seat:p, stamp:stamp(), ...M.view(g, p), names:seats.map(player), colors, title, text, clock, elsewhere:here,
+      return { kind:"mafia", seat:p, stamp:stamp(), ...shown(M.view(g, p)), names:seats.map(player), colors, title, text, clock, elsewhere:here,
         waiting:M.waiting(g).length, needed:Math.floor(humans.filter(i => g.alive[i]).length / 2) + 1 };
     },
   };
@@ -160,6 +177,7 @@ function mafia() {
   function controls() {
     const private_ = shared();
     if (private_) return private_;
+    if (waking) return "";
     if (["morning","verdict"].includes(g.phase)) return btn(g.winner ? "See who won" : g.phase === "morning" ? "Talk about it" : "Go to sleep", () => act({ type:"next" }), "primary");
     if (g.phase === "day") return '<div class="mf-clock" hidden><i></i><b></b></div>' + btn("Vote now", () => act({ type:"call" }), "primary");
     const left = M.waiting(g), ghosts = humans.filter(p => !g.alive[p] && phoneNames[p]);
@@ -172,18 +190,20 @@ function mafia() {
     const held = stage === g.phase + turnOf + !!secret ? [...$.querySelectorAll(".mf-bar button")].indexOf(document.activeElement) : -1;
     stage = g.phase + turnOf + !!secret;
     const [title, text] = story(), hide = secret !== null || turnOf !== null;
-    show(row("<h2>Mafia</h2><b class=active>" + (g.phase === "roles" ? "Before dark" : (["night","morning"].includes(g.phase) ? "Night " : "Day ") + g.night) + " · " + living().length + " in town</b>") +
+    show(row("<h2>Mafia</h2><b class=active>" + (g.phase === "roles" ? "Before dark" : (["night","morning"].includes(g.phase) ? "Night " : "Day ") + g.night) + " · " + (living().length + (waking && g.last.hit !== null ? 1 : 0)) + " in town</b>") +
       '<section class="mf-scene' + (hide ? " mf-hidden" : "") + '" data-tv><div class="mf-stage"></div><div class="mf-story"><h2 aria-live="polite">' + title + "</h2><p>" + text + '</p></div><div class="mf-bar">' + controls() + "</div>" +
       (!here && humans.some(p => phoneNames[p]) ? '<div class="yk-swap">' + btn("Use this screen instead", () => { here = true; render(); }) + "</div>" : "") + "</section>");
     $.querySelector(".mf-stage").append(town.root);
     // Settle the old scene first, so the change from night to day is seen.
     town.root.getBoundingClientRect();
-    town.update(M.view(g, null), seats.map(player), M.ROLES);
+    town.update(shown(M.view(g, null)), seats.map(player), M.ROLES);
     const buttons = [...$.querySelectorAll(".mf-bar button")];
     (buttons[held] || buttons.find(b => b.matches(".primary")) || buttons[0])?.focus({ preventScroll:true });
     if (!buttons.length) document.activeElement?.blur();
-    if (spoken !== stamp() && s.settings.voice) GamesBoardVoice.say(moment());
-    spoken = stamp();
+    if (!waking) {
+      if (spoken !== stamp() && s.settings.voice) GamesBoardVoice.say(moment());
+      spoken = stamp();
+    }
     plan();
   }
   function plan() {

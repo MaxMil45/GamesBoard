@@ -329,6 +329,12 @@ function quiz() {
     }).join("");
   }
 
+  // After the reveal, everyone who tapped an answer is shown beside it. Being wrong is more fun in company.
+  function picked(i, chosen) {
+    if (!Object.keys(guesses).length) return "";
+    const who = g.players.map((_, n) => n).filter(n => (n === g.current ? chosen : guesses[n]) === i);
+    return who.length ? `<span class="tq-picks">${who.map((n, k) => `<i style="--team:${colors[n]};--k:${k}">${partyText(player(n))}</i>`).join("")}</span>` : "";
+  }
   // The question takes the whole screen. The board waits behind it.
   function questionStage() {
     const q = g.question, r = g.phase === "reveal" ? g.result : null, cat = G.categories[q.category];
@@ -337,7 +343,7 @@ function quiz() {
     const answers = q.options.map((option, i) => {
       const look = r ? (i === right ? "right" : i === chosen ? "wrong" : "faded") : "";
       const mark = r && i === right ? "✓" : r && i === chosen ? "✗" : "ABCD"[i];
-      return btn(`<b>${mark}</b><span>${partyText(option)}</span>`, () => answer(i), "tc-choice " + look, Boolean(r));
+      return btn(`<b>${mark}</b><span>${partyText(option)}</span>${r ? picked(i, chosen) : ""}`, () => answer(i), "tc-choice " + look, Boolean(r));
     }).join("");
     const again = r && (r.hit || teams === 1);
     return `<section class="tq ${q.final ? "tq-final" : ""} ${r ? (r.hit ? "tq-hit" : "tq-miss") : ""}" style="--band:${cat.color};--ink:${cat.ink}">

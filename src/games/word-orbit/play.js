@@ -302,7 +302,7 @@ function words() {
     }
 
     return `<section class="cw-panel cw-key-panel" data-tv>
-      <div class="cw-label"><span>Secret Key Card</span><span>TV offline</span></div>
+      <div class="cw-label"><span>Secret Key Card</span><span>On this TV</span></div>
       <div class="cw-key-note">Clue-givers see the key privately on their phone, or reveal it briefly on TV.</div>
       ${btn("Show key briefly", () => setPeek(1))}
       ${table ? `<div class="cw-btn-row">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}

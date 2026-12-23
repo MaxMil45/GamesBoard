@@ -18,30 +18,30 @@ from kokoro_onnx import Kokoro
 # Each moment has a few versions, so a long game does not repeat itself. Keep the counts in src/core/voice.js the same.
 STORY = {
     "roles": ["Good evening, everyone, and welcome to town. Have a quiet look at your secret role... and keep that face nice and straight.",
-              "Hello, and welcome! Take a peek at your role. Don't show anybody, and try not to grin."],
+              "Have a look at your role. Whatever it says, try to look pleased."],
     "night": ["Night's falling, so off to sleep, everyone. Well... almost everyone. Make your choice, nice and quietly.",
               "It's getting late. The lights go out all over town, and everybody has a choice to make.",
-              "And it's dark again. No peeking at anybody else's screen, please. Who will you choose?"],
+              "The blinds are drawn. Make your choice, and keep your eyes on your own screen."],
     "hit": ["Good morning, everyone. Oh. Oh dear. I'm afraid somebody didn't wake up.",
-            "Morning, all. I'm so sorry, but it's bad news. We've lost somebody in the night.",
+            "Morning. I'm afraid we're one short today.",
             "The sun's up, but there's an empty chair at breakfast."],
     "safe": ["Good morning! And it really is a good one. The Mafia came calling, but the Doctor got there first.",
-             "Everybody's here! That was close, though. Somebody owes the Doctor a very large thank you."],
+             "Everyone's accounted for. Someone had a very good Doctor last night."],
     "quiet": ["Good morning! Everyone's still here. What a lovely, quiet night.",
               "Well, how about that? Not a peep all night, and nobody's missing."],
-    "day": ["So, who did it? Talk it over, and point at the person you suspect.",
+    "day": ["So, who do you suspect? Talk it over, and point at someone. It's perfectly polite, just this once.",
             "Right then, let's hear it. Who's been acting a bit strange?",
-            "Somebody here isn't telling the truth. Have a chat, and see if you can work out who."],
+            "Right. Who's got a convincing explanation for all this?"],
     "vote": ["Okay, it's time to vote. Who should leave town?",
-             "That's enough talking! Cast your votes, please. Nobody will see them until everyone's finished."],
+             "Let's put it to a vote. We'll see what everyone's decided once you've all finished."],
     "out": ["The votes are in, and the town has decided. Off you go, I'm afraid.",
             "Well, that's settled. Time to pack your bags. No hard feelings!"],
     "outmafia": ["The votes are in... and you got one! That was the Mafia. Nicely done, everybody.",
                  "Would you believe it? You were right! One less Mafia to worry about."],
-    "outtown": ["The votes are in... and, oh no. They were innocent all along. Sorry about that!",
+    "outtown": ["Oh dear. You've just sent away someone who wasn't in the Mafia.",
                 "Ah. Well, this is awkward. They weren't in the Mafia at all."],
     "tied": ["It's a tie! So nobody's going anywhere. Not today, at least.",
-             "You couldn't agree, could you? It's a tie, so everybody stays."],
+             "A tie. Everyone gets to stay, including the person you were quite sure about."],
     "nobody": ["You've decided to send nobody away. Very kind of you. Let's hope it was wise."],
     "town": ["And that's it! The Mafia are gone, and the town can sleep safely again. Well played, everyone!"],
     "mafia": ["Oh, that's the end of it. The Mafia have taken over the town, and they were sitting right next to you the whole time."],
@@ -53,6 +53,7 @@ RULES = [
      "One person on each team is the clue-giver. Only they can see the key, on their phone. They say one word, and a number. "
      "So, ocean, two, means two of our words have something to do with the ocean. "
      "Everyone else talks it over and picks. You have to guess at least once, and you can have one more guess than the number. "
+     "If the number is zero, or no limit, you can keep guessing for as long as you dare. "
      "Pick wrong, and your turn's over. And whatever you do, stay away from the Blackout card. Touch that one, and your team loses on the spot. "
      "Find all of your agents first, and you win!"),
     ("trivial-chase", "This is Trivial Chase, and it's all about questions. On your turn, roll the die and choose one of the topics you're offered. "
@@ -90,7 +91,7 @@ RULES = [
     ("you-know", "This is You Know, and it's nice and simple. Get rid of all your cards before anybody else does. "
      "On your turn, play a card that matches the colour, the number, or the symbol on top of the pile. If you can't, draw one. "
      "Some cards skip the next player, turn the game around, or make somebody pick up more. Wild cards let you choose the colour. "
-     "Now, this is the important part. When you're about to be down to one card, press the You know button. "
+     "Now, this is the important part. When you're down to one card, press the You know button before the next player starts. "
      "If you forget, and somebody catches you, you'll be picking up two more."),
     ("mafia", "Welcome to Mafia. Everybody gets a secret role, and somebody here is up to no good. "
      "At night, everyone picks a name on their phone. The Mafia choose who won't wake up. The Doctor protects somebody. "

@@ -37,6 +37,9 @@ const assert = require("node:assert/strict");
     assert.ok(await page.evaluate(() => !!document.querySelector("canvas").getContext("webgl2")));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
+    // The table fades in once it is set out.
+    await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await page.waitForTimeout(400);
     await page.screenshot({path:"docs/screens/road-of-life.png"});
     console.log("Captured round",await page.evaluate(() => s.match.round));
     await page.reload();

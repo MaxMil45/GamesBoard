@@ -111,8 +111,11 @@ globalThis.mafiaTown = (names, colors) => {
     });
     each(".mf-house, .mf-neon", (node, i) => node.classList.toggle("gone", !v.alive[i]));
     each(".mf-grave", (node, i) => node.classList.toggle("on", !v.alive[i]));
-    // A light goes out when that player has finished for the night.
-    each(".mf-light", (node, i) => node.classList.toggle("on", v.alive[i] && ["night","roles"].includes(v.phase) && !v.done[i]));
+    // A light goes out when that player has finished for the night. In the morning they come on again one by one, for everyone who woke up.
+    each(".mf-light", (node, i) => {
+      node.style.transitionDelay = v.waking ? .7 + i * 1.6 / n + "s" : "";
+      node.classList.toggle("on", v.alive[i] && (v.phase === "morning" ? i !== v.dark : ["night","roles"].includes(v.phase) && !v.done[i]));
+    });
     const lines = v.phase === "verdict" ? v.last.votes : v.points;
     root.querySelector(".mf-lines").innerHTML = lines.map((to, from) => to === null || to >= n ? "" : arrow(from, to)).join("");
     says.replaceChildren();

@@ -441,3 +441,10 @@ main.has-tc-scene > footer {
 .tq-cat .tq-die i.on { background: #17203a; }
 .spark-stats { margin: .7em 0; font-size: .85em; display: grid; gap: .35em; text-align: left; }
 .spark-stats small { display: block; color: #d6e3f8; }
+/* Who chose which answer, once it is out. */
+.tq-picks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3em; margin-left: auto; max-width: 48%; }
+.tq-picks i { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .2em .6em; border-radius: 1em; border: 2px solid var(--team); background: #101a30; color: #fff; font: 700 .55em/1.2 "Segoe UI", sans-serif; animation: tq-pick .35s cubic-bezier(.2,1.5,.4,1) both; animation-delay: calc(.35s + var(--k) * .12s); }
+.tc-scene button.tc-choice.faded:has(.tq-picks) { opacity: .75; }
+@keyframes tq-pick { from { opacity: 0; transform: scale(.3); } }
+.reduced-motion .tq-picks i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tq-picks i { animation: none; } }

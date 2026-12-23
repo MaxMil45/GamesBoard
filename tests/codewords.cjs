@@ -82,6 +82,9 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
     await page.waitForTimeout(300);
+    // The table fades in once it is set out.
+    await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await page.waitForTimeout(400);
     await page.screenshot({ path: "docs/screens/codewords.png" });
     console.log("Captured mid-game 1920x1080 screenshot to docs/screens/codewords.png");
 

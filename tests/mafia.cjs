@@ -73,6 +73,12 @@ server.stderr.pipe(process.stderr);
     assert.equal(await tv.evaluate(() => s.match.phase), "night");
     await choose(6, "Ana");
     await tv.waitForFunction(() => s.match.phase === "morning");
+    // Nobody hears who is gone until the sun is up: not on the TV, and not on any phone.
+    assert.deepEqual(await tv.evaluate(() => {
+      const hit = s.match.last.hit;
+      return [hit, document.querySelector(".mf-story h2").innerText, document.querySelectorAll(".mf-grave.on").length, companion.open(0).length,
+        [0,1,2,3].every(p => companion.view(p).alive[hit] && !companion.view(p).out.length && companion.view(p).title === "The sun comes up")];
+    }), [3, "The sun comes up", 0, 0, true]);
     await phones[3].getByText("You did not wake up").waitFor();
     // What every phone was sent, word for word: only the right ones ever knew.
     const sent = heard.map(list => list.map(text => JSON.parse(text).dashboard).filter(d => d?.kind === "mafia"));
@@ -94,7 +100,7 @@ server.stderr.pipe(process.stderr);
     await tap(1, /^Ana/);
     await tv.waitForFunction(() => document.querySelectorAll(".mf-lines path").length === 1);
     await tap(4, /^Ana/);
-    await phones[0].getByText("Who did it?").waitFor();
+    await phones[0].getByText("Who do you suspect?").waitFor();
     await tv.waitForFunction(() => document.querySelectorAll(".mf-lines path").length === 2);
     assert.doesNotMatch(await phones[1].locator(".mafia").innerText(), /in the Mafia/);
     assert.match(await hold(1), /Night 1: Ana is in the Mafia/);

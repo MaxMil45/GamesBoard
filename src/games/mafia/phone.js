@@ -86,7 +86,7 @@ const mafiaPhone = (() => {
     if (d.clock) { tick(); clock = setInterval(tick, 200); }
     if (!d.alive[d.seat]) return [...say("You are a ghost", "Listen, but tell them nothing."), ...timer, cast()];
     const pointed = i => d.points.flatMap((t, p) => t === i && p !== d.seat ? [d.names[p]] : []).join(", ");
-    return [...say("Who did it?", "Tap someone to point at them on the TV."), ...timer, people(d.targets, d.pick, i => order("point", i), i => pointed(i) && "👉 " + pointed(i)),
+    return [...say("Who do you suspect?", "Tap someone to point at them on the TV."), ...timer, people(d.targets, d.pick, i => order("point", i), i => pointed(i) && "👉 " + pointed(i)),
       button(d.done[d.seat] ? "Ready. Tap to keep talking" : "I am ready to vote", d.done[d.seat] ? "" : "primary", () => order("ready")),
       make("p", "", "The vote starts when " + d.needed + " of you " + (d.needed === 1 ? "is" : "are") + " ready.")];
   }
@@ -103,7 +103,7 @@ const mafiaPhone = (() => {
   function news() {
     const gone = d.last.hit ?? d.last.out ?? null, me = gone === d.seat;
     return [...say(me ? (d.phase === "morning" ? "You did not wake up" : "The town sent you away") : d.title, me ? "You are a ghost now. You know every secret, so keep a straight face." : d.text),
-      button(d.winner ? "See who won" : d.phase === "morning" ? "Talk about it" : "Go to sleep", "primary", () => order("next")), ...(d.alive[d.seat] ? [] : [cast()])];
+      ...(d.waking ? [] : [button(d.winner ? "See who won" : d.phase === "morning" ? "Talk about it" : "Go to sleep", "primary", () => order("next"))]), ...(d.alive[d.seat] ? [] : [cast()])];
   }
   function draw() {
     if (peeking) return;

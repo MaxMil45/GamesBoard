@@ -66,6 +66,9 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
     await page.waitForTimeout(600);
+    // The table fades in once it is set out.
+    await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await page.waitForTimeout(400);
     await page.screenshot({ path: "docs/screens/battlefleet.png" });
     const summary = await page.evaluate(() => ({ phase: s.match.phase, shots: s.match.history.length,
       mine: GamesBoardFleet.afloat(s.match, 0), theirs: GamesBoardFleet.afloat(s.match, 1) }));
@@ -167,6 +170,9 @@ const assert = require("node:assert/strict");
     }
     assert.equal(await page.locator(".bf-private").count(), 0);
     await page.waitForTimeout(500);
+    // The table fades in once it is set out.
+    await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await page.waitForTimeout(400);
     await page.screenshot({ path: "docs/screens/battlefleet-teams.png" });
 
     // Flat fallback: no WebGL, same game, canvas taps place and fire.

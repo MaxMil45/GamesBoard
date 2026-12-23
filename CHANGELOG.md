@@ -1,5 +1,13 @@
 # Changelog
 
+## Livelier moments
+
+- **Mafia** has a proper dawn. The sun rises, the lights come on house by house, and one stays dark for a moment before anybody is told why. No phone knows first.
+- **Trivial Chase** shows who picked which answer once the right one is out.
+- **Oligopoly** sends banknotes from the team that paid to the team that was paid. The amounts now wait until the city screen has closed, so they can be seen.
+- **The narrator** has nine new Mafia lines, and the spoken rules cover 0 and no limit in Codewords and when to press You know!
+- **Fixed in You Know:** looking at a doubted player's hand could crash a phone or show a wild card in the wrong colour.
+
 ## A friendlier voice
 
 - **The robot voice is gone.** Mafia is told by a warm recorded voice, with several versions of each line. It never talks over itself.

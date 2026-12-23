@@ -421,7 +421,7 @@ server.stderr.pipe(process.stderr);
     assert.deepEqual(await tv.evaluate(()=>s.match.hands.map(h=>h.length)),[3,3]);
     assert.deepEqual(await tv.evaluate(()=>[companion.view(0).hand.length,'hands' in companion.view(0),JSON.stringify(companion.view(0)).includes('guilty')]),[3,false,false]);
     assert.equal(await tv.locator('.yk-card').count(),0);
-    await dealCards([[104,2,3],[5,30,80]],1);
+    await dealCards([[104,2,3,7,27,54,100],[5,30,80]],1);
     await inHand(0,'Red 2').waitFor();
     await inHand(0,'Wild Draw Four').click();
     await phones[0].getByText('You still hold red. If they challenge, you draw 4.').waitFor();
@@ -429,7 +429,9 @@ server.stderr.pipe(process.stderr);
     await inHand(1,'Challenge').click();
     await phones[1].getByText('Ana’s hand, only for you').waitFor();
     assert.equal(await phones[0].getByText('only for you').count(),0);
-    assert.deepEqual(await tv.evaluate(()=>[s.match.hands.map(h=>h.length),s.match.current]),[[6,3],1]);
+    assert.deepEqual(await tv.evaluate(()=>[s.match.hands.map(h=>h.length),s.match.current]),[[10,3],1]);
+    // A plain wild in that hand has no colour yet, wherever it sits.
+    assert.ok(await phones[1].evaluate(()=>[...document.querySelectorAll('.know .fan img')].at(-1).src===KnowCards.picture(100)));
     console.log('You Know private hands, catching and challenge passed');
     // House rules from the phones: a long hand to swipe, flick to play, swap, stack and jump in.
     const houseDeal=(hands,top,rules)=>tv.evaluate(([hands,top,rules])=>{

@@ -127,7 +127,9 @@ function oligopoly() {
       const fresh = freshLog(before.log, g.log);
       takeover = landing(action,mover,from,auto,fresh);
       const change = g.players.map((p,i) => p.cash - before.players[i].cash);
-      if (change.some(Boolean)) flash = { change, at:performance.now() };
+      // Money that went straight from one team to another travels across the ledger.
+      if (change.some(Boolean)) flash = { change, at:0, rent:fresh.map(line => /^Paid £\d+ rent to T(\d)/.exec(line)).filter(Boolean).map(m => [mover, m[1] - 1]).at(-1) ||
+        (change.reduce((a, b) => a + b, 0) === 0 && change.filter(x => x < 0).length === 1 && change.filter(x => x > 0).length === 1 ? [change.findIndex(x => x < 0), change.findIndex(x => x > 0)] : null) };
       // Building or raising money usually takes several steps, so the list stays open between them.
       if (Array.isArray(page) && page.includes(action.type) && !auto && !(before.debt && !g.debt) &&
         H.owned(g,g.current).some(b => H.options(g,b.index).some(type => page.includes(type)))) menu = page;
@@ -465,12 +467,30 @@ function oligopoly() {
     peek.innerHTML = deedCard(b);
     scene.append(peek);
   }
+  // A few banknotes fly from the team that paid to the team that was paid.
+  function sendNotes(from, to) {
+    const cards = $.querySelectorAll(".op-player"), a = cards[from]?.getBoundingClientRect(), b = cards[to]?.getBoundingClientRect();
+    if (!a?.width || !b?.width || from === to || document.body.matches(".reduced-motion,.low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    sfx("notes");
+    for (let k = 0; k < 5; k++) {
+      const note = document.createElement("div");
+      note.className = "op-note";
+      note.setAttribute("aria-hidden", "true");
+      note.textContent = "£";
+      note.style.left = a.right - a.width * .3 + "px";
+      note.style.top = a.top + a.height * .3 + "px";
+      document.body.append(note);
+      const fall = b.top - a.top, bow = a.width * (.28 + k * .05);
+      note.animate([{ transform:"scale(.4)", opacity:0 }, { transform:`translate(${bow}px,${fall * .5}px) rotate(${k * 40 - 80}deg)`, opacity:1, offset:.5 },
+        { transform:`translate(0,${fall}px) rotate(${k * 9 - 18}deg) scale(.7)`, opacity:0 }], { duration:850, delay:k * 90, easing:"ease-in-out", fill:"both" }).onfinish = () => note.remove();
+    }
+  }
   // Every set as a small stack, one bar per deed: colour for a deed held, dark for one still to get.
   const stacks = [...H.sets.map((_,i) => b => b.set === i), b => b.kind === "station", b => b.kind === "utility"]
     .map(pick => H.board.filter(pick));
   function ledger(view, p, i) {
     const lots = H.owned(view,i), now = performance.now();
-    const moved = flash && now - flash.at < 2600 && !busy ? flash.change[i] : 0;
+    const moved = flash?.at && now - flash.at < 2600 && !busy ? flash.change[i] : 0;
     const sets = stacks.map(list => {
       const mine = list.map(b => view.deeds[b.index]).map(d => d.owner === i ? (d.mortgaged ? "op-owed" : "op-held") : "");
       return `<span class="${mine.every(Boolean) ? "op-full" : ""}" style="--band:${color(list[0])}">${mine.map(c => `<i class="${c}"></i>`).join("")}</span>`;
@@ -699,6 +719,9 @@ function oligopoly() {
     const bank = H.supply(view), b = H.board[spot];
     const log = view.log.slice(-4).reverse().map(entry => `<div>${named(entry)}</div>`).join("");
     const sheet = !busy && !takeover && !stranded() && !!(g.offer || draft);
+    // A city on the screen hides the ledger, so the money waits until people can see it move.
+    const paying = flash && !flash.at && !busy && !takeover;
+    if (paying) flash.at = performance.now();
     draw(`<section class="op-scene">
       <div class="op-stage"></div>
       ${takeover ? takeoverView() : ""}
@@ -735,6 +758,7 @@ function oligopoly() {
     } else stage.append(oligopolyFlat(view,colors,inspect,spot));
     paintNotice();
     paintInspect();
+    if (paying && flash.rent) sendNotes(...flash.rent);
     if (takeover) {
       const scene = $.querySelector(".op-takeover"), d = g.deeds[takeover.index];
       if (table && !staged) raiseStage();

@@ -449,3 +449,5 @@ main.has-op-result .result h2:empty { display: none; }
 }
 /* The country's flag beside a city's name. */
 .op-deed .flag, .op-take-title .flag, .op-inspect .flag { height: .78em; margin-right: .35em; border-radius: .1em; vertical-align: -.02em; box-shadow: 0 1px 3px #0007; }
+/* A banknote on its way from one team to another. */
+.op-note { position: fixed; z-index: 30; width: 2.6em; height: 1.35em; display: grid; place-items: center; border: 2px solid #f7efd2; border-radius: .2em; background: #2f8f5b; color: #f7efd2; font: 800 clamp(16px, 1.7vw, 48px)/1 "Segoe UI", sans-serif; box-shadow: 0 .2em .6em #0008; pointer-events: none; }
