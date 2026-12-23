@@ -1,5 +1,5 @@
 // Run with node tests/you-know.cjs. Plays You Know in Edge on one screen: against computers, passed between
-// two people, resumed after a reload and without WebGL. Refreshes docs/screens/you-know.png.
+// two people, resumed after a reload and without WebGL. Refreshes docs/screens/you-know.png and you-know-mischief.png.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
@@ -11,12 +11,15 @@ const { pathToFileURL } = require("node:url");
     page.on("pageerror", e => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem("gamesboard:quality", "High"));
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
+    // Every colour and number has a picture of its own.
+    assert.equal(await page.evaluate(() => new Set(GamesBoardKnow.cards.flatMap((card, id) => typeof card.face === "number" ? KnowCards.picture(id) : [])).size), 40);
     // Puts chosen hands on the table. Every other card goes to the deck.
     const deal = (hands, top, bots, extra = {}) => page.evaluate(([hands, top, bots, extra]) => {
       intro(7);
       start(hands.length, bots.length > 0, bots);
       const used = [...hands.flat(), top];
-      const match = { ...s.match, hands, pile:[top], deck:GamesBoardKnow.cards.map(c => c.id).filter(id => !used.includes(id)), color:GamesBoardKnow.cards[top].color,
+      const match = { ...s.match, hands, pile:[top], deck:GamesBoardKnow.pack(extra.rules).filter(id => !used.includes(id)), color:GamesBoardKnow.cards[top].color,
         dir:1, current:0, phase:"play", drawn:null, exposed:null, called:null, bluff:null, shown:null, result:null, ...extra };
       s = { ...s, match };
       know();
@@ -42,6 +45,7 @@ const { pathToFileURL } = require("node:url");
     await press("Green").click();
     assert.deepEqual(await page.evaluate(() => [s.match.color, s.match.current]), [2, 1]);
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name:/Continue · You Know/ }).click();
     assert.equal(await page.evaluate(() => game === 7 && s.match.hands[0].length), 2);
 
@@ -63,12 +67,36 @@ const { pathToFileURL } = require("node:url");
     await page.getByText("Player 1 wins!").waitFor({ timeout:8000 });
     assert.equal(await page.locator(".confetti i").count(), 110);
 
+    // The Mischief Pack: a look at the cards, then a potato, a trade and a sweep from this screen.
+    await page.evaluate(() => { localStorage.setItem("gamesboard:yk-rules", JSON.stringify({ mischief:true })); intro(7); });
+    await page.getByRole("button", { name:/See the new cards/ }).click();
+    assert.equal(await page.locator(".yk-gallery li").count(), 6);
+    await page.getByRole("button", { name:"Got it" }).click();
+    const rules = await page.evaluate(() => ({ ...GamesBoardKnow.RULES, mischief:true }));
+    await deal([[116,28,55,3], [5,30,80], [6,31,81]], 1, [1,2], { rules });
+    await card("Red Hot Potato").click();
+    await page.getByText(/Pick a card to hand to/).waitFor();
+    await page.evaluate(() => document.querySelector(".confetti")?.remove());
+    await page.screenshot({ path:"docs/screens/you-know-mischief.png" });
+    await card("Yellow 3").click();
+    assert.deepEqual(await page.evaluate(() => [s.match.hands[0], s.match.hands[1].includes(28)]), [[55,3], true]);
+    await deal([[122,28,55], [5,30,80], [6]], 1, [1,2], { rules });
+    await card("Wild Trade").click();
+    await press("Blue").click();
+    await page.locator(".yk-scene").getByRole("button", { name:/ · 1$/ }).click();
+    assert.deepEqual(await page.evaluate(() => [s.match.hands[0], s.match.hands[2], s.match.color]), [[6], [28,55], 3]);
+    await deal([[108,2,3,55], [5,30,80]], 1, [1], { rules });
+    await card("Red Clear Out").click();
+    assert.deepEqual(await page.evaluate(() => s.match.hands[0]), [55]);
+    await page.evaluate(() => localStorage.removeItem("gamesboard:yk-rules"));
+
     // How to play opens over a match and closes back onto it.
     await deal([[2,3], [5,30,80]], 1, [1]);
     await page.getByRole("button", { name:"How to play" }).click();
     await page.getByRole("heading", { name:"How to play You Know" }).waitFor();
     await page.getByRole("button", { name:"Got it" }).click();
-    assert.equal(await page.locator("dialog").count(), 0);
+    // The browser takes the dialog away just after the press, not during it.
+    await page.locator("dialog").waitFor({ state:"detached", timeout:3000 });
 
     // The shelf runs from short games to long ones, and Surprise us picks another one.
     await page.evaluate(() => home());

@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="src/games/odd-one-in/phone.css">
 <link rel="stylesheet" href="src/games/word-orbit/phone.css">
 <link rel="stylesheet" href="src/games/scenic-route/phone.css">
+<link rel="stylesheet" href="src/games/mafia/phone.css">
 <link rel="stylesheet" href="src/core/party.css">
+<script src="src/core/voice.js"></script>
 <script src="src/core/party.js"></script>
 <script src="src/games/harbour-street/flags.js"></script>
 <style>
@@ -238,7 +240,7 @@
 <script>
   const el = id => document.getElementById(id);
   const box = el("pad"), msg = el("turn"), nameInput = el("name"), profile = el("profile");
-  const seatColors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"];
+  const seatColors = GamesBoardParty.seats;
   let mySeat = 0;
   const token = localStorage.getItem("gamesboard-token") ||
     [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2, "0")).join("");
@@ -395,10 +397,13 @@
       if (!mySeat && !wanted) eager = false;
       el("lobby-status").textContent = count ? count + (count === 1 ? " player is" : " players are") + " at the table." : "Your phone is your private screen.";
       identity();
-      el("connection").textContent = "● Connected";
+      el("connection").textContent = "●";
+      el("connection").setAttribute("aria-label", "Connected");
+      el("connection").title = "Connected";
       if (eager && wanted) el("join").click();
     }).catch(() => {
       el("connection").textContent = "Reconnecting…";
+      el("connection").removeAttribute("aria-label");
       clearTimeout(retry);
       retry = setTimeout(() => heartbeat(true), 1200);
     }).finally(() => {
@@ -803,10 +808,11 @@
   }
   // These games bring their own rules and art to the phone, fetched once a match needs them.
   const screens = {
-    isles:{ folder:"crown-isles", files:["board-data","engine","map","phone"], ready:() => islesPhone },
+    isles:{ folder:"crown-isles", files:["board-data","lost-data","engine","map","lost-map","phone"], ready:() => islesPhone },
     know:{ folder:"last-card", files:["engine","cards","phone"], ready:() => KnowCards.ready.then(() => knowPhone) },
     faces:{ folder:"odd-one-in", files:["faces","questions","phone"], ready:() => facesPhone },
     codewords:{ folder:"word-orbit", files:["board-data","phone"], ready:() => wordsPhone },
+    mafia:{ folder:"mafia", files:["engine","phone"], ready:() => mafiaPhone },
     road:{ folder:"scenic-route", files:["board-data","engine","phone"], ready:() => roadPhone },
   };
   let screenNow = null;
@@ -892,7 +898,7 @@
       make("li", best && wins === best ? "top" : "", make("span", "", (best && wins === best ? "👑 " : "") + name), make("b", "", wins + (wins === 1 ? " win" : " wins"))))));
   }
   function render(data, n) {
-    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road"].includes(data.dashboard?.kind)) buzz(35);
+    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road","mafia"].includes(data.dashboard?.kind)) buzz(35);
     last = data.id;
     box.replaceChildren();
     const heading = document.querySelector("main > h2"), who = taken[data.seat]?.name;
@@ -937,7 +943,7 @@
       clearInterval(clockTimer);
       statusNote.textContent = "";
       drawNight(data);
-      msg.textContent = "Watching the match";
+      msg.textContent = "";
       el("game").replaceChildren(make("div", "say spectator",
         make("h2", "", "Watching the match"),
         make("p", "", data.seat ? (who || "Team " + data.seat) + " is playing now. Follow along on the TV." : "Follow along on the TV.")));
@@ -1027,8 +1033,10 @@
         while (touching) await touching;
         data.age = (data.age || 0) + Math.round(performance.now() - arrived);
         if (!signal.aborted) render(data, n);
-      } catch {
+      } catch (error) {
         if (signal.aborted) return;
+        // A lost network has no message worth keeping, but a page that cannot be drawn does.
+        if (error.message && !/fetch|network|load failed/i.test(error.message)) console.warn("The page could not be drawn", error);
         msg.textContent = "Reconnecting…";
         last = "";
         await new Promise(resolve => setTimeout(resolve, 1200));

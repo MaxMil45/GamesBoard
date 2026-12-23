@@ -15,6 +15,7 @@ const assert = require("node:assert/strict");
       if (m.type() === "warning") console.warn(m.text().slice(0, 180));
     });
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
 
     // Build a legal mid-game 2-team Codewords match with several Crimson, Cobalt and Neutral cards flipped
     // and Team 1 actively guessing on a crisp 3-word clue so the placard, key stand, stacks and 5x5 cards shine.
@@ -102,6 +103,7 @@ const assert = require("node:assert/strict");
     }, nextOwn);
 
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: "Continue · Codewords", exact: true }).click();
     assert.match(await page.locator("main").innerText(), /COASTLINE/);
 

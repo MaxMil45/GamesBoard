@@ -1,6 +1,8 @@
 // The Road of Life's world: the painted ground and the buildings of each place along the road.
 // Every place is baked into one mesh, so a whole town costs a single draw call.
 const roadWorldSize = { x:23, z:16, scale:70 };
+// The world is seen at sundown: the ground is tinted by this colour, and roadSea is the open sea after the same tint.
+const roadDusk = "#9583b0", roadSea = "#194577";
 
 // A repeatable random stream, so the world looks the same every time it is built.
 function roadRandom(seed) {
@@ -120,9 +122,23 @@ function roadPlan(ctx, layout) {
   }
   blob(.8, -2.2, 3.35, 3.05, "#f0d9a0");
   blob(.8, -2.2, 3.1, 2.8, "#79c25c");
+  // Sundown falls over all of it, then the lamps along the road light the ground beside them.
+  ctx.save();
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = roadDusk;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = "lighter";
+  for (const { x, z } of layout) {
+    const pool = ctx.createRadialGradient(X(x), Z(z), .6 * u, X(x), Z(z), 2.1 * u);
+    pool.addColorStop(0, "#ffb45a4a");
+    pool.addColorStop(1, "#ffb45a00");
+    ctx.fillStyle = pool;
+    ctx.fillRect(X(x - 2.1), Z(z - 2.1), 4.2 * u, 4.2 * u);
+  }
+  ctx.restore();
   // Bed of the road, so the raised slabs sit on something.
   ctx.lineCap = ctx.lineJoin = "round";
-  for (const [width, color] of [[1.95, "#00000022"], [1.75, "#f7ecd0"], [1.55, "#596070"]]) {
+  for (const [width, color] of [[1.95, "#00000022"], [1.75, "#c9a56a"], [1.55, "#2a2e3c"]]) {
     ctx.lineWidth = width * u;
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -142,14 +158,24 @@ function roadPlan(ctx, layout) {
     ctx.fillStyle = ink;
     ctx.fillText(text, X(x), Z(z));
   };
-  label("THE ROAD", -9.9, -3, .85, "#1c5a3a", "#fff3c4");
-  label("OF LIFE", -9.9, -1.9, .85, "#1c5a3a", "#ffd257");
+  label("THE ROAD", -9.9, -3, .85, "#0d1322", "#fff3c4");
+  label("OF LIFE", -9.9, -1.9, .85, "#0d1322", "#ffd257");
 }
 
 // Buildings and scenery. Returns run(ms), which turns the sails and rides while a team is driving.
 function roadWorld(kit, layout) {
   const T = TableThree, { scene } = kit, rnd = roadRandom(5), sites = [];
-  let parts = [], frame = new T.Group();
+  let parts = [], glows = [], frame = new T.Group();
+  // Paint loses some colour and light at sundown. Windows and lamps, in these pale yellows, are lit instead.
+  const lamps = ["#ffe59a","#fff0b0"], graded = new Map();
+  const lampLight = new T.MeshStandardMaterial({ color:"#ffd58a", emissive:"#ffb347", emissiveIntensity:1.5 });
+  const dusk = color => {
+    if (!graded.has(color)) {
+      const tone = new T.Color(color), { h, s, l } = tone.getHSL({ h:0, s:0, l:0 });
+      graded.set(color, "#" + tone.setHSL(h, s * .68, l * .74).getHexString());
+    }
+    return graded.get(color);
+  };
   const add = (shape, color, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const piece = new T.Mesh(shape);
     piece.position.set(x, y, z);
@@ -157,11 +183,12 @@ function roadWorld(kit, layout) {
     frame.add(piece);
     piece.updateWorldMatrix(true, false);
     shape.applyMatrix4(piece.matrixWorld);
-    parts.push({ shape, color, x:0, y:0, z:0 });
+    (lamps.includes(color) ? glows : parts).push({ shape, color:dusk(color), x:0, y:0, z:0 });
   };
   const box = (color, w, h, d, x, y, z, ...turn) => add(new T.BoxGeometry(w, h, d), color, x, y, z, ...turn);
-  const disc = (color, r, h, x, y, z, top = r, sides = 14, ...turn) => add(new T.CylinderGeometry(top, r, h, sides), color, x, y, z, ...turn);
-  const ball = (color, r, x, y, z, detail = 1) => add(new T.DodecahedronGeometry(r, detail), color, x, y, z);
+  const disc = (color, r, h, x, y, z, top = r, sides = 14, ...turn) => add(new T.CylinderGeometry(top, r, h, kit.tv ? Math.min(sides, r < .1 ? 5 : r < .5 ? 7 : r < 1.2 ? 12 : 24) : sides), color, x, y, z, ...turn);
+  const ball = (color, r, x, y, z, detail = 1) => add(kit.tv && r < .1 ? new T.BoxGeometry(1.5 * r, 1.5 * r, 1.5 * r) :
+    new T.DodecahedronGeometry(r, kit.tv && r < .4 ? 0 : detail), color, x, y, z);
   // An upright triangle, facing along x or z. `tall` stretches it upwards.
   const gable = (color, r, thick, x, y, z, axis, tall = 1) => {
     const shape = new T.CylinderGeometry(r, r, thick, 3, 1, false, axis === "x" ? Math.PI / 2 : Math.PI);
@@ -182,11 +209,14 @@ function roadWorld(kit, layout) {
     draw();
     frame = outer;
   }
-  const district = draw => {
+  // Each place is built in its own step, in order, so the page never stands still for long.
+  const district = draw => kit.later(() => {
     parts = [];
+    glows = [];
     draw();
-    return kit.bake(scene, parts);
-  };
+    if (glows.length) kit.bake(scene, glows, lampLight).castShadow = false;
+    kit.bake(scene, parts);
+  });
   const free = (x, z, room) => layout.every(p => Math.hypot(p.x - x, p.z - z) > room + .85) &&
     sites.every(([sx, sz, r]) => Math.hypot(sx - x, sz - z) > r + room);
   // Fills the free ground of an area with small scenery.
@@ -274,13 +304,13 @@ function roadWorld(kit, layout) {
   district(() => {
     for (const sp of spaces) {
       const a = layout[sp.id];
-      disc("#f7ecd0", .85, .1, a.x, .06, a.z, .85, 22);
-      disc("#596070", .76, .12, a.x, .062, a.z, .76, 22);
+      disc("#ffdf9e", .85, .1, a.x, .06, a.z, .85, 22);
+      disc("#3d4254", .76, .12, a.x, .062, a.z, .76, 22);
       box(kinds[sp.kind].stop ? "#fff6dc" : places[sp.lane].color, 1.3, .14, 1.3, a.x, .17, a.z, 0, -roadTilt(a.angle));
       for (const n of sp.next) {
         const b = layout[n], len = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x);
-        box("#f7ecd0", len, .1, 1.7, (a.x + b.x) / 2, .06, (a.z + b.z) / 2, 0, turn);
-        box("#596070", len, .12, 1.52, (a.x + b.x) / 2, .062, (a.z + b.z) / 2, 0, turn);
+        box("#ffdf9e", len, .1, 1.7, (a.x + b.x) / 2, .06, (a.z + b.z) / 2, 0, turn);
+        box("#3d4254", len, .12, 1.52, (a.x + b.x) / 2, .062, (a.z + b.z) / 2, 0, turn);
       }
     }
   });
@@ -571,7 +601,7 @@ function roadWorld(kit, layout) {
   });
 
   // Funfair Park: big wheel, circus tent, carousel, school, playground and bouncy castle.
-  sites.push([11.4, 14.2, 1.05]);
+  kit.later(() => { sites.push([11.4, 14.2, 1.05]); });
   district(() => {
     at(8.2, 10, 1.3, () => {
       for (const z of [-.32, .32]) for (const s of [-1, 1]) box("#ffffff", .09, 2.2, .09, s * .48, 1, z, 0, 0, s * .45);
@@ -652,7 +682,6 @@ function roadWorld(kit, layout) {
     });
     at(-10, 14.4, 1.35, () => {
       // Harbour with jetties and boats.
-      disc("#3f9fc0", 1.5, .04, 0, 0, .1, 1.5, 24);
       for (const x of [-.9, 0, .9]) box("#a8743f", .16, .1, 1.3, x, .1, 0);
       box("#a8743f", 2.2, .1, .2, 0, .1, -.62);
       [[-.45,.3,"#e4572e"],[.45,.1,"#3b6fd6"],[1.2,.5,"#ffd447"]].forEach(([x, z, color]) => at(x, z, 0, () => {

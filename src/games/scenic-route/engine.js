@@ -174,7 +174,7 @@ globalThis.GamesBoardRoad = (() => {
         check(type === "career" && cards.includes(action.card));
         p.career = action.card;
         giveBack(g, deck, cards.filter(c => c !== action.card));
-        log(g, name(id) + " became a " + careers[p.career].name + " on " + money(salary(p)));
+        log(g, name(id) + " became " + (/^[AEIOU]/.test(careers[p.career].name) ? "an " : "a ") + careers[p.career].name + " on " + money(salary(p)));
         g.offer = null;
         g.phase = after;
         break;

@@ -3,7 +3,8 @@
 // land neighbours (list each border once). Sea crossings are listed separately.
 // CODE:west:east:south:north clips a large country. After changing groupings,
 // run python src/games/crown-isles/build-map.py to rebuild the offline meshes.
-globalThis.RiskyIslesData = (() => {
+globalThis.RiskyIslesAtlas = extraRoutes => {
+  const spot = (lon,lat) => [900+lon*4.8,584-lat*6.1]; // degrees to the 1800 x 1000 chart
   const continents = [
     ["North America", 5, 0, -139, 82],
     ["South America", 2, 8, -35, -52],
@@ -11,7 +12,7 @@ globalThis.RiskyIslesData = (() => {
     ["Africa", 3, 20, -13, -32],
     ["Asia", 7, 26, 80, 85],
     ["Oceania", 2, 38, 140, -49],
-  ].map(([name, bonus, first, lon, lat]) => ({ name, bonus, first, lon, lat, ids:[] }));
+  ].map(([name, bonus, first, lon, lat]) => ({ name, bonus, first, at:spot(lon,lat), ids:[] }));
 
   const territories = [
     ["Yukon", -140, 64, "USA:-180:-130 CAN:-180:-120", [1,4]],
@@ -64,7 +65,7 @@ globalThis.RiskyIslesData = (() => {
   ].map(([name,lon,lat,codes,borders], id) => {
     const continent = continents.findLast(c => c.first <= id);
     continent.ids.push(id);
-    return { name, id, lon, lat, codes:codes.split(" "), borders,
+    return { name, id, center:spot(lon,lat), codes:codes.split(" "), borders,
       continent:continents.indexOf(continent), neighbours:[] };
   });
 
@@ -73,7 +74,11 @@ globalThis.RiskyIslesData = (() => {
     [0,29,[-180,65],[180,65]], [2,3], [3,13], [5,7], [6,7], [7,8],
     [10,21,[-33,0]], [13,14], [13,16], [14,18], [15,20], [17,22],
     [24,32], [29,37,[151,47]], [37,38,[133,17]], [38,39], [40,41],
-  ];
+    // The option for more sea routes: across the southern oceans, the Indian Ocean, the Atlantic and the Pacific.
+    ...(extraRoutes ? [
+      [25,39,[75,-13.5]], [12,25,[-13,-43]], [12,41,[-180,-51],[180,-51]], [24,33], [7,15,[-45,34]], [4,37,[-180,40],[180,40]],
+    ] : []),
+  ].map(([a,b,...way]) => [a,b,...way.map(at => spot(...at))]);
   function connect(a,b) {
     territories[a].neighbours.push(b);
     territories[b].neighbours.push(a);
@@ -84,6 +89,8 @@ globalThis.RiskyIslesData = (() => {
   const suits = ["Anchor", "Crown", "Star"];
   const cards = territories.map(t => ({ territory:t.id, suit:suits[t.id%3] }));
   cards.push({ suit:"Wild" }, { suit:"Wild" });
-  return { continents, territories, seaLinks, cards,
+  return { id:extraRoutes ? "routes" : "world", title:"The whole world", realm:"Continent", continents, territories, seaLinks, cards,
     tradeValues:[4,6,8,10,12,15], tradeIncrement:5, startingArmies:[0,0,40,35,30] };
-})();
+};
+globalThis.RiskyIslesData = RiskyIslesAtlas(false);
+globalThis.RiskyIslesRoutes = RiskyIslesAtlas(true);

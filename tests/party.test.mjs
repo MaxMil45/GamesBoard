@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 import '../src/games/bright-sparks/engine.js';
 
@@ -48,11 +48,20 @@ test('Quiz groups difficulty by round and favours least recent repeats', () => {
   assert.equal(quiz.deck(quiz.bank,quiz.bank,20,copy).pop(),quiz.bank.at(-1));
 });
 
-test('GamesBoardParty covers how-to-play rules for all 8 games', () => {
+test('Every narrator line and every guide has its recording, with none left over', async () => {
+  await import('../src/core/voice.js');
+  const { story, guides } = globalThis.GamesBoardVoice, { party } = loadParty();
+  assert.deepEqual(Object.keys(guides).sort(), Object.keys(party.rules).sort());
+  const wanted = [...Object.entries(story).flatMap(([name, count]) => Array.from({ length:count }, (_, i) => name + '-' + (i + 1) + '.mp3')),
+    ...Object.values(guides).map(name => 'rules-' + name + '.mp3')];
+  assert.deepEqual(readdirSync(new URL('../src/voice/', import.meta.url)).sort(), wanted.sort());
+});
+
+test('GamesBoardParty covers how-to-play rules for all 9 games', () => {
   const { party } = loadParty();
   const expected = [
     'Codewords', 'Trivial Chase', 'Oligopoly', 'The Road of Life',
-    'Risky Isles', 'Guess Which', 'Battlefleet', 'You Know',
+    'Risky Isles', 'Guess Which', 'Battlefleet', 'You Know', 'Mafia',
   ];
   assert.deepEqual(Object.keys(party.rules).sort(), [...expected].sort());
   for (const name of expected) {

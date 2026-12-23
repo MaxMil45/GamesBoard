@@ -5,7 +5,7 @@ const { chromium } = require("playwright"), { pathToFileURL } = require("node:ur
   const presses = Number(process.argv[2] || 600), wanted = process.argv.slice(3).map(Number);
   const b = await chromium.launch({ channel:"msedge" });
   let problems = 0;
-  await Promise.all((wanted.length ? wanted : [0,1,2,3,4,5,6,7]).map(async game => {
+  await Promise.all((wanted.length ? wanted : [0,1,2,3,4,5,6,7,8]).map(async game => {
     const p = await (await b.newContext({ viewport:{ width:1280, height:720 }, reducedMotion:"reduce" })).newPage();
     const seen = new Set();
     const report = text => { if (!seen.has(text) && seen.size < 6) { seen.add(text); problems++; console.log("game", game, text); } };
@@ -13,6 +13,7 @@ const { chromium } = require("playwright"), { pathToFileURL } = require("node:ur
     p.on("console", m => m.type() === "error" && report("CONSOLE " + m.text().slice(0, 200)));
     await p.addInitScript(() => localStorage.setItem("gamesboard:quality", "Low"));
     await p.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await p.evaluate(() => GamesBoardLoader.all());
     let matches = 0, idle = 0, seed = game * 7919 + 1;
     const random = n => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) % n;
     await p.evaluate(game => intro(game), game);

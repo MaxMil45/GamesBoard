@@ -1,30 +1,3 @@
-// Settings are copied into a fresh match so a save is independent of preferences.
-function strategySetup(i) {
-  const prefs = strategyPreferences(i);
-  const cycle = (key, count) => {
-    localStorage.setItem("strategy:" + i + key, (prefs[key] + 1) % count);
-    intro(i);
-  };
-  const length = i === 2 ? (prefs.rounds ? "Ends after " + prefs.rounds + " rounds" : "Ends with the last one standing") :
-    (prefs.rounds ? prefs.rounds + " rounds · Most territories" : "World domination");
-  const level = "Computer · " + ["Beginner", "Casual", "Experienced", "Expert"][prefs.skill];
-  if (i === 4) return row(btn(length, () => cycle("length", 3)) + btn(level, () => cycle("skill", 4))) +
-    '<h2>Setting up</h2><div class="yk-house">' + [
-      ["draft", "Countries · ", ["Dealt at random", "Choose your own"], ["Everyone starts with a random share of the world.", "Take turns to claim a country, one at a time."]],
-      ["deploy", "Starting armies · ", ["Place them yourself", "Auto-deploy"], ["You decide where your first armies stand.", "The first armies are placed for everyone. Straight to the action."]],
-      ["defence", "Defence dice · ", ["Automatic", "You choose"], ["Defenders always roll all they can, so attacks never wait.", "The defending team picks its dice every time."]],
-    ].map(([key, label, names, about]) => btn("<b>" + label + names[prefs[key]] + "</b><small>" + about[prefs[key]] + "</small>",
-      () => cycle(key, 2), prefs[key] ? "on" : "")).join("") + "</div>";
-  return row(btn(length, () => cycle("length", 3)) + btn(level, () => cycle("skill", 4)) +
-    (i === 2 ? btn("Computer turns · " + ["Full", "Quick"][prefs.pace], () => cycle("pace", 2)) : ""));
-}
-function strategyPreferences(i) {
-  const read = (key, other = 1) => Number(localStorage.getItem("strategy:" + i + key) ?? other);
-  const length = read("length");
-  return { length, skill:read("skill"), pace:read("pace", 0), rounds:(i === 2 ? [12,0,24] : [6,0,15])[length],
-    ...(i === 4 && { draft:read("draft", 0), deploy:read("deploy", 0), defence:read("defence", 0) }) };
-}
-
 function oligopoly() {
   const H = GamesBoardHarbour, session = s;
   const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c"].slice(0,teams);
@@ -35,7 +8,7 @@ function oligopoly() {
     for (const [key, cards] of Object.entries(H.decks)) order[key] = shuffle(cards.map((_,i) => i));
     s.match = H.create(teams, prefs.rounds, order);
   }
-  let g = s.match, table, cityStage, timeout, menu, draft, busy = false;
+  let g = s.match, table, cityStage, staged = false, timeout, menu, draft, busy = false;
   // The city takeover is screen-only state: it is never saved, so a resumed match shows the normal panel.
   let takeover = null;
   // Also screen-only: the state on show while a move plays out, the deed being inspected, the last
@@ -79,9 +52,15 @@ function oligopoly() {
     }, { onEvent:stageEvent, pace:() => brisk() && past && isBot(H.actor(past)) ? .45 : 1 });
     if (table) lifetime.observe($, {childList:true});
     if (localStorage.getItem("gamesboard:debug") === "1") globalThis.__oligopolyTable = table;
-    if (table) cityStage = oligopolyLandmarkStage(() => { cityStage?.dispose(); cityStage = null; });
+    // A laptop has the takeover's stage ready beforehand. A TV has less memory, so it waits for the first takeover.
+    if (table && !GamesBoardQuality.tv()) raiseStage();
   } catch (error) {
     console.warn("Oligopoly is using the flat board", error);
+  }
+
+  function raiseStage() {
+    staged = true;
+    cityStage = oligopolyLandmarkStage(() => { cityStage?.dispose(); cityStage = null; });
   }
 
   // The board reports each step of a move as it happens on screen.
@@ -250,13 +229,14 @@ function oligopoly() {
         d += ` Q${x + 80} ${(base - rise * (.3 + rnd())) | 0} ${x + 160} ${(base - rise * .25 * rnd()) | 0}`;
       return d + " V300 Z";
     };
-    let towers = "";
+    let towers = "", panes = "";
     for (let x = 0; x < 1600; x += 26 + rnd() * 26) {
       const h = 24 + rnd() * rnd() * 130, w = 18 + rnd() * 26;
       towers += `M${x | 0} 300 V${(252 - h) | 0} h${w | 0} V300 Z `;
+      for (let y = 258 - h; y < 262; y += 7) for (let wx = 4; wx < w - 4; wx += 6) if (rnd() < .42) panes += `M${(x + wx) | 0} ${y | 0}h3v3h-3z`;
     }
     return `<svg class="op-take-land" viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true">
-      <path class="op-far" d="${ridge(170,120)}"/><path class="op-mid" d="${towers}"/><path class="op-near" d="${ridge(268,46)}"/></svg>`;
+      <path class="op-far" d="${ridge(170,120)}"/><path class="op-mid" d="${towers}"/><path class="op-panes" d="${panes}"/><path class="op-near" d="${ridge(268,46)}"/></svg>`;
   }
   // The auction room. Bids arrive from every phone at any moment. Each one restarts a short clock,
   // and when it runs out the hammer falls. The clock is screen-only: a resumed match starts it afresh.
@@ -478,7 +458,7 @@ function oligopoly() {
     if (!info) return;
     const b = H.board[inspected];
     info.innerHTML = b ? `<b>${GamesBoardFlags.image(b.country)}${b.name}</b><span>${b.price ? "Select it again to put the deed away" : describe(b)}</span>` :
-      `<b>${busy ? "Rolling…" : "On the table"}</b><span>${table ? "Drag to turn · Scroll to zoom<br>" : ""}Select a space to see its deed</span>`;
+      `<b>${busy ? "Rolling…" : "On the table"}</b><span>${table && !GamesBoardQuality.tv() ? "Drag to turn · Scroll to zoom<br>" : ""}Select a space to see its deed</span>`;
     if (!b?.price) return;
     const peek = document.createElement("div");
     peek.className = "op-peek";
@@ -757,6 +737,7 @@ function oligopoly() {
     paintInspect();
     if (takeover) {
       const scene = $.querySelector(".op-takeover"), d = g.deeds[takeover.index];
+      if (table && !staged) raiseStage();
       if (cityStage) {
         scene.querySelector(".op-take-stage").append(cityStage.canvas);
         if (!takeover.shown) cityStage.show(takeover.index, GamesBoardLandmarks.levelOf(H.board, g.deeds, takeover.index), d.mortgaged,

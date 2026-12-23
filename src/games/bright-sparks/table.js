@@ -253,7 +253,7 @@ function trivialTable(colors, onPick, onLost, onDice) {
     const cloth = print(512, 512, ctx => {
       ctx.fillStyle = "#1c193c";
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 80000; i++) {
+      for (let i = 0; i < kit.grain(80000); i++) {
         ctx.fillStyle = i % 2 ? "#8e96d812" : "#07071a80";
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1);
       }
@@ -266,7 +266,7 @@ function trivialTable(colors, onPick, onLost, onDice) {
     const wood = print(1024, 1024, ctx => {
       ctx.fillStyle = "#6e3820";
       ctx.fillRect(0, 0, 1024, 1024);
-      for (let i = 0; i < 2800; i++) {
+      for (let i = 0; i < kit.grain(2800); i++) {
         const y = Math.random() * 1024;
         ctx.strokeStyle = i % 2 ? "#ffd17a1e" : "#2b120844";
         ctx.beginPath();
@@ -333,6 +333,7 @@ function trivialTable(colors, onPick, onLost, onDice) {
       const h = space.kind === "hq" ? 0.165 : 0.125;
       const baseColor = space.kind === "hq" ? "#cfa049" : "#7c6548";
       const edge = box(root, baseColor, pt.w, h, pt.d, 0, h / 2, 0, 0.028);
+      edge.castShadow = !kit.tv;   // a shadow as thin as the space is high
       const pw = Math.round(pt.w * 240), ph = Math.round(pt.d * 240);
       const flip = Math.sin(pt.angle) > 0.22;
       const mat = print(pw, ph, ctx => trivialTileFace(ctx, space, pw, ph, flip));
@@ -378,8 +379,10 @@ function trivialTable(colors, onPick, onLost, onDice) {
         const crystal = mesh(piece, gemGeo, emptySocketMat, gx, 0.39, gz);
         crystal.rotation.set(0.35, a, 0.25);
         crystal.scale.setScalar(0.42);
+        crystal.castShadow = !kit.tv;
         return crystal;
       });
+      kit.fuse(piece, [ring, ...gems]);
       return { piece, ring, gems };
     });
 
@@ -456,7 +459,7 @@ function trivialTable(colors, onPick, onLost, onDice) {
     decal(risingCard, backMat, 1.22, 1.6, 0, 0.03, 0);
     // Paint at 3x the layout size so the card stays crisp on a TV. Layout below is in 288x380 card units.
     const CARD_SCALE = 3;
-    const frontMat = print(288 * CARD_SCALE, 380 * CARD_SCALE, () => {});
+    const frontMat = print(288 * CARD_SCALE, 380 * CARD_SCALE, () => {}, { live:true, tv:1 });
     const frontFace = decal(risingCard, frontMat, 1.22, 1.6, 0, -0.03, 0);
     frontFace.rotation.x = Math.PI / 2;
     frontFace.rotation.z = Math.PI;

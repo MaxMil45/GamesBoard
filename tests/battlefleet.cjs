@@ -15,6 +15,7 @@ const assert = require("node:assert/strict");
       if (m.type() === "warning") console.warn(m.text().slice(0, 180));
     });
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
     const click = name => page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
     await page.evaluate(() => document.body.classList.add("reduced-motion"));
 
@@ -78,6 +79,7 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(n => s.match.history.length >= n + 2, before, { timeout: 8000 });
     await page.waitForFunction(() => s.match.current === 0);
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await click("Continue · Battlefleet");
     assert.equal(await page.evaluate(() => s.match.history.length), before + 2);
     await page.evaluate(() => resumeMatchSnapshot({ game: 6, version: 1 }));

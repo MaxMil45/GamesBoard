@@ -1,12 +1,15 @@
-function islesCard(id) {
-  const {cards,territories} = GamesBoardIsles;
+// The world map comes with or without its extra sea routes.
+const islesMap = prefs => prefs.map ? "lost" : prefs.routes ? "routes" : "world";
+function islesCard(id,{cards,territories}) {
   const card = cards[id];
   return card.suit + (card.territory == null ? "" : " · " + territories[card.territory].name);
 }
 function isles() {
-  const C = GamesBoardIsles, session = s;
+  const session = s;
   const colors = ["#28c6bc","#f27059","#ab84e9","#f2bd48"];
   const prefs = s.settings ||= strategyPreferences(4);
+  // The rules for this match's own map. Its cards, continents and routes come with them.
+  const C = GamesBoardIsles.on(s.match ? s.match.map : islesMap(prefs));
   let g = s.match ||= autoDeploy(C.create(teams,prefs.rounds,shuffle(C.territories.map(t => t.id)),
     shuffle(C.cards.map((_,i) => i)),{ draft:!!prefs.draft, quick:!prefs.defence }));
   let table, timer, from, to, amount, count, keep, trading, notice, busy = false, announced = "";
@@ -56,7 +59,7 @@ function isles() {
   // Seat 3 is the grey neutral army in a two-team match. The array is shared with the table, so set it before drawing.
   colors[2] = teams === 2 ? "#8d939c" : "#ab84e9";
   const holder = i => teams === 2 && i === 2 ? "Neutral" : player(i);
-  table = islesTable(colors,select,fallback);
+  table = islesTable(colors,select,fallback,C.id);
   lifetime.observe($,{childList:true});
 
   function reset() {
@@ -165,10 +168,10 @@ function isles() {
     view(p) {
       const at = busy ? past : g, r = g.last, land = i => C.owned(at,i);
       const b = at.battle || (busy || at.phase === "advance" ? r : null);
-      return { kind:"isles", step:s.step, seat:p, busy, quick:!!at.quick, phase:at.phase, mine:this.open(p).length > 0, out:!claiming() && !land(p).length,
+      return { kind:"isles", map:C.id, step:s.step, seat:p, busy, quick:!!at.quick, phase:at.phase, mine:this.open(p).length > 0, out:!claiming() && !land(p).length,
         current:at.current, round:at.round, limit:at.limit, owners:at.owners, armies:at.armies,
         colors, names:colors.map((_,i) => i < teams || i === teams && teams === 2 ? holder(i) : ""),
-        reserve:at.reserve[p], waiting:at.reserve.flatMap((n,i) => n ? [holder(i)] : []), pool:at.pool, forced:at.forced, conquered:at.conquered,
+        reserve:at.reserve[p], waiting:at.reserve.flatMap((n,i) => n ? [holder(i)] : []), pool:at.pool, forced:at.forced, matched:at.matched, conquered:at.conquered,
         hand:at.hands[p], tradeValue:C.tradeValue(at.trades), aim:[from,to].filter(i => i !== undefined),
         battle:b ? [b.from,b.to] : [], dice:at.battle?.count || 0,
         last:!busy && r && ["attack","advance"].includes(at.phase) ? { attack:r.attack, defence:r.defence, lost:r.lost, killed:r.killed, blitz:r.blitz || null } : null,
@@ -222,7 +225,7 @@ function isles() {
   }
   function tradePanel() {
     const options = C.validSet(trading) ? C.matches(g,trading) : [];
-    const cards = hand().map(i => btn((trading.includes(i) ? "✓ " : "") + islesCard(i),() => {
+    const cards = hand().map(i => btn((trading.includes(i) ? "✓ " : "") + islesCard(i,C),() => {
       trading = trading.includes(i) ? trading.filter(j => i!==j) : [...trading,i];
       render();
     },trading.includes(i) ? "ri-chosen" : "",trading.length===3 && !trading.includes(i))).join("");
@@ -281,7 +284,7 @@ function isles() {
     if (auto()) return ["The computer is thinking",{ claim:"Picking its next country.", attack:"Looking for a weak border.", fortify:"Tidying up its lines." }[g.phase] || "Placing its armies.",""];
     if (remote()) return watchPanel();
     if (trading) return tradePanel();
-    if (claiming()) return ["Claim a country","Pick any bare country on the map. Whole continents earn bonus armies every turn.",
+    if (claiming()) return ["Claim a country","Pick any bare country on the map. Whole " + C.realm.toLowerCase() + "s earn bonus armies every turn.",
       btn("🎲 Deal out the rest",() => act({type:"claimAll"})) + list(C.open(g))];
     if (setup()) return ["Place your armies","Pick one of your countries to add an army, or let the computer place them all.",
       btn("Auto-deploy "+available(),() => act(C.ai(g,prefs.skill,gameRandom)),"primary") + list(own())];
@@ -364,7 +367,7 @@ function isles() {
   }
   function continentsPanel() {
     const at = busy ? past : g;
-    return `<section class="ri-realms"><div class="ri-kicker">Continents <span>Bonus a turn</span></div><div>${C.continents.map(c => {
+    return `<section class="ri-realms"><div class="ri-kicker">${C.realm}s <span>Bonus a turn</span></div><div>${C.continents.map(c => {
       const mine = c.ids.filter(i => at.owners[i] === turn).length;
       return `<div class="${mine === c.ids.length ? "ri-whole" : ""}" style="--share:${mine/c.ids.length*100}%"><span>${c.name}</span><b>+${c.bonus}</b><i></i><small>${mine}/${c.ids.length}</small></div>`;
     }).join("")}</div></section>`;
@@ -387,7 +390,7 @@ function isles() {
       <div>${cards.map(i => {
         const card = C.cards[i];
         const icon = {Anchor:"⚓︎", Crown:"♛", Star:"★", Wild:"✦"}[card.suit];
-        return `<div title="${islesCard(i)}"><b>${icon}</b>${card.territory == null ? "Wild" : name(card.territory)}</div>`;
+        return `<div title="${islesCard(i,C)}"><b>${icon}</b>${card.territory == null ? "Wild" : name(card.territory)}</div>`;
       }).join("") || "<small>Conquer a territory to draw one card this turn.</small>"}</div></section>`;
   }
   function results() {
@@ -408,7 +411,7 @@ function isles() {
     score = g.hands.map((_,i) => C.owned(g,i).length);
     if (g.phase === "over" && !busy) {
       const dominated = g.hands.filter((_,i) => C.owned(g,i).length > 0).length === 1;
-      const line = dominated ? (Math.max(...score) === 42 ? "World domination · All 42 territories" : "World domination · All rivals defeated")
+      const line = dominated ? (Math.max(...score) === C.territories.length ? "World domination · All " + C.territories.length + " territories" : "World domination · All rivals defeated")
         : "Most territories after " + g.round + " rounds";
       return finish("<small>" + line + "</small>");
     }
@@ -437,7 +440,7 @@ function isles() {
         <div class="ri-ledger">${[...g.hands.keys(), ...(teams === 2 ? [2] : [])].map(ledger).join("")}</div>
       </div>
     </section>`);
-    table.canvas.setAttribute("aria-label","Risky Isles world map. Select a territory on the map or in the controls.");
+    table.canvas.setAttribute("aria-label","Map of "+C.title+". Select a territory on the map or in the controls.");
     $.querySelector(".ri-stage").append(table.canvas);
     $.querySelector(".ri-orders .ri-duel ~ .primary")?.focus({preventScroll:true});
     table.update(busy ? past : g,focus.from,focus.to,busy || auto() || remote() ? [] : choices(),spotlit(),tint);

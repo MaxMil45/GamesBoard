@@ -226,11 +226,12 @@ test("bankruptcy transfers cash, mortgaged deeds and held cards to the creditor"
   assert.throws(() => act(g,"bankrupt"));
   g = act(manage(g,"mortgage",1),"bankrupt");
   assert.equal(g.deeds[1].owner,1);
-  assert.equal(g.players[1].cash,1534);
+  // £34 left over, less £3 to the bank for the £30 mortgage.
+  assert.equal(g.players[1].cash,1531);
   assert.deepEqual(g.players[1].cards,["Fortune"]);
   assert.equal(g.players[0].out,true);
   assert.equal(g.phase,"over");
-  assert.deepEqual(H.finalScores(g),[-1,1534 + 360 + 420 + 30]);
+  assert.deepEqual(H.finalScores(g),[-1,1531 + 360 + 420 + 30]);
 });
 
 test("bank repossessions auction each deed to surviving players then skip the debtor", () => {
@@ -490,4 +491,22 @@ test("every set is one part of the world, dearer ones richer, and every city and
   // The usual board: a tax on the fourth space and one before the last, hubs every ten, corners on the tens.
   assert.deepEqual(H.board.filter(b => b.kind === "tax").map(b => b.index), [4, 38]);
   assert.deepEqual(H.board.filter(b => b.kind === "station").map(b => b.index), [5, 15, 25, 35]);
+});
+
+test("cards to a hub pay double, to a utility ten times the dice, and a birthday is paid by all", () => {
+  const visit = (deck, id, start, ...taken) => {
+    const g = H.create(3);
+    g.players[0].pos = start;
+    grant(g, 1, ...taken);
+    g.players[2].cash = 4;
+    g.decks[deck].splice(id, 1);
+    g.decks[deck].unshift(id);
+    return roll(g,1,2).players.map(p => p.cash);
+  };
+  // From 7 the next hub is 15, and from 17 the next utility is 28.
+  assert.deepEqual(visit("Fortune",3,4,15), [1450,1550,4]);
+  assert.deepEqual(visit("Fortune",3,4,5,15), [1400,1600,4]);
+  assert.deepEqual(visit("Treasury",2,14,28), [1470,1530,4]);
+  const birthday = H.decks.Treasury.findIndex(c => c.each);
+  assert.deepEqual(visit("Treasury",birthday,14), [1514,1490,0]);
 });

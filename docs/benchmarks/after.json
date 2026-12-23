@@ -1,0 +1,905 @@
+{
+ "made": "2026-12-23T14:07:09.633Z",
+ "browser": "159.0.4402.78",
+ "quality": "page's own choice",
+ "viewport": "1920x1080",
+ "rates": {
+  "1": {
+   "0": {
+    "load": 457,
+    "pick": 60,
+    "open": 663,
+    "freeze": 284,
+    "kb": 375,
+    "median": 12.4,
+    "worst": 54,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 0,
+    "calls": 95,
+    "triangles": 42232,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.2,
+     "graphics": 239.5,
+     "canvas": 30.6,
+     "contexts": 1
+    },
+    "tier": "Automatic 1.2 ms"
+   },
+   "1": {
+    "load": 487,
+    "pick": 38,
+    "open": 496,
+    "freeze": 208,
+    "kb": 381,
+    "median": 8.4,
+    "worst": 104,
+    "slow": 1,
+    "freezes": 0,
+    "longest": 108,
+    "calls": 139,
+    "triangles": 60714,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.9,
+     "graphics": 222.4,
+     "canvas": 3.8,
+     "contexts": 1
+    },
+    "tier": "Automatic 1.2 ms"
+   },
+   "2": {
+    "load": 444,
+    "pick": 53,
+    "open": 3402,
+    "freeze": 1534,
+    "kb": 884,
+    "median": 8.4,
+    "worst": 150,
+    "slow": 0.6,
+    "freezes": 0,
+    "longest": 86,
+    "calls": 336,
+    "triangles": 384550,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 36.9,
+     "graphics": 566.3,
+     "canvas": 0.7,
+     "contexts": 2
+    },
+    "tier": "Automatic 1.3 ms"
+   },
+   "3": {
+    "load": 453,
+    "pick": 108,
+    "open": 1008,
+    "freeze": 270,
+    "kb": 369,
+    "median": 8.4,
+    "worst": 79,
+    "slow": 0.4,
+    "freezes": 0,
+    "longest": 70,
+    "calls": 61,
+    "triangles": 238958,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 14.3,
+     "graphics": 263.8,
+     "canvas": 0,
+     "contexts": 1
+    },
+    "tier": "Automatic 1.3 ms"
+   },
+   "4": {
+    "load": 525,
+    "pick": 51,
+    "open": 1198,
+    "freeze": 622,
+    "kb": 754,
+    "median": 8.4,
+    "worst": 133,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 53,
+    "calls": 155,
+    "triangles": 80046,
+    "idle": {
+     "cpu": 0.21,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 7.7,
+     "graphics": 262,
+     "canvas": 16.4,
+     "contexts": 1
+    },
+    "tier": "Automatic 1.4 ms"
+   },
+   "5": {
+    "load": 458,
+    "pick": 50,
+    "open": 283,
+    "freeze": 261,
+    "kb": 304,
+    "median": 4.2,
+    "worst": 37,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 0,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.03,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 4.1,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "tier": "Automatic 1.1 ms"
+   },
+   "6": {
+    "load": 517,
+    "pick": 31,
+    "open": 420,
+    "freeze": 89,
+    "kb": 310,
+    "median": 8.2,
+    "worst": 54,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 0,
+    "calls": 212,
+    "triangles": 32208,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.4,
+     "graphics": 127.6,
+     "canvas": 8.5,
+     "contexts": 1
+    },
+    "tier": "Automatic 1.3 ms"
+   },
+   "7": {
+    "load": 489,
+    "pick": 37,
+    "open": 319,
+    "freeze": 168,
+    "kb": 148,
+    "median": 8.3,
+    "worst": 63,
+    "slow": 0.6,
+    "freezes": 0,
+    "longest": 0,
+    "calls": 19,
+    "triangles": 2514,
+    "idle": {
+     "cpu": 0.13,
+     "frames": 154
+    },
+    "memory": {
+     "heap": 5.3,
+     "graphics": 159.3,
+     "canvas": 14,
+     "contexts": 1
+    },
+    "tier": "Automatic 1.2 ms"
+   },
+   "8": {
+    "load": 475,
+    "pick": 40,
+    "open": 21,
+    "freeze": 0,
+    "kb": 220,
+    "median": 4.2,
+    "worst": 63,
+    "slow": 0.1,
+    "freezes": 0,
+    "longest": 0,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.01,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 4,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "tier": "Automatic 1.1 ms"
+   },
+   "home": {
+    "load": 763,
+    "kb": 1265,
+    "gz": 571,
+    "median": 4.2,
+    "worst": 119,
+    "slow": 0.5,
+    "freezes": 0,
+    "longest": 119,
+    "calls": 109,
+    "triangles": 5402,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.8,
+     "graphics": 189.8,
+     "canvas": 24.7,
+     "contexts": 1
+    },
+    "tier": "Automatic 1.4 ms"
+   }
+  },
+  "4": {
+   "0": {
+    "load": 831,
+    "pick": 496,
+    "open": 1698,
+    "freeze": 651,
+    "kb": 433,
+    "median": 8.4,
+    "worst": 54,
+    "slow": 0.6,
+    "freezes": 0,
+    "longest": 0,
+    "calls": 95,
+    "triangles": 15928,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.3,
+     "graphics": 106.2,
+     "canvas": 17.2,
+     "contexts": 1
+    },
+    "tier": "TV 5.5 ms"
+   },
+   "1": {
+    "load": 1401,
+    "pick": 162,
+    "open": 1166,
+    "freeze": 360,
+    "kb": 253,
+    "median": 8.5,
+    "worst": 104,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 100,
+    "calls": 135,
+    "triangles": 23370,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.9,
+     "graphics": 104.1,
+     "canvas": 3.8,
+     "contexts": 1
+    },
+    "tier": "TV 5.2 ms"
+   },
+   "2": {
+    "load": 1493,
+    "pick": 223,
+    "open": 3962,
+    "freeze": 774,
+    "kb": 756,
+    "median": 8.4,
+    "worst": 171,
+    "slow": 1.9,
+    "freezes": 0,
+    "longest": 172,
+    "calls": 291,
+    "triangles": 157812,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 20.4,
+     "graphics": 210.4,
+     "canvas": 0.4,
+     "contexts": 2
+    },
+    "tier": "TV 4.7 ms"
+   },
+   "3": {
+    "load": 1465,
+    "pick": 158,
+    "open": 2738,
+    "freeze": 336,
+    "kb": 241,
+    "median": 8.3,
+    "worst": 83,
+    "slow": 0.2,
+    "freezes": 0,
+    "longest": 84,
+    "calls": 61,
+    "triangles": 116798,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 14.6,
+     "graphics": 116.1,
+     "canvas": 0,
+     "contexts": 1
+    },
+    "tier": "TV 5.8 ms"
+   },
+   "4": {
+    "load": 1509,
+    "pick": 190,
+    "open": 1052,
+    "freeze": 443,
+    "kb": 626,
+    "median": 8.3,
+    "worst": 217,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 154,
+    "calls": 154,
+    "triangles": 73134,
+    "idle": {
+     "cpu": 0.7,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 7.7,
+     "graphics": 102.9,
+     "canvas": 8.1,
+     "contexts": 1
+    },
+    "tier": "TV 4.9 ms"
+   },
+   "5": {
+    "load": 1541,
+    "pick": 309,
+    "open": 1158,
+    "freeze": 1039,
+    "kb": 176,
+    "median": 4.2,
+    "worst": 171,
+    "slow": 0.1,
+    "freezes": 0,
+    "longest": 159,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.16,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 4.1,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "tier": "TV 5.1 ms"
+   },
+   "6": {
+    "load": 1296,
+    "pick": 124,
+    "open": 610,
+    "freeze": 355,
+    "kb": 182,
+    "median": 8.3,
+    "worst": 137,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 103,
+    "calls": 212,
+    "triangles": 24912,
+    "idle": {
+     "cpu": 0.04,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.4,
+     "graphics": 57.3,
+     "canvas": 8.5,
+     "contexts": 1
+    },
+    "tier": "TV 4.7 ms"
+   },
+   "7": {
+    "load": 1883,
+    "pick": 201,
+    "open": 1089,
+    "freeze": 727,
+    "kb": 20,
+    "median": 16.7,
+    "worst": 129,
+    "slow": 1.3,
+    "freezes": 0,
+    "longest": 95,
+    "calls": 19,
+    "triangles": 2514,
+    "idle": {
+     "cpu": 0.32,
+     "frames": 159
+    },
+    "memory": {
+     "heap": 5.1,
+     "graphics": 70.3,
+     "canvas": 7,
+     "contexts": 1
+    },
+    "tier": "TV 5.1 ms"
+   },
+   "8": {
+    "load": 976,
+    "pick": 473,
+    "open": 148,
+    "freeze": 133,
+    "kb": 260,
+    "median": 4.2,
+    "worst": 71,
+    "slow": 0.1,
+    "freezes": 0,
+    "longest": 92,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.05,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 3.9,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "tier": "TV 6.7 ms"
+   },
+   "home": {
+    "load": 1455,
+    "kb": 1265,
+    "gz": 571,
+    "median": 4.3,
+    "worst": 67,
+    "slow": 0,
+    "freezes": 0,
+    "longest": 54,
+    "calls": 109,
+    "triangles": 1946,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.8,
+     "graphics": 86.6,
+     "canvas": 13.9,
+     "contexts": 1
+    },
+    "tier": "TV 5.5 ms"
+   }
+  },
+  "6": {
+   "0": {
+    "load": 1503,
+    "pick": 776,
+    "open": 2849,
+    "freeze": 1347,
+    "kb": 265,
+    "median": 20.8,
+    "worst": 117,
+    "slow": 5.2,
+    "freezes": 0,
+    "longest": 115,
+    "calls": 95,
+    "triangles": 15928,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.3,
+     "graphics": 106.2,
+     "canvas": 17.2,
+     "contexts": 1
+    },
+    "tier": "TV 8.0 ms"
+   },
+   "1": {
+    "load": 1887,
+    "pick": 659,
+    "open": 1918,
+    "freeze": 710,
+    "kb": 275,
+    "median": 16.7,
+    "worst": 154,
+    "slow": 4.8,
+    "freezes": 0,
+    "longest": 110,
+    "calls": 135,
+    "triangles": 23370,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.9,
+     "graphics": 104.1,
+     "canvas": 3.8,
+     "contexts": 1
+    },
+    "tier": "TV 7.8 ms"
+   },
+   "2": {
+    "load": 1295,
+    "pick": 663,
+    "open": 4891,
+    "freeze": 904,
+    "kb": 795,
+    "median": 25,
+    "worst": 163,
+    "slow": 2.8,
+    "freezes": 0,
+    "longest": 114,
+    "calls": 287,
+    "triangles": 157332,
+    "idle": {
+     "cpu": 0.01,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 20.2,
+     "graphics": 153.8,
+     "canvas": 0.4,
+     "contexts": 1
+    },
+    "tier": "TV 7.7 ms"
+   },
+   "3": {
+    "load": 1492,
+    "pick": 787,
+    "open": 5408,
+    "freeze": 857,
+    "kb": 277,
+    "median": 12.4,
+    "worst": 96,
+    "slow": 0.5,
+    "freezes": 0,
+    "longest": 93,
+    "calls": 61,
+    "triangles": 116798,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 14.6,
+     "graphics": 116.1,
+     "canvas": 0,
+     "contexts": 1
+    },
+    "tier": "TV 9.3 ms"
+   },
+   "4": {
+    "load": 1498,
+    "pick": 638,
+    "open": 1721,
+    "freeze": 788,
+    "kb": 648,
+    "median": 16.5,
+    "worst": 408,
+    "slow": 7,
+    "freezes": 1,
+    "longest": 289,
+    "calls": 154,
+    "triangles": 74670,
+    "idle": {
+     "cpu": 0.29,
+     "frames": 1
+    },
+    "memory": {
+     "heap": 7.7,
+     "graphics": 102.9,
+     "canvas": 8.1,
+     "contexts": 1
+    },
+    "tier": "TV 7.7 ms"
+   },
+   "5": {
+    "load": 1375,
+    "pick": 712,
+    "open": 1926,
+    "freeze": 1684,
+    "kb": 194,
+    "median": 4.2,
+    "worst": 296,
+    "slow": 0.1,
+    "freezes": 1,
+    "longest": 270,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.27,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 4.1,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "tier": "TV 8.3 ms"
+   },
+   "6": {
+    "load": 1993,
+    "pick": 461,
+    "open": 877,
+    "freeze": 530,
+    "kb": 222,
+    "median": 20.8,
+    "worst": 233,
+    "slow": 5,
+    "freezes": 0,
+    "longest": 158,
+    "calls": 212,
+    "triangles": 24912,
+    "idle": {
+     "cpu": 0.04,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.3,
+     "graphics": 57.3,
+     "canvas": 8.5,
+     "contexts": 1
+    },
+    "tier": "TV 9.5 ms"
+   },
+   "7": {
+    "load": 1387,
+    "pick": 418,
+    "open": 1503,
+    "freeze": 1011,
+    "kb": 37,
+    "median": 8.3,
+    "worst": 375,
+    "slow": 2.7,
+    "freezes": 2,
+    "longest": 310,
+    "calls": 25,
+    "triangles": 2502,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 5.1,
+     "graphics": 69.3,
+     "canvas": 6.3,
+     "contexts": 1
+    },
+    "tier": "TV 7.5 ms"
+   },
+   "8": {
+    "load": 1959,
+    "pick": 589,
+    "open": 261,
+    "freeze": 222,
+    "kb": 110,
+    "median": 4.2,
+    "worst": 179,
+    "slow": 0.5,
+    "freezes": 0,
+    "longest": 161,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.09,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 3.9,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "tier": "TV 7.7 ms"
+   },
+   "home": {
+    "load": 1311,
+    "kb": 1226,
+    "gz": 531,
+    "median": 8.3,
+    "worst": 104,
+    "slow": 0.6,
+    "freezes": 0,
+    "longest": 95,
+    "calls": 109,
+    "triangles": 1946,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 6.7,
+     "graphics": 86.6,
+     "canvas": 13.9,
+     "contexts": 1
+    },
+    "tier": "TV 8.0 ms"
+   }
+  }
+ },
+ "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "row": {
+  "start": {
+   "heap": 3.8,
+   "graphics": 189.8,
+   "canvas": 24.7,
+   "contexts": 1
+  },
+  "row": [
+   {
+    "game": "Codewords",
+    "during": {
+     "heap": 6,
+     "graphics": 239.5,
+     "canvas": 30.6,
+     "contexts": 1
+    },
+    "after": {
+     "heap": 4.7,
+     "graphics": 180.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "Trivial Chase",
+    "during": {
+     "heap": 7.3,
+     "graphics": 222.4,
+     "canvas": 3.8,
+     "contexts": 1
+    },
+    "after": {
+     "heap": 5.3,
+     "graphics": 180.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "Oligopoly",
+    "during": {
+     "heap": 38.1,
+     "graphics": 405.3,
+     "canvas": 0.7,
+     "contexts": 2
+    },
+    "after": {
+     "heap": 7.5,
+     "graphics": 180.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "The Road of Life",
+    "during": {
+     "heap": 17.2,
+     "graphics": 263.8,
+     "canvas": 0,
+     "contexts": 1
+    },
+    "after": {
+     "heap": 8,
+     "graphics": 180.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "Risky Isles",
+    "during": {
+     "heap": 10.7,
+     "graphics": 262,
+     "canvas": 16.4,
+     "contexts": 1
+    },
+    "after": {
+     "heap": 8.9,
+     "graphics": 180.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "Guess Which",
+    "during": {
+     "heap": 8.3,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "after": {
+     "heap": 8.8,
+     "graphics": 189.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "Battlefleet",
+    "during": {
+     "heap": 10.8,
+     "graphics": 84.5,
+     "canvas": 8.5,
+     "contexts": 1
+    },
+    "after": {
+     "heap": 9.4,
+     "graphics": 180.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "You Know",
+    "during": {
+     "heap": 10.1,
+     "graphics": 157.6,
+     "canvas": 12.6,
+     "contexts": 1
+    },
+    "after": {
+     "heap": 9.6,
+     "graphics": 180.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   },
+   {
+    "game": "Mafia",
+    "during": {
+     "heap": 9,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "after": {
+     "heap": 9.5,
+     "graphics": 189.8,
+     "canvas": 24.7,
+     "contexts": 1
+    }
+   }
+  ],
+  "errors": []
+ }
+}

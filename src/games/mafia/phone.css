@@ -1,0 +1,21 @@
+/* Mafia on a phone. Every role gets the same dark page at night, so a glance across the table gives nothing away. */
+.mafia {display:flex;flex-direction:column;gap:14px;padding-bottom:40px}
+.mafia h2 {font-size:28px;overflow-wrap:anywhere}
+.mafia p {margin:0;color:#d5e4e6}
+.mafia .peek {position:relative;min-height:92px;padding:14px 18px;border-radius:18px;background:#171b29;border:2px solid #c9a56a88;text-align:left;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.mafia .peek b {display:block;font:27px/1.15 Atlas,Georgia,serif}
+.mafia .peek span {display:block;margin-top:4px;color:#c3c9d8;font-weight:500;font-size:15px;line-height:1.35}
+.mafia .peek.open {background:#f6efdc;color:#14172e;border-color:#ffd98a}
+.mafia .peek.open span {color:#3c4568}
+.mafia .people {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mafia .people button,.mafia .people div {min-height:58px;padding:8px 12px;border-radius:14px;background:#171b29;border-left:8px solid var(--seat);text-align:left;font-weight:750;line-height:1.2;overflow-wrap:anywhere}
+.mafia .people button:disabled {opacity:.45}
+.mafia .people button[aria-pressed=true] {background:#ffd98a;color:#14172e;opacity:1}
+.mafia .people small {display:block;font-weight:600;color:#a7afc2}
+.mafia .people [aria-pressed=true] small {color:#4d4633}
+.mafia .people .gone {opacity:.6}
+.mafia .primary {min-height:60px;font-size:20px}
+.mafia .answer {padding:16px 18px;border-radius:18px;background:#24513f;font:23px/1.25 Atlas,Georgia,serif}
+.mafia .answer.bad {background:#7d2437}
+.mafia .drain {height:10px;margin:0;border-radius:9px;background:#ffffff22;overflow:hidden}
+.mafia .drain i {display:block;height:100%;background:#c9a56a;transform-origin:left}

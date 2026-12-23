@@ -337,6 +337,7 @@ const GamesBoardOrbit = (() => {
 
     if (action.type === "endGuessing") {
       if (next.phase !== "guess") throw new Error("Can only end guessing during the guess phase");
+      if (!next.guessesUsed) throw new Error("Make at least one guess first");
       const actingTeam = next.current;
       next.log.push(`${teamName(actingTeam)} ended guessing early.`);
       advanceTurn(next);

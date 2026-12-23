@@ -420,3 +420,12 @@ test("all four AI skill levels finish valid games and Expert beats Beginner", ()
   }
   assert.ok(expertWins >= 38, `Expected Expert to beat Beginner in >=38/60 games, got ${expertWins}/60`);
 });
+
+test("The log uses the right article for each career", () => {
+  for (const [name, words] of [["Electrician","became an Electrician"], ["Plumber","became a Plumber"]]) {
+    const id = GamesBoardRoad.careers.findIndex(c => c.name === name), plain = GamesBoardRoad.create(2).decks.plain;
+    const g = GamesBoardRoad.create(2, { plain:[id, ...plain.filter(i => i !== id)] });
+    const next = GamesBoardRoad.apply(GamesBoardRoad.apply(g, { type:"start", lane:"career" }).state, { type:"career", card:id }).state;
+    assert.ok(next.log.at(-1).includes(words));
+  }
+});

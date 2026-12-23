@@ -25,6 +25,7 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug", "1"));
     await page.goto(URL);
+    await page.evaluate(() => GamesBoardLoader.all());
     const button = name => page.getByRole("button", {name, exact:true});
     const inView = async locator => {
       const box = await locator.boundingBox();

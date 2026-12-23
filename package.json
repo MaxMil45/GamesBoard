@@ -2,13 +2,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/codewords.test.mjs tests/guess-which.test.mjs tests/battlefleet.test.mjs tests/oligopoly.test.mjs tests/trivial-chase.test.mjs tests/game-engine.test.mjs tests/party.test.mjs tests/strategy.test.mjs tests/you-know.test.mjs tests/road-of-life.test.mjs tests/six-games.test.mjs tests/oligopoly-landmarks.test.mjs",
+    "test": "node --test tests/codewords.test.mjs tests/guess-which.test.mjs tests/battlefleet.test.mjs tests/oligopoly.test.mjs tests/trivial-chase.test.mjs tests/game-engine.test.mjs tests/party.test.mjs tests/strategy.test.mjs tests/you-know.test.mjs tests/mafia.test.mjs tests/road-of-life.test.mjs tests/six-games.test.mjs tests/oligopoly-landmarks.test.mjs",
     "test:relay": "python -m unittest tests/test_relay.py",
     "controllers": "node tests/controllers.cjs",
     "oligopoly": "node tests/oligopoly.cjs && node tests/oligopoly-takeover.cjs && node tests/oligopoly-table.cjs",
+    "mafia": "node tests/mafia.cjs",
     "smoke": "node smoke.cjs",
     "monkey": "node tests/monkey.cjs",
-    "game-night": "node tests/game-night.cjs"
+    "phone-monkey": "node tests/phone-monkey.cjs",
+    "game-night": "node tests/game-night.cjs",
+    "tv-remote": "node tests/tv-remote.cjs",
+    "tv-night": "node tests/tv-night.cjs",
+    "tv-benchmark": "node tests/tv-benchmark.cjs"
   },
   "devDependencies": {
     "playwright": "^1.55.0"

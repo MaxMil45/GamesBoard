@@ -1,33 +1,33 @@
-main[data-table="route"]:has(.rl-scene) {
+main[data-table="route"].has-rl-scene {
   width: 100%;
   max-width: none;
   margin: 0;
-  background: #14291f;
+  background: #14142c;
   font-size: clamp(14px,min(1.13vw,2vh),40px);
 }
-main:has(.rl-scene) > header {
+main.has-rl-scene > header {
   height: 8vh;
   min-height: 3.4em;
   margin: 0;
   padding: 0 1.8vw;
   border-bottom: 1px solid #ffdc9255;
 }
-main:has(.rl-scene) > header + .row {
+main.has-rl-scene > header + .row {
   position: absolute;
-  inset: 0 26% auto;
+  top: 0; right: 26%; bottom: auto; left: 26%;
   height: max(8vh,3.4em);
   justify-content: center;
 }
-main[data-table="route"]:has(.rl-scene) > header + .row h2 {
+main[data-table="route"].has-rl-scene > header + .row h2 {
   font: 1.6em Atlas, Georgia, serif;
   margin: 0;
 }
-main:has(.rl-scene) .active {
+main.has-rl-scene .active {
   color: #ffd993;
   border-left: 1px solid #fff4;
   padding-left: 1em;
 }
-main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none; }
+main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 .rl-scene {
   position: relative;
   height: 92vh;
@@ -35,9 +35,9 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
   background: #2a4560;
   isolation: isolate;
 }
-.rl-stage, .rl-stage::after { position: absolute; inset: 0; }
+.rl-stage, .rl-stage::after { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 /* The table fills the screen behind the side panels; the scene framing keeps the road between them. */
-.rl-stage { inset: 0; }
+.rl-stage { top: 0; right: 0; bottom: 0; left: 0; }
 .rl-stage {
   display: grid;
   place-items: center;
@@ -67,7 +67,7 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
 }
 .rl-left, .rl-right {
   position: absolute;
-  inset: 4% auto 4% 1.6%;
+  top: 4%; right: auto; bottom: 4%; left: 1.6%;
   width: 17.4%;
   display: flex;
   flex-direction: column;
@@ -79,7 +79,7 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
 .rl-panel {
   padding: 1em;
   border-radius: .85em;
-  background: linear-gradient(145deg,#1b3d3b,#0c2020);
+  background: linear-gradient(150deg,#232345f2,#10122af5);
   border: 1px solid #ffe2a45e;
   box-shadow: inset 0 1px #ffffff18, 0 .5em 1.6em #00171966;
   pointer-events: auto;
@@ -101,9 +101,10 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
   border-left: .24em solid var(--team);
 }
 .rl-player.rl-active {
-  background: color-mix(in srgb, var(--team) 12%, #102532);
+  background: color-mix(in srgb, var(--team) 12%, #171a35);
   box-shadow: inset 0 0 0 1px var(--team);
 }
+@supports not (color: color-mix(in srgb, red, red)) { .rl-player.rl-active { background: var(--team-12-171a35); } }
 .rl-player > div:first-child {
   display: flex;
   align-items: center;
@@ -141,7 +142,7 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
   padding-top: .9em;
 }
 .rl-scene button {
-  background: #294d61;
+  background: #2c3158;
   border-radius: .54em;
   padding: .72em .28em;
   font-size: .94em;
@@ -159,7 +160,7 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
 .rl-history > div:nth-child(2) { color: #fff2d5; font-weight: 650; }
 .high-contrast .rl-panel { background: #000; border-color: white; }
 @media (max-aspect-ratio: 4/3), (max-width: 860px) {
-  main:has(.rl-scene) > header + .row {
+  main.has-rl-scene > header + .row {
     position: static;
     height: auto;
     padding: .55em;
@@ -172,7 +173,7 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
     gap: .75em;
     padding: .75em;
   }
-  .rl-stage { position: relative; inset: auto; width: 100%; height: 92vw; }
+  .rl-stage { position: relative; top: auto; right: auto; bottom: auto; left: auto; width: 100%; height: 92vw; }
   .rl-stage canvas[aria-label*="flat"] { max-width: 92vw; width: 92vw; height: auto; }
   .rl-left, .rl-right { position: static; flex: 1 1 18em; }
 }
@@ -195,7 +196,7 @@ main:has(.rl-scene) > .row + .row, main:has(.rl-scene) > footer { display: none;
 /* The current place, and what the car meets on the way: numbers, places, wages, cards and big days. */
 .rl-place { display: inline-block; margin-top: .7em; padding: .3em .8em; border-radius: 2em; background: var(--place); color: #fff; font-weight: 800; font-size: .85em; }
 .rl-show, .rl-toast, .rl-wage { position: absolute; z-index: 3; pointer-events: none; }
-.rl-show { inset: 0 20%; display: grid; place-items: center; }
+.rl-show { top: 0; right: 20%; bottom: 0; left: 20%; display: grid; place-items: center; }
 .rl-show i, .rl-toast i { font-style: normal; font-family: "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif; }
 .rl-number b { font: 900 14em/1 Arial Black, Arial, sans-serif; color: #ffd257; -webkit-text-stroke: .035em #14202e; text-shadow: 0 .06em 0 #14202e; animation: rl-pop .5s cubic-bezier(.2,1.7,.4,1) both; }
 .rl-spin-tag { margin-bottom: .5em; padding: .25em .9em; border-radius: 99em; background: #14202ee8; border: 2px solid #ffd257; color: #ffd257; font: 900 1.4em/1.2 Arial, sans-serif; }

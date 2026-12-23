@@ -186,7 +186,8 @@ test("winning by revealing all own cards or by opponent revealing your final car
   // Scenario B: Team 1 has 1 card left (index 16) and Team 0 accidentally reveals it -> Team 1 wins immediately!
   let g2 = G.create({ teams: 2, starter: 0, randomise: copy });
   g2 = G.apply(g2, { type: "giveClue", word: "Pass", number: 1 }).state;
-  g2 = G.apply(g2, { type: "endGuessing" }).state;
+  assert.throws(() => G.apply(g2, { type: "endGuessing" }), /at least one guess/);
+  g2 = G.apply(g2, { type: "guess", index: 17 }).state; // a bystander ends the turn
   g2 = G.apply(g2, { type: "giveClue", word: "Beta", number: 7 }).state;
   for (let i = 9; i < 16; i++) g2 = G.apply(g2, { type: "guess", index: i }).state; // 7 of Team 1's 8 cards
   g2 = G.apply(g2, { type: "endGuessing" }).state;

@@ -12,6 +12,7 @@ const { join } = require("node:path");
     page.on("pageerror", e => errors.push(e.message));
     const shot = name => process.env.GAMESBOARD_CAPTURES && page.screenshot({ path:join(process.env.GAMESBOARD_CAPTURES, name + ".png") });
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
 
     // Codewords: touching the Blackout flips the card in front of everyone before the result appears.
     await page.evaluate(() => {

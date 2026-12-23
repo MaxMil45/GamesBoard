@@ -155,16 +155,25 @@ globalThis.GamesBoardHarbour = (() => {
       charge(g, sum);
     } else if (card.amount < 0) charge(g, -card.amount);
     else if (card.amount) p.cash += card.amount;
+    else if (card.each) {
+      // A team with less than its share gives what it has. Nobody goes broke over a present.
+      for (const other of g.players) if (other !== p && !other.out) {
+        const gift = Math.min(card.each, other.cash);
+        other.cash -= gift;
+        p.cash += gift;
+      }
+    }
     else {
       let steps = card.steps ?? (card.to - p.pos + 40) % 40;
       if (card.next) {
         steps = 1;
         while (board[(p.pos + steps) % 40].kind !== card.next) steps++;
       }
-      move(g, steps, events);
+      move(g, steps, events, card.next);
     }
   }
-  function move(g, steps, events) {
+  // `sent` is the kind of space a card sent the team to, where it pays more than the usual rent.
+  function move(g, steps, events, sent) {
     const p = g.players[g.current], direction = Math.sign(steps);
     for (let i = 0; i < Math.abs(steps); i++) {
       p.pos = (p.pos + direction + 40) % 40;
@@ -179,7 +188,10 @@ globalThis.GamesBoardHarbour = (() => {
     if (b.kind === "event") return drawCard(g, b.deck, events);
     if (b.tax) charge(g, b.tax);
     if (b.price && d.owner < 0) g.phase = "buy";
-    else if (d.owner >= 0 && d.owner !== g.current && !d.mortgaged) charge(g, rent(g, p.pos), d.owner);
+    else if (d.owner >= 0 && d.owner !== g.current && !d.mortgaged) {
+      const due = sent === "station" ? 2 * rent(g, p.pos) : sent === "utility" ? 10 * (g.dice[0] + g.dice[1]) : rent(g, p.pos);
+      charge(g, due, d.owner);
+    }
   }
   function roll(g, dice, events) {
     check(Array.isArray(dice) && dice.length === 2 && dice.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
@@ -239,7 +251,7 @@ globalThis.GamesBoardHarbour = (() => {
   }
   function bankrupt(g) {
     const id = g.current, p = g.players[id], {creditor} = g.debt;
-    const lots = owned(g, id);
+    const lots = owned(g, id), fee = transferFee(g, lots.map(b => b.index));
     for (const b of lots) {
       const d = g.deeds[b.index];
       p.cash += d.level * (b.cost || 0) / 2;
@@ -248,7 +260,10 @@ globalThis.GamesBoardHarbour = (() => {
       if (creditor < 0) d.mortgaged = false;
     }
     if (creditor >= 0) {
-      g.players[creditor].cash += p.cash;
+      // Mortgages cost their new owner 10%, as in a trade, but never more than the cash it has.
+      const heir = g.players[creditor];
+      heir.cash += p.cash;
+      heir.cash -= Math.min(fee, heir.cash);
       g.players[creditor].cards.push(...p.cards);
     } else for (const deck of p.cards) returnCard(g, deck);
     Object.assign(p, { cash:0, out:true, cards:[] });

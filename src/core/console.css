@@ -7,7 +7,7 @@
 body:before {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   z-index: -1;
   background:
     linear-gradient(95deg, #080e20ed, #0b1326ab),
@@ -233,7 +233,7 @@ footer {
 body.high-contrast:before {
   display: none;
 }
-.high-contrast :is(.hero, .intro, .result, .panel) {
+.high-contrast .hero, .high-contrast .intro, .high-contrast .result, .high-contrast .panel {
   background: black;
   border: 2px solid white;
 }
@@ -319,7 +319,7 @@ body.large-text {
 .ocean .miss {
   background: #09192b;
 }
-.result:has(.ocean) {
+.result.has-ocean {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 1.3em;
@@ -342,12 +342,12 @@ body.large-text {
 .seat-list { margin-top: 1em; }
 .seat-list div { display:flex; gap:1em; justify-content:space-between; align-items:center; margin:.6em 0; }
 .seat-list button { padding:.4em .8em; }
-.join:has(.seat-list div) { display:grid; grid-template-columns:1fr 1fr; column-gap:2em; }
-.join:has(.seat-list div) > * { grid-column:1; }
-.join:has(.seat-list div) .seat-list { grid-column:2; grid-row:1/8; max-height:70vh; overflow:auto; }
+.join.seated { display:grid; grid-template-columns:1fr 1fr; column-gap:2em; }
+.join.seated > * { grid-column:1; }
+.join.seated .seat-list { grid-column:2; grid-row:1/8; max-height:70vh; overflow:auto; }
 dialog.settings-overlay {
   color:inherit; background:#111d34; margin:auto; padding:1.15em 1.6em;
-  width:min(82vw,64em); max-height:90vh; inset:0; border:1px solid #ffffff38
+  width:min(82vw,64em); max-height:90vh; top: 0; right: 0; bottom: 0; left: 0; border:1px solid #ffffff38
 }
 .settings-overlay::backdrop {background:#04091be0}
 .settings-overlay h2 {font-size:1.42em;margin:0}

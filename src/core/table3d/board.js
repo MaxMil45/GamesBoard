@@ -11,11 +11,12 @@ GamesBoardTable.createBoard = function (options) {
     throw error;
   }
 
-  function build({ scene, box, disc, group, decal, print, animate, pickable, view }) {
+  function clothAndWood({ scene, box, disc, decal, print }, S) {
+    const stud = S / 2 + .16;
     const cloth = print(512, 512, ctx => {
       ctx.fillStyle = "#174a46";
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 90000; i++) {
+      for (let i = 0; i < kit.grain(90000); i++) {
         ctx.fillStyle = i % 2 ? "#a2c6ad14" : "#001f2390";
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1);
       }
@@ -26,7 +27,7 @@ GamesBoardTable.createBoard = function (options) {
     const wood = print(1024, 1024, ctx => {
       ctx.fillStyle = "#86401f";
       ctx.fillRect(0, 0, 1024, 1024);
-      for (let i = 0; i < 3000; i++) {
+      for (let i = 0; i < kit.grain(3000); i++) {
         const y = Math.random() * 1024;
         ctx.strokeStyle = i % 2 ? "#ffcc7222" : "#36170b40";
         ctx.beginPath();
@@ -35,15 +36,20 @@ GamesBoardTable.createBoard = function (options) {
         ctx.stroke();
       }
     });
-    const S = options.size || 10.8, stud = S / 2 + .16;
     box(scene, "#46251d", S + .6, .4, S + .6, 0, -.32, 0, .14);
     box(scene, "#db9a43", S + .55, .07, S + .55, 0, -.22, 0, .03);
     box(scene, wood, S + .58, .2, S + .58, 0, -.1, 0, .09);
     box(scene, "#e4ad55", S + .18, .04, S + .18, 0, 0, 0, .02);
-    decal(scene, options.surface(kit), S + .09, S + .09, 0, .025, 0);
     for (const x of [-stud, stud]) for (const z of [-stud, stud]) {
       disc(scene, "#f6cb71", .065, .028, x, .01, z, .05);
     }
+  }
+  function build({ scene, disc, group, decal, animate, view }) {
+    const S = options.size || 10.8;
+    // A game may set its board down somewhere of its own (options.surround) instead of on cloth and wood.
+    if (options.surround) kit.later(() => options.surround(kit, S / 2 + .3));
+    else clothAndWood(kit, S);
+    decal(scene, options.surface(kit), S + .09, S + .09, 0, .025, 0);
     const points = options.points;
     const tiles = points.map((point, i) => options.tile(kit, point, i));
     const tokens = options.colors.map((color, i) => {
@@ -158,10 +164,11 @@ GamesBoardTable.createBoard = function (options) {
 
   // options.diceScale sizes the dice and their spot in the centre for a larger board.
   function makeDice({ scene, group, box, print, animate, pickable }) {
+    const { body = "#fff6d7", pips = "#193341", one = "#bd3625", ...finish } = options.dice || {};
     const faces = [3, 4, 1, 6, 2, 5].map(n => print(128, 128, ctx => {
-      ctx.fillStyle = "#fff6d7";
+      ctx.fillStyle = body;
       ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = n === 1 ? "#bd3625" : "#193341";
+      ctx.fillStyle = n === 1 ? one : pips;
       function pip(x, y) {
         ctx.beginPath();
         ctx.arc(64 + x * 33, 64 + y * 33, n === 1 ? 16 : 10, 0, 2 * Math.PI);
@@ -173,7 +180,7 @@ GamesBoardTable.createBoard = function (options) {
         if (n >= 4) pip(sign, -sign);
         if (n === 6) pip(sign, 0);
       }
-    }));
+    })).map(face => Object.assign(face, finish));
     const dice = [-1, 1].map(sign => {
       const pivot = group(scene, sign * .53 * DIE, .465 * DIE, (2.36 + sign * .1) * DIE);
       pivot.scale.setScalar(DIE);

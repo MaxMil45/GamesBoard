@@ -12,6 +12,7 @@ const assert = require("node:assert/strict");
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", m => { if (m.type() === "warning") console.warn(m.text().slice(0,180)); });
     await page.goto(pathToFileURL(process.cwd()+"/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
     const click = name => page.getByRole("button",{name,exact:true}).click({timeout:10000});
     await page.evaluate(() => {
       const R = GamesBoardRoad;
@@ -39,6 +40,7 @@ const assert = require("node:assert/strict");
     await page.screenshot({path:"docs/screens/road-of-life.png"});
     console.log("Captured round",await page.evaluate(() => s.match.round));
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await click("Continue · The Road of Life");
     await click("Spin the wheel");
     await page.getByRole("button",{name:/End turn|Family road|Buy|Sue|Retire|College|Career|Surgeon|Meadow/}).first().waitFor({timeout:12000});

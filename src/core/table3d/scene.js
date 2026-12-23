@@ -1,27 +1,35 @@
 // The finest still picture a table draws: a 4K screen's worth.
 const MOST_PIXELS = 3840 * 2160;
+// A TV's browser draws its pages at 1080p whatever the panel, so its tables never draw more than that.
+const TV_PIXELS = 1920 * 1080;
 // One canvas per play surface. Render only when input, textures or tweens change.
 GamesBoardTable.createScene = function (onLost, framing = {}) {
-  const T = TableThree;
+  // Every game answers null with its flat board.
+  if (GamesBoardQuality.flat()) return null;
+  const T = TableThree, tv = GamesBoardQuality.tv();
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { antialias: true, alpha: !!framing.alpha });
   if (!context) return null;
   const renderer = new T.WebGLRenderer({ canvas, context });
+  // Reading the shaders' logs makes the browser wait for each one. They are only of use when changing three.js.
+  renderer.debug.checkShaderErrors = false;
   // A transparent scene lets the page behind show through, e.g. a painted sky.
   if (framing.alpha) renderer.setClearColor(0x000000, 0);
-  const quality = localStorage.getItem("gamesboard:quality") || "Automatic";
+  const quality = GamesBoardQuality.setting();
   // Low graphics draws less. Only the low-power setting also stops things moving.
   const lowPower = document.body.classList.contains("low-power");
   const low = lowPower || quality === "Low";
+  // The room's reflections take a moment to prepare. On a TV a stage that comes up in mid-game goes without.
+  const matte = low || tv && !!framing.alpha;
   const standard = !low && quality === "Standard";
-  const base = low ? 1 : Math.min(devicePixelRatio, 1.6);
+  const base = low || tv ? 1 : Math.min(devicePixelRatio, 1.6);
   let sharpness = base, drawn = base;
   renderer.setPixelRatio(sharpness);
   renderer.shadowMap.enabled = true;
   // Shadows only change when a piece or the light moves, so turning the camera reuses the last ones.
   renderer.shadowMap.autoUpdate = false;
   let shadowsStale = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.type = tv ? 1 : T.PCFSoftShadowMap;   // 1 is the plain filter, which reads the map a quarter as often
   const scene = new T.Scene();
   // A long lens: enough perspective for depth, little enough that the far spaces stay readable.
   const LENS = Math.tan((framing.fov || 26) * Math.PI / 360);
@@ -29,26 +37,28 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // Half the width and height, in table units, of what the camera frames at zoom 1.
   const frameHalf = { x:10, y:5 };
   renderer.toneMapping = T.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = framing.mood?.exposure || 1.06;
   // Soft reflections of a lit room give paint, brass and lacquer their sheen.
   let room;
-  if (!low) {
+  if (!matte) {
     const maker = new T.PMREMGenerator(renderer), env = new T.RoomEnvironment();
     room = maker.fromScene(env, .04);
     env.dispose();
     maker.dispose();
     scene.environment = room.texture;
-    scene.environmentIntensity = .42;
+    scene.environmentIntensity = framing.mood?.room ?? .42;
   }
   // The table fades into the dark of the room instead of ending at a line.
   if (!framing.alpha) {
     scene.background = new T.Color(framing.haze || "#0c1f24");
     scene.fog = { isFog:true, name:"", color:scene.background, near:60, far:140 };
   }
-  const sun = new T.DirectionalLight(0xffdcae, 2.7);
+  // A game sets its time of day with framing.mood: { sun, power, sky, ground, fill, room, exposure, height }.
+  // height is how high the sun stands over a wide board; a low one throws long shadows.
+  const sun = new T.DirectionalLight(framing.mood?.sun || 0xffdcae, framing.mood?.power || 2.7);
   sun.position.set(-6, 12, 5);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
+  sun.shadow.mapSize.setScalar(low || tv ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: .5, far: 34 });
   sun.shadow.normalBias = .012;
   sun.shadow.bias = -.00018;
@@ -63,13 +73,13 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (spot === lit) return;
     lit = spot;
     shadowsStale = true;
-    sun.position.set(x - 12, 24, z + 10);
+    sun.position.set(x - 12, framing.mood?.height || 24, z + 10);
     sun.target.position.set(x, 0, z);
     Object.assign(sun.shadow.camera, { left:-reach, right:reach, top:reach, bottom:-reach, far:72 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = .0011 * reach;
   }
-  scene.add(sun, sun.target, new T.HemisphereLight(0xfff4e2, 0x8fa6c8, low ? 1.85 : 1.15));
+  scene.add(sun, sun.target, new T.HemisphereLight(framing.mood?.sky || 0xfff4e2, framing.mood?.ground || 0x8fa6c8, (framing.mood?.fill || 1.15) * (matte ? 1.6 : 1)));
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const reducedMotion = () => motion.matches || document.body.classList.contains("reduced-motion");
@@ -78,22 +88,39 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // A TV or an old laptop may not keep up at full sharpness. While something moves, count slow frames
   // and trade resolution for smoothness. Choosing High or Standard graphics in settings turns this off.
   const pinned = quality === "High" || standard;
-  let lastFrame = 0, slow = 0;
+  // At its lowest, a table that still crawls asks for the next level down: the TV level for the next table,
+  // and from there the flat board at once.
+  let lastFrame = 0, slow = 0, crawl = 0;
+  const SOFTEST = tv ? .67 : .6, SLOW = tv ? 42 : 34;
   function pacing(now) {
     const gap = now - lastFrame;
-    lastFrame = now;
-    if (pinned || gap > 400) return;
-    slow = Math.max(0, slow + (gap > 34 ? 1 : -.5));
-    if (slow < 14 || sharpness <= .6) return;
+    // Longer than that, and the TV was asleep.
+    if (pinned || gap > 8000) return;
+    // A very slow frame counts for more, or a table at three frames a second would take a minute to give in.
+    slow = Math.max(0, slow + (gap > SLOW ? Math.min(5, gap / SLOW) : -.5));
+    if (sharpness <= SOFTEST) {
+      crawl = Math.max(0, crawl + (gap > 70 ? Math.min(6, gap / 70) : -1));
+      if (crawl < 24) return;
+      crawl = 0;
+      if (GamesBoardQuality.struggle(tv)) giveUp();
+      return;
+    }
+    if (slow < 14) return;
     slow = 0;
-    sharpness = Math.max(.6, sharpness * .78);
+    sharpness = Math.max(SOFTEST, sharpness * .78);
+  }
+  // Fade out, then let the game carry on with the same match on its flat board.
+  function giveUp() {
+    canvas.style.transition = "opacity .35s";
+    canvas.style.opacity = "0";
+    setTimeout(() => { if (!disposed) onLost(); }, 360);
   }
   // Most of a board game is a still picture. Once the table settles it is drawn once more in finer detail,
   // so words read clearly from the sofa. A machine that struggled only gets its normal sharpness back.
   let settling = 0, roaming = 0;
   function maxRatio() {
     const pixels = canvas.clientWidth * canvas.clientHeight;
-    return pixels ? Math.sqrt(MOST_PIXELS / pixels) : 2;
+    return pixels ? Math.sqrt((tv ? TV_PIXELS : MOST_PIXELS) / pixels) : 2;
   }
   function resolution(ratio) {
     if (Math.abs(ratio - drawn) < .01) return;
@@ -103,18 +130,149 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   function settle() {
     if (disposed || tweens.size || frame || !canvas.clientWidth || !canvas.clientHeight) return;
     const cap = maxRatio(), steady = Math.min(base, cap);
-    const fine = sharpness < base ? steady : Math.min(2, steady * 1.5, cap);
+    const fine = tv || sharpness < base ? steady : Math.min(2, steady * 1.5, cap);
     if (Math.abs(fine - drawn) < .01) return;
     resolution(fine);
     draw();
   }
+  // While something moves on a TV its shadow catches up every third frame. That saves drawing the table twice.
+  let behind = 0;
   function draw() {
-    renderer.shadowMap.needsUpdate = shadowsStale;
-    shadowsStale = false;
+    if (changed) gather();
+    else scene.updateMatrixWorld();
+    const now = shadowsStale && !(tv && tweens.size && behind++ % 3);
+    renderer.shadowMap.needsUpdate = now;
+    if (now) shadowsStale = false;
     renderer.render(scene, camera);
   }
+  // Many pieces share a shape: spaces, chips, houses, windows. Whenever the table changes, every shape used three
+  // times or more is drawn once for all its places, each in its own colour. The pieces themselves stay where they
+  // are, out of the camera's sight on layer 1, so games move, hide, recolour and point at them as before.
+  scene.matrixWorldAutoUpdate = false;
+  const UNSEEN = 1, crowds = new Map();
+  let changed = true, Crowd, white;
+  function gather() {
+    changed = false;
+    scene.updateMatrixWorld();
+    const flat = new Set(paints.values()), found = new Map();
+    (function look(obj) {
+      if (!obj.visible) return;
+      if (obj.isMesh && !obj.isInstancedMesh && obj.geometry !== nothing && !Array.isArray(obj.material) && !obj.material.transparent) {
+        const key = obj.geometry.uuid + (flat.has(obj.material) ? "" : obj.material.uuid) + obj.castShadow + obj.receiveShadow;
+        if (!found.has(key)) found.set(key, []);
+        found.get(key).push(obj);
+      }
+      for (const child of obj.children) look(child);
+    })(scene);
+    for (const [key, list] of found) {
+      const many = list.length > 2;
+      for (const obj of list) obj.layers.set(many ? UNSEEN : 0);
+      if (!many) continue;
+      const { geometry, material, castShadow, receiveShadow } = list[0], tinted = flat.has(material);
+      let crowd = crowds.get(key);
+      if (!crowd || crowd.instanceMatrix.count < list.length) {
+        if (crowd) {
+          crowd.removeFromParent();
+          crowd.dispose();
+          if (!tinted) crowd.material.dispose();
+        }
+        // The bundle has no name for this class, but its lit room is built with one.
+        if (!Crowd) new T.RoomEnvironment().traverse(obj => { if (obj.isInstancedMesh) Crowd = obj.constructor; });
+        white ||= new T.MeshStandardMaterial({ roughness:.66 });
+        crowd = new Crowd(geometry, tinted ? white : material.clone(), list.length + 4);
+        Object.assign(crowd, { castShadow, receiveShadow, frustumCulled:false });
+        scene.add(crowd);
+        crowds.set(key, crowd);
+      }
+      list.forEach((obj, i) => {
+        crowd.setMatrixAt(i, obj.matrixWorld);
+        if (tinted) crowd.setColorAt(i, obj.material.color);
+      });
+      if (!tinted) {
+        crowd.material.color.copy(material.color);
+        crowd.material.emissiveIntensity = material.emissiveIntensity;
+      }
+      crowd.count = list.length;
+      crowd.instanceMatrix.needsUpdate = true;
+      if (tinted) crowd.instanceColor.needsUpdate = true;
+    }
+    for (const [key, crowd] of crowds) crowd.visible = found.get(key)?.length > 2;
+  }
+  // Setting the table out. Painting sheets, building scenery and preparing the graphics chip take a moment, so
+  // they run in short steps and the page keeps answering the remote. The table then fades in, complete.
+  // A job may be a generator, which can pause wherever it says yield.
+  const jobs = [];
+  let warmth = "cold", notice = 0;
+  function later(work) {
+    if (warmth === "warm") {
+      const steps = work();
+      if (steps?.next) for (const _ of steps);
+    } else jobs.push(work);
+  }
+  function warm() {
+    if (disposed) return;
+    const until = performance.now() + 12;
+    while (jobs.length && performance.now() < until) {
+      if (jobs[0].next) {
+        if (jobs[0].next().done) jobs.shift();
+      } else {
+        const steps = jobs.shift()();
+        if (steps?.next) jobs.unshift(steps);
+      }
+    }
+    if (jobs.length) return void setTimeout(warm);
+    const ready = () => {
+      if (disposed) return;
+      warmth = "warm";
+      lastFrame = 0;
+      clearTimeout(notice);
+      if (notice === "shown") GamesBoardLoader.note("");
+      delete canvas.dataset.warming;
+      canvas.style.opacity = "1";
+      // Whatever began to move meanwhile starts now, when people can see it.
+      for (const tween of tweens.values()) tween.start = performance.now();
+      request();
+    };
+    // Pictures go to the graphics chip one at a time as well.
+    const pictures = new Set();
+    scene.traverse(obj => {
+      for (const mat of [obj.material || []].flat()) for (const map of [mat.map, mat.emissiveMap]) if (map) pictures.add(map);
+    });
+    const send = () => {
+      if (disposed) return;
+      const until = performance.now() + 12;
+      for (const map of pictures) {
+        renderer.initTexture(map);
+        pictures.delete(map);
+        if (performance.now() > until) return void setTimeout(send);
+      }
+      ready();
+    };
+    gather();
+    const shaders = renderer.compile(scene, camera);
+    (function wait() {
+      if (disposed) return;
+      shaders.forEach(mat => { if (renderer.properties.get(mat).currentProgram?.isReady() !== false) shaders.delete(mat); });
+      if (shaders.size) setTimeout(wait, 10);
+      else send();
+    })();
+  }
   function request() {
-    if (!disposed && !frame) frame = requestAnimationFrame(render);
+    if (disposed || frame) return;
+    if (warmth === "warm") {
+      frame = requestAnimationFrame(render);
+      return;
+    }
+    if (warmth === "warming") return;
+    warmth = "warming";
+    canvas.dataset.warming = "";
+    canvas.style.opacity = "0";
+    canvas.style.transition = "opacity .3s";
+    if (!framing.fixed && !framing.alpha) notice = setTimeout(() => {
+      notice = "shown";
+      GamesBoardLoader.note("Setting out the table…");
+    }, 700);
+    setTimeout(warm);
   }
   function stop() {
     tweens.clear();
@@ -124,7 +282,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   }
   // Games call this after changing what is on the table. Moving only the camera uses request().
   function invalidate() {
-    shadowsStale = true;
+    shadowsStale = changed = true;
     request();
   }
   function render(now) {
@@ -133,17 +291,18 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
       lastFrame = 0;
       return;
     }
+    if (tweens.size && lastFrame) pacing(now);
     for (const [key, { start, duration, update }] of tweens) {
       const progress = reducedMotion() ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
       update(progress);
-      if (key !== camera && key !== shaking) shadowsStale = true;
+      if (key !== camera && key !== shaking) shadowsStale = changed = true;
       if (progress === 1) tweens.delete(key);
     }
     // Drop to the lighter resolution only while something moves, never for a single change.
     if (tweens.size || now - roaming < 120) resolution(Math.min(sharpness, maxRatio()));
     draw();
     if (tweens.size && canvas.isConnected) {
-      pacing(now);
+      lastFrame = now;
       request();
     } else lastFrame = 0;
     if (!low && !standard && canvas.isConnected) {
@@ -167,6 +326,8 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
       tweens.delete(key);
       update(1);
     } else {
+      // The wait for the first frame counts as well: the slowest screens have no second one.
+      lastFrame ||= performance.now();
       tweens.set(key, { start: performance.now(), duration, update });
     }
     if (key === camera || key === shaking) request();
@@ -200,22 +361,35 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     return add(parent, obj, x, y, z);
   }
   function box(parent, color, w, h, d, x, y, z, bevel = 0) {
-    return mesh(parent, shared("box" + [w, h, d, bevel], () => bevel ? new T.RoundedBoxGeometry(w, h, d, 2, bevel) : new T.BoxGeometry(w, h, d)), color, x, y, z);
+    return mesh(parent, shared("box" + [w, h, d, bevel], () => bevel ? new T.RoundedBoxGeometry(w, h, d, tv ? 1 : 2, bevel) : new T.BoxGeometry(w, h, d)), color, x, y, z);
   }
   function disc(parent, color, r, h, x, y, z, top = r, sides = 32) {
     return mesh(parent, shared("disc" + [top, r, h, sides], () => new T.CylinderGeometry(top, r, h, sides)), color, x, y, z);
   }
-  function print(width, height, draw) {
-    const sheet = document.createElement("canvas");
-    sheet.width = width;
-    sheet.height = height;
-    const texture = new T.CanvasTexture(sheet);
+  // The canvas is given back as soon as the graphics chip has its copy, which halves a table's memory.
+  // Set `live` for a sheet that is painted again later, unless it does so through `refresh`.
+  // A TV gets smaller sheets: `tv` is their share of the full size.
+  const sheets = new Set();
+  // `now` paints at once, for a sheet whose random pattern others follow on from.
+  function print(width, height, draw, { live = draw.length > 1, now = live, tv:share = Math.max(width, height) >= 1000 ? .6 : Math.max(width, height) > 256 ? .75 : 1 } = {}) {
+    const sheet = document.createElement("canvas"), k = tv ? share : 1;
+    sheet.width = Math.round(width * k);
+    sheet.height = Math.round(height * k);
+    const texture = new T.CanvasTexture(sheet), pen = sheet.getContext("2d");
+    if (k !== 1) pen.scale(k, k);
     texture.colorSpace = T.SRGBColorSpace;
-    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    draw(sheet.getContext("2d"), () => {
+    texture.anisotropy = Math.min(tv ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+    if (live) sheets.add(sheet);
+    else texture.onUpdate = () => { sheet.width = sheet.height = 1; };
+    const paintIt = () => draw(pen, () => {
       texture.needsUpdate = true;
       invalidate();
     });
+    if (!now) later(paintIt);
+    else {
+      const steps = paintIt();
+      if (steps?.next) for (const _ of steps);
+    }
     return new T.MeshStandardMaterial({ map: texture, roughness: .87 });
   }
   function decal(parent, material, w, d, x, y, z) {
@@ -225,29 +399,103 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     return face;
   }
 
-  // Bake a model's static parts into one mesh, coloured per vertex, so a detailed building costs a
-  // single draw call. Each part is { shape, color, x, y, z, turn } with an unplaced geometry.
+  // Join shapes into one geometry, so that a detailed model costs a single draw call.
+  // Each item is { shape, matrix, color } with an unplaced geometry.
+  // The bundle exports only finished shapes; their base classes are the generic geometry and attribute.
+  const Geometry = Object.getPrototypeOf(T.BoxGeometry), Attribute = Object.getPrototypeOf(new T.BoxGeometry().attributes.position.constructor);
+  function join(items, { color = false, uv = false } = {}) {
+    let points = 0, corners = 0;
+    for (const { shape } of items) {
+      points += shape.attributes.position.count;
+      corners += shape.index ? shape.index.count : shape.attributes.position.count;
+    }
+    const position = new Float32Array(points * 3), normal = new Float32Array(points * 3), index = new Uint32Array(corners);
+    const colors = color && new Float32Array(points * 3), uvs = uv && new Float32Array(points * 2);
+    let at = 0, corner = 0;
+    for (const { shape, matrix, color:tint } of items) {
+      const p = shape.attributes.position.array, n = shape.attributes.normal.array, count = p.length / 3, e = matrix.elements;
+      // Normals turn with the inverse transpose; the cofactors give the same direction. A mirrored part keeps its outside out.
+      const c = [e[5]*e[10]-e[6]*e[9], e[6]*e[8]-e[4]*e[10], e[4]*e[9]-e[5]*e[8], e[2]*e[9]-e[1]*e[10], e[0]*e[10]-e[2]*e[8],
+        e[1]*e[8]-e[0]*e[9], e[1]*e[6]-e[2]*e[5], e[2]*e[4]-e[0]*e[6], e[0]*e[5]-e[1]*e[4]];
+      for (let i = 0; i < count; i++) {
+        const x = p[i*3], y = p[i*3+1], z = p[i*3+2], u = n[i*3], v = n[i*3+1], w = n[i*3+2], k = (at + i) * 3;
+        position[k] = e[0]*x + e[4]*y + e[8]*z + e[12];
+        position[k+1] = e[1]*x + e[5]*y + e[9]*z + e[13];
+        position[k+2] = e[2]*x + e[6]*y + e[10]*z + e[14];
+        const a = c[0]*u + c[3]*v + c[6]*w, b = c[1]*u + c[4]*v + c[7]*w, d = c[2]*u + c[5]*v + c[8]*w, long = Math.sqrt(a*a + b*b + d*d) || 1;
+        normal[k] = a / long;
+        normal[k+1] = b / long;
+        normal[k+2] = d / long;
+        if (colors) {
+          colors[k] = tint.r;
+          colors[k+1] = tint.g;
+          colors[k+2] = tint.b;
+        }
+      }
+      if (uvs) uvs.set(shape.attributes.uv.array, at * 2);
+      const order = shape.index?.array, total = order ? order.length : count;
+      for (let i = 0; i < total; i++) index[corner++] = at + (order ? order[i] : i);
+      at += count;
+    }
+    const whole = new Geometry();
+    whole.setAttribute("position", new Attribute(position, 3));
+    whole.setAttribute("normal", new Attribute(normal, 3));
+    if (colors) whole.setAttribute("color", new Attribute(colors, 3));
+    if (uvs) whole.setAttribute("uv", new Attribute(uvs, 2));
+    whole.setIndex(new Attribute(index, 1));
+    return whole;
+  }
+
+  // Bake a model's static parts into one mesh, coloured per vertex. Each part is { shape, color, x, y, z, turn }.
   let painted;
   function bake(parent, parts, material) {
-    const dummy = new T.Mesh(), arrays = { position:[], normal:[], color:[] };
-    for (const { shape, color, x, y, z, turn } of parts) {
+    const dummy = new T.Mesh();
+    painted ||= new T.MeshStandardMaterial({ vertexColors:true, roughness:.7 });
+    return mesh(parent, join(parts.map(({ shape, color, x, y, z, turn }) => {
       dummy.position.set(x, y, z);
       dummy.rotation.set(...(turn || [0, 0, 0]));
       dummy.updateMatrix();
-      const flat = shape.index ? shape.toNonIndexed() : shape;
-      flat.applyMatrix4(dummy.matrix);
-      const { r, g, b } = paint(color).color, { position, normal } = flat.attributes;
-      for (const v of position.array) arrays.position.push(v);
-      for (const v of normal.array) arrays.normal.push(v);
-      for (let i = 0; i < position.count; i++) arrays.color.push(r, g, b);
-    }
-    // The bundle exports only finished shapes; their base classes are the generic geometry and attribute.
-    const Geometry = Object.getPrototypeOf(T.BoxGeometry), whole = new Geometry();
-    const Attribute = Object.getPrototypeOf(new T.BoxGeometry().attributes.position.constructor);
-    for (const [name, values] of Object.entries(arrays)) whole.setAttribute(name, new Attribute(new Float32Array(values), 3));
-    painted ||= new T.MeshStandardMaterial({ vertexColors:true, roughness:.7 });
-    return mesh(parent, whole, material || painted, 0, 0, 0);
+      return { shape, matrix:dummy.matrix.clone(), color:paint(color).color };
+    }), { color:true }), material || painted, 0, 0, 0);
   }
+
+  // Join everything under a group that never changes by itself: one mesh for all plain colours and one for each
+  // other material. Skip anything that moves, hides or is recoloured later by listing it in `keep`.
+  // A part people can point at stays, unseen, because pointing looks at shapes and not at what is drawn.
+  let plain;
+  function fuse(root, keep = []) {
+    const kept = new Set(keep), batches = new Map(), flat = new Set(paints.values());
+    root.updateMatrixWorld(true);
+    const home = root.matrixWorld.clone().invert();
+    (function look(obj) {
+      if (kept.has(obj) || !obj.visible) return;
+      for (const child of obj.children) look(child);
+      if (!obj.isMesh || Array.isArray(obj.material) || obj.material.transparent) return;
+      const tinted = flat.has(obj.material), key = (tinted ? "" : obj.material.uuid) + obj.castShadow + obj.receiveShadow;
+      if (!batches.has(key)) batches.set(key, { tinted, like:obj, list:[] });
+      batches.get(key).list.push(obj);
+    })(root);
+    for (const { tinted, like, list } of batches.values()) {
+      if (list.length < 2) continue;
+      plain ||= new T.MeshStandardMaterial({ vertexColors:true, roughness:.66 });
+      const whole = mesh(root, join(list.map(obj => ({ shape:obj.geometry, matrix:home.clone().multiply(obj.matrixWorld), color:obj.material.color })),
+        { color:tinted, uv:!tinted && !!like.geometry.attributes.uv }), tinted ? plain : like.material, 0, 0, 0);
+      whole.castShadow = like.castShadow;
+      whole.receiveShadow = like.receiveShadow;
+      for (const obj of list) {
+        if (obj.userData.select) obj.visible = false;
+        else if (obj.children.length) {
+          obj.geometry = nothing;
+          obj.layers.set(UNSEEN);
+        }
+        else obj.removeFromParent();
+      }
+    }
+    return root;
+  }
+  const nothing = new Geometry();
+  nothing.setAttribute("position", new Attribute(new Float32Array(9), 3));
+  nothing.setAttribute("normal", new Attribute(new Float32Array(9), 3));
 
   const overview = { yaw: -.115, elevation: .89, zoom: .91, ...framing };
   let { yaw, elevation, zoom } = overview;
@@ -327,6 +575,7 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   }
 
   const picks = [], ray = new T.Raycaster();
+  ray.layers.enable(UNSEEN);
   function pickable(obj, select) {
     obj.userData.select = select;
     picks.push(obj);
@@ -391,8 +640,13 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    jobs.length = 0;
+    clearTimeout(notice);
+    if (notice === "shown") GamesBoardLoader.note("");
     observer.disconnect();
     tweens.clear();
+    // Shapes joined into others are no longer in the scene, so the shared ones are freed from their own list.
+    shapes.forEach(shape => shape.dispose());
     shapes.clear();
     paints.clear();
     clearTimeout(settling);
@@ -400,12 +654,16 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     cancelAnimationFrame(frame);
     canvas.removeEventListener("webglcontextlost", onLost);
     const materials = new Set();
+    for (const crowd of crowds.values()) crowd.dispose();
+    crowds.clear();
     scene.traverse(obj => {
       obj.geometry?.dispose();
       if (obj.material) for (const mat of [obj.material].flat()) materials.add(mat);
       if (obj.userData?.material) for (const mat of [obj.userData.material].flat()) materials.add(mat);
     });
-    materials.forEach(mat => { mat.map?.dispose(); mat.dispose(); });
+    materials.forEach(mat => { mat.map?.dispose(); mat.emissiveMap?.dispose(); mat.dispose(); });
+    for (const sheet of sheets) sheet.width = sheet.height = 1;
+    sheets.clear();
     sun.shadow.dispose();
     room?.dispose();
     renderer.dispose();
@@ -413,6 +671,14 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   }
   // Where the camera settled, and the point it was asked to frame before staying over the board.
   const cameraState = () => ({ calls:renderer.info.render.calls, triangles:renderer.info.render.triangles, zoom, yaw, elevation, x:target.x, z:target.z, aimX:aim.x, aimZ:aim.z });
-  return { scene, canvas, animate, invalidate, stop, group, box, disc, decal, mesh, bake, print, paint,
+  // A plain block for a model that is baked. A TV leaves out the underside, which stands on the ground.
+  function block(w, h, d) {
+    const shape = new T.BoxGeometry(w, h, d);
+    if (tv) shape.setIndex([...shape.index.array].filter((_, k) => k < 18 || k > 23));
+    return shape;
+  }
+  // How many specks of cloth or grain to paint. A TV paints a fifth, at a size that covers the same.
+  const grain = n => tv ? Math.round(n / 5) : n;
+  return { scene, canvas, tv, grain, join, block, later, animate, invalidate, stop, group, box, disc, decal, mesh, bake, fuse, print, paint,
     pickable, view, track, shake, cameraState, dispose };
 };

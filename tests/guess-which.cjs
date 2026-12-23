@@ -11,6 +11,7 @@ const assert = require("node:assert/strict");
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     page.on("pageerror", err => errors.push(err.message));
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
     const button = name => page.getByRole("button", { name, exact: true });
     const ask = async text => {
       await page.getByLabel("Your question", { exact: true }).fill(text);
@@ -67,6 +68,7 @@ const assert = require("node:assert/strict");
 
     // Reload, continue, and win by typing a name.
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await button("Continue · Guess Which").click();
     await page.evaluate(() => document.body.classList.add("reduced-motion"));
     const other = await page.evaluate(() => GuessWhichFaces.people[s.match.sides[0].secret].name);

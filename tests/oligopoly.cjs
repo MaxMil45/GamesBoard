@@ -12,6 +12,7 @@ const assert = require("node:assert/strict");
     page.on("console", m => { if (m.type() === "warning") console.warn(m.text().slice(0,180)); });
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug","1"));
     await page.goto(pathToFileURL(process.cwd()+"/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
     const click = name => page.getByRole("button",{name,exact:true}).click({timeout:10000});
     await page.evaluate(() => {
       const H = GamesBoardHarbour;
@@ -67,6 +68,7 @@ const assert = require("node:assert/strict");
     await paddle(0,"£10");
     await paddle(1,"Out");
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await click("Continue · Oligopoly");
     await paddle(2,"Out");
     assert.equal(await page.evaluate(() => s.match.phase),"end");

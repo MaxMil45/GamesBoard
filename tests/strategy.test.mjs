@@ -1,7 +1,9 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
 import "../src/games/crown-isles/board-data.js";
+import "../src/games/crown-isles/lost-data.js";
 import "../src/games/crown-isles/map.js";
+import "../src/games/crown-isles/lost-map.js";
 import "../src/games/crown-isles/engine.js";
 import "../src/core/table3d/layout.js";
 
@@ -168,6 +170,22 @@ test("Sets, wild substitutions, forced trades, matching territory and global esc
   assert.equal(t.trades,1);
   assert.deepEqual(t.hands[0],[7,8]);
   assert.deepEqual(t.discard,[0,3,6]);
+});
+
+test("The two extra armies for a matching territory come once a turn", () => {
+  const g = battle();
+  g.phase = "reinforce";
+  g.pool = 4;
+  give(g,0,[0,3,6,1,4,7]);
+  let t = C.apply(g,{type:"trade",set:[0,3,6],to:3});
+  assert.deepEqual(C.matches(t,[1,4,7]),[]);
+  t.hands[0].push(t.deck.pop(),t.deck.pop());
+  t = C.apply(t,{type:"trade",set:[1,4,7]});
+  assert.deepEqual([t.pool,t.trades],[14,2]);
+  assert.ok(C.valid(t,g.hands.length));
+  t = C.apply(C.apply(t,{type:"place",amount:14,to:0}),{type:"cease"});
+  t = C.apply(t,{type:"end"});
+  assert.equal(t.matched,undefined);
 });
 
 test("Eliminating a rival transfers their hand, forces a large hand to trade and skips them", () => {
@@ -354,4 +372,90 @@ test("With automatic defence an attack is settled at once", () => {
   const move = C.prepare(g,{type:"attack",from:0,to:1,count:3},() => .99);
   const end = C.apply(g,move);
   assert.deepEqual([end.phase,end.last.defence.length,end.armies[0]],["attack",2,5]);
+});
+
+test("The Lost Isles are a complete second map with rules of their own", () => {
+  const L = C.on("lost"), chart = RiskyIslesLostMap;
+  assert.deepEqual([L.territories.length,L.continents.length,L.cards.length,chart.tiles.length],[48,8,50,48]);
+  assert.deepEqual(L.continents.flatMap(c => c.ids),L.territories.map(t => t.id));
+  for (const t of L.territories) {
+    assert.equal(new Set(t.neighbours).size,t.neighbours.length);
+    for (const j of t.neighbours) assert.ok(L.territories[j].neighbours.includes(t.id));
+    // The garrison stands on its own land, and lands that share a border share points of the coast.
+    const {points,ends,faces} = chart.tiles[t.id], [x,y] = t.center.map(n => n*10);
+    assert.ok(faces.length && faces.every(i => points[i]) && ends.at(-1) === points.length);
+    let inside = false;
+    for (let i=0,j=ends[0]-1; i<ends[0]; j=i++) {
+      const [a,b] = points[i], [c,d] = points[j];
+      if (b > y !== d > y && x < (c-a)*(y-b)/(d-b)+a) inside = !inside;
+    }
+    assert.ok(inside,t.name);
+    const own = new Set(points.map(String));
+    for (const j of t.borders) assert.ok(chart.tiles[j].points.filter(p => own.has(String(p))).length >= 2,t.name+" and "+L.territories[j].name);
+  }
+  const g = L.create(2);
+  g.owners.fill(0);
+  assert.equal(L.connected(g,0).length,47);
+  // Into one whirlpool and out of the other, whichever way you sail.
+  assert.ok(L.territories[22].neighbours.includes(39));
+  assert.deepEqual(L.route(39,22),L.route(22,39).reverse());
+  assert.deepEqual(L.route(22,39).slice(1,3),L.whirlpools);
+});
+
+test("Extra sea routes add six crossings to the same 42 lands and leave the classic map alone", () => {
+  const W = C.on("world"), R = C.on("routes"), link = ([a,b]) => [a,b].sort((x,y) => x-y).join();
+  const named = (map,name) => map.territories.find(t => t.name === name).id;
+  const [south,west] = [named(R,"Kalahari"),named(R,"Kimberley")];
+  assert.ok(R.territories[south].neighbours.includes(west) && R.territories[west].neighbours.includes(south));
+  assert.ok(!W.territories[south].neighbours.includes(west));
+  assert.deepEqual([W.territories.length,R.territories.length,W.seaLinks.length,R.seaLinks.length],[42,42,17,23]);
+  assert.equal(new Set(R.seaLinks.map(link)).size,23);
+  for (const t of R.territories) {
+    assert.equal(new Set(t.neighbours).size,t.neighbours.length,t.name);
+    assert.ok(W.territories[t.id].neighbours.every(i => t.neighbours.includes(i)));
+  }
+  assert.equal(C.chart("routes"),C.chart("world"));
+  // An attack sails the new route, and the same order is refused on the classic map.
+  for (const [map,ok] of [[R,true],[W,false]]) {
+    const g = map.create(2,0,undefined,undefined,{quick:true});
+    g.reserve.fill(0);
+    g.phase = "attack";
+    g.owners[south] = 0;
+    g.owners[west] = 1;
+    g.armies[south] = 9;
+    assert.equal(map.enemies(g,south).includes(west),ok);
+    assert.ok(C.valid(g,2));
+  }
+  for (const n of [2,3,4]) {
+    let g = R.create(n,6,undefined,undefined,{quick:true});
+    for (let k=0; g.phase !== "over"; k++) {
+      assert.ok(k < 5000 && C.valid(g,n));
+      g = R.apply(g,R.prepare(g,R.ai(g,2),Math.random));
+    }
+  }
+});
+
+test("Each match keeps to its own map, and older saves stay on the world map", () => {
+  const world = C.create(3), lost = C.on("lost").create(3);
+  assert.deepEqual([world.map,lost.map],["world","lost"]);
+  assert.ok(C.valid(world,3) && C.valid(lost,3));
+  delete world.map;
+  assert.ok(C.valid(world,3));
+  assert.ok(!C.valid({...lost,map:"world"},3) && !C.valid({...lost,map:"moon"},3) && !C.valid({...lost,map:"toString"},3));
+  assert.deepEqual([2,3,4].map(n => C.on("lost").create(n).reserve[0]),[29,23,21]);
+});
+
+test("Computers finish matches on the Lost Isles", () => {
+  const L = C.on("lost");
+  let seed = 9;
+  const random = () => ((seed = Math.imul(seed,1664525)+1013904223>>>0)/2**32);
+  for (let k=0; k<18; k++) {
+    const n = 2+k%3;
+    let g = L.create(n,k%2 ? 6 : 0,undefined,undefined,{draft:k%4 > 1,quick:k%5 > 0}), steps = 0;
+    while (g.phase !== "over" && steps++ < 9000) {
+      g = L.apply(g,L.prepare(g,L.ai(g,1+k%3,random),random));
+      assert.ok(g.phase === "over" || C.valid(g,n));
+    }
+    assert.equal(g.phase,"over");
+  }
 });

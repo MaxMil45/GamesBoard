@@ -99,6 +99,17 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(request.status, 200)
         self.assertIn("GamesBoardRoad", request.read().decode())
 
+    def test_recordings_can_be_asked_for_in_pieces(self):
+        url = self.base + "src/voice/day-1.mp3"
+        whole = urllib.request.urlopen(url)
+        body = whole.read()
+        self.assertEqual((whole.status, whole.headers["Content-Type"]), (200, "audio/mpeg"))
+        for asked, first, last in (("bytes=0-1", 0, 1), ("bytes=100-", 100, len(body) - 1)):
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": asked})) as piece:
+                self.assertEqual(piece.status, 206)
+                self.assertEqual(piece.headers["Content-Range"], f"bytes {first}-{last}/{len(body)}")
+                self.assertEqual(piece.read(), body[first:last + 1])
+
     def test_static_asset_path_cannot_escape_source_tree(self):
         with self.assertRaises(urllib.error.HTTPError) as response:
             urllib.request.urlopen(self.base + "src/%2e%2e/%2e%2e/server.py")

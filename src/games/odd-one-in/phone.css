@@ -22,7 +22,7 @@
 .faces .secret button {margin-left:auto;min-height:44px;padding:8px 16px}
 .faces .initial {display:grid;place-content:center;background:#0a4f4c;color:#fff;font:normal 34px Harbour,sans-serif}
 .crowd {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.crowd button {position:relative;min-width:0;min-height:0;padding:0;overflow:hidden;border:2px solid #fff;border-radius:14px;background:#fff;color:#241a55;transition:transform .25s,filter .25s}
+.crowd button {position:relative;min-width:0;min-height:0;padding:0;overflow:hidden;border:2px solid #ffffff3d;border-radius:14px;background:#0f1220;color:#f4f1ea;transition:transform .25s,filter .25s}
 .crowd button:disabled {opacity:1}
 .crowd img,.crowd .initial {display:grid;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
 .crowd span {display:block;padding:2px 2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:14px/1.2 Harbour,sans-serif}

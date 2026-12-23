@@ -1,4 +1,4 @@
-﻿const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "10–25", "5–15"];
+﻿const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "10–25", "5–15", "10–25"];
 const pitches = [
   "Give a one-word clue and a number across a 5×5 grid. Uncover all your team's agents first and dodge the Blackout card.",
   "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
@@ -8,6 +8,7 @@ const pitches = [
   "A wall of 24 characters. Type any yes/no question, flip down ruled-out faces and name the mystery face first.",
   "Place five ships on a 10×10 grid and trade shots. A red peg is a hit, white is a miss. Sink the whole enemy fleet to win.",
   "Match colours and numbers, spring a Draw Four and empty your hand first. Forget to shout on your last card and somebody will catch you.",
+  "Somebody at this table is in the Mafia. Choose in secret at night, argue by day and vote them out before the town is empty.",
 ];
 function readData(key, fallback) {
   try {
@@ -84,6 +85,9 @@ const foley = {
   found: [[0, .12, 659, 659, .2, "triangle"], [.09, .14, 880, 880, .2, "triangle"], [.18, .3, 1319, 1319, .2, "triangle"]],
   wrong: [[0, .16, 294, 262, .24, "triangle"], [.14, .3, 220, 175, .24, "triangle"]],
   blackout: [[0, .7, 300, 40, .8, "noise"], [0, .9, 98, 41, .5, "square"], [.25, .9, 103, 36, .4, "square"]],
+  // Mafia: an owl and a falling chord at dusk, and a bell with birds in the morning.
+  dusk: [[0, .5, 392, 370, .16, "sine"], [.35, .6, 311, 294, .16, "sine"], [.75, 1, 196, 185, .2, "triangle"], [1.500, .22, 520, 440, .1, "sine"], [1.800, .4, 470, 400, .1, "sine"]],
+  dawn: [[0, 1.200, 523, 520, .22, "triangle"], [0, 1.200, 1046, 1040, .08, "sine"], [.7, .08, 2600, 3300, .07, "sine"], [.85, .08, 2800, 3500, .07, "sine"], [1.150, .1, 2500, 3400, .07, "sine"]],
   // Table talk from the phones.
   pop: [[0, .07, 420, 900, .16, "sine"]],
   hurry: [[0, .04, 1900, 1500, .22, "triangle"], [.18, .04, 1500, 1200, .22, "triangle"], [.36, .04, 1900, 1500, .22, "triangle"], [.54, .04, 1500, 1200, .22, "triangle"]],
@@ -162,6 +166,7 @@ function joinRoom() {
       if (!force && sig === lastSeats) return;
       lastSeats = sig;
       roster.replaceChildren();
+      dialog.classList.toggle("seated", seats.length > 0);
       for (const player of seats) {
         const line = document.createElement("div");
         const release = document.createElement("button");
@@ -207,7 +212,7 @@ function joinRoom() {
   refreshTimer = setInterval(() => refresh(false), 2000);
 }
 function saveVersion(id) {
-  return [2,2,3,2,2,3,2,1][id];
+  return [2,2,3,2,2,3,2,1,1][id];
 }
 function previousVersion(save) {
   return Number.isInteger(save?.version) && save.version > 0 && save.version < saveVersion(save.game);
@@ -229,7 +234,7 @@ function validSave(save) {
   return (
     Number.isInteger(teams) &&
     teams >= 1 &&
-    teams <= ([1,7].includes(save.game) ? 6 : 4) &&
+    teams <= (save.game === 8 ? 10 : [1,7].includes(save.game) ? 6 : 4) &&
     Number.isInteger(turn) &&
     turn >= 0 &&
     turn < teams &&
@@ -270,6 +275,9 @@ function validGameState(id, data, teams) {
       return GamesBoardFleet.valid(data.match, teams);
     case 7:
       return range(3)(data.settings?.level) && GamesBoardKnow.valid(data.match, teams) &&
+        (data.bots === undefined || unique(data.bots) && data.bots.every(range(teams)) && data.bots.length < teams);
+    case 8:
+      return [0,90,180,300].includes(data.settings?.talk) && typeof data.settings.voice === "boolean" && GamesBoardMafia.valid(data.match, teams) &&
         (data.bots === undefined || unique(data.bots) && data.bots.every(range(teams)) && data.bots.length < teams);
     default: return false;
   }

@@ -300,7 +300,7 @@ function life() {
         <section class="rl-panel rl-history"><div class="rl-label">Turn log</div>${log || "Spin the wheel to begin."}</section>
         <section class="rl-panel rl-camera" data-tv>
           <div class="rl-inspect" aria-live="polite"><b>${busy ? "Driving…" : "On the table"}</b>
-            <span>${table ? "Drag to orbit · Scroll to zoom" : "Flat board"} · Select a space to inspect</span></div>
+            <span>${!table ? "Flat board · " : GamesBoardQuality.tv() ? "" : "Drag to orbit · Scroll to zoom · "}Select a space to inspect</span></div>
           ${table ? `<div class="rl-grid">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}
         </section>
       </aside>

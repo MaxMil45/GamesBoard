@@ -236,7 +236,7 @@ function battlefleetTable(mode, onCell, onLost) {
     const cloth = print(512, 512, ctx => {
       ctx.fillStyle = "#0f2733";
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 70000; i++) {
+      for (let i = 0; i < kit.grain(70000); i++) {
         ctx.fillStyle = i % 2 ? "#8fc4d614" : "#02101a70";
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1);
       }
@@ -248,7 +248,7 @@ function battlefleetTable(mode, onCell, onLost) {
     const wood = print(1024, 512, ctx => {
       ctx.fillStyle = "#6a3a22";
       ctx.fillRect(0, 0, 1024, 512);
-      for (let i = 0; i < 2200; i++) {
+      for (let i = 0; i < kit.grain(2200); i++) {
         const y = Math.random() * 512;
         ctx.strokeStyle = i % 2 ? "#ffd3821c" : "#27100744";
         ctx.beginPath();
@@ -265,7 +265,7 @@ function battlefleetTable(mode, onCell, onLost) {
     const felt = print(512, 512, ctx => {
       ctx.fillStyle = "#143b4a";
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 60000; i++) {
+      for (let i = 0; i < kit.grain(60000); i++) {
         ctx.fillStyle = i % 2 ? "#a2d4de10" : "#04141c60";
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.4, 1);
       }
@@ -314,6 +314,7 @@ function battlefleetTable(mode, onCell, onLost) {
         disc(body, shipPalette.gun, 0.014, 0.2, length * 0.08, 0.5, 0, 0.014, 8);
         box(body, tint, 0.1, 0.03, 0.02, length * 0.04, 0.42, 0.08);
         box(body, shipPalette.boot, length * 0.5, 0.02, 0.06, -length * 0.05, 0.06, 0.16);
+        kit.fuse(body);
         return { root, body, length };
       }
       const hullLen = length * 0.74;
@@ -367,6 +368,7 @@ function battlefleetTable(mode, onCell, onLost) {
         disc(body, shipPalette.gun, 0.01, 0.26, -length * 0.08, 0.5, 0, 0.01, 8);
       }
       box(body, tint, 0.14, 0.03, 0.012, -length * 0.4, 0.22, beam * 0.43);
+      kit.fuse(body);
       return { root, body, length };
     }
 
@@ -377,6 +379,7 @@ function battlefleetTable(mode, onCell, onLost) {
       disc(peg, color, 0.045, 0.3, 0, 0.15, 0, 0.045, 12);
       disc(peg, color, 0.1, 0.07, 0, 0.32, 0, 0.1, 14);
       if (kind === "hit") disc(peg, "#ff9e8f", 0.06, 0.02, 0, 0.36, 0, 0.06, 12);
+      kit.fuse(peg);
       return peg;
     }
 
@@ -400,7 +403,7 @@ function battlefleetTable(mode, onCell, onLost) {
       const bodyZ = -BF.head / 2;
       box(pivot, "#3a2418", BF.size + 0.2, 0.3, BF_TOTAL_H + 0.2, 0, -0.17, bodyZ, 0.05);
       box(pivot, "#d9a550", BF.size + 0.16, 0.05, BF_TOTAL_H + 0.16, 0, -0.025, bodyZ);
-      const art = print(1024, Math.round(1024 * BF_TOTAL_H / BF.size), () => {});
+      const art = print(1024, Math.round(1024 * BF_TOTAL_H / BF.size), () => {}, { live:true, tv:1 });
       decal(pivot, art, BF.size, BF_TOTAL_H, 0, 0.012, bodyZ);
       art.map.anisotropy = 8;
       if (lid) {
