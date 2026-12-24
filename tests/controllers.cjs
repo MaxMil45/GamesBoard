@@ -42,6 +42,15 @@ server.stderr.pipe(process.stderr);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       return page;
     }));
+    // A phone that slept can be left holding a request that will never be answered. Waking it asks again.
+    let asks=0;
+    await phones[1].route(/\/state\?/, route => { if(asks++) return route.continue(); });
+    await phones[1].reload();
+    for(let k=0;k<100&&!asks;k++) await phones[1].waitForTimeout(100);
+    assert(asks,'the phone never asked for its turn');
+    await phones[1].evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await phones[1].locator('#pad button').first().waitFor({timeout:8000});
+    await phones[1].unroute(/\/state\?/);
     const getLobby=()=>tv.evaluate(()=>fetch('lobby').then(res=>res.json()));
     await tv.waitForFunction(async n=>(await (await fetch('lobby')).json()).ready===n,count);
     assert.equal((await getLobby()).ready,count);
