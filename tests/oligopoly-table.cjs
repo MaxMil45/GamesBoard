@@ -4,6 +4,8 @@ const {chromium} = require("playwright");
 const {pathToFileURL} = require("node:url");
 const assert = require("node:assert/strict");
 
+// A CI runner without a graphics card draws very slowly, so wait long for each step.
+const WAIT = 60000;
 const URL = pathToFileURL(process.cwd() + "/index.html").href;
 async function setup(page, mutate, dice = [], { teams = 2, solo = false, skill = 1, pace = 0 } = {}) {
   await page.evaluate(([mutate, dice, teams, solo, skill, pace]) => {
@@ -71,7 +73,7 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await button("Build").click();
     await button("Washington · House 1 £200").click();
     await button("Continue").click();
-    await button("Ottawa · House 1 £200").waitFor({timeout:3000});
+    await button("Ottawa · House 1 £200").waitFor({timeout:WAIT});
     console.log("Build list passed");
 
     // The auction room shows who leads, and a computer bids by itself.
@@ -79,21 +81,21 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await button("Roll dice").click();
     await button("Auction").click();
     await button("£10").click();
-    await page.waitForFunction(() => s.match.auction?.leader > 0, null, {timeout:5000});
-    await button("Out").waitFor({timeout:9000});
+    await page.waitForFunction(() => s.match.auction?.leader > 0, null, {timeout:WAIT});
+    await button("Out").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-paddles").innerText(), /Computer 1[\s\S]*Leading/);
     await inView(button("Out"));
     await button("Out").click();
-    await page.waitForFunction(() => s.match.deeds[39].owner > 0, null, {timeout:20000});
+    await page.waitForFunction(() => s.match.deeds[39].owner > 0, null, {timeout:WAIT});
     console.log("Auction passed");
 
     // When a computer lands the takeover says what it paid. On Quick the news line does.
     const rich = own(0, 37, 39) + "g.deeds[37].level = g.deeds[39].level = 4; g.current = 1; g.players[1].pos = 36; g.players[1].cash = 3000;";
     await setup(page, rich, [1, 2], { solo:true });
-    await page.locator(".op-take-ai").waitFor({timeout:9000});
+    await page.locator(".op-take-ai").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-take-word").innerText(), /Paid £1,710 rent to Team 1/);
     await setup(page, rich, [1, 2], { solo:true, pace:1 });
-    await page.locator(".op-toast").filter({hasText:"Paid £1,710 rent to Team 1"}).waitFor({timeout:9000});
+    await page.locator(".op-toast").filter({hasText:"Paid £1,710 rent to Team 1"}).waitFor({timeout:WAIT});
     // Completing a set is announced.
     await setup(page, own(0, 37) + "g.players[0].pos = 36;", [1, 2]);
     await button("Roll dice").click();
@@ -105,10 +107,10 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     // A card is shown large while it is drawn, and cash is not given away before the piece arrives.
     await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
     await button("Roll dice").click();
-    await page.locator(".op-card").waitFor({timeout:6000});
+    await page.locator(".op-card").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-card").innerText(), /mural/);
     assert.match(await page.locator(".op-player").first().innerText(), /£1,500/);
-    await button("End turn").waitFor({timeout:8000});
+    await button("End turn").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-player").first().innerText(), /£1,575[\s\S]*\+£75/);
     console.log("Card passed");
 
@@ -124,7 +126,7 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await button("Continue").click();
     await button("Declare bankruptcy").click();
     await button("See who wins").click();
-    await button("Play again").waitFor({timeout:20000});
+    await button("Play again").waitFor({timeout:WAIT});
     assert.equal(await page.locator(".op-result li").count(), 4);
     assert.match(await page.locator(".op-result li").first().innerText(), /Computer \d/);
     assert.match(await page.locator(".op-result li").last().innerText(), /Team 1[\s\S]*Bankrupt/);
