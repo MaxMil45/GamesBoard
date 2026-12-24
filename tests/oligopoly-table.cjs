@@ -82,15 +82,18 @@ function watch() {
     await inView(button("Send offer"));
     await button("Send offer").click();
     assert.match(await sheet.innerText(), /Team 1 offers Team 2 a deal/);
+    await forget();
     await button("Accept").click();
     assert.deepEqual(await page.evaluate(() => [s.match.deeds[39].owner, s.match.players[0].cash]), [0, 1290]);
-    assert.match(await page.locator(".op-notice").innerText(), /Team 1 completes the Ruby set/);
+    await wasShown(/Team 1 completes the Ruby set/);
     console.log("Trade passed");
 
     // Building keeps the list open for the next house.
     await button("Build").click();
+    await hold(true);
     await button("Washington · House 1 £200").click();
     await button("Continue").click();
+    await hold(false);
     await button("Ottawa · House 1 £200").waitFor({timeout:WAIT});
     console.log("Build list passed");
 
