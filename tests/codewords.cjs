@@ -15,6 +15,7 @@ const assert = require("node:assert/strict");
       if (m.type() === "warning") console.warn(m.text().slice(0, 180));
     });
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
 
     // Build a legal mid-game 2-team Codewords match with several Crimson, Cobalt and Neutral cards flipped
     // and Team 1 actively guessing on a crisp 3-word clue so the placard, key stand, stacks and 5x5 cards shine.
@@ -81,6 +82,9 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
     await page.waitForTimeout(300);
+    // The table fades in once it is set out.
+    await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await page.waitForTimeout(400);
     await page.screenshot({ path: "docs/screens/codewords.png" });
     console.log("Captured mid-game 1920x1080 screenshot to docs/screens/codewords.png");
 
@@ -102,6 +106,7 @@ const assert = require("node:assert/strict");
     }, nextOwn);
 
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: "Continue · Codewords", exact: true }).click();
     assert.match(await page.locator("main").innerText(), /COASTLINE/);
 

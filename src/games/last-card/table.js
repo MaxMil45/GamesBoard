@@ -2,7 +2,7 @@
 // being played, with arrows for the direction. It is told the new match and works out what to move.
 function knowTable(names, colors, onLost) {
   const n = names.length;
-  const kit = GamesBoardTable.createScene(onLost, { yaw:0, elevation:1.02, zoom:1, height:14, width:22.5, slack:1, haze:"#150f24" });
+  const kit = GamesBoardTable.createScene(onLost, { yaw:0, elevation:1.02, zoom:1, height:14, width:22.5, slack:1, haze:"#0b0c13" });
   if (!kit) return null;
   const T = TableThree, { scene, print, disc, decal, group, animate } = kit;
   const CW = 1.3, CH = 1.82, flat = new T.PlaneGeometry(CW, CH);
@@ -10,8 +10,8 @@ function knowTable(names, colors, onLost) {
   // Table
   const felt = print(1024, 1024, ctx => {
     const glow = ctx.createRadialGradient(512, 512, 60, 512, 512, 560);
-    glow.addColorStop(0, "#4a3678");
-    glow.addColorStop(1, "#251a45");
+    glow.addColorStop(0, "#2a2e40");
+    glow.addColorStop(1, "#0e1019");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 1024, 1024);
     for (let k = 0; k < 26000; k++) {
@@ -22,8 +22,9 @@ function knowTable(names, colors, onLost) {
   felt.roughness = .95;
   const board = group(scene);
   board.scale.set(1.74, 1, 1.08);
-  disc(board, "#6d3f22", 6.55, .5, 0, -.3, 0, 6.4, 96).material.roughness = .35;
-  disc(board, "#c99a4e", 6.13, .1, 0, -.03, 0, 6.1, 96);
+  const rim = new T.MeshStandardMaterial({ color:"#1a1c26", roughness:.3, metalness:.7 }), edge = new T.MeshStandardMaterial({ color:"#c9a56a", roughness:.28, metalness:.9 });
+  disc(board, rim, 6.55, .5, 0, -.3, 0, 6.4, 96);
+  disc(board, edge, 6.13, .1, 0, -.03, 0, 6.1, 96);
   disc(board, felt, 6, .1, 0, 0, 0, 5.98, 96);
 
   // Cards. A paper texture with see-through corners gives them their round shape.
@@ -76,7 +77,7 @@ function knowTable(names, colors, onLost) {
     ctx.clearRect(0, 0, 640, 200);
     ctx.beginPath();
     ctx.roundRect(8, 8, 624, 184, 44);
-    ctx.fillStyle = active ? "#ffe9b0" : "#120d22";
+    ctx.fillStyle = active ? "#f7f5ef" : "#0b0d15";
     ctx.fill();
     ctx.lineWidth = 12;
     ctx.strokeStyle = colors[i];
@@ -107,7 +108,9 @@ function knowTable(names, colors, onLost) {
     ctx.translate(512, 512);
     ctx.scale(dir, 1);
     ctx.strokeStyle = ctx.fillStyle = color === null ? "#fff6e0" : KnowCards.inks[color];
-    ctx.lineWidth = 34;
+    ctx.lineWidth = 16;
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = 34;
     for (let k = 0; k < 3; k++) {
       ctx.rotate(Math.PI * 2 / 3);
       ctx.beginPath();
@@ -117,9 +120,9 @@ function knowTable(names, colors, onLost) {
       ctx.save();
       ctx.rotate(1.72);
       ctx.beginPath();
-      ctx.moveTo(382, -4);
-      ctx.lineTo(498, -4);
-      ctx.lineTo(440, 84);
+      ctx.moveTo(402, -4);
+      ctx.lineTo(478, -4);
+      ctx.lineTo(440, 62);
       ctx.fill();
       ctx.restore();
     }
@@ -128,10 +131,10 @@ function knowTable(names, colors, onLost) {
   }
 
   // Deck and pile
-  const deckBody = kit.box(scene, "#efe6cf", CW * 1.3 - .06, 1, CH * 1.3 - .06, -1.3, .5, 0);
+  const deckBody = kit.box(scene, "#1b1e2b", CW * 1.3 - .06, 1, CH * 1.3 - .06, -1.3, .5, 0);
   const deckTop = face(scene, paper(null), true);
   deckTop.scale.setScalar(1.3);
-  const pile = Array.from({ length:7 }, wholeCard), flying = Array.from({ length:10 }, wholeCard);
+  const pile = Array.from({ length:7 }, wholeCard), flying = Array.from({ length:12 }, wholeCard);
   const jitter = id => (id * 7919 % 101) / 101 - .5;
   pile.concat(flying).forEach(node => node.scale.setScalar(1.3));
   const restOf = id => ({ x:1.3 + jitter(id) * .22, z:jitter(id + 37) * .22, turn:jitter(id + 11) * .5 });
@@ -169,7 +172,9 @@ function knowTable(names, colors, onLost) {
     deckTop.visible = deckBody.visible = g.deck.length > 0;
     const cards = g.pile.slice(-pile.length), last = cards.length - 1;
     // Stop a card still in the air before it is given a new place.
-    animate("play", 0, () => {});
+    pile.forEach((_, k) => animate("pile" + k, 0, () => {}));
+    // A Clear Out throws down several cards, one after the other.
+    const thrown = fresh && event.type === "play" ? 1 + Math.min(last, event.swept || 0) : 0;
     pile.forEach((node, k) => {
       const id = cards[k];
       node.visible = k <= last;
@@ -177,7 +182,7 @@ function knowTable(names, colors, onLost) {
       // Only the top wild shows its colour, since older ones no longer matter.
       node.front.material = paper(id, k === last && g.phase !== "color" ? g.color : null);
       const rest = { ...restOf(id), y:.07 + k * .014 };
-      if (k === last && fresh && event.type === "play") fly("play", node, seats[event.seat], rest, 0, true);
+      if (last - k < thrown) fly("pile" + k, node, seats[event.seat], rest, (thrown - 1 - last + k) * 120, true);
       else {
         node.position.set(rest.x, rest.y, rest.z);
         node.rotation.set(0, rest.turn, 0);
@@ -185,9 +190,16 @@ function knowTable(names, colors, onLost) {
     });
     // Cards taken from the deck
     const taker = seats[event.hit ?? (event.type === "catch" ? event.from : event.seat)], count = fresh && event.count || 0;
+    const deck = { x:-1.3, z:0, turn:0 }, middle = { x:0, z:0, turn:2 };
+    // Each card in the air: where from, where to and how long to wait.
+    const flights = !fresh ? [] : event.storm ? seats.flatMap((seat, i) => event.storm[i] ? [[deck, seat, 380 + i * 90]] : []) :
+      event.to !== undefined ? [[seats[event.seat], seats[event.to], 300]] :
+      event.whirl ? [...seats.map((seat, i) => [seat, middle, 250 + i * 50]), ...seats.map((seat, i) => [middle, seat, 800 + i * 50])] :
+      Array.from({ length:count }, (_, k) => [deck, taker, k * 110 + (event.type === "play" ? 380 : 0)]);
     flying.forEach((node, k) => {
       animate("take" + k, 0, () => { node.visible = false; });
-      if (k < count) fly("take" + k, node, { x:-1.3, z:0, turn:0 }, { ...taker, y:.3 }, k * 110 + (event.type === "play" ? 380 : 0), false,
+      const [from, to, delay] = flights[k] || [];
+      if (from) fly("take" + k, node, from, { ...to, y:.3 }, delay, false,
         () => { node.visible = false; });
     });
     const state = g.color + "/" + g.dir;

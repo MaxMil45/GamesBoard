@@ -1,4 +1,4 @@
-// The Guess Which crowd: 24 original cartoon people, and the brush that draws them.
+// The Guess Which crowd: 24 original people in studio light, and the brush that draws them.
 // Every look below is both drawn and used to answer questions, so the picture and the answer always agree.
 // The TV and the phones share this file. Colours are words, so players can ask about them.
 globalThis.GuessWhichFaces = (() => {
@@ -33,12 +33,15 @@ globalThis.GuessWhichFaces = (() => {
   const hairs = { black:["#2b2635","#4d4560"], brown:["#6e4026","#95603b"], blonde:["#efba42","#ffdd85"], ginger:["#d65a24","#f58c4b"],
     grey:["#9ea4b1","#c8cdd8"], white:["#e6e8ee","#ffffff"], pink:["#ec5f9f","#ff98c6"], blue:["#2f74dc","#6fa8ff"], purple:["#7c46c4","#aa7bea"] };
   const skins = [null, ["#ffd8bb","#f2ab8a"], ["#f4c59b","#dc9b6d"], ["#d99c6b","#b97746"], ["#a9693f","#844a28"], ["#75472d","#552f1b"]];
-  const backs = { pink:["#ffb3cf","#ff8fb8"], green:["#a8e6b4","#7fd597"], yellow:["#ffe28a","#ffcf55"], blue:["#a5d8ff","#7cc0f7"], purple:["#d0b9ff","#b496f5"], orange:["#ffc799","#ffab69"] };
-  const eyeInks = { brown:"#6a3d1e", blue:"#2f7fd8", green:"#2f9a5a" };
+  const backs = { pink:["#ff7fb2","#a3265f"], green:["#4ccf86","#0f5a3c"], yellow:["#ffdc62","#c98f0a"], blue:["#5aaeff","#123f80"], purple:["#a87bff","#41207f"], orange:["#ff9a4d","#b0430c"] };
+  const eyeInks = { brown:"#7d4522", blue:"#3b95f2", green:"#35a85c" };
   const darker = (hex, by = .75) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * by).toString(16).padStart(2, "0")).join("");
 
   // Draws person `id` into a square of `size`. All shapes are laid out on a 200 × 200 grid.
-  function paint(ctx, id, size) {
+  function paint(page, id, size) {
+    // The person goes on a sheet of their own first, so the light can fall on them and not on the wall behind.
+    const sheet = () => Object.assign(document.createElement("canvas"), { width:size, height:size });
+    const figure = sheet(), ctx = figure.getContext("2d");
     const p = people[id], [skin, shade] = skins[p.skin], [hairColour, style] = (p.hair || " ").split(/ (.*)/);
     const [hair, shine] = hairs[hairColour] || [], [beardInk, beardShine] = hairs[p.beardColour || hairColour] || [];
     const [hatColour, hat] = (p.hat || " ").split(/ (.*)/), cloth = inks[p.top];
@@ -53,17 +56,6 @@ globalThis.GuessWhichFaces = (() => {
     const shape = (color, text) => { ctx.fillStyle = color; ctx.fill(path(text)); };
     const stroke = (color, width, text) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(path(text)); };
     const both = draw => { draw(1); ctx.save(); ctx.translate(200, 0); ctx.scale(-1, 1); draw(-1); ctx.restore(); };
-
-    // Backdrop: a soft burst in the person's own colour.
-    const [light, deep] = backs[p.back];
-    ctx.fillStyle = light;
-    ctx.fillRect(0, 0, 200, 200);
-    for (let i = 0; i < 12; i++) fill(deep, () => {
-      const a = i * Math.PI / 6;
-      ctx.moveTo(100, 104);
-      ctx.arc(100, 104, 170, a, a + Math.PI / 12);
-    });
-    dot(light + "b0", 100, 104, 78);
 
     // Hair behind the head.
     if (style === "long") {
@@ -101,7 +93,8 @@ globalThis.GuessWhichFaces = (() => {
 
     // Ears and head.
     if (hat !== "headscarf") both(() => { dot(skin, 60, 106, 9, 12); dot(shade, 60, 107, 4.5, 7); });
-    const head = path("M61 96C60 70 76 55 100 55C124 55 140 70 139 96C139 124 124 150 100 150C76 150 61 124 61 96Z");
+    const head = path(p.who === "man" ? "M61 94C60 68 76 54 100 54C124 54 140 68 139 94C139 112 136 127 127 138C118 149 110 152 100 152C90 152 82 149 73 138C64 127 61 112 61 94Z" :
+      "M62 94C61 68 77 54 100 54C123 54 139 68 138 94C138 112 132 128 121 139C113 148 107 152 100 152C93 152 87 148 79 139C68 128 62 112 62 94Z");
     ctx.fillStyle = skin;
     ctx.fill(head);
     ctx.save();
@@ -117,7 +110,7 @@ globalThis.GuessWhichFaces = (() => {
     if (p.beard === "beard") shape(beardInk, "M66 124C72 146 84 158 100 159C116 158 128 146 134 124L128 140C118 150 82 150 72 140Z");
 
     // Cheeks, freckles, lines and marks.
-    ctx.globalAlpha = .42;
+    ctx.globalAlpha = .15;
     both(() => dot(p.skin > 3 ? "#d0523a" : "#ff7d74", 74, 118, 8, 5.5));
     ctx.globalAlpha = 1;
     if (p.freckles) both(() => [[70,112],[76,115],[71,118],[80,111]].forEach(([x, y]) => dot(darker(shade, .82), x, y, 1.6)));
@@ -128,10 +121,9 @@ globalThis.GuessWhichFaces = (() => {
     // Mouth, then a moustache over it.
     const lip = p.lipstick ? "#c81e4a" : p.skin > 3 ? "#7d2f2a" : "#b8483f", bite = "#6b1f2a";
     if (p.mouth === "smile") {
-      shape(bite, "M83 125C92 129 108 129 117 125C114 140 86 140 83 125Z");
-      shape("#ffffff", "M85 126.5C93 129.5 107 129.5 115 126.5C113 132 87 132 85 126.5Z");
-      stroke(lip, p.lipstick ? 4 : 2.5, "M82 124C92 129 108 129 118 124");
-      if (p.lipstick) stroke(lip, 4, "M86 131C92 141 108 141 114 131");
+      shape("#fbf6ee", "M84 126C92 129.5 108 129.5 116 126C112 136 88 136 84 126Z");
+      stroke(lip, p.lipstick ? 4 : 2.6, "M82 124.5C92 129 108 129 118 124.5");
+      stroke(lip, p.lipstick ? 4 : 2, "M86 129.5C92 137.5 108 137.5 114 129.5");
     } else if (p.mouth === "grin") {
       shape("#ffffff", "M78 122C90 127 110 127 122 122C120 142 80 142 78 122Z");
       stroke("#d9d4cc", 1.2, "M89 126L90 136M100 127L100 138M111 126L110 136M80 130C92 134 108 134 120 130");
@@ -152,19 +144,30 @@ globalThis.GuessWhichFaces = (() => {
     }
 
     // Nose, eyes and brows.
-    shape(shade, "M96 100C95 108 91 113 93 116C97 120 104 120 107 116C109 113 105 108 104 100Z");
-    dot(skin, 99, 113, 4, 3);
+    shape(shade, "M101 92C102 101 110 110 108 115C105 119 96 119 92 115C97 115.5 101 113 100 107C99 102 99 97 101 92Z");
     const shades = (p.glasses || "").includes("sunglasses");
     if (!shades) both(side => {
-      dot("#ffffff", 82, 99, 9, p.mouth === "shocked" ? 11 : 9.5);
-      dot(eyeInks[p.eyes], 82 + side * 1.2, 100, 6);
-      dot("#17131c", 82 + side * 1.2, 100, 3.2);
-      dot("#ffffff", 80 + side * 2.2, 97.5, 1.9);
-      stroke("#2a2028", p.who === "woman" ? 3.4 : 2.4, "M72.5 97C75 88.5 89 88.5 91.5 97");
-      if (p.who === "woman") stroke("#2a2028", 2.2, "M73 95L68.5 91.5M75.5 91L72.5 87");
+      // Almond eyes with a heavy upper lid. Someone shocked opens them wide.
+      ctx.save();
+      if (p.mouth === "shocked") { ctx.translate(0, -48); ctx.scale(1, 1.48); }
+      const eye = path("M72 100.5C76 92.5 88 92 92.5 101C88 106 77 106 72 100.5Z");
+      ctx.fillStyle = "#f7f4f2";
+      ctx.fill(eye);
+      ctx.save();
+      ctx.clip(eye);
+      dot(darker(eyeInks[p.eyes], .6), 82 + side * .8, 99.4, 5.9);
+      dot(eyeInks[p.eyes], 82 + side * .8, 99.8, 5);
+      dot("#0d0a10", 82 + side * .8, 99.4, 2.4);
+      shape("#00000038", "M70 90H94V96.5H70Z");
+      ctx.restore();
+      dot("#ffffff", 80 + side * 1.6, 97.6, 1.3);
+      stroke("#1d1519", p.who === "woman" ? 3 : 2.2, "M71.5 100.5C76 92 88 91.5 93 101");
+      if (p.who === "woman") stroke("#1d1519", 2.4, "M72 100L67.5 95.5");
+      stroke(shade, 1.6, "M75.5 107.5C79 109.5 85 109.5 89 107.5");
+      ctx.restore();
     });
     const brow = p.hair ? darker(hair, hairColour === "white" || hairColour === "grey" ? .8 : .85) : p.beardColour ? darker(beardInk, .8) : "#2b2635";
-    both(() => stroke(brow, p.who === "man" ? 5.5 : 3.6, p.mouth === "sad" ? "M72 84C78 79 86 76 91 78" : p.mouth === "shocked" ? "M71 79C77 73 87 73 92 78" : "M71 82C77 77 86 77 92 81"));
+    both(() => stroke(brow, p.who === "man" ? 5 : 3.4, p.mouth === "sad" ? "M71 90C78 86 86 82 91 82.5" : p.mouth === "shocked" ? "M71 82C77 76 87 76 92 81" : "M70.5 89C77 83.5 86 84 92 87.5"));
 
     // Hair in front.
     const cap = "M58 100C52 40 148 40 142 100C140 92 138 84 134 80";
@@ -281,6 +284,42 @@ globalThis.GuessWhichFaces = (() => {
       stroke("#ffffff55", 4, "M66 64C74 54 86 49 98 48");
     }
     ctx.restore();
+
+    // One lamp from the left: the far side falls into cool shadow with a hard edge, as in a printed poster.
+    ctx.save();
+    ctx.scale(size / 200, size / 200);
+    ctx.globalCompositeOperation = "source-atop";
+    const fall = ctx.createLinearGradient(40, 60, 175, 130);
+    fall.addColorStop(0, "#ffe8c81c");
+    fall.addColorStop(.35, "#12123a00");
+    fall.addColorStop(1, "#12123a66");
+    ctx.fillStyle = fall;
+    ctx.fillRect(0, 0, 200, 200);
+    shape("#10103430", "M108 0C122 40 112 78 119 100C124 122 110 146 112 160C118 176 124 188 122 200H200V0Z");
+    const floor = ctx.createLinearGradient(0, 140, 0, 200);
+    floor.addColorStop(0, "#0b0c1c00");
+    floor.addColorStop(1, "#0b0c1c3c");
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 140, 200, 60);
+    ctx.restore();
+
+    // The wall behind, in the person's own colour, then the person, then a rim of that colour along their lit side.
+    const [light, deep] = backs[p.back], wall = page.createRadialGradient(size * .36, size * .4, 0, size * .42, size * .45, size * .86);
+    wall.addColorStop(0, light);
+    wall.addColorStop(1, deep);
+    page.fillStyle = wall;
+    page.fillRect(0, 0, size, size);
+    const rim = sheet(), edge = rim.getContext("2d");
+    edge.drawImage(figure, 0, 0);
+    edge.globalCompositeOperation = "source-in";
+    edge.fillStyle = "#fff4dc";
+    edge.fillRect(0, 0, size, size);
+    edge.globalCompositeOperation = "destination-out";
+    edge.drawImage(figure, size * .011, size * .006);
+    page.drawImage(figure, 0, 0);
+    page.globalAlpha = .6;
+    page.drawImage(rim, 0, 0);
+    page.globalAlpha = 1;
   }
 
   const pictures = [];

@@ -11,6 +11,7 @@
     await page.goto(
       require("node:url").pathToFileURL(process.cwd() + "/index.html").href,
     );
+    await page.evaluate(() => GamesBoardLoader.all());
     console.log(
       await page.evaluate(() => [
         document.body.scrollHeight,
@@ -47,27 +48,29 @@
     await page.locator(".settings-overlay").waitFor({state:"detached"});
     assert.ok(await settingsButton.evaluate(button=>document.activeElement===button));
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     assert.equal(await page.evaluate(()=>getVolume("effects")),0);
     await page.evaluate(()=>localStorage.removeItem("gamesboard:effects"));
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("h1").innerText(), "Codewords");
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       let result = await page.evaluate((i) => {
         intro(i);
         if (i === 0 || i === 1 || i === 5 || i === 6 || i === 7) document.body.classList.add("reduced-motion");
         if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         if (i === 3) document.body.classList.add("reduced-motion");
-        start(i > 0 && i < 5 ? 4 : i === 7 ? 3 : i === 6 ? 2 : 1);
+        if (i === 8) localStorage.setItem("gamesboard:mf-talk", "0");
+        start(i > 0 && i < 5 ? 4 : i === 8 ? 5 : i === 7 ? 3 : i === 6 ? 2 : 1);
         let height = document
           .querySelector("footer")
           .getBoundingClientRect().bottom;
-        for (let j = 0; j < 400; j++) {
+        for (let j = 0; j < 1500; j++) {
           if (!s.completed && !validSave(matchSnapshot())) throw Error("Rejected live save " + i + " move " + j);
           if (!j && validSave({...matchSnapshot(),payload:{step:0}})) throw Error("Accepted empty game");
-          // A hand in You Know is turned face down again after a resume, so compare before it is shown.
-          if (j === (i === 7 ? 0 : 1) && !s.completed) {
+          // A hand in You Know and a role in Mafia are hidden again after a resume, so compare before it is shown.
+          if (j === (i >= 7 ? 0 : 1) && !s.completed) {
             const controls = () => [...document.querySelectorAll("button")].map(
               button => [button.innerText, button.disabled]
             );
@@ -121,6 +124,8 @@
               else press(/^(Ready|Start battle)/).click();
             } else b.find(x => x.matches(".bf-cell")).click();
           }
+          // The last person offered, so a mark or a vote is never stuck on one house.
+          else if (i === 8) [...$.querySelectorAll(".mf-bar button:enabled")].at(-1).click();
           else if (i === 7) ($.querySelector(".yk-colors button") || $.querySelector(".yk-card:enabled") || b[0]).click();
           else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
           else if (i === 5) {
@@ -152,6 +157,7 @@
     });
     await page.getByRole("button", { name: /College · borrow/ }).click();
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), /Team 1\s+£10,000/);
@@ -167,6 +173,7 @@
     await page.locator(".tc-dest").first().click();
     if (await page.locator(".tc-choice").count()) await page.locator(".tc-choice").first().click();
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), /Correct|Not this time|wins the|Roll the die/);
@@ -184,6 +191,7 @@
     };
     await askFace("Is there a hat on their head?");
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator(".gw-asked").innerText(), /Is there a hat on their head\?\s+(Yes|No)/);
@@ -213,6 +221,7 @@
     await page.locator("#cw-clue-word").fill(smokeClue);
     await page.getByRole("button", { name: "Give clue", exact: true }).click();
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), new RegExp(smokeClue));
@@ -230,6 +239,7 @@
     await page.getByRole("button", { name: "Start game" }).click();
     await askFace("glasses");
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: /Continue · Guess Which/ }).click();
     await page.evaluate(() => document.body.classList.add("reduced-motion"));
     assert.equal(await page.evaluate(() => turn), 1);
@@ -249,6 +259,7 @@
     if (process.argv[2]) {
       let base = new URL("./", process.argv[2]).href;
       await page.goto(process.argv[2]);
+      await page.evaluate(() => GamesBoardLoader.all());
       await page.evaluate(() => {
         intro(3);
         start(2);
@@ -264,6 +275,7 @@
         localStorage.removeItem("gamesboard:last-match"),
       );
       await page.reload();
+      await page.evaluate(() => GamesBoardLoader.all());
       await page.waitForFunction(() => {
         let snapshot = JSON.parse(
           localStorage.getItem("gamesboard:last-match") || "null",

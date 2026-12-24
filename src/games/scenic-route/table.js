@@ -115,20 +115,22 @@ function roadFace(ctx, space, size) {
   ctx.save();
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, size, size);
-  const shine = ctx.createRadialGradient(size * .5, size * .4, size * .05, size * .5, size * .45, size * .62);
-  shine.addColorStop(0, "#ffffffd0");
-  shine.addColorStop(.55, "#ffffff55");
-  shine.addColorStop(1, "#ffffff00");
+  // A dark enamel badge lit from behind the picture by its own colour.
+  ctx.fillStyle = "#0c1020c4";
+  ctx.fillRect(0, 0, size, size);
+  const shine = ctx.createRadialGradient(size * .5, size * .4, 0, size * .5, size * .4, size * .56);
+  shine.addColorStop(0, color);
+  shine.addColorStop(1, color + "00");
   ctx.fillStyle = shine;
   ctx.fillRect(0, 0, size, size);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff";
-  ctx.font = Math.round(size * .46) + "px " + roadEmoji;
+  ctx.font = Math.round(size * .42) + "px " + roadEmoji;
   ctx.fillText(space.icon, size * .5, size * .42);
   // Name strip: one line, or two when the name is long.
   const words = space.name.split(" "), strip = size * .3;
-  ctx.fillStyle = "#14202ee8";
+  ctx.fillStyle = "#0a0d18";
   ctx.fillRect(0, size - strip, size, strip);
   ctx.fillStyle = "#ffffff";
   const fits = (text, px) => (ctx.font = "800 " + px + "px Arial, sans-serif", ctx.measureText(text).width < size * .92);
@@ -151,17 +153,17 @@ function roadFace(ctx, space, size) {
     ctx.fill();
     roadGlyph(ctx, space.kind, size * .16, size * .16, size * .062, kind.stop || space.kind === "action" ? "#ffffff" : "#1a2230");
   }
-  ctx.strokeStyle = kind.stop ? "#d5202b" : "#ffffffb0";
-  ctx.lineWidth = size * (kind.stop ? .07 : .03);
+  ctx.strokeStyle = kind.stop ? "#ff3b45" : color;
+  ctx.lineWidth = size * (kind.stop ? .06 : .045);
   ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, size - ctx.lineWidth, size - ctx.lineWidth);
   ctx.restore();
 }
 
 // The wheel sits on an island in the lake. onEvent tells the screen what the car is passing.
 function roadTable(colors, onPick, onLost, onSpin) {
-  const R = GamesBoardRoad, { spaces } = R, layout = R.layout(), T = TableThree, { x:halfX, z:halfZ } = roadWorldSize;
+  const R = GamesBoardRoad, { spaces } = R, plan = R.layout(), land = roadLand(plan), layout = plan.map((p, i) => ({ ...p, y:land.rise[i], slope:land.slope[i] })), T = TableThree, { x:halfX, z:halfZ } = roadWorldSize;
   const CLOSE = 3.45;
-  const kit = GamesBoardTable.createScene(onLost, { width:69, height:28, yaw:0, elevation:1, zoom:1, bounds:22.5, margin:.19, maxZoom:6, haze:"#1d5f80" });
+  const kit = GamesBoardTable.createScene(onLost, { width:69, height:28, yaw:0, elevation:.92, zoom:1.03, bounds:22.5, margin:.19, maxZoom:6, haze:"#232a52", mood:{ sun:0xffa765, power:3.1, sky:0x9aa6f0, ground:0x5a3b58, fill:1.05, room:.4, exposure:1.1, height:13 } });
   if (!kit) return null;
   try {
     return build();
@@ -176,37 +178,64 @@ function roadTable(colors, onPick, onLost, onSpin) {
     const low = document.body.classList.contains("low-power") ||
       (typeof localStorage !== "undefined" && localStorage.getItem("gamesboard:quality") === "Low");
     const texScale = low ? .5 : 1;
-    decal(scene, paint("#2b86ad"), 240, 240, 0, -.03, 0);
-    decal(scene, print(Math.round(halfX * 2 * roadWorldSize.scale * texScale), Math.round(halfZ * 2 * roadWorldSize.scale * texScale), ctx => {
+    decal(scene, paint(roadSea), 240, 240, 0, -.03, 0);
+    const map = print(Math.round(halfX * 2 * roadWorldSize.scale * texScale), Math.round(halfZ * 2 * roadWorldSize.scale * texScale), ctx => {
       if (texScale !== 1) ctx.scale(texScale, texScale);
-      roadPlan(ctx, layout);
-    }), halfX * 2, halfZ * 2, 0, 0, 0);
-    const world = roadWorld(kit, layout);
+      roadPlan(ctx, layout, false);
+    }, { tv:.6 });
+    // The land: the painted map laid over hills and valleys. Steep banks show bare rock.
+    map.vertexColors = true;
+    kit.later(function* () {
+      const across = kit.tv ? 104 : 138, down = kit.tv ? 72 : 96, shape = new T.PlaneGeometry(halfX * 2, halfZ * 2, across, down), at = shape.attributes.position;
+      const shade = at.clone();
+      for (let i = 0; i < at.count; i++) {
+        at.setZ(i, land.ground(at.getX(i), -at.getY(i)));
+        if (i % 700 === 699) yield;
+      }
+      shape.computeVertexNormals();
+      const up = shape.attributes.normal;
+      for (let i = 0; i < at.count; i++) {
+        const rock = Math.max(0, Math.min(1, (.86 - up.getZ(i)) * 3.2));
+        shade.setXYZ(i, 1 - rock * .32, 1 - rock * .5, 1 - rock * .52);
+      }
+      shape.setAttribute("color", shade);
+      const hills = mesh(scene, shape, map, 0, 0, 0);
+      hills.rotation.x = -Math.PI / 2;
+      hills.castShadow = false;
+    });
+    const world = roadWorld(kit, layout, land);
 
     // Every face is one cell of a single sheet, so all spaces share one texture.
     const COLS = 12, ROWS = Math.ceil(spaces.length / COLS), CELL = low ? 100 : 200;
-    const sheet = print(COLS * CELL, ROWS * CELL, ctx => spaces.forEach((sp, i) => {
-      ctx.save();
-      ctx.translate(i % COLS * CELL, Math.floor(i / COLS) * CELL);
-      roadFace(ctx, sp, CELL);
-      ctx.restore();
-    }));
+    const sheet = print(COLS * CELL, ROWS * CELL, function* (ctx) {
+      for (const [i, sp] of spaces.entries()) {
+        ctx.save();
+        ctx.translate(i % COLS * CELL, Math.floor(i / COLS) * CELL);
+        roadFace(ctx, sp, CELL);
+        ctx.restore();
+        yield;
+      }
+    }, { tv:.75 });
+    const track = group(scene);
     spaces.forEach((sp, i) => {
-      const a = layout[i], face = decal(scene, sheet, 1.22, 1.22, a.x, .245, a.z), uv = face.geometry.attributes.uv;
+      const a = layout[i], spot = group(track, a.x, a.y, a.z);
+      spot.quaternion.copy(world.lean(i));
+      const face = decal(spot, sheet, 1.22, 1.22, 0, .245, 0), uv = face.geometry.attributes.uv;
       face.rotation.z = -roadTilt(a.angle);
       for (let k = 0; k < uv.count; k++)
         uv.setXY(k, (i % COLS + .01 + uv.getX(k) * .98) / COLS, 1 - (Math.floor(i / COLS) + .99 - uv.getY(k) * .98) / ROWS);
       pickable(face, () => onPick(i));
     });
-    const marker = box(scene, "#ffb000", 1.52, .1, 1.52, 0, .16, 0, .04);
+    kit.fuse(track);
+    const marker = group(scene), glow = box(marker, "#ffb000", 1.52, .1, 1.52, 0, .16, 0, .04);
 
     // The wheel. Numbers 1–10 are painted clockwise from the top; the pointer sits at the top.
     const wheelX = .8, wheelZ = -2.2;
     const wheelColors = ["#e4572e", "#f2c230", "#4cb86a", "#3b6fd6", "#8a4fd0", "#1fb5b0", "#ff6fa8", "#f58c3a", "#69c7ff", "#c4282d"];
     const base = group(scene, wheelX, .02, wheelZ);
     base.scale.setScalar(1.7);
-    disc(base, "#46251d", 1.55, .22, 0, .11, 0, 1.6, 40);
-    disc(base, "#db9a43", 1.42, .06, 0, .25, 0, 1.42, 40);
+    disc(base, "#141824", 1.55, .22, 0, .11, 0, 1.6, 40);
+    disc(base, "#c9a56a", 1.42, .06, 0, .25, 0, 1.42, 40);
     const wheel = group(base, 0, .3, 0);
     const wheelFace = print(768, 768, ctx => {
       ctx.fillStyle = "#fff3cf";
@@ -238,7 +267,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
       ctx.fill();
     });
     const rim = mesh(wheel, new T.CylinderGeometry(1.3, 1.3, .1, 48), [paint("#fff3cf"), wheelFace, paint("#fff3cf")], 0, 0, 0);
-    disc(wheel, "#db9a43", .2, .16, 0, .1, 0, .17, 20);
+    disc(wheel, "#c9a56a", .2, .16, 0, .1, 0, .17, 20);
     for (let i = 0; i < 20; i++) disc(base, i % 2 ? "#ffe59a" : "#ff6fa8", .045, .08, Math.cos(i * tau / 20) * 1.5, .25, Math.sin(i * tau / 20) * 1.5, .045, 8);
     const pointer = group(base, 0, .46, -1.5);
     const tip = mesh(pointer, new T.CylinderGeometry(0, .17, .5, 3), "#d52b2b", 0, 0, .12);
@@ -246,6 +275,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
     box(pointer, "#d52b2b", .2, .12, .4, 0, 0, -.18, .03);
     pickable(rim, () => onSpin?.());
     pickable(base.children[0], () => onSpin?.());
+    kit.fuse(base, [wheel]);
     let wheelAngle = 0, wheelShown = false, lastSpin = null;
     function spinWheel(n, duration) {
       const target = ((n - 1) * Math.PI / 5), start = wheelAngle;
@@ -281,6 +311,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
         const head = mesh(peg, pegHeadGeo, "#ffffff", 0, .135, 0);
         seats.push({ peg, head });
       }
+      kit.fuse(body, seats.map(seat => seat.peg));
       return { piece, ring, seats, index };
     });
     function seatPegs(car, player) {
@@ -295,7 +326,8 @@ function roadTable(colors, onPick, onLost, onSpin) {
     }
 
     let focus = layout[0], close = true;
-    const inside = p => ({ x:p.x, z:Math.max(-11, Math.min(10.5, p.z)) });
+    // Aims at the point of the table behind which a raised space appears.
+    const inside = p => ({ x:p.x, z:Math.max(-11, Math.min(10.5, p.z)) - (p.y || 0) * .7 });
     const look = (point, zoom = CLOSE) => kit.view(point && inside(point), zoom);
     function preset(zoom) {
       close = zoom;
@@ -306,20 +338,21 @@ function roadTable(colors, onPick, onLost, onSpin) {
       const n = mates.indexOf(team), count = mates.length;
       const normal = [-Math.sin(a.angle), Math.cos(a.angle)], tangent = [Math.cos(a.angle), Math.sin(a.angle)];
       const side = count > 1 ? (n % 2 - .5) * .72 : 0, along = count > 2 ? (Math.floor(n / 2) - .5) * .7 : 0;
-      return { x:a.x + normal[0] * side + tangent[0] * along, z:a.z + normal[1] * side + tangent[1] * along, angle:a.angle, scale:count > 2 ? .66 : count > 1 ? .8 : 1 };
+      return { x:a.x + normal[0] * side + tangent[0] * along, z:a.z + normal[1] * side + tangent[1] * along, y:a.y + a.slope * along, pitch:Math.atan(a.slope), angle:a.angle, scale:count > 2 ? .66 : count > 1 ? .8 : 1 };
     }
     let placed = false;
     function update({ players, current:active, highlight, spin }) {
       const positions = players.map(p => p.pos), chosen = layout[highlight];
       marker.visible = !!chosen;
       if (chosen) {
-        marker.position.set(chosen.x, .16, chosen.z);
-        marker.rotation.y = -roadTilt(chosen.angle);
+        marker.position.set(chosen.x, chosen.y, chosen.z);
+        marker.quaternion.copy(world.lean(highlight));
+        glow.rotation.y = -roadTilt(chosen.angle);
       }
       cars.forEach((car, i) => {
         const p = players[i], pt = carPoint(p.pos, i, positions);
-        car.piece.position.set(pt.x, .24, pt.z);
-        car.piece.rotation.y = -pt.angle;
+        car.piece.position.set(pt.x, pt.y + .24, pt.z);
+        car.piece.rotation.set(0, -pt.angle, pt.pitch);
         car.piece.scale.setScalar(pt.scale * (i === active ? 2.1 : 1.8));
         car.ring.visible = i === active;
         seatPegs(car, p);
@@ -341,7 +374,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
     const moments = ["baby", "twins", "marriage", "grad"];
     function play(events, active, done, onEvent = () => {}) {
       const { piece } = cars[active], path = [];
-      let time = 0, from = piece.position.clone();
+      let time = 0, from = { x:piece.position.x, y:piece.position.y - .24, z:piece.position.z };
       const say = (event, start) => path.push({ start, run:() => onEvent(event) });
       for (const event of events) {
         if (event.spin) {
@@ -357,13 +390,14 @@ function roadTable(colors, onPick, onLost, onSpin) {
           say({ clear:true }, time);
         } else if (event.hop !== undefined) {
           const to = layout[event.hop], origin = from, turn = -Math.atan2(to.z - origin.z, to.x - origin.x);
+          const pitch = Math.atan2(to.y - origin.y, Math.hypot(to.x - origin.x, to.z - origin.z));
           say({ hop:event.hop }, time);
           path.push({ start:time, duration:230, tick:(t, gap) => {
-            piece.position.set(origin.x + (to.x - origin.x) * t, .24 + .5 * Math.sin(Math.PI * t), origin.z + (to.z - origin.z) * t);
-            piece.rotation.y = turn;
-            kit.track(inside(piece.position), CLOSE, 1 - Math.exp(-gap / 160));
+            piece.position.set(origin.x + (to.x - origin.x) * t, origin.y + (to.y - origin.y) * t + .24 + .5 * Math.sin(Math.PI * t), origin.z + (to.z - origin.z) * t);
+            piece.rotation.set(0, turn, pitch);
+            kit.track(inside({ x:piece.position.x, y:origin.y + (to.y - origin.y) * t, z:piece.position.z }), CLOSE, 1 - Math.exp(-gap / 160));
           } });
-          from = { x:to.x, z:to.z };
+          from = { x:to.x, y:to.y, z:to.z };
           time += 230;
           if (event === events.findLast(e => e.hop !== undefined) && moments.includes(spaces[event.hop].kind)) {
             say({ moment:event.hop }, time);

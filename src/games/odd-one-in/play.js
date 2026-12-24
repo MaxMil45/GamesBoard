@@ -114,6 +114,7 @@ function faces() {
       sound((ask ? ask.answer : guess.right) ? "hit" : "miss");
       sfx("gavel");
       $.querySelector(".gw-show")?.classList.add("told");
+      dress();
     }, ask ? 900 : 1700);
     later(() => {
       const ids = flip && (!solo || flip.side === 0) ? flip.ids : [];
@@ -316,3 +317,10 @@ function faces() {
     else broadcast();
   }).catch(() => {});
 }
+
+// Drawing two dozen faces at once would hold up a TV, so they are drawn one at a time while people choose options.
+setTimeout(function draw(id = 0) {
+  if (id >= GuessWhichFaces.count) return;
+  GuessWhichFaces.picture(id);
+  setTimeout(draw, 20, id + 1);
+}, 20, 0);

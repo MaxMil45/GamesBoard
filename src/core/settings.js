@@ -38,11 +38,12 @@ function openSettings() {
     grid.append(button);
     return button;
   }
-  const qualities = ["Automatic", "Low", "Standard", "High"];
-  const quality = () => localStorage.getItem("gamesboard:quality") || qualities[0];
-  control("quality", "Graphics · " + quality(), button => {
-    localStorage.setItem("gamesboard:quality", qualities[(qualities.indexOf(quality()) + 1) % qualities.length]);
-    button.textContent = "Graphics · " + quality();
+  const { settings:qualities, setting:quality } = GamesBoardQuality;
+  // Automatic also says what it settled on, so nobody has to guess.
+  const graphics = () => "Graphics · " + quality() + (quality() === "Automatic" && GamesBoardQuality.level() !== "Automatic" ? " (" + GamesBoardQuality.level() + ")" : "");
+  control("quality", graphics(), button => {
+    GamesBoardQuality.choose(qualities[(qualities.indexOf(quality()) + 1) % qualities.length]);
+    button.textContent = graphics();
     resetShelf();
   });
   for (const [key, label] of [["large-text","Large text"],["high-contrast","High contrast"],
@@ -112,7 +113,11 @@ function openSettings() {
     });
   }
   dialog.querySelector("#match-import").onchange = importMatchSnapshot;
-  dialog.querySelector("#question-import").onchange = importQuestionPack;
+  dialog.querySelector("#question-import").onchange = event => {
+    // The question packs belong to Trivial Chase, which may not be here yet.
+    const chosen = { target:{ files:[...event.target.files] } };
+    GamesBoardLoader.prepare(1).then(() => importQuestionPack(chosen), () => headerMessage("Couldn't load Trivial Chase"));
+  };
   dialog.querySelector("#back-settings").onclick = () => dialog.close();
   dialog.onkeydown = event => {
     if (event.target.id==="history-list") {

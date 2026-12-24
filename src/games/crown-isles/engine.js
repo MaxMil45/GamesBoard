@@ -1,6 +1,7 @@
 // State contains only plain data. The caller supplies shuffled orders and rolls.
-globalThis.GamesBoardIsles = (() => {
-  const { territories, continents, cards, startingArmies, tradeValues, tradeIncrement } = RiskyIslesData;
+// The rules read everything about the map from its data, so each map gets its own set. See the end of this file.
+globalThis.RiskyIslesRules = data => {
+  const { territories, continents, seaLinks, cards, startingArmies, tradeValues, tradeIncrement } = data;
   const ids = territories.map(t => t.id);
   const between = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
   const site = x => between(x,0,ids.length-1);
@@ -14,6 +15,11 @@ globalThis.GamesBoardIsles = (() => {
   const controls = (g,c,p) => c.ids.every(i => g.owners[i] === p);
   const permutation = (a,n) => Array.isArray(a) && a.length === n && new Set(a).size === n &&
     a.every(i => between(i,0,n-1));
+  // The way a ship sails between two lands: from garrison to garrison, by any waypoints on the crossing.
+  function route(a,b) {
+    const link = seaLinks.find(([x,y]) => x === a && y === b || x === b && y === a), way = link ? link.slice(2) : [];
+    return [territories[a].center, ...(link?.[0] === b ? way.reverse() : way), territories[b].center];
+  }
   function check(ok) {
     if (!ok) throw new RangeError("Illegal Risky Isles action");
   }
@@ -34,7 +40,7 @@ globalThis.GamesBoardIsles = (() => {
     // The neutral army spreads its own starting force evenly over its territories.
     if (count === 2) deal.filter((_,i) => i % seats === 2).forEach((id,k,list) =>
       armies[id] = Math.floor(startingArmies[2]/list.length) + (k < startingArmies[2] % list.length ? 1 : 0));
-    return { current:0, phase:draft ? "claim" : "setup", quick, round:1, limit, owners, armies, reserve,
+    return { map:data.id, current:0, phase:draft ? "claim" : "setup", quick, round:1, limit, owners, armies, reserve,
       hands:reserve.map(() => []), deck:deck.slice(), discard:[], trades:0, pool:0,
       conquered:false, forced:false, battle:null, last:null, log:[] };
   }
@@ -71,8 +77,9 @@ globalThis.GamesBoardIsles = (() => {
       }
     return result;
   }
+  // The two extra armies for a card showing your own land come once a turn, however many sets you trade.
   function matches(g,set) {
-    return set.map(i => cards[i].territory).filter(i => g.owners[i] === g.current);
+    return g.matched ? [] : set.map(i => cards[i].territory).filter(i => g.owners[i] === g.current);
   }
 
   const dice = (a,n) => Array.isArray(a) && between(a.length,1,n) && a.every(d => between(d,1,6));
@@ -165,6 +172,7 @@ globalThis.GamesBoardIsles = (() => {
     g.phase = "reinforce";
     g.pool = reinforcements(g);
     g.conquered = false;
+    delete g.matched;
   }
   function endTurn(g) {
     do {
@@ -256,6 +264,7 @@ globalThis.GamesBoardIsles = (() => {
         if (options.length) {
           check(options.includes(to));
           g.armies[to] += 2;
+          g.matched = true;
         }
         g.hands[p] = hand.filter(i => !set.includes(i));
         g.discard.push(...set);
@@ -731,10 +740,10 @@ globalThis.GamesBoardIsles = (() => {
   function valid(g,n) {
     const integer = x => between(x,0,1000000);
     const list = (a,size,fn) => Array.isArray(a) && a.length === size && a.every(fn);
-    if (!g || !between(n,2,4) || !between(g.current,0,n-1) ||
+    if (!g || (g.map ?? "world") !== data.id || !between(n,2,4) || !between(g.current,0,n-1) ||
         !["claim","setup","reinforce","attack","defend","advance","fortify"].includes(g.phase) ||
         !between(g.limit,0,1000) || !between(g.round,1,g.limit || 1000000) ||
-        g.quick !== undefined && typeof g.quick !== "boolean" ||
+        g.quick !== undefined && typeof g.quick !== "boolean" || g.matched !== undefined && g.matched !== true ||
         !list(g.owners,ids.length,x => between(x,g.phase === "claim" ? -1 : 0,n === 2 ? 2 : n-1)) ||
         g.phase !== "claim" && !g.owners.includes(g.current) || new Set(g.owners).size < 2 && g.phase !== "claim" ||
         !list(g.armies,ids.length,(x,i) => integer(x) && (x>0) === (g.owners[i] >= 0)) ||
@@ -759,6 +768,14 @@ globalThis.GamesBoardIsles = (() => {
     return !g.reserve.some(Boolean) && (g.phase === "reinforce" ?
       g.pool > 0 || g.hands[g.current].length >= 5 : g.pool === 0);
   }
-  return { ...RiskyIslesData, create, apply, prepare, ai, valid, actor, connected, owned, enemies,
+  return { ...data, route, create, apply, prepare, ai, valid, actor, connected, owned, enemies,
     reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, conquest, canBlitz, attackDice, defenceDice, open };
+};
+// Every map with its rules. A match remembers its map, and one saved before there was a choice is on the world map.
+globalThis.GamesBoardIsles = (() => {
+  const maps = { world:RiskyIslesRules(RiskyIslesData), routes:RiskyIslesRules(RiskyIslesRoutes), lost:RiskyIslesRules(RiskyIslesLost) };
+  const on = map => maps[map ?? "world"];
+  // The outlines are separate files, loaded after the rules and only where a map is drawn.
+  const chart = map => ({ world:"RiskyIslesMap", routes:"RiskyIslesMap", lost:"RiskyIslesLostMap" })[map];
+  return { ...maps.world, maps, on, chart:map => globalThis[chart(map ?? "world")], valid:(g,n) => Object.hasOwn(maps,g?.map ?? "world") && on(g.map).valid(g,n) };
 })();

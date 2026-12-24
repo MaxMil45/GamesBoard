@@ -11,7 +11,7 @@ source = HERE.parents[1] / "vendor/naturalearth/countries.geojson"
 countries = {f["id"]: shape(f["geometry"]) for f in json.loads(source.read_text())["features"]}
 data = json.loads(subprocess.check_output(
     ["node", "-e", "require('./board-data.js');console.log(JSON.stringify(RiskyIslesData))"],
-    cwd=HERE,
+    cwd=HERE, encoding="utf8",
 ))
 
 

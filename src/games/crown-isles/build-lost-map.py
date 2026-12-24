@@ -1,0 +1,101 @@
+"""Rebuild the Lost Isles with Node and Python (pip install shapely>=2.1).
+
+Every land grows around its garrison. Lands of one realm meet halfway, then one smooth
+ripple bends every coast and border together, so neighbours always fit exactly.
+"""
+import json
+import math
+import subprocess
+from pathlib import Path
+
+from shapely import constrained_delaunay_triangles, get_parts, make_valid, transform, union_all, voronoi_polygons
+from shapely.geometry import MultiPoint, Point, Polygon, box
+
+HERE = Path(__file__).resolve().parent
+data = json.loads(subprocess.check_output(
+    ["node", "-e", "require('./lost-data.js');console.log(JSON.stringify(RiskyIslesLost))"], cwd=HERE, encoding="utf8"))
+lands = data["territories"]
+# Swell, width and turn of each ripple. Steeper ones would fold the map over itself.
+WAVES = [(11, 210, .3), (4.5, 83, 1.7), (2, 41, 4.1), (.8, 21, 2.2)]
+
+
+def ripple(xy):
+    out = []
+    for x, y in xy:
+        dx = sum(a * math.sin(6.283 * (y * math.cos(p) + x * math.sin(p)) / w + p) for a, w, p in WAVES)
+        dy = sum(a * math.cos(6.283 * (x * math.cos(p * 2) + y * math.sin(p * 2)) / w + p * 3) for a, w, p in WAVES)
+        out.append((x + dx, y + dy))
+    return out
+
+
+def blob(x, y, r):
+    """A ragged round of coast: bays and headlands of every size, different in every place."""
+    seed = x * .37 + y * .71
+    out = []
+    for step in range(0, 360, 4):
+        t = math.radians(step)
+        k = 1 + sum(a * math.sin(n * t + seed * n) for a, n in [(.05, 2), (.06, 3), (.05, 5), (.04, 9), (.028, 17), (.018, 31)])
+        out.append((x + r * k * math.cos(t) * 1.08, y + r * k * math.sin(t) * .96))
+    return Polygon(out)
+
+
+def rings(poly):
+    return [list(r.coords)[:-1] for r in [poly.exterior, *poly.interiors]]
+
+
+def mesh(land):
+    """The same shape of data as map.js: tenths of a chart unit."""
+    points, ends, faces = [], [], []
+    for poly in get_parts(land):
+        index = {}
+        for ring in rings(poly):
+            for p in ring:
+                index[p] = len(points)
+                points.append([round(p[0]), round(p[1])])
+            ends.append(len(points))
+        for tri in get_parts(constrained_delaunay_triangles(poly)):
+            face = [index[p] for p in rings(tri)[0]]
+            # The chart's y axis points down, so these wind the other way from the world map's degrees.
+            faces.extend(face[::-1] if tri.exterior.is_ccw else face)
+    return dict(points=points, ends=ends, faces=faces)
+
+
+shapes = {}
+for realm in data["continents"]:
+    ids = realm["ids"]
+    spots = {i: Point(lands[i]["center"]) for i in ids}
+    cells = {}
+    if any(lands[i]["borders"] for i in ids):
+        coast = union_all([blob(*lands[i]["center"], lands[i]["radius"]) for i in ids] + [blob(*cape) for cape in realm["capes"]])
+        coast = Polygon(max(get_parts(coast), key=lambda part: part.area).exterior)
+        for cell in get_parts(voronoi_polygons(MultiPoint(list(spots.values())), extend_to=box(0, 0, 1800, 1000))):
+            owner = next(i for i in ids if cell.contains(spots[i]))
+            # A scrap of coast cut off from its own land sinks into the sea.
+            cells[owner] = max(get_parts(cell.intersection(coast)), key=lambda part: part.area)
+    else:
+        # The pirates' lands are islands of their own.
+        for i in ids:
+            cells[i] = blob(*lands[i]["center"], lands[i]["radius"])
+    for i, cell in cells.items():
+        # Fine steps, bent and snapped to whole tenths, so both sides of a border use the same points.
+        bent = transform(cell.segmentize(8), ripple)
+        shapes[i] = transform(bent, lambda xy: [(round(x * 10), round(y * 10)) for x, y in xy])
+        if not shapes[i].is_valid:  # snapping can pinch a narrow inlet shut
+            shapes[i] = max((p for p in get_parts(make_valid(shapes[i])) if p.geom_type == "Polygon"), key=lambda part: part.area)
+            shapes[i] = transform(shapes[i], lambda xy: [(round(x), round(y)) for x, y in xy])
+        assert shapes[i].is_valid, lands[i]["name"]
+        assert shapes[i].contains(Point([10 * n for n in lands[i]["center"]]).buffer(260)), "Garrison off land: " + lands[i]["name"]
+
+found = {tuple(sorted((i, j))) for i in shapes for j in shapes if i < j and shapes[i].buffer(3).intersection(shapes[j].buffer(3)).area > 1500}
+wanted = {tuple(sorted((t["id"], b))) for t in lands for b in t["borders"]}
+assert found == wanted, f"Borders to add {sorted(found - wanted)}, to remove {sorted(wanted - found)}"
+
+coasts = []
+for realm in data["continents"]:
+    whole = union_all([shapes[i].buffer(2, join_style="mitre") for i in realm["ids"]]).simplify(2)
+    coasts.append([[[round(x), round(y)] for x, y in ring] for poly in get_parts(whole)
+                   for ring in rings(poly) if abs(Polygon(ring).area) > 4000])
+chart = dict(tiles=[mesh(shapes[i]) for i in range(len(lands))], outlines=coasts)
+(HERE / "lost-map.js").write_text("// Generated by build-lost-map.py from lost-data.js.\n"
+    "globalThis.RiskyIslesLostMap=" + json.dumps(chart, separators=(",", ":")) + ";\n")
+print("Lost Isles rebuilt:", (HERE / "lost-map.js").stat().st_size, "bytes")

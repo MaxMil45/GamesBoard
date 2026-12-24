@@ -1,9 +1,9 @@
 // The Risky Isles phone screen. phone.html loads this with the board data, rules and map when a match starts.
 // Choices are made here and sent as whole orders. The TV checks each one against the rules and follows the aim.
 const islesPhone = (() => {
-  const C = GamesBoardIsles, lands = C.territories;
-  const centers = lands.map(t => [900 + t.lon * 4.8, 584 - t.lat * 6.1]);
-  const shapes = RiskyIslesMap.tiles.map(({ points, ends }) => {
+  // The TV says which map this match is on.
+  let C, lands, centers, shapes;
+  const outline = ({ points, ends }) => {
     const p = new Path2D();
     let first = 0;
     for (const end of ends) {
@@ -12,7 +12,17 @@ const islesPhone = (() => {
       first = end;
     }
     return p;
-  });
+  };
+  function useMap(map) {
+    if (C?.id === map) return;
+    C = GamesBoardIsles.on(map);
+    lands = C.territories;
+    centers = lands.map(t => t.center);
+    shapes = GamesBoardIsles.chart(map).tiles.map(outline);
+    view = WORLD;
+    framed = "";
+    canvas.setAttribute("aria-label", "Map of " + C.title + ". The same lands are listed below it.");
+  }
   // The same three phases as the TV, in the same colours.
   const PHASES = { claim:["⚑ Claim","#ffd36b"], setup:["✚ Deploy","#5fd68b"], reinforce:["✚ Reinforce","#5fd68b"], attack:["⚔ Attack","#ff6a55"],
     advance:["⚔ Attack","#ff6a55"], defend:["⛊ Defend","#ff6a55"], fortify:["⛨ Fortify","#5db4ff"] };
@@ -25,7 +35,6 @@ const islesPhone = (() => {
   const head = make("div"), orders = make("div", "orders"), rest = make("div");
   const canvas = make("canvas"), whole = make("button", "", "Whole map");
   const root = make("div", "isles", head, make("div", "world", canvas, whole), orders, rest);
-  canvas.setAttribute("aria-label", "World map. The same lands are listed below it.");
 
   // ---- Map: drag to move, pinch to zoom, tap a land to choose it ----
 
@@ -45,6 +54,8 @@ const islesPhone = (() => {
     if (!ids.length) return travel(WORLD);
     const xs = ids.map(i => centers[i][0]), ys = ids.map(i => centers[i][1]);
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    // A crossing off the edge or through the whirlpools needs both ends of the map in view.
+    if (ids.length === 2 && right - left > 900) return travel(WORLD);
     travel({ x:(left + right) / 2, y:(top + bottom) / 2, w:Math.max(430, right - left + 170, (bottom - top + 150) * W / H) });
   }
   function travel(next) {
@@ -71,12 +82,15 @@ const islesPhone = (() => {
     const k = scale(), X = x => (x - view.x) * k + W / 2, Y = y => (y - view.y) * k + H / 2;
     const pair = d.battle.length ? d.battle : d.mine ? [from, to] : d.aim;
     const open = choices(), focus = pair.filter(i => i !== null);
-    // The Yukon and Bering Sea meet across the edge of the map, so no line is drawn between them.
+    // Some crossings leave one side of the map and come back on the other, so nothing is drawn in between.
     const line = (a, b) => {
-      if (Math.abs(centers[a][0] - centers[b][0]) > 900) return;
       ctx.beginPath();
-      ctx.moveTo(X(centers[a][0]), Y(centers[a][1]));
-      ctx.lineTo(X(centers[b][0]), Y(centers[b][1]));
+      let last = null;
+      for (const [x, y] of C.route(a, b)) {
+        if (last === null || Math.abs(x - last) > 900) ctx.moveTo(X(x), Y(y));
+        else ctx.lineTo(X(x), Y(y));
+        last = x;
+      }
       ctx.stroke();
     };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -105,6 +119,13 @@ const islesPhone = (() => {
     ctx.lineWidth = 1.5;
     for (const [a, b] of C.seaLinks) line(a, b);
     ctx.setLineDash([]);
+    for (const [x, y] of C.whirlpools || []) {
+      ctx.strokeStyle = "#a9f0ea";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let t = 0; t < 15; t += .3) ctx.lineTo(X(x + Math.cos(t) * t * 2.4), Y(y + Math.sin(t) * t * 2.4));
+      ctx.stroke();
+    }
     if (focus.length > 1) {
       ctx.strokeStyle = "#ffe265";
       ctx.lineWidth = 6;
@@ -259,7 +280,7 @@ const islesPhone = (() => {
     if (!d.mine) return waiting();
     if (d.phase === "claim") {
       const open = C.open(g), near = i => lands[i].neighbours.filter(j => g.owners[j] === d.seat).length;
-      return ["Claim a country", open.length + " left. Tap a bare one. A whole continent earns bonus armies.", [],
+      return ["Claim a country", open.length + " left. Tap a bare one. A whole " + C.realm.toLowerCase() + " earns bonus armies.", [],
         [button("Deal out the rest", "", () => order("claimAll")), chooser(open.sort((a, b) => near(b) - near(a)))]];
     }
     if (placing()) return placePage();
@@ -279,7 +300,7 @@ const islesPhone = (() => {
   }
   function waiting() {
     if (d.phase === "setup") return ["Armies placed", "Waiting for " + d.waiting.join(" and ") + ".", [], []];
-    const word = { claim:" is choosing a country", reinforce:" is placing armies", attack:" is attacking", defend:" is attacking", advance:" took " + name(d.battle[1]), fortify:" may move armies" }[d.phase];
+    const word = { claim:" is choosing a country", reinforce:" is placing armies", attack:" is attacking", defend:" is attacking", advance:" took " + (d.battle.length ? name(d.battle[1]) : "a land"), fortify:" may move armies" }[d.phase];
     const shown = d.battle.length ? d.battle : d.aim;
     return [d.names[d.current] + word, d.news, shown, [shown.length > 1 ? duel(...shown) : null, rolled()]];
   }
@@ -371,6 +392,7 @@ const islesPhone = (() => {
       // Other teams deploying at the same time must not wipe the armies being placed here.
       const keep = d?.phase === "setup" && next.phase === "setup" && d.reserve === next.reserve && d.mine === next.mine;
       const changed = fresh !== key && !keep;
+      useMap(next.map);
       d = next;
       g = { ...next, hands:[] };
       // Every question the rules answer here is about this player, except whose turn it is.

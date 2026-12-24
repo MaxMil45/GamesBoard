@@ -2,12 +2,12 @@
 // covers are photographs of the real boards (tools/box-art.cjs). Every control is also a plain button,
 // so arrow keys, a TV remote and phones all work the same way with or without WebGL.
 // Shortest first, so the shelf reads from a quick round to a whole evening.
-const shelfOrder = [5,7,0,3,1,6,4,2];
+const shelfOrder = [5,7,0,3,1,8,6,4,2];
 // The most phones each game can seat.
-const mostPlayers = [12,12,4,4,4,2,2,6];
-const boxColors = ["#a5283c","#51308f","#0f6d5c","#3f7f2e","#1d5a86","#b9551c","#154770","#3b2a6b"];
-const boxFonts = ["Atlas","Atlas","Harbour","Picnic","Atlas","Picnic","Signal","Harbour"];
-let selectedGame = 7, shelf = null, lobbyPlayers = {};
+const mostPlayers = [12,12,4,4,4,2,2,6,10];
+const boxColors = ["#a5283c","#51308f","#16224a","#6b2f5c","#1d5a86","#b9551c","#154770","#191c2c","#46161f"];
+const boxFonts = ["Atlas","Atlas","Harbour","Picnic","Atlas","Picnic","Signal","Harbour","Atlas"];
+let selectedGame = 7, shelf = null, lobbyPlayers = {}, resting = 0;
 
 function drawCover(ctx, i, image) {
   const W = 750, H = 960, font = boxFonts[i], title = games[i][0];
@@ -31,13 +31,17 @@ function drawCover(ctx, i, image) {
   const words = title.split(" "), lines = title.length > 9 && words.length > 1 ? [words.slice(0, -1).join(" "), words.at(-1)] : [title];
   let size = lines.length > 1 ? 108 : 168;
   const text = i === 6 ? lines.map(l => l.toUpperCase()) : lines;
+  const wide = () => Math.max(...text.map(l => ctx.measureText(l).width));
+  // Words grow evenly with their size, so one measurement lands next to the answer.
+  ctx.font = "100px " + font + ", Georgia, serif";
+  size = Math.min(size, Math.ceil((W - 90) / wide() * 100) + 3);
   do ctx.font = --size + "px " + font + ", Georgia, serif";
-  while (Math.max(...text.map(l => ctx.measureText(l).width)) > W - 90);
+  while (wide() > W - 90);
   text.forEach((line, k) => ctx.fillText(line, W / 2, 118 + (k - (text.length - 1) / 2) * size * .98));
   ctx.font = "700 38px 'Segoe UI', Arial, sans-serif";
   ctx.fillText(playersLine(i), W / 2, 908);
 }
-const playersLine = i => ["2 teams","1–6 teams","2–4 players","2–4 players","2–4 players","1–2 players","1–2 players","2–6 players"][i] + "  ·  " + minutes[i] + " min";
+const playersLine = i => ["2 teams","1–6 teams","2–4 players","2–4 players","2–4 players","1–2 players","1–2 players","2–6 players","5–10 players"][i] + "  ·  " + minutes[i] + " min";
 
 function createShelf(onLost) {
   const T = TableThree, kit = GamesBoardTable.createScene(onLost,
@@ -64,15 +68,24 @@ function createShelf(onLost) {
   lamp.position.set(1.5, 8, 7);
   lamp.target.position.set(0, -.6, 0);
   scene.add(lamp, lamp.target);
+  // The shelf starts with small covers. A laptop then swaps in the full ones; from the sofa nobody can tell on a TV.
+  const sharpen = [];
   const boxes = shelfOrder.map(i => {
-    const color = kit.paint(boxColors[i]), image = new Image();
+    const color = kit.paint(boxColors[i]);
+    let image = null;
     const front = print(750, 960, (ctx, refresh) => {
-      const redraw = () => { drawCover(ctx, i, image.complete && image.naturalWidth ? image : null); refresh(); };
+      const redraw = () => { drawCover(ctx, i, image); refresh(); };
       redraw();
-      image.onload = redraw;
-      image.src = GamesBoardBoxArt[i];
-      document.fonts?.load("40px " + boxFonts[i]).then(redraw, () => {});
-    });
+      const show = src => new Promise(done => {
+        const picture = new Image();
+        picture.onload = () => { image = picture; done(); };
+        picture.onerror = done;
+        picture.src = src;
+      });
+      // Painted once more when both the picture and the lettering are here.
+      Promise.all([show(GamesBoardBoxArt[i] || GamesBoardShelfArt[i]), document.fonts?.load("40px " + boxFonts[i]).catch(() => {})]).then(redraw);
+      if (!GamesBoardQuality.tv()) sharpen.push(() => GamesBoardBoxArt[i] && show(GamesBoardBoxArt[i]).then(redraw));
+    }, { now:false });
     front.roughness = .42;
     const holder = group(scene), body = box(holder, [color, color, color, color, front, color], 2.42, 3.1, .56, 0, floor + 1.55, 0, .03);
     pickable(body, () => {
@@ -84,7 +97,7 @@ function createShelf(onLost) {
   const place = k => k ? { x:Math.sign(k) * (2.32 + (Math.abs(k) - 1) * 1.28), z:-1.5 - Math.abs(k) * .62, turn:-Math.sign(k) * .5 } : { x:0, z:.7, turn:-.1 };
   function select(i, instant) {
     // The shelf is a ring: the chosen box stands in the middle with the rest on either side.
-    const centre = shelfOrder.indexOf(i), n7 = shelfOrder.length, around = n => ((n - centre + n7 + 3) % n7) - 3;
+    const centre = shelfOrder.indexOf(i), n7 = shelfOrder.length, half = Math.floor((n7 - 1) / 2), around = n => ((n - centre + n7 + half) % n7) - half;
     const moves = boxes.map(({ holder }, n) => ({ holder, to:place(around(n)), x:holder.position.x, z:holder.position.z, turn:holder.rotation.y }));
     animate("shelf", instant ? 0 : 420, t => {
       const k = 1 - (1 - t) ** 3;
@@ -94,6 +107,8 @@ function createShelf(onLost) {
       }
     });
   }
+  if (sharpen.length && shelfOrder.some(i => !GamesBoardBoxArt[i]))
+    GamesBoardLoader.load(shelfOrder.map(i => "src/core/box-art/" + i + ".js")).then(() => sharpen.forEach(show => show()), () => {});
   return { canvas:kit.canvas, select, dispose:kit.dispose };
 }
 function resetShelf() {
@@ -103,6 +118,18 @@ function resetShelf() {
 // The scene lives only while its canvas is on the page, so a game always has the graphics chip to itself.
 function mountShelf(holder) {
   const drop = resetShelf;
+  if (GamesBoardQuality.flat()) {
+    drop();
+    holder.classList.add("flat");
+    return;
+  }
+  // The page comes first. The 3D code follows once the buttons are on screen and working.
+  if (!globalThis.GamesBoardTable?.createScene) {
+    requestAnimationFrame(() => setTimeout(() => GamesBoardLoader.load(GamesBoardLoader.three.slice(0, 3)).then(() => {
+      if (holder.isConnected) mountShelf(holder);
+    }, () => holder.classList.add("flat"))));
+    return;
+  }
   try {
     const fresh = !shelf;
     shelf ||= createShelf(() => { drop(); $.querySelector(".lobby-stage")?.classList.add("flat"); });
@@ -131,7 +158,13 @@ function spotlight(i) {
   const joined = phoneNames.filter(Boolean).length;
   info.querySelector(".meta").textContent = playersLine(i) + (joined > mostPlayers[i] ? "  ·  too few seats for " + joined : "");
   info.querySelector(".lobby-play").innerHTML = symbol("play") + " Play " + games[i][0];
-  $.querySelector(".lobby-stage").style.setProperty("--cover", "url(" + GamesBoardBoxArt[i] + ")");
+  const stage = $.querySelector(".lobby-stage"), cover = () => stage.style.setProperty("--cover", "url(" + (GamesBoardBoxArt[i] || GamesBoardShelfArt[i]) + ")");
+  cover();
+  // Resting on a game for a moment fetches it, so that picking it feels instant.
+  clearTimeout(resting);
+  resting = setTimeout(() => GamesBoardLoader.prepare(i).then(() => {
+    if (selectedGame === i && stage.isConnected) cover();
+  }, () => {}), 450);
   $.querySelectorAll(".tile").forEach(b => b.classList.toggle("chosen", +b.dataset.game === i));
   if (moved) shelf?.select(i);
 }
@@ -156,8 +189,10 @@ function nightLine() {
     GamesBoardParty.standing(n).filter(([, wins]) => wins).slice(0, 4).map(([name, wins]) => safeText(name) + ": " + wins).join(" · ") + "</div>";
 }
 function home() {
+  GamesBoardLoader.cancel();
   game = -1;
   s = {};
+  companion = null;   // it holds the last table and everything painted for it
   actions = [];
   const favourites = readData("favourites", []), saved = readData("last-match", null);
   const tiles = shelfOrder.map(i => btn(games[i][0] + (favourites.includes(i) ? " ★" : ""), () => intro(i), "tile")
@@ -191,7 +226,7 @@ const seatBadges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
 const seatName = name => String(name).replace(/[<>&"'`]/g, "").trim().slice(0, 16) || "Player";
 function seatPills() {
   return Object.entries(lobbyPlayers).map(([seat, p]) =>
-    '<span class="seat-pill" style="--team:' + ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"][(seat - 1) % 6] + '">' +
+    '<span class="seat-pill" style="--team:' + GamesBoardParty.seats[(seat - 1) % 10] + '">' +
     seatBadges[p.badge] + " " + seatName(p.name) + "</span>").join("");
 }
 function paintSeats() {
@@ -221,7 +256,7 @@ function seatsChanged(players) {
   paintSeats();
 }
 
-// Who plays. Oligopoly and You Know seat people and computers side by side; the others offer their own line-ups.
+// Who plays. Oligopoly, You Know and Mafia seat people and computers side by side; the others offer their own line-ups.
 const lineUps = {
   0: [["Two teams",2],["Co-operative",1]],
   1: [["Solo",1],["2 teams",2],["3 teams",3],["4 teams",4],["5 teams",5],["6 teams",6]],
@@ -231,7 +266,7 @@ const lineUps = {
   6: [["Against the computer",1],["2 players",2]],
 };
 const picked = {};
-const seatPlans = { 2:["person","computer"], 7:["person","computer","computer"] }, mostSeats = { 2:4, 7:6 };
+const seatPlans = { 2:["person","computer"], 7:["person","computer","computer"], 8:["person","computer","computer","computer","computer","computer"] }, mostSeats = { 2:4, 7:6, 8:10 }, fewestSeats = { 2:2, 7:2, 8:5 };
 function roadSkill() {
   const raw = localStorage.getItem("strategy:3skill");
   const n = raw === null ? 1 : Number(raw);
@@ -249,27 +284,32 @@ function lineUp(i) {
   if (!seatPlans[i]) {
     const list = lineUps[i];
     // Until someone chooses, follow the number of phones at the table.
-    const match = list.findIndex(([, n, solo]) => n === Math.max(joined, 1) && (joined > 1 || solo || n === 1 && i !== 0));
+    // Teams share seats when there are more phones than teams.
+    const seats = Math.min(Math.max(joined, 1), Math.max(...list.map(([, n]) => n)));
+    const match = list.findIndex(([, n, solo]) => n === seats && (joined > 1 ? !solo : solo || n === 1 && i !== 0));
     const at = picked[i] ?? Math.max(0, match);
     return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>",
       begin:() => start(list[at][1], !!list[at][2]) };
   }
-  const needed = Math.max(seatPlans[i].length, Math.min(mostSeats[i], joined));
+  // Mafia is for people: once there are enough phones, the computers stay out unless somebody asks for them.
+  const people = i === 8 && !picked[8] && joined >= fewestSeats[8];
+  const needed = Math.max(people ? 0 : seatPlans[i].length, Math.min(mostSeats[i], joined));
   const plan = Array.from({ length: needed }, (_, k) => phoneNames[k] ? "person" : (seatPlans[i][k] || "person"));
   if (!plan.includes("person")) plan[0] = "person";
-  const pieces = ["✈️","⛵","🚂","🎈","🚲","🛹"].slice(0, mostSeats[i]), colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"];
+  const pieces = (i === 8 ? Array(10).fill("🏠") : ["✈️","⛵","🚂","🎈","🚲","🛹"]).slice(0, mostSeats[i]), colors = GamesBoardParty.seats;
   const tiles = pieces.map((piece, k) => {
     if (k > plan.length) return "";
     const open = k === plan.length, phone = phoneNames[k], kind = plan[k];
-    const last = k === plan.length - 1 && k > 1;
+    const last = k === plan.length - 1 && k >= fewestSeats[i];
     const next = () => {
+      picked[i] = true;
       if (open) seatPlans[i] = [...plan, "computer"];
       else if (kind === "person" && !(plan.filter(x => x === "person").length === 1)) seatPlans[i] = plan.with(k, "computer");
       else if (kind === "computer" && last) seatPlans[i] = plan.slice(0, -1);
       else seatPlans[i] = plan.with(k, "person");
       intro(i);
     };
-    const words = open ? "<b>Add a seat</b><small>Up to " + (mostSeats[i] === 6 ? "six" : "four") + "</small>" :
+    const words = open ? "<b>Add a seat</b><small>Up to " + ({ 4:"four", 6:"six", 10:"ten" })[mostSeats[i]] + "</small>" :
       "<b>" + (phone || (kind === "person" ? "Player " + (k + 1) : "Computer")) + "</b><small>" +
       (phone ? "On their phone" : kind === "person" ? "Shares this screen" : last ? "Select to remove" : "Select to change") + "</small>";
     return btn("<i>" + (open ? "+" : piece) + "</i>" + words, next, "seat " + (open ? "open" : kind), !!phone)
@@ -279,6 +319,8 @@ function lineUp(i) {
   return { html:'<div class="seats">' + tiles + "</div>", begin:() => start(plan.length, bots.length > 0, bots) };
 }
 function intro(i) {
+  if (!GamesBoardLoader.ready(i)) return GamesBoardLoader.open(i, false, () => intro(i));
+  GamesBoardLoader.cancel();
   // Changing an option redraws the page, so the remote stays on the button that was pressed.
   const buttons = () => [...$.querySelectorAll(".setup button")];
   const held = $.querySelector(".setup")?.dataset.game === String(i) ? buttons().indexOf(document.activeElement) : -1;
@@ -286,12 +328,14 @@ function intro(i) {
   s = {};
   actions = [];
   const favourite = readData("favourites", []).includes(i), { html, begin } = lineUp(i);
-  const options = [orbitSettings, quizSettings, () => strategySetup(2), roadSetup, () => strategySetup(4), guessWhichSettings, seaSetup, knowSettings][i]?.();
+  const options = [() => orbitSettings(), () => quizSettings(), () => strategySetup(2), roadSetup, () => strategySetup(4), () => guessWhichSettings(), () => seaSetup(), () => knowSettings(), () => mafiaSettings()][i]();
   show('<section class="setup" data-game="' + i + '" style="--cover:url(' + GamesBoardBoxArt[i] + ');--box:' + boxColors[i] + '"><div class="setup-card">' +
-    '<div class="meta">' + playersLine(i) + "</div><h1>" + games[i][0] + "</h1><p>" + games[i][3] + "</p>" +
+    '<div class="meta">' + playersLine(i) + "</div><h1>" + games[i][0] + "</h1><p>" + (typeof games[i][3] === "function" ? games[i][3]() : games[i][3]) + "</p>" +
     "<h2>Who’s playing</h2>" + html + (options ? '<h2>Options</h2><div class="options">' + options + "</div>" : "") +
     '<div class="row setup-go">' + btn("Start game", begin, "primary setup-start") +
     btn(symbol("star") + (favourite ? " Favourite" : " Add favourite"), () => toggleFavourite(i)) + "</div></div></section>", 1);
   paintSeats();
   (buttons()[held] || $.querySelector(".setup-start")).focus();
+  // Fetch the table while people choose, after this page has been drawn.
+  if (!GamesBoardLoader.ready(i, true)) requestAnimationFrame(() => setTimeout(() => GamesBoardLoader.prepare(i, true).catch(() => {}), 60));
 }

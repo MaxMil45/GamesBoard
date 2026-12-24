@@ -1,5 +1,79 @@
 # Changelog
 
+## The Road of Life, redesigned
+
+- **The road goes somewhere.** It climbs from the campus to a mountain pass and drops to the beach, with bridges over a river, a ravine and a stream of lava. Cars tilt as they climb.
+- **Every area has a landmark you can name from the sofa:** a great university for the college path, a works with a turning cog, twin towers, a windmill, a snowy mountain with a cable car, a canyon casino, a big wheel, a lighthouse, a cottage and a castle.
+- **Almost every space has its own scene beside it,** and every area has its own road surface, ground and name sign. Arrows point the way at Start and at the fork.
+- Floating islands, a waterfall under a rainbow, boats and a whale surround the island.
+- The rules, the spaces and saved matches are unchanged.
+
+## Livelier moments
+
+- **Mafia** has a proper dawn. The sun rises, the lights come on house by house, and one stays dark for a moment before anybody is told why. No phone knows first.
+- **Trivial Chase** shows who picked which answer once the right one is out.
+- **Oligopoly** sends banknotes from the team that paid to the team that was paid. The amounts now wait until the city screen has closed, so they can be seen.
+- **The narrator** has nine new Mafia lines, and the spoken rules cover 0 and no limit in Codewords and when to press You know!
+- **Fixed in You Know:** looking at a doubted player's hand could crash a phone or show a wild card in the wrong colour.
+
+## A friendlier voice
+
+- **The robot voice is gone.** Mafia is told by a warm recorded voice, with several versions of each line. It never talks over itself.
+- **Listen** on every How to play panel, on the TV and on phones, explains the game out loud in plain words.
+- The voice is part of the game, so it sounds the same on every machine and works offline.
+
+## Rules check
+
+- **Codewords:** a team must guess at least once before it can end its turn.
+- **Risky Isles:** the two extra armies for a card showing your own land come once a turn, even if you trade several sets.
+- **Oligopoly:** a team that takes over mortgaged deeds from a bankrupt team pays the bank 10% of each loan, as it does in a trade.
+- **The Road of Life** says “became an Engineer”, not “a Engineer”.
+
+## Ready to try on a TV
+
+- **GamesBoard is made light enough for a TV's own browser** (2022 Samsung or LG and newer). This is measured on a slowed-down laptop and has not been tried on a real TV yet.
+- The start screen loads by itself, and each game's code arrives when you rest on it or pick it.
+- Tables are set out in the background and fade in, instead of freezing the screen. The boards look the same and ask much less of the graphics chip.
+- **New graphics levels: TV and Flat board.** Automatic picks one by measuring the machine. If a table still cannot keep up, the match carries on on the flat board.
+- At the TV level small print is larger and nothing important sits at the edge of the picture.
+- Back on a TV remote closes a panel or returns to the menu, arrows can leave a text box, and a TV that slept or lost its Wi-Fi hears the phones again at once.
+- server.py sends pages and scripts squeezed, at about a third of the size.
+- Fixed: the last table stayed in memory after going back to the menu, and “See the wheel” covered the sixth team in Trivial Chase.
+
+## A sharper look
+
+- **You Know has new cards.** The cartoon creatures are gone. Every card is now a dark, glossy poster with its own line pattern for each number, on a graphite table with a brass edge. The table floods with the colour someone picks for a wild card.
+- **Oligopoly is an island in a city at night.** A lamp-lit promenade runs round the board, then water with ferries, liners and yachts, four suspension bridges, streets full of traffic and a skyline with a big wheel, a stadium, an opera house and a port. The spaces, map, dice, card decks and pieces are darker and more like metal, houses have lit windows, and the city takeover screen is a night skyline.
+- **Mafia takes place in a 1930s city** instead of a village: brownstones with neon signs, wet streets, street lamps, searchlights and a foggy sunrise.
+- **Guess Which has studio portraits.** The same 24 people, with the same looks to ask about, now have more natural faces and light from one side, on a darker board.
+- **The Road of Life is set at sundown**, with lit windows, long shadows, glowing roadsides and dark enamel spaces.
+- The Lost Isles map of Risky Isles is inked in brass like an old sea chart, and its sea monsters look the part.
+- Trivial Chase has rings of light behind the questions instead of floating pictures.
+- The boxes on the shelf show the new boards. No rules have changed.
+
+## Mafia
+
+- **A ninth game: Mafia**, the party game that Among Us grew out of. Five to ten players each get a secret role, the town sleeps, and in the morning someone is gone. Talk, point and vote until the Mafia are caught or have taken over.
+- The TV shows the town, with a house for everyone. Lights go out as people finish their night, arrows show who suspects whom, and the houses of the lost are boarded up.
+- Each phone holds its owner's role behind a card you press and hold. Everyone taps at night, so nobody can hear who has a power. Players who have left can see every secret and guess what happens next.
+- Computers fill empty houses, bluff and accuse. A Jester, a talking clock and a narrator's voice are optional.
+- **Up to ten phones** can now join. Games for fewer players use the first seats, as before.
+
+## Fixes from a look through every game
+
+- Oligopoly: a card to the next rail hub now costs double rent, a card to the next utility costs ten times the dice, and a new birthday card collects from every team.
+- Risky Isles: a phone waiting for its turn could stay on its old page. It now follows the game.
+- Guess Which and Battlefleet start as a two-team match when two or more phones have joined.
+- Names no longer cover the title at the top of the TV, and phones have room for longer names.
+
+## Two new maps, new card pictures and a pack of new cards
+
+- **The Lost Isles**, a new map for Risky Isles: 48 lands in eight realms, from icy Frostfang and the crystals of Moonglass to the toadstools of Gloomfen and the Skull Coast, with a volcano, a castle, sea monsters and two whirlpools that join the far corners. Choose either map before a match, on one screen or with phones.
+- **Extra sea routes** for the world map, if you want them: South Africa to Australia, South Africa to Patagonia, Patagonia to New Zealand, East Africa to India, Spain to the Caribbean and Japan to the west coast of America. The map keeps its 42 lands, and the classic crossings are still the usual choice.
+- **The Mischief Pack** for You Know: 16 new cards. Sweep out a colour, take another turn, hand on a hot potato, start a storm, trade hands or shuffle everyone's together. It is a house rule and stays off until you switch it on. Computers know how to use the cards, and a phone explains each one when you lift it.
+- The new maps and cards are optional, so the classic games are unchanged, and older saves still load.
+- The "to place" count in Risky Isles is easier to read.
+
 ## Every game has its own phone screen
 
 - **Codewords for up to six phones.** Seats 1, 3 and 5 play against 2, 4 and 6. One player on each team takes the secret key, and everyone else gets the board to tap. The key is sent to nobody else, and a teammate can take over if the clue-giver leaves. Everyone on the winning side gets the win on tonight's score.

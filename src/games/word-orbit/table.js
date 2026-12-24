@@ -392,7 +392,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     const cloth = print(512, 512, ctx => {
       ctx.fillStyle = CodewordsThemes.of(theme).cloth;
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 80000; i++) {
+      for (let i = 0; i < kit.grain(80000); i++) {
         ctx.fillStyle = i % 2 ? "#ffffff12" : "#00000040";
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1);
       }
@@ -405,7 +405,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     const wood = print(1024, 1024, ctx => {
       ctx.fillStyle = "#6c3921";
       ctx.fillRect(0, 0, 1024, 1024);
-      for (let i = 0; i < 2800; i++) {
+      for (let i = 0; i < kit.grain(2800); i++) {
         const y = Math.random() * 1024;
         ctx.strokeStyle = i % 2 ? "#ffd3821c" : "#27100744";
         ctx.beginPath();
@@ -418,7 +418,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     box(scene, "#d99d47", 12.54, 0.07, 9.39, 0, -0.22, 0, 0.03);
     box(scene, wood, 12.56, 0.2, 9.41, 0, -0.1, 0, 0.09);
     box(scene, "#e1ad58", 12.16, 0.04, 9.01, 0, 0, 0, 0.02);
-    decal(scene, print(1800, 1320, ctx => codewordsMatSurface(ctx, theme)), 12.06, 8.92, 0, 0.026, 0);
+    decal(scene, print(1800, 1320, ctx => codewordsMatSurface(ctx, theme), { tv:.75 }), 12.06, 8.92, 0, 0.026, 0);
     for (const x of [-6.12, 6.12]) {
       for (const z of [-4.54, 4.54]) {
         disc(scene, "#f5ca71", 0.07, 0.03, x, 0.012, z, 0.055);
@@ -437,8 +437,8 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     keyPivot.rotation.x = -0.36;
     const keyTile = group(keyPivot, 0, 0, 0);
     box(keyTile, "#2a2018", 1.48, 1.48, 0.06, 0, 0, 0, 0.02);
-    const keyCoverMat = print(320, 320, () => {});
-    const keyGridMat = print(320, 320, () => {});
+    const keyCoverMat = print(320, 320, () => {}, { live:true });
+    const keyGridMat = print(320, 320, () => {}, { live:true });
     const keyFrontPlane = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), keyCoverMat);
     keyFrontPlane.position.set(0, 0, 0.033);
     keyTile.add(keyFrontPlane);
@@ -455,7 +455,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     const placardHolder = group(placardRoot, 0, 0.64, 0.02);
     placardHolder.rotation.x = -0.44;
     box(placardHolder, "#592f1d", 5.64, 1.24, 0.12, 0, 0, 0, 0.03);
-    const placardMat = print(768, 192, () => {});
+    const placardMat = print(768, 192, () => {}, { live:true });
     const placardFace = new T.Mesh(new T.PlaneGeometry(5.46, 1.12), placardMat);
     placardFace.position.set(0, 0, 0.065);
     placardHolder.add(placardFace);
@@ -486,8 +486,8 @@ function codewordsTable(onPick, onLost, theme = "classic") {
 
       const root = group(scene, pt.x, baseY, pt.z);
       const slab = box(root, "#dfd0b0", pt.w, 0.088, pt.d, 0, 0, 0, 0.024);
-      const topMat = print(512, 300, () => {});
-      const bottomMat = print(512, 300, () => {});
+      const topMat = print(512, 300, () => {}, { live:true });
+      const bottomMat = print(512, 300, () => {}, { live:true });
       const topFace = decal(root, topMat, pt.w - 0.03, pt.d - 0.03, 0, 0.047, 0);
       const bottomFace = decal(root, bottomMat, pt.w - 0.03, pt.d - 0.03, 0, -0.047, 0);
       bottomFace.rotation.x = Math.PI / 2;

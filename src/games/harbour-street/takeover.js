@@ -1,14 +1,14 @@
 // The city takeover's 3D stage: one landmark on a transparent canvas over a CSS sky.
 // Returns null without WebGL 2, in which case the takeover shows text over the sky only.
 function oligopolyLandmarkStage(onLost) {
-  const kit = GamesBoardTable.createScene(onLost, { alpha:true, yaw:-.42, elevation:.3, zoom:1, height:3.1, width:5.4 });
+  const kit = GamesBoardTable.createScene(onLost, { alpha:true, mood:{ sun:0xffd9a6, power:2.3, sky:0x9db4ff, ground:0x2a2440, fill:1, room:.5, exposure:1.1 }, yaw:-.42, elevation:.3, zoom:1, height:3.1, width:5.4 });
   if (!kit) return null;
   // The landmark stands on a plinth between the title and the deal panel, sized to fill that gap.
   const BASE = -1.05, HEIGHT = 1.95, WIDTH = 2.9;
   const holder = kit.group(kit.scene, 0, BASE, 0);
-  kit.box(holder, "#d9d0bd", 1.78, .1, 1.78, 0, -.055, 0, .03);
-  kit.box(holder, "#24404f", 1.86, .08, 1.86, 0, -.13, 0, .03);
-  const lawn = kit.decal(holder, kit.paint("#7fae5a"), 1.7, 1.7, 0, -.003, 0);
+  kit.box(holder, "#c9a56a", 1.78, .1, 1.78, 0, -.055, 0, .03);
+  kit.box(holder, "#141926", 1.86, .08, 1.86, 0, -.13, 0, .03);
+  const lawn = kit.decal(holder, kit.paint("#39434f"), 1.7, 1.7, 0, -.003, 0);
   lawn.material = lawn.material.clone();
   const built = new Map();
   const ease = t => t * t * (3 - 2 * t);
@@ -37,7 +37,7 @@ function oligopolyLandmarkStage(onLost) {
     main.root.visible = true;
     ghost.root.visible = outline;
     main.set(grow ? Math.max(0, level - 1) : level, mortgaged);
-    lawn.material.color.set(GamesBoardLandmarks.ground(index) || "#7fae5a");
+    lawn.material.color.set(GamesBoardLandmarks.ground(index) || "#7fae5a").lerp(new TableThree.Color("#1a2238"), .6);
     // Frame for the finished landmark, so each house visibly adds to it.
     const { top } = GamesBoardLandmarks.bounds(index, 5);
     holder.scale.setScalar(Math.max(.6, Math.min(WIDTH / 2.2, HEIGHT / top)));

@@ -1,0 +1,69 @@
+/* Mafia on the TV: the town fills the screen, with the story above it and what to do below. */
+main[data-game="8"] { --lettering: Atlas, Georgia, serif; }
+main[data-table="mafia"] { width: 100%; max-width: none; margin: 0; background: #070913; font-size: clamp(14px, min(1.12vw, 2vh), 40px); }
+main.has-mf-scene > header { height: 8vh; min-height: 3.4em; margin: 0; padding: 0 1.8vw; border-bottom: 1px solid #ffdc9255; }
+main.has-mf-scene > header + .row { position: absolute; top: 0; right: 26%; bottom: auto; left: 26%; height: max(8vh, 3.4em); justify-content: center; }
+main[data-table="mafia"] > header + .row h2 { font: 1.7em Atlas, Georgia, serif; margin: 0; }
+main.has-mf-scene .active { color: #ffd993; border-left: 1px solid #fff4; padding-left: 1em; }
+main.has-mf-scene > footer { display: none; }
+.mf-scene { position: relative; display: flex; flex-direction: column; height: 92vh; min-height: 30em; overflow: hidden; isolation: isolate; }
+.mf-town, .mf-town svg { overflow: visible; position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
+.mf-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.mf-dark, .mf-sun, .mf-moon, .mf-light, .mf-grave { transition: opacity 1.8s, transform 1.8s; }
+.mf-shade { opacity: .34; }
+.mf-neon { transition: opacity 1.2s; }
+.mf-neon.gone { opacity: 0; }
+.day .mf-neon { opacity: .75; }
+.day .mf-neon.gone { opacity: 0; }
+.day .mf-dark { opacity: 0; }
+.mf-sun { opacity: 0; transform: translateY(260px); }
+.day .mf-sun { opacity: 1; transform: none; }
+.day .mf-moon { opacity: 0; transform: translateY(200px); }
+.mf-light { opacity: 0; }
+.mf-light.on { opacity: 1; }
+.mf-grave { opacity: 0; }
+.mf-grave.on { opacity: 1; }
+.mf-house { transition: filter 1.2s; }
+.mf-house.gone { filter: grayscale(.85) brightness(.55); }
+.mf-name text { fill: #fff6e0; text-anchor: middle; font: 700 25px "Segoe UI", sans-serif; }
+.mf-name .role { font-size: 21px; fill: #ffd98a; paint-order: stroke; stroke: #0b0e18; stroke-width: 6px; }
+.mf-name.gone .who { opacity: .55; text-decoration: line-through; }
+.mf-count text { font: 28px Harbour, sans-serif; }
+.mf-lines path { fill: none; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 3px 2px #0009); }
+.mf-says div { position: absolute; transform: translate(-50%, -100%); max-width: 15em; padding: .5em .9em; border-radius: .9em; background: #fffdf7; color: #14272e; font-size: 1.15em; font-weight: 700; text-align: center; box-shadow: 0 .2em .8em #0008; animation: mf-say .35s both; }
+.mf-says div::after { content: ""; position: absolute; left: 50%; bottom: -.6em; border: .6em solid transparent; border-top-color: #fffdf7; border-bottom: 0; transform: translateX(-50%); }
+@keyframes mf-say { from { opacity: 0; transform: translate(-50%, -100%) scale(.6); } }
+.mf-story { position: absolute; top: 2.5%; left: 50%; z-index: 2; transform: translateX(-50%); width: max-content; max-width: 68%; padding: .5em 1.6em .7em; border-radius: .4em; border: 1px solid #c9a56a66; background: #090c16e0; text-align: center; pointer-events: none; }
+.mf-story h2 { margin: 0; font: 2.7em/1.1 Atlas, Georgia, serif; color: #fff6e0; text-wrap: balance; }
+.mf-story p { margin: .2em 0 0; font-size: 1.35em; color: #dfe4f5; }
+.mf-bar { flex: none; z-index: 3; min-height: 15%; padding: 1em 4%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: .6em 1.2em; background: #0a0c15; border-top: .2em solid #ffd98a; }
+.mf-bar h3 { flex-basis: 100%; margin: 0; font: 1.9em/1.15 Atlas, Georgia, serif; text-align: center; color: #fff6e0; }
+.mf-bar p { margin: 0; font-size: 1.3em; text-align: center; color: #dfe4f5; }
+.mf-bar h3 + p { flex-basis: 100%; }
+.mf-bar button { background: #262b3d; font-size: 1.15em; }
+.mf-bar button.primary { background: #ffd98a; color: #14172e; font-size: 1.35em; }
+.mf-names { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; }
+.mf-names button { display: flex; align-items: center; gap: .5em; }
+.mf-names i { width: .9em; height: .9em; border-radius: 50%; background: var(--team); }
+/* While someone reads a secret, the town steps back. */
+.mf-hidden .mf-stage { opacity: .35; }
+.mf-hidden .mf-story { display: none; }
+.mf-clock { position: relative; width: min(34em, 42vw); height: 2.6em; overflow: hidden; border-radius: .8em; background: #ffffff1f; }
+.mf-clock i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #c9a56a; transform-origin: left; }
+.mf-clock b { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font: 1.5em Harbour, sans-serif; letter-spacing: 0; text-shadow: 0 .06em .2em #000; }
+.mf-clock.soon i { background: #ff5d6c; }
+.mf-cast { font-size: .84em; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5em; width: 100%; max-width: none; margin: 0 0 .8em; padding: 0; list-style: none; }
+.mf-cast li { display: grid; padding: .5em .8em; border-radius: .7em; border-left: .35em solid var(--team); background: #ffffff12; }
+.mf-cast li.won { background: #ffd98a2e; box-shadow: inset 0 0 0 .1em #ffd98a; }
+.mf-cast b, .mf-cast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mf-cast span { color: #ffd98a; font-weight: 700; }
+.setup[data-game="8"] .seats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.setup[data-game="8"] .setup-card { padding-top: 9vh; }
+.setup[data-game="8"] .seat { padding: .45em .6em; }
+.setup[data-game="8"] .seat i { font-size: 1.4em; }
+.setup[data-game="8"] h2 { margin-top: .6em; margin-bottom: .3em; }
+.setup[data-game="8"] .setup-go { margin-top: .9em !important; }
+.setup[data-game="8"] .yk-house { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 700px) { .setup[data-game="8"] .seats, .mf-cast { grid-template-columns: 1fr 1fr; } }
+.reduced-motion .mf-town * { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { .mf-town * { transition: none; animation: none; } }

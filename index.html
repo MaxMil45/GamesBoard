@@ -178,7 +178,10 @@
     }
     .settings-overlay {
       position: fixed;
-      inset: 8vh 12vw;
+      top: 8vh;
+      right: 12vw;
+      bottom: 8vh;
+      left: 12vw;
       z-index: 20;
       overflow: auto;
       box-shadow: 0 1vh 4vh #080711;
@@ -214,59 +217,22 @@
   <link rel="stylesheet" href="src/games/odd-one-in/table.css" />
   <link rel="stylesheet" href="src/games/sonar-sweep/table.css" />
   <link rel="stylesheet" href="src/games/last-card/table.css" />
+  <link rel="stylesheet" href="src/games/mafia/table.css" />
+  <link rel="stylesheet" href="src/core/tv.css" />
   <main></main>
+  <script src="src/core/compat.js"></script>
   <script src="src/vendor/lucide.js"></script>
-  <script src="src/core/party.js"></script>
-  <script src="src/games/harbour-street/board-data.js"></script>
-  <script src="src/games/harbour-street/flags.js"></script>
-  <script src="src/games/harbour-street/engine.js"></script>
-  <script src="src/games/scenic-route/board-data.js"></script>
-  <script src="src/games/scenic-route/engine.js"></script>
-  <script src="src/games/crown-isles/board-data.js"></script>
-  <script src="src/games/crown-isles/engine.js"></script>
-  <script src="src/games/odd-one-in/faces.js"></script>
-  <script src="src/games/odd-one-in/questions.js"></script>
-  <script src="src/games/odd-one-in/engine.js"></script>
-  <script src="src/games/sonar-sweep/board-data.js"></script>
-  <script src="src/games/sonar-sweep/engine.js"></script>
   <script src="src/vendor/doot-random.js"></script>
-  <script src="src/vendor/qrcode.js"></script>
-  <script src="src/core/box-art.js"></script>
+  <!-- The code to scan is only shown on a TV page that server.py hosts. -->
+  <script>if (location.pathname.endsWith("/tv")) document.write('<script src="src/vendor/qrcode.js"><\/script>');</script>
+  <script src="src/core/voice.js"></script>
+  <script src="src/core/party.js"></script>
+  <script src="src/core/quality.js"></script>
+  <script src="src/core/loader.js"></script>
+  <script src="src/core/box-art/shelf.js"></script>
   <script src="src/core/console.js"></script>
   <script src="src/core/home.js"></script>
   <script src="src/core/settings.js"></script>
-  <script src="src/games/word-orbit/board-data.js"></script>
-  <script src="src/games/word-orbit/themes.js"></script>
-  <script src="src/games/word-orbit/engine.js"></script>
-  <script src="src/games/bright-sparks/board-data.js"></script>
-  <script src="src/games/bright-sparks/engine.js"></script>
-  <script src="src/vendor/three/table-three.min.js"></script>
-  <script src="src/core/table3d/layout.js"></script>
-  <script src="src/core/table3d/scene.js"></script>
-  <script src="src/core/table3d/board.js"></script>
-  <script src="src/games/harbour-street/landmarks.js"></script>
-  <script src="src/games/harbour-street/takeover.js"></script>
-  <script src="src/games/harbour-street/table.js"></script>
-  <script src="src/games/harbour-street/play.js"></script>
-  <script src="src/games/word-orbit/table.js"></script>
-  <script src="src/games/word-orbit/play.js"></script>
-  <script src="src/games/bright-sparks/table.js"></script>
-  <script src="src/games/bright-sparks/play.js"></script>
-  <script src="src/games/crown-isles/map.js"></script>
-  <script src="src/games/crown-isles/table.js"></script>
-  <script src="src/games/crown-isles/battle.js"></script>
-  <script src="src/games/crown-isles/play.js"></script>
-  <script src="src/games/scenic-route/world.js"></script>
-  <script src="src/games/scenic-route/table.js"></script>
-  <script src="src/games/scenic-route/play.js"></script>
-  <script src="src/games/odd-one-in/photos.js"></script>
-  <script src="src/games/odd-one-in/play.js"></script>
-  <script src="src/games/sonar-sweep/table.js"></script>
-  <script src="src/games/sonar-sweep/play.js"></script>
-  <script src="src/games/last-card/engine.js"></script>
-  <script src="src/games/last-card/cards.js"></script>
-  <script src="src/games/last-card/table.js"></script>
-  <script src="src/games/last-card/play.js"></script>
   <script>
     const $ = document.querySelector("main"),
       gameRandom = () => Number.isInteger(s.step) ? nextGameRandom(s) : Math.random(),
@@ -285,7 +251,7 @@
     // Where several phones share a team, `seats` counts the phones and `members(team)` lists the seats at the table.
     let phoneNames = [], companion = null, headline = "";
     // Table names pick each game's play-screen styles.
-    const tables = ["orbit", "sparks", "harbour", "route", "isles", "odd", "sonar", "know"];
+    const tables = ["orbit", "sparks", "harbour", "route", "isles", "odd", "sonar", "know", "mafia"];
     let actions = [],
       game = -1,
       s = {},
@@ -322,7 +288,7 @@
       seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
       player = (i = turn) => isBot(i)
         ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
-        : sharedName(i) || phoneNames[i] || (game === 7 ? "Player " : "Team ") + (i + 1),
+        : sharedName(i) || phoneNames[i] || (game > 6 ? "Player " : "Team ") + (i + 1),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
@@ -341,7 +307,8 @@
         "Oligopoly",
         "Property trading · 2–4 teams",
         "#77decc",
-        "Travel between world capitals. Buy deeds or auction them. Collect £" + OligopolyData.salary + " at " + OligopolyData.board[0].name + ". Complete colour sets to double rent and build evenly. Doubles roll again. Three pairs send you to " + OligopolyData.board[10].name + ". Last solvent team wins, or lead on net worth at the round limit.",
+        // Written when the game is picked, from its own board data.
+        () => "Travel between world capitals. Buy deeds or auction them. Collect £" + OligopolyData.salary + " at " + OligopolyData.board[0].name + ". Complete colour sets to double rent and build evenly. Doubles roll again. Three pairs send you to " + OligopolyData.board[10].name + ". Last solvent team wins, or lead on net worth at the round limit.",
       ],
       [
         "The Road of Life",
@@ -362,6 +329,10 @@
         "Someone in the crowd is the mystery face. Type any yes or no question you like and watch the faces fall, then name them before the other side names yours. Play with 24 characters or your own photos.",
       ],
     ];
+    const gameTitle = (i) => games[i][0];
+    // Named one at a time, because only the games picked so far have been loaded.
+    const plays = [() => words(), () => quiz(), () => oligopoly(), () => life(), () => isles(), () => faces(), () => sea(), () => know(), () => mafia()];
+    const playGame = () => plays[game]();
     function matchSnapshot() {
       return {
         version: saveVersion(game),
@@ -385,11 +356,21 @@
         console.error("Could not save GamesBoard match locally", error);
       }
     }
+    // The stylesheets ask what is on the page (a scene, a takeover, a question). Older TV browsers have no :has(),
+    // so the answers are kept as classes: has-<name> on the holder, and at-<table> on the body.
+    const seen = [["lobby","setup","cw-scene","tc-scene","op-scene","rl-scene","ri-game","gw-scene","bf-scene","yk-scene","mf-scene","op-result"].map((name) => [$, name]),
+      [["result","op-result"],["result","ocean"],["op-scene","op-takeover"],["tc-stage","tq"],["told","no"]].map(([holder, name]) => [$.getElementsByClassName(holder), name])]
+      .flat().map(([holder, name]) => [holder, "has-" + name, $.getElementsByClassName(name)]);
+    function dress() {
+      for (const [holder, mark, found] of seen) (holder === $ ? $ : holder[0])?.classList.toggle(mark, found.length > 0);
+      for (const name of tables) document.body.classList.toggle("at-" + name, $.dataset.table === name);
+    }
+    new MutationObserver(dress).observe($, { childList:true, subtree:true });
     function show(html, index = 0) {
       if ($.dataset.game !== String(game) || s.completed) GamesBoardParty.hush();
       $.dataset.game = game;
       $.dataset.table = Number.isInteger(s.step) && !s.completed ? tables[game] : "";
-      document.body.style.setProperty("--back", "url(" + GamesBoardBoxArt[Math.max(0, game)] + ")");
+      document.body.style.setProperty("--back", GamesBoardBoxArt[game] ? "url(" + GamesBoardBoxArt[game] + ")" : "none");
       document.body.style.setProperty(
         "--accent",
         games[game]?.[2] || "#ffdb82",
@@ -412,6 +393,7 @@
         help.onclick = () => GamesBoardParty.howTo(games[game][0]);
         $.querySelector("header strong").after(help);
       }
+      dress();
       persistLocalSnapshot();
       if (host) broadcast();
       let a = $.querySelectorAll(
@@ -431,6 +413,11 @@
       "Card shedding · 2–6 players",
       "#ffd98a",
       "Match the colour, number or symbol on the pile and get rid of your cards first. Skip, reverse and draw cards trip up the others. Down to one card? Shout “You know!” before the next player starts, or anyone can catch you and make you draw two.",
+    ], [
+      "Mafia",
+      "Secret roles · 5–10 players",
+      "#ff9aa4",
+      "Everyone gets a secret role on their phone, and somebody is in the Mafia. By night the Mafia choose a victim while the Detective and the Doctor do their work. By day you argue, point fingers and vote. Best with a phone each, and computers can fill empty houses.",
     ]);
     // `winners` lists the winning seats, for the evening's score. Leave it out when nobody competed.
     function end(msg, summary, winners) {
@@ -509,11 +496,8 @@
           .join(""),
       );
     }
-    // A game that draws its own table passes ranked = true to leave the plain standings out.
-    function finish(extra = "", ranked = false) {
-      let winners = score
-        .map((x, i) => (x == Math.max(...score) ? player(i) : ""))
-        .filter(Boolean);
+    // `winners` are the winners' names.
+    function achieve(winners) {
       try {
         let achievements = JSON.parse(
           localStorage.getItem("gamesboard:achievements") || "{}",
@@ -531,6 +515,13 @@
           JSON.stringify(achievements),
         );
       } catch {}
+    }
+    // A game that draws its own table passes ranked = true to leave the plain standings out.
+    function finish(extra = "", ranked = false) {
+      let winners = score
+        .map((x, i) => (x == Math.max(...score) ? player(i) : ""))
+        .filter(Boolean);
+      achieve(winners);
       end(
         (winners.length > 1
           ? "Draw · " + winners.join(" & ")
@@ -589,6 +580,9 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     function resumeMatchSnapshot(snapshot) {
+      // The game's own rules check the save, so they have to be here first.
+      if (games[snapshot?.game] && !GamesBoardLoader.ready(snapshot.game, true))
+        return GamesBoardLoader.open(snapshot.game, true, () => resumeMatchSnapshot(snapshot));
       if (!validSave(snapshot)) {
         home();
         $.querySelector(".shelf small").textContent =
@@ -607,7 +601,7 @@
           snapshot.payload && typeof snapshot.payload === "object"
             ? snapshot.payload
             : { step: 0, log: "" };
-        [words, quiz, oligopoly, life, isles, faces, sea, know][game]();
+        playGame();
       } catch (error) {
         home();
         $.querySelector(".shelf small").textContent =
@@ -625,8 +619,9 @@
       }
       file
         .text()
-        .then((text) => {
+        .then(async (text) => {
           let snapshot = JSON.parse(text);
+          if (games[snapshot?.game]) await GamesBoardLoader.prepare(snapshot.game);
           if (!validSave(snapshot))
             throw new Error(saveError(snapshot));
           localStorage.setItem(
@@ -677,7 +672,10 @@
           document.body.classList.add(cls);
       },
     );
+    GamesBoardQuality.apply();
     function start(n, solo = false, bots = null) {
+      if (!GamesBoardLoader.ready(game, true))
+        return GamesBoardLoader.open(game, true, () => start(n, solo, bots));
       localStorage.setItem(
         "gamesboard:recents",
         JSON.stringify(
@@ -698,10 +696,39 @@
         ...(game === 3 && { settings: { skill: roadSkill() } }),
       };
       actions = [];
-      [words, quiz, oligopoly, life, isles, faces, sea, know][game]();
+      playGame();
+    }
+    // One step back: close a panel, or leave a game for the main menu. The match stays saved for Continue.
+    function goBack() {
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) dialog.close();
+      else if (game >= 0) home();
+    }
+    // A TV's own browser answers its Back button by leaving the page. A spare step in the page's history, added
+    // once there is something to go back from, turns that into one step back instead.
+    addEventListener("popstate", (e) => { if (!e.state?.board) goBack(); });
+    for (const kind of ["keydown", "click"]) addEventListener(kind, () => setTimeout(() => {
+      if ((game >= 0 || document.querySelector("dialog[open]")) && !history.state?.board) history.pushState({ board:true }, "");
+    }));
+    // Samsung and LG remotes send Back as a number that no keyboard has.
+    const isBack = (e) => ["BrowserBack", "GoBack", "XF86Back"].includes(e.key) || e.keyCode === 10009 || e.keyCode === 461;
+    // Whether an arrow has nowhere left to go inside a line of text, so it should leave the box.
+    // Without this a remote control could never get out of one.
+    function leavesText(box, key) {
+      if (!box.matches("input:not([type=range]):not([type=number])")) return false;
+      if (key === "ArrowUp" || key === "ArrowDown") return true;
+      const at = box.selectionStart;
+      return at === box.selectionEnd && (key === "ArrowLeft" ? at === 0 : key === "ArrowRight" && at === box.value.length);
     }
     document.onkeydown = (e) => {
-      if (document.querySelector("dialog[open]")) return;
+      if (isBack(e)) {
+        e.preventDefault();
+        goBack();
+        return;
+      }
+      const dialog = document.querySelector("dialog[open]");
+      // Some panels move the focus themselves.
+      if (dialog && (e.defaultPrevented || !e.key.startsWith("Arrow") || dialog.querySelectorAll("button:enabled,input:not([hidden])").length < 2)) return;
       if (e.key === "Escape") {
         if (e.target.matches?.("input,textarea,select")) {
           e.target.blur();
@@ -713,11 +740,10 @@
         }
         return;
       }
-      if (e.target.matches?.("input,textarea,select")) return;
-      // Backspace and TV-remote Back return to the main menu (the match stays saved for Continue).
-      if (["Backspace", "BrowserBack", "GoBack"].includes(e.key)) {
+      if (e.target.matches?.("input,textarea,select") && !leavesText(e.target, e.key)) return;
+      if (e.key === "Backspace") {
         e.preventDefault();
-        if (game >= 0) home();
+        goBack();
         return;
       }
       if (e.repeat && e.key === "Enter") {
@@ -735,10 +761,10 @@
       if (d < 0) return;
       e.preventDefault();
       let focusables = (
-        $.querySelector(".settings-overlay, .op-takeover, .op-sheet") || $
+        dialog || $.querySelector(".op-takeover, .op-sheet") || $
       ).querySelectorAll("button:enabled,input:not([hidden])");
       let a = document.activeElement;
-      if (!a || a === document.body) {
+      if (!a || a === document.body || a === dialog) {
         if (focusables[0]) {
           focusables[0].focus();
           sound("focus");
@@ -772,12 +798,26 @@
       pending = Promise.resolve(),
       host = location.pathname.endsWith("/tv");
     const hostKey = host && location.hash.slice(1);
+    // A TV that slept, or whose Wi-Fi dropped, may never hear that an open request died. Each one is given up
+    // after longer than the server ever holds it, and all are asked again as soon as the TV is back.
+    const asking = new Set();
+    function askAgain() {
+      asking.forEach((request) => request.abort());
+    }
+    addEventListener("online", askAgain);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) askAgain(); });
     function hostRequest(path, body) {
+      const request = new AbortController(), limit = setTimeout(() => request.abort(), 25000);
+      asking.add(request);
       return fetch(path, {
+        signal: request.signal,
         headers: { "X-Host": hostKey },
         cache: "no-store",
         method: body ? "POST" : "GET",
         body,
+      }).finally(() => {
+        clearTimeout(limit);
+        asking.delete(request);
       });
     }
     function mutedSeats() {
@@ -887,7 +927,7 @@
     function cheered(seat, value) {
       // In Codewords a pulled face from the team that is playing could give a word away.
       if (mutedSeats().includes(seat)) return;
-      GamesBoardParty.cheer(phoneNames[seat - 1] || "Player " + seat, ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"][(seat - 1) % 6], value);
+      GamesBoardParty.cheer(phoneNames[seat - 1] || "Player " + seat, GamesBoardParty.seats[(seat - 1) % 10], value);
       sfx(value === 5 ? "hurry" : "pop");
     }
     // Bids arrive on their own line, so they never wait for the screen or for each other.
@@ -920,6 +960,7 @@
         if (!body) return false;
         let record = JSON.parse(body);
         let snapshot = record && record.payload;
+        if (games[snapshot?.game]) await GamesBoardLoader.prepare(snapshot.game);
         if (!validSave(snapshot) && !previousVersion(snapshot)) return false;
         let local = readData("last-match", null);
         if (

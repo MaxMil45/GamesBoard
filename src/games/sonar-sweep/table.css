@@ -1,37 +1,37 @@
 /* Battlefleet play surface: 3D boards in the middle, fleet and log on the left, controls on the right. */
-main[data-table="sonar"]:has(.bf-scene) {
+main[data-table="sonar"].has-bf-scene {
   width: 100%;
   max-width: none;
   margin: 0;
   background: #07161f;
   font-size: clamp(14px, min(1.1vw, 1.98vh), 40px);
 }
-main:has(.bf-scene) > header {
+main.has-bf-scene > header {
   height: 8vh;
   min-height: 3.4em;
   margin: 0;
   padding: 0 1.8vw;
   border-bottom: 1px solid #7fc6f255;
 }
-main:has(.bf-scene) > header + .row {
+main.has-bf-scene > header + .row {
   position: absolute;
-  inset: 0 24% auto;
+  top: 0; right: 24%; bottom: auto; left: 24%;
   height: max(8vh, 3.4em);
   justify-content: center;
   gap: 0.9em;
 }
-main[data-table="sonar"]:has(.bf-scene) > header + .row h2 {
+main[data-table="sonar"].has-bf-scene > header + .row h2 {
   font: 800 1.55em "Segoe UI", sans-serif;
   letter-spacing: 0.02em;
   margin: 0;
 }
-main:has(.bf-scene) .active {
+main.has-bf-scene .active {
   color: #bfe6ff;
   border-left: 1px solid #fff4;
   padding-left: 0.9em;
 }
-main:has(.bf-scene) > .row + .row,
-main:has(.bf-scene) > footer {
+main.has-bf-scene > .row + .row,
+main.has-bf-scene > footer {
   display: none;
 }
 
@@ -45,19 +45,21 @@ main:has(.bf-scene) > footer {
 .bf-scene::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   box-shadow: inset 0 0 8.5vw #020b12cc;
   pointer-events: none;
 }
 /* The 3D table fills the area left of the pad and above the fleet strip. */
 .bf-stage {
   position: absolute;
-  inset: 7% 23.2% 24.5% 0;
+  top: 7%; right: 23.2%; bottom: 24.5%; left: 0;
   display: grid;
   place-items: center;
 }
 /* The table melts into the page instead of stopping at a line beside the panels. */
 .bf-stage canvas:not([aria-label*="flat"]) {
+  -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent), linear-gradient(transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-composite: source-in;
   mask-image: linear-gradient(90deg, #000 93%, transparent), linear-gradient(transparent, #000 5%, #000 95%, transparent);
   mask-composite: intersect;
 }
@@ -148,7 +150,7 @@ main:has(.bf-scene) > footer {
   z-index: 3;
 }
 .bf-left {
-  inset: auto 23.2% 2.2% 1.4%;
+  top: auto; right: 23.2%; bottom: 2.2%; left: 1.4%;
   height: 21.5%;
 }
 .bf-left > .bf-panel {
@@ -164,7 +166,7 @@ main:has(.bf-scene) > footer {
   z-index: 5;
 }
 .bf-right {
-  inset: 8% 1.4% 2.2% auto;
+  top: 8%; right: 1.4%; bottom: 2.2%; left: auto;
   width: 21%;
   flex-direction: column;
   justify-content: flex-start;
@@ -197,6 +199,7 @@ main:has(.bf-scene) > footer {
   background: color-mix(in srgb, var(--team) 16%, #0a1f2e);
   box-shadow: inset 0 0 0 1px var(--team);
 }
+@supports not (color: color-mix(in srgb, red, red)) { .bf-fleet.bf-active { background: var(--team-16-0a1f2e); } }
 .bf-fleet ul {
   list-style: none;
   margin: 0.5em 0 0;
@@ -414,6 +417,7 @@ main:has(.bf-scene) > footer {
   background: #17426b;
   border-radius: 0.22em;
 }
+@supports not (aspect-ratio: 1) { .bf-map i::before { content: ""; display: block; padding-top: 100%; } }
 .bf-map .c-S {
   background: #aab8c6;
 }

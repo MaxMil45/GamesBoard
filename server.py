@@ -1,7 +1,9 @@
 """One local room for a TV host and controllers on a trusted LAN."""
+import gzip
 import argparse
 import ipaddress
 import json
+import re
 import secrets
 import socket
 import time
@@ -21,6 +23,7 @@ ASSETS = {
     ".webp": "image/webp",
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
+    ".mp3": "audio/mpeg",
 }
 changed = Condition()
 save_lock = Lock()
@@ -121,6 +124,22 @@ class RoomServer(ThreadingHTTPServer):
     request_queue_size = 64
 
 
+# A TV on weak Wi-Fi fetches the pages, scripts and fonts here. Each is packed once and kept.
+packed = {}
+
+
+def pack(path):
+    """A file's bytes, squeezed when that helps, and a mark that changes when the file does."""
+    stat = path.stat()
+    mark = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+    known = packed.get(path)
+    if known is None or known[0] != mark:
+        body = path.read_bytes()
+        small = gzip.compress(body, 6) if len(body) > 1000 and path.suffix not in (".woff2", ".mp3") else body
+        known = packed[path] = (mark, body, small if len(small) < len(body) * .9 else None)
+    return known
+
+
 class Relay(BaseHTTPRequestHandler):
     timeout = 20
 
@@ -140,6 +159,38 @@ class Relay(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except (ConnectionError, TimeoutError, BrokenPipeError):
             pass  # A controller can cancel a long poll when changing seats.
+
+    def reply_file(self, path, mime):
+        """Scripts and pages may be kept by the browser, which asks each time whether they changed."""
+        mark, body, small = pack(path)
+        squeezed = small is not None and "gzip" in self.headers.get("Accept-Encoding", "")
+        fresh = self.headers.get("If-None-Match") == mark
+        # iPhones only play sound that can be asked for in pieces.
+        part = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", "")) if path.suffix == ".mp3" else None
+        size = len(body)
+        first, last = (int(part[1]), min(int(part[2] or size), size - 1)) if part else (0, size - 1)
+        part = part and first <= last
+        body = b"" if fresh else small if squeezed else body[first:last + 1] if part else body
+        try:
+            self.send_response(304 if fresh else 206 if part else 200)
+            self.send_header("Content-Type", mime)
+            if path.suffix == ".mp3":
+                self.send_header("Accept-Ranges", "bytes")
+                if part and not fresh:
+                    self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            if not fresh:
+                self.send_header("Content-Length", str(len(body)))
+                if squeezed:
+                    self.send_header("Content-Encoding", "gzip")
+            self.send_header("ETag", mark)
+            self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionError, TimeoutError, BrokenPipeError):
+            pass
 
     def host(self):
         return secrets.compare_digest(self.headers.get("X-Host", "").encode(), HOST_KEY.encode())
@@ -162,13 +213,13 @@ class Relay(BaseHTTPRequestHandler):
             })
         if url.path in (ROOM, ROOM + "tv"):
             page = "phone.html" if url.path == ROOM else "index.html"
-            return self.reply((ROOT / page).read_bytes(), mime="text/html; charset=utf-8")
+            return self.reply_file(ROOT / page, "text/html; charset=utf-8")
         if url.path.startswith(ROOM + "src/"):
             try:
                 target = (ROOT / unquote(url.path[len(ROOM):])).resolve()
                 target.relative_to(ROOT / "src")
                 if target.is_file() and target.suffix in ASSETS:
-                    return self.reply(target.read_bytes(), mime=ASSETS[target.suffix])
+                    return self.reply_file(target, ASSETS[target.suffix])
             except (OSError, ValueError):
                 pass
             return self.reply(status=404)

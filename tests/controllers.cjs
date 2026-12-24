@@ -21,6 +21,7 @@ server.stderr.pipe(process.stderr);
     // This is a test of the phones, so the TV draws as little as it can on machines without a graphics chip.
     await tv.addInitScript(()=>localStorage.setItem('gamesboard:quality','Low'));
     await tv.goto(url);
+    await tv.evaluate(() => GamesBoardLoader.all());
     await tv.getByRole('button',{name:'Players'}).click();
     assert.equal(await tv.locator('dialog b').textContent(),base);
     assert.equal(await tv.locator('dialog svg').count(),1);
@@ -32,7 +33,7 @@ server.stderr.pipe(process.stderr);
       page.setDefaultTimeout(20000);
       page.on('pageerror', console.error);
       await page.goto(base);
-      await page.waitForFunction(() => document.querySelector('#connection').textContent.includes('Connected'));
+      await page.waitForFunction(() => document.querySelector('#connection').title === 'Connected');
       await page.locator('#name').fill(['Ana','Ben','Cy','Dee','Eli','Fay'][i]);
       await page.locator(`[data-seat="${i+1}"]`).last().click();
       if(i===0) await capture(page,'lobby');
@@ -146,6 +147,9 @@ server.stderr.pipe(process.stderr);
     // Each phone is sent its own cards and only a count of everyone else's.
     assert.deepEqual(await tv.evaluate(()=>{s.match.hands=[[1,2],[3]];const v=companion.view(0);return [v.hand,v.players.map(p=>p.cards),'hands' in v]}),[[1,2],[2,1],false]);
     // Both teams deploy at once, in any order.
+    await tv.evaluate(()=>{const match=GamesBoardIsles.create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';intro(4);teams=2;s={match,settings:strategyPreferences(4),step:2,randomState:27};isles();});
+    // The phone that waits says whose turn it is. It used to stay on its last page.
+    await phones[1].locator('.isles').getByText(/ is attacking$/).waitFor();
     await tv.evaluate(()=>{intro(4);teams=2;s={match:GamesBoardIsles.create(2),settings:strategyPreferences(4),step:0,randomState:27};isles();});
     await phones[0].getByText('Place your armies').waitFor();
     await land(1,'Place for me');
@@ -161,6 +165,22 @@ server.stderr.pipe(process.stderr);
     await phones[1].getByText('Claim a country').waitFor();
     await land(1,'Deal out the rest');
     await phones[1].getByText('Place your armies').waitFor();
+    // The Lost Isles bring their own map to the phone, and a whirlpool attack crosses it.
+    await tv.evaluate(()=>{const match=GamesBoardIsles.on('lost').create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';match.owners[22]=0;match.owners[39]=1;match.armies[22]=20;s={match,settings:strategyPreferences(4),step:4,randomState:27};isles();});
+    await phones[0].locator('.lands').getByRole('button',{name:/^Fernhollow/}).click();
+    await phones[0].locator('.lands').getByRole('button',{name:/^Palm Haven/}).click();
+    await phones[0].waitForTimeout(500);
+    await capture(phones[0],'isles-lost');
+    await phones[0].getByRole('button',{name:/Auto-attack/}).click();
+    await tv.waitForFunction(()=>s.match.last?.to===39);
+    console.log('Risky Isles Lost Isles map on a phone passed');
+    // With extra sea routes, a phone can attack Australia from South Africa.
+    await tv.evaluate(()=>{const match=GamesBoardIsles.on('routes').create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';match.owners[25]=0;match.owners[39]=1;match.armies[25]=20;s={match,settings:strategyPreferences(4),step:4,randomState:27};isles();});
+    await phones[0].locator('.lands').getByRole('button',{name:/^Kalahari/}).click();
+    await phones[0].locator('.lands').getByRole('button',{name:/^Kimberley/}).click();
+    await phones[0].getByRole('button',{name:/Auto-attack/}).click();
+    await tv.waitForFunction(()=>s.match.last?.to===39);
+    console.log('Risky Isles extra sea routes on a phone passed');
     await tv.evaluate(()=>{const match=GamesBoardIsles.create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';match.armies[0]=30;s={match,settings:strategyPreferences(4),step:4,randomState:27};isles();});
     // The screen before this one lists the same lands, so wait for the attack to reach the phone.
     await phones[0].getByText('Tap a land to attack from.').waitFor();
@@ -275,11 +295,13 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(()=>s.match.phase==='guess');
     // The clue-giver and the other team cannot touch the cards. Either guesser can.
     const [first,second] = await tv.evaluate(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft);
-    assert.deepEqual(await tv.evaluate(()=>[0,1,2,3,4].map(i=>companion.open(i).join())),['guess,stop','','','','guess,stop']);
+    assert.deepEqual(await tv.evaluate(()=>[0,1,2,3,4].map(i=>companion.open(i).join())),['guess','','','','guess']);
     await spy(0,first).click();
     await capture(phones[0],'codewords-guess');
     await spy(0,'Reveal '+first).click();
     await tv.waitForFunction(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft.length===8);
+    // A pick is cleared when a teammate's reveal arrives, so wait for it first.
+    await spy(4,new RegExp('^'+first+'.*revealed')).waitFor();
     await spy(4,second).click();
     await spy(4,'Reveal '+second).click();
     await tv.waitForFunction(()=>GamesBoardOrbit.clueSummary(s.match).targetsLeft.length===7);
@@ -381,7 +403,7 @@ server.stderr.pipe(process.stderr);
       intro(7);
       start(2);
       const used=[...hands.flat(),top];
-      s={...s,match:{...s.match,hands,pile:[top],deck:GamesBoardKnow.cards.map(c=>c.id).filter(id=>!used.includes(id)),color:GamesBoardKnow.cards[top].color,
+      s={...s,match:{...s.match,hands,pile:[top],deck:GamesBoardKnow.pack().filter(id=>!used.includes(id)),color:GamesBoardKnow.cards[top].color,
         dir:1,current:0,phase:'play',drawn:null,exposed:null,called:null,bluff:null,shown:null,result:null}};
       know();
     },[hands,top]);
@@ -399,7 +421,7 @@ server.stderr.pipe(process.stderr);
     assert.deepEqual(await tv.evaluate(()=>s.match.hands.map(h=>h.length)),[3,3]);
     assert.deepEqual(await tv.evaluate(()=>[companion.view(0).hand.length,'hands' in companion.view(0),JSON.stringify(companion.view(0)).includes('guilty')]),[3,false,false]);
     assert.equal(await tv.locator('.yk-card').count(),0);
-    await dealCards([[104,2,3],[5,30,80]],1);
+    await dealCards([[104,2,3,7,27,54,100],[5,30,80]],1);
     await inHand(0,'Red 2').waitFor();
     await inHand(0,'Wild Draw Four').click();
     await phones[0].getByText('You still hold red. If they challenge, you draw 4.').waitFor();
@@ -407,14 +429,16 @@ server.stderr.pipe(process.stderr);
     await inHand(1,'Challenge').click();
     await phones[1].getByText('Ana’s hand, only for you').waitFor();
     assert.equal(await phones[0].getByText('only for you').count(),0);
-    assert.deepEqual(await tv.evaluate(()=>[s.match.hands.map(h=>h.length),s.match.current]),[[6,3],1]);
+    assert.deepEqual(await tv.evaluate(()=>[s.match.hands.map(h=>h.length),s.match.current]),[[10,3],1]);
+    // A plain wild in that hand has no colour yet, wherever it sits.
+    assert.ok(await phones[1].evaluate(()=>[...document.querySelectorAll('.know .fan img')].at(-1).src===KnowCards.picture(100)));
     console.log('You Know private hands, catching and challenge passed');
     // House rules from the phones: a long hand to swipe, flick to play, swap, stack and jump in.
     const houseDeal=(hands,top,rules)=>tv.evaluate(([hands,top,rules])=>{
       intro(7);
       start(2);
       const used=[...hands.flat(),top];
-      s={...s,match:{...s.match,rules:{...GamesBoardKnow.RULES,...rules},pending:0,hands,pile:[top],deck:GamesBoardKnow.cards.map(c=>c.id).filter(id=>!used.includes(id)),color:GamesBoardKnow.cards[top].color,
+      s={...s,match:{...s.match,rules:{...GamesBoardKnow.RULES,...rules},pending:0,hands,pile:[top],deck:GamesBoardKnow.pack(rules).filter(id=>!used.includes(id)),color:GamesBoardKnow.cards[top].color,
         dir:1,current:0,phase:'play',drawn:null,exposed:null,called:null,bluff:null,shown:null,result:null}};
       know();
     },[hands,top,rules]);
@@ -447,15 +471,44 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(()=>s.match.hands[0].length===6&&s.match.pending===0);
     await houseDeal([[2,3,4],[26,60,61]],1,{jumpIn:true});
     await tv.evaluate(()=>{s.match.pile=[2];s.match.hands[0]=[1,3,4];s.match.deck=s.match.deck.filter(id=>id!==2);know();});
-    await tv.evaluate(()=>{const twin=GamesBoardKnow.cards.find(c=>c.id!==2&&c.color===0&&c.face===GamesBoardKnow.cards[2].face).id;s.match.current=1;s.match.hands=[[twin,4,5],[30,60,61]];s.match.deck=GamesBoardKnow.cards.map(c=>c.id).filter(id=>![...s.match.hands.flat(),...s.match.pile].includes(id));know();});
+    await tv.evaluate(()=>{const twin=GamesBoardKnow.cards.find(c=>c.id!==2&&c.color===0&&c.face===GamesBoardKnow.cards[2].face).id;s.match.current=1;s.match.hands=[[twin,4,5],[30,60,61]];s.match.deck=GamesBoardKnow.pack().filter(id=>![...s.match.hands.flat(),...s.match.pile].includes(id));know();});
     await phones[0].getByRole('button',{name:/^Jump in with/}).click();
     await tv.waitForFunction(()=>s.match.hands[0].length===2&&s.match.current===1);
     console.log('You Know swipe, flick, swap, stack and jump in passed');
+    // Mischief cards: the phone explains each one, and a handed-on card is shown only to whoever gets it.
+    await houseDeal([[116,28,55,3],[5,30,80]],1,{mischief:true});
+    await inHand(0,'Red Hot Potato').click();
+    await phones[0].getByText(/^Tap a card to hand to/).waitFor();
+    await phones[0].getByText('Pass one of your cards to the next player.',{exact:false}).waitFor();
+    await capture(phones[0],'know-potato');
+    await inHand(0,'Yellow 3').click();
+    await phones[1].getByText(/handed you Yellow 3/).waitFor();
+    assert.deepEqual(await tv.evaluate(()=>[s.match.hands[0],s.match.hands[1].includes(28),companion.view(0).event.passed,companion.view(1).event.passed]),[[55,3],true,null,28]);
+    await houseDeal([[122,28,55],[5]],1,{mischief:true});
+    await inHand(0,'Wild Trade').click();
+    await inHand(0,'Green').click();
+    await tv.waitForFunction(()=>s.match.hands[0].length===1&&s.match.hands[1].length===2&&s.match.color===2);
+    await houseDeal([[120,28,55],[5,30]],1,{mischief:true});
+    await inHand(0,'Wild Storm').click();
+    await inHand(0,'Blue').click();
+    await phones[1].locator('.know-flash').getByText('+1').waitFor();
+    await tv.waitForFunction(()=>s.match.hands[1].length===3);
+    console.log('You Know Mischief cards passed');
     // The rules are a press away on the phone, and the winner's phone says so.
     await phones[0].locator('#rules').click();
     await phones[0].getByRole('heading',{name:'How to play You Know'}).waitFor();
     await capture(phones[0],'how-phone');
+    // The voice explains the game, and stops when asked or when the panel closes.
+    await phones[0].evaluate(()=>{const play=HTMLMediaElement.prototype.play;window.heard=[];HTMLMediaElement.prototype.play=function(){heard.push(this);return play.call(this);};});
+    await phones[0].getByRole('button',{name:'Listen'}).click();
+    await phones[0].waitForFunction(()=>heard[0]?.src.endsWith('/rules-you-know.mp3')&&heard[0].currentTime>.2);
+    await phones[0].getByRole('button',{name:'Stop'}).click();
+    assert.equal(await phones[0].evaluate(()=>heard[0].paused),true);
+    await phones[0].getByRole('button',{name:'Listen'}).click();
+    await phones[0].waitForFunction(()=>heard[1]?.currentTime>0);
     await phones[0].getByRole('button',{name:'Got it'}).click();
+    // The browser reports a closed panel a moment after the tap.
+    await phones[0].waitForFunction(()=>heard[1].paused);
     await houseDeal([[2],[30,60,61]],1,{});
     await inHand(0,'Red 2').click();
     await inHand(0,'Play Red 2').click();

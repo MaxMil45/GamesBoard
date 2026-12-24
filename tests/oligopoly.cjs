@@ -12,6 +12,7 @@ const assert = require("node:assert/strict");
     page.on("console", m => { if (m.type() === "warning") console.warn(m.text().slice(0,180)); });
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug","1"));
     await page.goto(pathToFileURL(process.cwd()+"/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
     const click = name => page.getByRole("button",{name,exact:true}).click({timeout:10000});
     await page.evaluate(() => {
       const H = GamesBoardHarbour;
@@ -32,6 +33,9 @@ const assert = require("node:assert/strict");
     assert.ok(await page.evaluate(() => !!document.querySelector("canvas").getContext("webgl2")));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
+    // The table fades in once it is set out.
+    await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await page.waitForTimeout(400);
     await page.screenshot({path:"docs/screens/oligopoly.png"});
     console.log("Captured round",await page.evaluate(() => s.match.round));
     // Landmarks stand on every city tile, show house pips and stay inside the triangle budget.
@@ -67,6 +71,7 @@ const assert = require("node:assert/strict");
     await paddle(0,"£10");
     await paddle(1,"Out");
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await click("Continue · Oligopoly");
     await paddle(2,"Out");
     assert.equal(await page.evaluate(() => s.match.phase),"end");

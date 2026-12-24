@@ -234,14 +234,14 @@ function life() {
     switch (g.phase) {
       case "fork":
         return ["Choose your start", "Go to college and borrow " + money(R.tuitionLoans * R.loanUnit) + " for tuition, or start a career today.",
-          command("College · borrow " + money(R.tuitionLoans * R.loanUnit), "start", { lane:"college" }, true) +
-          command("Career now · pick a job", "start", { lane:"career" })];
+          command("🎓 College · borrow " + money(R.tuitionLoans * R.loanUnit), "start", { lane:"college" }, true) +
+          command("🧰 Career now · pick a job", "start", { lane:"career" })];
       case "career":
         return [g.offer.deck === "degree" ? "Graduation" : "Choose a career", "Pick one of two career cards. You earn the salary on every Pay Day.",
           g.offer.cards.map(c => command(R.careers[c].icon + " " + R.careers[c].name + " · " + money(R.careers[c].salary), "career", { card:c }, true)).join("")];
       case "road":
         return ["Fork in the road", "Family road: babies and steady Pay Days. Risky road: big card wins and losses.",
-          command("Family road", "road", { lane:"family" }, true) + command("Risky road", "road", { lane:"risky" })];
+          command("🎈 Family road", "road", { lane:"family" }, true) + command("🎲 Risky road", "road", { lane:"risky" })];
       case "house":
         return ["Buy a house", "You must buy one. Anything you cannot pay today becomes a bank loan.",
           g.offer.cards.map(c => command(R.houses[c].icon + " " + R.houses[c].name + " · pay " + money(R.houses[c].price) + " · sells " + money(R.houses[c].sale),
@@ -300,7 +300,7 @@ function life() {
         <section class="rl-panel rl-history"><div class="rl-label">Turn log</div>${log || "Spin the wheel to begin."}</section>
         <section class="rl-panel rl-camera" data-tv>
           <div class="rl-inspect" aria-live="polite"><b>${busy ? "Driving…" : "On the table"}</b>
-            <span>${table ? "Drag to orbit · Scroll to zoom" : "Flat board"} · Select a space to inspect</span></div>
+            <span>${!table ? "Flat board · " : GamesBoardQuality.tv() ? "" : "Drag to orbit · Scroll to zoom · "}Select a space to inspect</span></div>
           ${table ? `<div class="rl-grid">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}
         </section>
       </aside>

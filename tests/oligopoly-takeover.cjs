@@ -6,7 +6,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const URL = pathToFileURL(process.cwd() + "/index.html").href;
-const PILOT = [11, 33, 37, 39];
+const PILOT = [11, 31, 37, 39];
 
 // Start a two-team match with `mutate(g)` applied, and queue dice for the next roll.
 async function setup(page, mutate, dice) {
@@ -37,6 +37,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug", "1"));
     await page.goto(URL);
+    await page.evaluate(() => GamesBoardLoader.all());
     const roll = () => page.getByRole("button", {name:"Roll dice", exact:true}).click();
 
     // Camera: close up on the active piece by default, looking in across its space from that side,
@@ -89,6 +90,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await roll();
     await takeover(page).waitFor({timeout:8000});
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", {name:"Continue · Oligopoly", exact:true}).click();
     assert.equal(await takeover(page).count(), 0);
     await page.locator(".op-action").getByRole("button", {name:"Buy £420", exact:true}).waitFor();
@@ -186,7 +188,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     if (process.env.GAMESBOARD_CAPTURES) {
       await page.evaluate(() => document.body.classList.add("reduced-motion"));
       for (const index of PILOT) for (const level of [0, 2, 5]) {
-        await setup(page, `g.players[0].pos = ${index - 3};` + ownSet(index, 1, level), [1, 2]);
+        await setup(page, `g.players[0].pos = ${index - 4};` + ownSet(index, 1, level), [1, 3]);
         await roll();
         await takeover(page).waitFor({timeout:8000});
         await page.waitForTimeout(400);
@@ -207,6 +209,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
       };
     });
     await flat.goto(URL);
+    await flat.evaluate(() => GamesBoardLoader.all());
     await setup(flat, "g.players[0].pos = 36;", [1, 2]);
     await flat.getByRole("button", {name:"Roll dice", exact:true}).click();
     await takeover(flat).waitFor({timeout:8000});

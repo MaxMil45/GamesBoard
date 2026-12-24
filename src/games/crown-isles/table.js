@@ -1,9 +1,9 @@
 // A single atlas supplies both the engraved map and the accessible flat board.
-function islesTable(colors, select, onLost) {
-  const {territories, continents, seaLinks} = RiskyIslesData;
-  const {tiles,outlines} = RiskyIslesMap;
-  const xy = (lon,lat) => [900+lon*4.8,584-lat*6.1];
-  const centers = territories.map(t => xy(t.lon,t.lat));
+function islesTable(colors, select, onLost, map = "world") {
+  const rules = GamesBoardIsles.on(map), {territories, continents, seaLinks} = rules;
+  const {tiles,outlines} = GamesBoardIsles.chart(map), size = rules.size || 1;
+  const art = map === "lost" ? RiskyIslesLostArt : null;
+  const centers = territories.map(t => t.center);
   const brass = "#f7ce81", ink = "#08263e";
   function path(rings) {
     const p = new Path2D();
@@ -43,9 +43,8 @@ function islesTable(colors, select, onLost) {
   function ocean(ctx) {
     ctx.lineJoin = "round";
     const gradient = ctx.createRadialGradient(890,455,20,890,455,1040);
-    gradient.addColorStop(0,"#227398");
-    gradient.addColorStop(.7,"#164a6d");
-    gradient.addColorStop(1,"#0d2c4a");
+    const water = art?.water || ["#227398","#164a6d","#0d2c4a"];
+    [0,.7,1].forEach((stop,i) => gradient.addColorStop(stop,water[i]));
     ctx.fillStyle = gradient;
     ctx.fillRect(0,0,1800,1000);
     for (let x=36;x<1800;x+=72) line(ctx,[[x,16],[x,984]],"#87d5f438",1);
@@ -64,16 +63,19 @@ function islesTable(colors, select, onLost) {
       const tick = i%60 ? 4 : 9;
       for (const y of [14,986]) line(ctx,[[i+18,y],[i+18,y+(y===14 ? tick : -tick)]],brass,1.4);
     }
+    art?.sea(ctx);
     ctx.setLineDash([8,7]);
-    for (const [a,b,...waypoints] of seaLinks) {
-      const route = [centers[a],...waypoints.map(point => xy(...point)),centers[b]];
+    for (const [a,b] of seaLinks) {
+      const route = rules.route(a,b);
       for (let i=1;i<route.length;i++)
         if (Math.abs(route[i][0]-route[i-1][0])<900) line(ctx,[route[i-1],route[i]],"#ffd783",4);
     }
     ctx.setLineDash([]);
     // Compass rose, two-tone points and minute graduations.
     ctx.save();
-    ctx.translate(1260,800);
+    const [cx,cy,size] = art?.compass || [1260,800,1];
+    ctx.translate(cx,cy);
+    ctx.scale(size,size);
     for (let i=0;i<72;i++) {
       line(ctx,[[0,80],[0,i%9 ? 74 : 67]],"#f0c27ada",2);
       ctx.rotate(Math.PI/36);
@@ -94,8 +96,8 @@ function islesTable(colors, select, onLost) {
     circle(ctx,0,0,5,brass);
     text(ctx,"N",0,-103,21,brass);
     ctx.restore();
-    for (const [name,x,y] of [["P A C I F I C",184,504],["A T L A N T I C",666,441],["I N D I A N",1280,634]]) {
-      text(ctx,name,x,y,18,"#8ac1d8",160,"Georgia");
+    for (const [name,x,y] of art?.names || rules.names || [["P A C I F I C",184,504],["A T L A N T I C",666,441],["I N D I A N",1280,634]]) {
+      text(ctx,name,x,y,18,"#8ac1d8",art ? 260 : 160,"Georgia");
     }
   }
   function chart(ctx) {
@@ -118,33 +120,36 @@ function islesTable(colors, select, onLost) {
     ctx.strokeStyle = ink;
     ctx.lineWidth = 3.8;
     lands.forEach(p => ctx.stroke(p));
+    art?.scenery(ctx,lands);
+    ctx.lineJoin = "round";
     ctx.strokeStyle = "#ffde98";
     ctx.lineWidth = 2.6;
     coasts.forEach(p => ctx.stroke(p));
     for (const c of continents) {
-      const [x,y] = xy(c.lon,c.lat);
+      const [x,y] = c.at;
       text(ctx,c.name.toUpperCase()+"  +"+c.bonus,x,y,23,brass,260,"Georgia");
     }
   }
   function names(ctx) {
     for (const t of territories) {
       const [x,y] = centers[t.id];
-      text(ctx,t.name,x,y+37,19,"#fff9e8",125);
+      text(ctx,t.name,x,y+37*size,19*(size < 1 ? .84 : 1),"#fff9e8",125*size);
     }
   }
   function routeArrows(ctx,g,from,to) {
     if (from == null || to == null) return;
-    const route = g.phase === "fortify" ? GamesBoardIsles.connected(g,from,to) : [from,to];
+    const route = g.phase === "fortify" ? rules.connected(g,from,to) : [from,to];
     for (let i=1;i<route.length;i++) arrow(ctx,route[i-1],route[i]);
   }
   function arrow(ctx,from,to) {
     const [x,y] = centers[from], [u,v] = centers[to];
-    const dx = u-x, dy = v-y;
-    if (Math.abs(dx) > 900 && [from,to].includes(0) && [from,to].includes(29)) {
-      const sign = dx > 0 ? -1 : 1;
-      draw(x,y,sign*200,0);
-      draw(u-sign*136,v,sign*136,0);
-    } else draw(x,y,dx,dy);
+    // Off one edge of the map and back on the other, or into one whirlpool and out of its twin.
+    const way = rules.route(from,to), jump = way.findIndex(([a],i) => i && Math.abs(a-way[i-1][0]) > 900);
+    if (jump > 0) {
+      const [p,q] = way.slice(jump-1,jump+1);
+      draw(x,y,p[0]-x,p[1]-y);
+      draw(q[0],q[1],u-q[0],v-q[1]);
+    } else draw(x,y,u-x,v-y);
     function draw(x,y,dx,dy) {
       ctx.save();
       ctx.translate(x,y);
@@ -221,10 +226,10 @@ function islesTable(colors, select, onLost) {
       names(ctx);
       routeArrows(ctx,g,from,to);
       centers.forEach(([x,y],i) => {
-        circle(ctx,x,y,23,ring(i,from,to,choices));
-        circle(ctx,x,y,19,tone(g.owners[i]));
-        circle(ctx,x,y,16,ink);
-        text(ctx,g.armies[i] || "",x,y,24,"white",31);
+        circle(ctx,x,y,23*size,ring(i,from,to,choices));
+        circle(ctx,x,y,19*size,tone(g.owners[i]));
+        circle(ctx,x,y,16*size,ink);
+        text(ctx,g.armies[i] || "",x,y,24*size,"white",31*size);
       });
     }
     return {canvas,update,dispose() {}};
@@ -247,11 +252,12 @@ function islesTable(colors, select, onLost) {
     const {scene,box,mesh,disc,decal,print,group,paint,pickable,invalidate} = kit;
     const low = document.body.classList.contains("low-power") || (typeof localStorage !== "undefined" && localStorage.getItem("gamesboard:quality") === "Low");
     const defaultScale = low ? 1 : 2;
-    function sheet(draw,y,alpha = false,scale = defaultScale) {
+    // The names are the only words on the map, so a TV keeps them a little finer than the rest.
+    function sheet(draw,y,alpha = false,scale = defaultScale,{live = false,tv = .55} = {}) {
       const mat = print(1800*scale,1000*scale,ctx => {
         ctx.scale(scale,scale);
         draw(ctx);
-      });
+      },{live,tv});
       if (alpha) {
         mat.transparent = true;
         mat.depthWrite = false;
@@ -263,7 +269,7 @@ function islesTable(colors, select, onLost) {
     const cloth = print(256,256,ctx => {
       ctx.fillStyle = "#112f3e";
       ctx.fillRect(0,0,256,256);
-      for (let i=0;i<22000;i++) {
+      for (let i=0;i<kit.grain(22000);i++) {
         ctx.fillStyle = i%2 ? "#041d2b77" : "#77a7ad24";
         ctx.fillRect(Math.random()*256,Math.random()*256,1.4,1);
       }
@@ -274,7 +280,7 @@ function islesTable(colors, select, onLost) {
     const wood = print(1024,512,ctx => {
       ctx.fillStyle = "#703923";
       ctx.fillRect(0,0,1024,512);
-      for (let i=0;i<1400;i++) {
+      for (let i=0;i<kit.grain(1400);i++) {
         const y = Math.random()*512;
         line(ctx,[[0,y],[550,y+3*Math.cos(y/8)],[1024,y-2]],i%2 ? "#fcac6233" : "#370d073d",1);
       }
@@ -290,9 +296,9 @@ function islesTable(colors, select, onLost) {
     }
     sheet(ocean,.062);
     sheet(chart,.201,true);
-    const glow = sheet(() => {},.206,true,1);
-    sheet(names,.21,true);
-    const route = sheet(() => {},.348,true,1);
+    const glow = sheet(() => {},.206,true,1,{live:true});
+    sheet(names,.21,true,defaultScale,{tv:.75});
+    const route = sheet(() => {},.348,true,1,{live:true,tv:.7});
 
     // Reuse the bundled PlaneGeometry attributes as indexed cap and wall buffers.
     function geometry({points,ends,faces},wall) {
@@ -319,31 +325,53 @@ function islesTable(colors, select, onLost) {
       return geo;
     }
     const wall = new TableThree.MeshStandardMaterial({color:"#b48245",side:2});
+    // All lands are one mesh, coloured per corner, and so are the cliffs round them. A land's own shape stays
+    // out of sight for pointing at. The cliffs alone cast the shadow: a flat top adds nothing to it.
+    const white = new TableThree.Color("#ffffff"), still = new TableThree.Mesh().matrix;
+    const tops = tiles.map(tile => geometry(tile,false)), cliffs = tiles.map(tile => geometry(tile,true));
+    const surface = mesh(scene,kit.join(tops.map(shape => ({shape,matrix:still,color:white})),{color:true}),
+      new TableThree.MeshStandardMaterial({vertexColors:true,roughness:.66}),0,0,0);
+    surface.castShadow = false;
+    mesh(scene,kit.join(cliffs.map(shape => ({shape,matrix:still}))),wall,0,0,0);
+    cliffs.forEach(shape => shape.dispose());
+    const starts = tops.reduce((list,shape) => [...list,list[list.length-1]+shape.attributes.position.count],[0]);
+    function tint(i,color) {
+      const attribute = surface.geometry.attributes.color, {r,g,b} = color;
+      for (let k=starts[i];k<starts[i+1];k++) attribute.setXYZ(k,r,g,b);
+      attribute.needsUpdate = true;
+    }
+    // The same four chips stand under every crown, so they are one shape of which part is drawn.
+    const chip = new TableThree.CylinderGeometry(.207,.22,.048,16), lifted = j => new TableThree.Mesh().matrix.clone().setPosition(0,.066+j*.056,0);
+    const pile = Array.from({length:5},(_,n) => n && kit.join(Array.from({length:n},(_,j) => ({shape:chip,matrix:lifted(j)}))));
     const models = tiles.map((tile,i) => {
       const [x,y] = centers[i];
-      const land = mesh(scene,geometry(tile,false),colors[0],0,0,0);
-      mesh(scene,geometry(tile,true),wall,0,0,0);
+      const land = mesh(scene,tops[i],colors[0],0,0,0);
+      land.visible = false;
       const stack = group(scene,x/100-9,.21,y/100-5);
+      stack.scale.setScalar(size);
       const base = disc(stack,ink,.264,.041,0,.021,0,.25);
-      const chips = Array.from({length:4},(_,j) => disc(stack,colors[0],.22,.048,0,.066+j*.056,0,.207,16));
+      const chips = mesh(stack,pile[1],colors[0],0,0,0);
       const crown = group(stack);
       disc(crown,brass,.215,.035,0,0,0,.205);
       disc(crown,ink,.193,.024,0,.026,0);
-      const label = print(128,128,() => {});
+      kit.fuse(crown);
+      base.castShadow = !kit.tv;
+      const label = print(128,128,() => {},{live:true});
       label.transparent = true;
       label.depthWrite = false;
       const face = decal(crown,label,.38,.38,0,.04,0);
       face.receiveShadow = false;
       for (const obj of [land,face,base]) pickable(obj,() => select(i));
-      let previous;
+      let previous, shown;
       return (g,from,to,choices) => {
         const count = g.armies[i], height = Math.min(count,4);
         const color = paint(tone(g.owners[i]));
         stack.visible = count > 0;
-        land.material = color;
+        if (shown !== color) tint(i,(shown = color).color);
         base.material = paint(ring(i,from,to,choices));
         base.scale.setScalar(i === from || i === to ? 1.22 : choices.includes(i) ? 1.12 : 1);
-        chips.forEach((chip,j) => { chip.visible = j < height; chip.material = color; });
+        chips.material = color;
+        if (height) chips.geometry = pile[height];
         crown.position.y = .05+height*.056;
         if (previous === count) return;
         previous = count;

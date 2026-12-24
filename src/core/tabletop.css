@@ -1,47 +1,13 @@
 ﻿/* Live play surfaces */
-main:is(
-  [data-table="route"],
-  [data-table="sonar"],
-  [data-table="odd"],
-  [data-table="sparks"],
-  [data-table="orbit"]
-) {
+main[data-table="route"], main[data-table="sonar"], main[data-table="odd"], main[data-table="sparks"], main[data-table="orbit"] {
   margin: 2.8vh auto;
 }
-main:is(
-    [data-table="route"],
-    [data-table="sonar"],
-    [data-table="odd"],
-    [data-table="sparks"],
-    [data-table="orbit"]
-  )
-  header {
+main[data-table="route"] header, main[data-table="sonar"] header, main[data-table="odd"] header, main[data-table="sparks"] header, main[data-table="orbit"] header {
   margin-bottom: 1vh;
 }
-main:is(
-    [data-table="route"],
-    [data-table="sonar"],
-    [data-table="odd"],
-    [data-table="sparks"],
-    [data-table="orbit"]
-  )
-  header
-  + .row
-  h2 {
+main[data-table="route"] header + .row h2, main[data-table="sonar"] header + .row h2, main[data-table="odd"] header + .row h2, main[data-table="sparks"] header + .row h2, main[data-table="orbit"] header + .row h2 {
   margin: 0.15em 0;
   font-size: 1.8em;
-}
-main:is(
-    [data-table="route"],
-    [data-table="sonar"],
-    [data-table="odd"],
-    [data-table="sparks"],
-    [data-table="orbit"]
-  )
-  header
-  + .row
-  + .row:has(b:only-child) {
-  margin-bottom: 1vh;
 }
 main[data-table]:not([data-table=""]) footer {
   margin-top: 1.8vh;
@@ -50,7 +16,7 @@ main[data-table]:not([data-table=""]) footer {
 main[data-table]:not([data-table=""]) > header + .row {
   pointer-events: none;
 }
-main[data-table]:not([data-table=""]) > header + .row :is(button, a, input) {
+main[data-table]:not([data-table=""]) > header + .row button, main[data-table]:not([data-table=""]) > header + .row a, main[data-table]:not([data-table=""]) > header + .row input {
   pointer-events: auto;
 }
 main[data-table="sparks"] header + .row + .row,
@@ -86,7 +52,7 @@ main header + .row + .row b:nth-child(3):before {
 main header + .row + .row b:nth-child(4):before {
   background-color: #ecdb60 !important;
 }
-body:has([data-table="sparks"]):before {
+body.at-sparks:before {
   background: radial-gradient(circle at 50% 35%, #231a4e, #0d0a24 72%);
 }
 .sparks {
@@ -144,7 +110,7 @@ body:has([data-table="sparks"]):before {
 .sparks .spark-label {
   font-size: 0.9em;
 }
-body:has([data-table="sonar"]):before {
+body.at-sonar:before {
   background:
     linear-gradient(90deg, #031721d9, #001320a8),
     var(--back) center/cover;
@@ -203,7 +169,7 @@ body:has([data-table="sonar"]):before {
   text-shadow: 0 1px 3px #001924;
   padding: 0;
 }
-.chart .ocean button:is(:focus, :hover) {
+.chart .ocean button:focus, .chart .ocean button:hover {
   outline: 0.15em solid #fae198;
   outline-offset: -0.2em;
   background: #44fff744;
@@ -213,7 +179,7 @@ body:has([data-table="sonar"]):before {
 .chart .ocean .echo {
   background: #28dfac55;
 }
-.chart .ocean button:is(.hit, .miss) {
+.chart .ocean button.hit, .chart .ocean button.miss {
   font-size: 1.6em;
   opacity: 1;
   background: radial-gradient(
@@ -274,7 +240,7 @@ body:has([data-table="sonar"]):before {
 .naval .grid button {
   padding: 0.45em 0.12em;
 }
-body:has([data-table="orbit"]):before {
+body.at-orbit:before {
   background: radial-gradient(circle at 50% 35%, #162c38, #09141b 75%);
 }
 .orbit {
@@ -301,7 +267,7 @@ body:has([data-table="orbit"]):before {
     0 0.38em 0.35em #07091f88;
   position: relative;
 }
-.orbit .grid button:not(.target, .danger, .blank) {
+.orbit .grid button:not(.target):not(.danger):not(.blank) {
   background: linear-gradient(115deg, #ebd6a3, #fffae7 60%, #f9e6b5);
   color: #201f3c;
   border: 0.2em solid #f9edc9;
@@ -310,7 +276,7 @@ body:has([data-table="orbit"]):before {
     0 0.18em #987847,
     0 0.35em 0.3em #08051a99;
 }
-.orbit .grid button:not(.target, .danger, .blank)::after {
+.orbit .grid button:not(.target):not(.danger):not(.blank)::after {
   content: "✧";
   position: absolute;
   right: 0.35em;
@@ -324,12 +290,12 @@ body:has([data-table="orbit"]):before {
   color: #fffce9;
   text-shadow: 0 2px 4px black;
 }
-body:has([data-table="odd"]):before {
+body.at-odd:before {
   background:
     linear-gradient(100deg, #220e09df, #34130aa8),
     var(--back) center/cover;
 }
-body:has([data-table="route"]):before {
+body.at-route:before {
   background:
     linear-gradient(#1e2837d9, #27211dcc),
     var(--back) center/cover;
@@ -468,8 +434,7 @@ body:has([data-table="route"]):before {
   --title-color: #ffe8a3;
   --ink: #3b2a6b;
 }
-:is(.hero, .intro, .result) h1,
-main[data-table]:not([data-table=""]) header + .row h2 {
+.hero h1, .intro h1, .result h1, main[data-table]:not([data-table=""]) header + .row h2 {
   font-family: var(--lettering);
   font-weight: 400;
   letter-spacing: -0.025em;
@@ -478,10 +443,10 @@ main[data-table]:not([data-table=""]) header + .row h2 {
     0 0.057em var(--ink),
     0 0.09em 0.15em #0008;
 }
-:is(.hero, .intro, .result) h1 {
+.hero h1, .intro h1, .result h1 {
   font-size: 3.5em;
 }
-:is(.hero, main)[data-game="6"] :is(h1, header + .row h2) {
+.hero[data-game="6"] h1, .hero[data-game="6"] header + .row h2, main[data-game="6"] h1, main[data-game="6"] header + .row h2 {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -672,13 +637,13 @@ header .logo {
   vertical-align: -0.32em;
 }
 @media (min-aspect-ratio: 4/3) {
-  main:is([data-table="harbour"], [data-table="isles"]) {
+  main[data-table="harbour"], main[data-table="isles"] {
     margin: 2.4vh auto;
   }
-  main:is([data-table="harbour"], [data-table="isles"]) header {
+  main[data-table="harbour"] header, main[data-table="isles"] header {
     margin-bottom: 0.5vh;
   }
-  main:is([data-table="harbour"], [data-table="isles"]) header + .row h2 {
+  main[data-table="harbour"] header + .row h2, main[data-table="isles"] header + .row h2 {
     margin: 0.12em 0;
   }
 
@@ -727,7 +692,7 @@ header .logo {
   background: radial-gradient(ellipse at 50% 60%, #4b7049, #1d3627 70%, transparent 72%);
   filter: drop-shadow(0 0.22em 0.12em #011824b3);
 }
-.archipelago .outpost:not(.is-capital, .is-port)::before {
+.archipelago .outpost:not(.is-capital):not(.is-port)::before {
   clip-path: inset(0 0 9% 0);
 }
 .archipelago .outpost.is-capital::before {

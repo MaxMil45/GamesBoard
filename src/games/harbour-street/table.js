@@ -6,11 +6,11 @@ function oligopolyFace(ctx, b, width, height, outer = "top", scene = false) {
   const {sets,salary} = GamesBoardHarbour;
   const corner = b.index % 10 === 0;
   const band = sets[b.set]?.[1];
-  const special = { Fortune:"#663a73", Treasury:"#14655f", station:"#274263",
-    utility:"#467081", tax:"#963c34", start:"#1d6554", arrest:"#803948",
-    rest:"#244d6a", cell:"#654b38" };
+  const special = { Fortune:"#4a2466", Treasury:"#0d4d4a", station:"#1b3152",
+    utility:"#1e4a5c", tax:"#6d1f2a", start:"#0f4b42", arrest:"#5a1d33",
+    rest:"#1c3a5c", cell:"#3a2f3d" };
   const base = special[b.deck] || special[b.kind];
-  const ink = band ? "#102434" : "#fff5db";
+  const ink = "#f7f3e8";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const line = (text, x, y, size, max, font = "Arial") => {
@@ -30,24 +30,33 @@ function oligopolyFace(ctx, b, width, height, outer = "top", scene = false) {
     const u = along / 305;
     ctx.fillStyle = base;
     ctx.fillRect(0,0,along,deep);
-    ctx.strokeStyle = "#f8cf83";
+    ctx.strokeStyle = "#c9a56a";
     ctx.lineWidth = 4 * u;
     ctx.strokeRect(8*u,8*u,along-16*u,deep-16*u);
     ctx.fillStyle = "#ffd27a";
     if (!scene) line(["➜","▥","☕︎","↱"][b.index/10],mid,85*u,100*u,200*u,"'Segoe UI Symbol'");
     ctx.fillStyle = ink;
-    line(b.name,mid,(scene ? 224 : 190)*u,(scene ? 50 : 54)*u,280*u,"Georgia");
+    line(b.name,mid,(scene ? 224 : 190)*u,(scene ? 50 : 54)*u,280*u,"Atlas, Georgia, serif");
     ctx.fillStyle = "#ffd788";
     line(["Collect £" + salary,"Just visiting","Nothing to pay","No detours"][b.index/10],mid,(scene ? 268 : 257)*u,(scene ? 27 : 32)*u,280*u);
     ctx.restore();
     return;
   }
   const words = b.name.split(" "), size = Math.min(along / 5.2, deep / 7.5);
-  ctx.fillStyle = band ? "#f7ecd4" : base;
+  ctx.fillStyle = band ? "#171c2a" : base;
   ctx.fillRect(0,0,along,deep);
-  ctx.strokeStyle = band ? "#d9c49a" : "#ffffff40";
+  ctx.strokeStyle = band ? band + "90" : "#ffffff38";
   ctx.lineWidth = Math.max(3, along * .012);
   ctx.strokeRect(along*.03,deep*.02,along*.94,deep*.96);
+  if (band) {
+    // The set's colour spills down the dark face from its band.
+    const spill = ctx.createLinearGradient(0,0,0,deep);
+    spill.addColorStop(0,band + "70");
+    spill.addColorStop(.6,band + "12");
+    spill.addColorStop(1,band + "00");
+    ctx.fillStyle = spill;
+    ctx.fillRect(0,0,along,deep);
+  }
   let top = deep * .08;
   if (band) {
     ctx.fillStyle = band;
@@ -60,22 +69,22 @@ function oligopolyFace(ctx, b, width, height, outer = "top", scene = false) {
     line(icon,mid,deep*.57,Math.min(along*.55,deep*.3),along*.9,"'Segoe UI Symbol'");
   }
   ctx.fillStyle = ink;
-  words.forEach((word,k) => line(word.toUpperCase(),mid,top + size*(.7 + k*1.08),size,along*.88,"Georgia"));
+  words.forEach((word,k) => line(word.toUpperCase(),mid,top + size*(.7 + k*1.08),size,along*.88,"Bahnschrift, 'Arial Narrow', Arial"));
   // The country's flag sits under the city's name; a hub's goes at its foot, beside its symbol.
   if (b.country) {
     const wide = band ? Math.min(along * .44, deep * .3) : along * .24;
     GamesBoardFlags.paint(ctx,b.country,band ? mid - wide / 2 : along * .08,band ? deep * .42 : deep * .5,wide);
   }
-  if (price) line(price,mid,deep*.79,size*1.05,along*.88,"Georgia");
+  if (price) line(price,mid,deep*.79,size*1.05,along*.88,"Bahnschrift, 'Arial Narrow', Arial");
   ctx.restore();
 }
 // `inner` is the distance in pixels (of 1536) from the board's edge to where the centre art may start.
 function oligopolyPlan(ctx, inner = 210) {
   const shift = inner - 210, spread = (1536 - 2 * inner) / 1116;
   const wash = ctx.createRadialGradient(768,690,40,768,768,740);
-  wash.addColorStop(0,"#227685");
-  wash.addColorStop(.68,"#114454");
-  wash.addColorStop(1,"#0c293b");
+  wash.addColorStop(0,"#1b2a4a");
+  wash.addColorStop(.68,"#121a30");
+  wash.addColorStop(1,"#0c1120");
   ctx.fillStyle = wash;
   ctx.fillRect(0,0,1536,1536);
   ctx.save();
@@ -90,8 +99,8 @@ function oligopolyPlan(ctx, inner = 210) {
     ctx.fill();
   }
   ctx.restore();
-  ctx.strokeStyle = "#e3b972";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#c9a56a";
+  ctx.lineWidth = 2.5;
   for (const pad of [220,296,305].map(p => p + shift)) {
     ctx.beginPath();
     ctx.roundRect(pad,pad,1536-2*pad,1536-2*pad,60);
@@ -113,7 +122,7 @@ function oligopolyPlan(ctx, inner = 210) {
   }
   oligopolyWorld(ctx);
   ctx.textAlign = "center";
-  ctx.font = "bold 104px Georgia";
+  ctx.font = "bold 104px Atlas, Georgia, serif";
   ctx.fillStyle = "#08202b";
   ctx.fillText("Oligopoly",768,1172);
   ctx.fillStyle = "#ffe3a0";
@@ -155,7 +164,7 @@ function oligopolyWorld(ctx) {
   ctx.beginPath();
   ctx.roundRect(left, top, wide, tall, 36);
   const sea = ctx.createLinearGradient(0, top, 0, top + tall);
-  sea.addColorStop(0, "#1b6c8c"); sea.addColorStop(.5, "#2b8fae"); sea.addColorStop(1, "#1a6483");
+  sea.addColorStop(0, "#0c1730"); sea.addColorStop(.5, "#12264a"); sea.addColorStop(1, "#0a1428");
   ctx.fillStyle = sea;
   ctx.fill();
   ctx.save();
@@ -171,12 +180,29 @@ function oligopolyWorld(ctx) {
     ring.forEach((point, i) => land[i ? "lineTo" : "moveTo"](...px(place(...point))));
     land.closePath();
   }
-  ctx.strokeStyle = "#0b3b4f66";
+  ctx.strokeStyle = "#4f8dff33";
   ctx.lineWidth = 7;
   ctx.stroke(land);
-  ctx.fillStyle = "#ecdcae";
+  ctx.fillStyle = "#24324f";
   ctx.fill(land, "evenodd");
-  ctx.strokeStyle = "#a98d55";
+  // The Earth at night: lights crowd round the cities of the game and thin out elsewhere.
+  ctx.save();
+  ctx.clip(land, "evenodd");
+  let seed = 77;
+  const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+  for (const { home } of flags) for (let k = 0; k < 90; k++) {
+    const [x, y] = px(home), a = rnd() * 7, r = rnd() ** 2 * 62;
+    ctx.fillStyle = k % 5 ? "#ffcf7d" : "#fff1d0";
+    ctx.globalAlpha = .75 * (1 - r / 70);
+    ctx.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.8, 1.8);
+  }
+  ctx.fillStyle = "#ffcf7d";
+  for (let k = 0; k < 2600; k++) {
+    ctx.globalAlpha = rnd() * .5;
+    ctx.fillRect(left + rnd() * wide, top + rnd() * tall, 1.4, 1.4);
+  }
+  ctx.restore();
+  ctx.strokeStyle = "#7fa8ff90";
   ctx.lineWidth = 1.2;
   ctx.stroke(land);
   ctx.restore();
@@ -188,8 +214,8 @@ function oligopolyWorld(ctx) {
   // Each country's thread runs to its flag in the colour of its set.
   for (const under of [true, false]) for (const { city, x, z, home } of flags) {
     const [hx, hy] = px(home), [fx, fy] = px([x, z]);
-    ctx.strokeStyle = under ? "#0d2c3bb0" : sets[city.set][1];
-    ctx.lineWidth = under ? 5.5 : 3;
+    ctx.strokeStyle = sets[city.set][1] + (under ? "40" : "");
+    ctx.lineWidth = under ? 9 : 2.4;
     ctx.beginPath();
     ctx.moveTo(hx, hy);
     ctx.bezierCurveTo(hx, hy + (fy - hy) * .55, fx, hy + (fy - hy) * .5, fx, fy);
@@ -210,7 +236,8 @@ function oligopolyWorld(ctx) {
 function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
   const H = GamesBoardHarbour;
   const landmarks = new Map(), stands = {};
-  let mortgagedMat;
+  let mortgagedMat, lamp, lawns, lawnSheet;
+  const plots = [];
   // A big board: wide printed spaces on the track, and each space's city on its own plot just
   // inside it. Corners are squares as deep as a space and its plot together, like a real board's,
   // so no two plots ever share ground. The centre keeps the dice, the card decks and the skyline.
@@ -233,13 +260,14 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       return decorate({ ...kit, scene:centre });
     },
     size:SIZE, closeZoom:3.5, points, diceScale:CENTRE,
-    framing:{ yaw:0, elevation:1.02, zoom:1, maxZoom:9, height:32, width:37, bounds:SIZE/2-.05, margin:.185 },
+    surround:oligopolyMetropolis, dice:{ body:"#10131c", pips:"#f3ead2", one:"#ff5a4d", roughness:.22, metalness:.1 },
+    framing:{ haze:"#0a0d18", mood:{ sun:0xffd9b0, power:1.7, sky:0xb9c8ff, ground:0x4a4668, fill:1.15, room:.34, exposure:1.08 }, yaw:0, elevation:.95, zoom:1, maxZoom:9, height:32, width:37, bounds:SIZE/2-.05, margin:.185 },
     surface:({print}) => {
       const sharp = document.body.classList.contains("low-power") ? 1 : 2;
-      return print(1536 * sharp,1536 * sharp,ctx => {
+      return lit(print(1536 * sharp,1536 * sharp,ctx => {
         ctx.scale(sharp,sharp);
         oligopolyPlan(ctx, Math.round(CORNER / SIZE * 1536) + 6);
-      });
+      }, { tv:.4 }), .4);
     },
   });
   // Landmark spaces carry the stage they show: a hub's comes from the hubs its owner holds.
@@ -270,7 +298,11 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
   }
   // Four travel pieces in enamel and brass: a biplane, a sailboat, a steam engine and a balloon. Each faces +x.
   function token(kit, piece, color, i) {
-    const {box,disc} = kit, brass = "#e9bd62", ink = "#12283a", cream = "#fff1d2";
+    const {box,disc} = kit, T = TableThree;
+    // Die-cast metal: the team's colour in enamel, with polished brass and steel.
+    const cast = (tint, metalness, roughness) => new T.MeshStandardMaterial({ color:tint, metalness, roughness });
+    const brass = cast("#d9ad5c", .95, .22), ink = cast("#1b2030", .7, .3), cream = cast("#dfe4ee", .9, .24);
+    color = cast(color, .45, .24);
     const body = kit.group(piece);
     body.scale.setScalar(1.55);
     const ring = disc(piece, "#ffc23d", .53, .05, 0, .03, 0);
@@ -314,30 +346,44 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       disc(body, color, .27, .1, 0, .675, 0, .25, 20); disc(body, cream, .25, .09, 0, .77, 0, .17, 20);
       disc(body, color, .17, .06, 0, .845, 0, .05, 20); disc(body, brass, .03, .03, 0, .89, 0);
     }
+    kit.fuse(body);
     return ring;
   }
-  // A plot's printed ground: paving or sand with a light speckle, edged with a kerb.
+  // Printed faces give off a little light of their own, so they read at night.
+  function lit(mat, power) {
+    return Object.assign(mat, { emissive:new TableThree.Color("#ffffff"), emissiveMap:mat.map, emissiveIntensity:power });
+  }
+  // A plot's printed ground: paving or sand gone blue in the evening, with a pool of light under whatever stands on it.
   function plotGround(print, color, seedFrom, width, height) {
-    return print(width, height, ctx => {
-      ctx.fillStyle = color;
-      ctx.fillRect(0,0,width,height);
-      let seed = seedFrom * 977 + 1;
-      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-      for (let k = 0; k < 260; k++) {
-        ctx.fillStyle = k % 2 ? "#ffffff22" : "#00000018";
-        ctx.fillRect(rnd()*width, rnd()*height, 4 + rnd()*7, 3 + rnd()*5);
-      }
-      ctx.strokeStyle = "#e8dfcc";
-      ctx.lineWidth = 10;
-      ctx.strokeRect(5,5,width-10,height-10);
-    });
+    return lit(print(width, height, ctx => paintGround(ctx, color, seedFrom, width, height)), .3);
+  }
+  function paintGround(ctx, color, seedFrom, width, height) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0,0,width,height);
+    ctx.fillStyle = "#1a2238a8";
+    ctx.fillRect(0,0,width,height);
+    const pool = ctx.createRadialGradient(width/2,height/2,0,width/2,height/2,Math.max(width,height)*.6);
+    pool.addColorStop(0,"#ffd9956e");
+    pool.addColorStop(1,"#ffd99500");
+    ctx.fillStyle = pool;
+    ctx.fillRect(0,0,width,height);
+    let seed = seedFrom * 977 + 1;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 900; k++) {
+      ctx.fillStyle = k % 2 ? "#ffffff12" : "#00000016";
+      ctx.fillRect(rnd()*width, rnd()*height, 2 + rnd()*3, 2 + rnd()*2);
+    }
+    ctx.strokeStyle = "#c9a56a";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(4,4,width-8,height-8);
   }
   function tile(kit, {x,z,w,d,side}, i) {
     const {group,box,disc,decal,paint,print,pickable,scene} = kit;
     const root = group(scene,x,.04,z), b = H.board[i], corner = i % 10 === 0;
-    const edge = box(root,"#a87d47",w,.14,d,0,.07,0,.035);
-    const dots = corner ? 130 : 210, width = Math.round(w*dots), height = Math.round(d*dots);
-    const mat = print(width,height,ctx => oligopolyFace(ctx,b,width,height,["top","right","bottom","left"][side],true));
+    const edge = box(root,"#2c3142",w,.14,d,0,.07,0,.035);
+    edge.castShadow = !kit.tv;
+    const dots = kit.tv ? corner ? 85 : 115 : corner ? 130 : 210, width = Math.round(w*dots), height = Math.round(d*dots);
+    const mat = lit(print(width,height,ctx => oligopolyFace(ctx,b,width,height,["top","right","bottom","left"][side],true), { tv:1 }), .32);
     const depth = side % 2 ? w : d, along = side % 2 ? d : w;
     const face = decal(root,mat,w-.022,d-.022,0,.142,0);
     pickable(edge,() => onPick(i));
@@ -355,7 +401,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       GamesBoardLandmarks.build(kit, land, i).root.scale.setScalar(Math.min(along * .9 / 3, room / 1.72));
       return (state, current) => {
         root.position.y = current ? .115 : .04;
-        edge.material = paint(current ? "#ffb000" : "#a87d47");
+        edge.material = paint(current ? "#ffb000" : "#2c3142");
       };
     }
     // The owner's colour runs along the outer edge, clear from across a room. A red sash marks a mortgage.
@@ -373,8 +419,17 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
     }
     // The plot beside the space: a raised block holding the city, hub or civic scene.
     const plot = group(front, 0, -.04, -depth / 2 - PLOT / 2), pw = along - .06, pd = PLOT - .1;
-    const slab = box(plot, "#cfc6b4", pw, .1, pd, 0, .05, 0, .03);
-    const lawn = decal(plot, plotGround(print, GamesBoardLandmarks.ground(i) || "#7fae5a", i, Math.round(pw*120), Math.round(pd*120)), pw - .04, pd - .04, 0, .102, 0);
+    // On a TV the plots stay put when their space rises, so that all their lawns can be drawn as one.
+    if (kit.tv) scene.attach(plot);
+    const slab = box(plot, "#2b3042", pw, .1, pd, 0, .05, 0, .03);
+    slab.castShadow = !kit.tv;
+    const turf = GamesBoardLandmarks.ground(i) || "#7fae5a", tw = Math.round(pw*120), th = Math.round(pd*120);
+    const lawn = decal(plot, kit.tv ? oneSheet(kit, turf, i, tw, th) : plotGround(print, turf, i, tw, th), pw - .04, pd - .04, 0, .102, 0);
+    if (kit.tv) {
+      const n = plots.length - 1, uv = lawn.geometry.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, (n % 6 + uv.getX(k)) / 6, 1 - (Math.floor(n / 6) + 1 - uv.getY(k)) / 6);
+      lawns.attach(lawn);
+    }
     pickable(slab,() => onPick(i));
     pickable(lawn,() => onPick(i));
     const anchor = group(plot, 0, .1, 0), landmark = GamesBoardLandmarks.build(kit, anchor, i);
@@ -383,6 +438,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
     const city = GamesBoardLandmarks.has(i), hub = b.kind === "station";
     if (city) landmarks.set(i, landmark);
     // Little houses stand on the colour band, then one hotel. Hubs count with brass signals.
+    lamp ||= Object.assign(paint("#ffcf7d").clone(), { emissive:new TableThree.Color("#ffb84d"), emissiveIntensity:1.6 });
     const band = -depth / 2 + depth * .1, markers = [];
     if (city) for (let j = 0; j < (hub ? 4 : 5); j++) {
       const marker = group(front, j < 4 ? (j - 1.5) * along * .225 : 0, .145, band);
@@ -395,19 +451,20 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
         const roof = disc(marker, j < 4 ? "#27333d" : "#ffcf5a", .27 * k, .2 * k, 0, tall + .1 * k, 0, j < 4 ? .02 : .16, 4);
         roof.rotation.y = Math.PI / 4;
         if (j === 4) roof.scale.x = roof.scale.z = 1.25;
-        box(marker, "#27333d", .08 * k, .13 * k, .02, 0, .065 * k, .15 * k);
-        if (j === 4) for (const wx of [-.24,.24]) for (const wy of [.16,.32]) box(marker, "#27333d", .1, .09, .02, wx, wy, .225);
+        for (const wx of j < 4 ? [-.07, .07] : [-.07]) box(marker, lamp, .06 * k, .08 * k, .02, wx * k, .12 * k, .15 * k);
+        if (j === 4) for (const wx of [-.24,.24]) for (const wy of [.16,.32]) box(marker, lamp, .1, .09, .02, wx, wy, .225);
       }
       markers.push({ marker, walls });
     }
     return (state, current) => {
       root.position.y = current ? .115 : .04;
-      edge.material = paint(current ? "#ffb000" : "#a87d47");
+      edge.material = paint(current ? "#ffb000" : "#2c3142");
       if (plate) {
         plate.visible = state.owner >= 0;
         if (plate.visible) plate.material = paint(colors[state.owner]);
         bond.visible = state.mortgaged;
         mat.color.setScalar(state.mortgaged ? .5 : 1);
+        mat.emissiveIntensity = state.mortgaged ? .08 : .32;
       }
       landmark.set(city ? state.stage ?? state.level : 0, state.mortgaged);
       if (!city) return;
@@ -419,40 +476,82 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       });
     };
   }
-  function decorate({group,disc,box,scene,decal,print,paint}) {
+  // Six by six lawns on one picture.
+  function oneSheet(kit, color, seed, width, height) {
+    if (!lawns) {
+      lawns = kit.group(kit.scene);
+      lawnSheet = lit(kit.print(width * 6, height * 6, function* (ctx) {
+        for (const [n, [tint, from]] of plots.entries()) {
+          ctx.save();
+          ctx.translate(n % 6 * width, Math.floor(n / 6) * height);
+          paintGround(ctx, tint, from, width, height);
+          ctx.restore();
+          yield;
+        }
+        kit.fuse(lawns);
+      }), .3);
+    }
+    plots.push([color, seed]);
+    return lawnSheet;
+  }
+  function decorate(kit) {
+    const {group,disc,box,scene,decal,print,paint,mesh,fuse} = kit;
     const ivory = "#f9de9e", slate = "#17364b", brass = "#e9bd62", white = "#f6f1e4";
-    // Every country's flag flies over the chart. Its stand takes the owner's colour.
-    for (const { city, x, z } of oligopolyChart.flags) {
-      const pole = group(scene, x, .03, z), set = H.sets[city.set][1];
+    // Every country's flag flies over the chart. Its stand takes the owner's colour. The flags share one sheet.
+    const flags = oligopolyChart.flags, COLS = 6, ROWS = Math.ceil(flags.length / COLS), poles = group(scene);
+    const bunting = print(180 * COLS, 120 * ROWS, ctx => flags.forEach(({ city }, i) =>
+      GamesBoardFlags.paint(ctx, city.country, i % COLS * 180, Math.floor(i / COLS) * 120, 180)), { tv:.75 });
+    flags.forEach(({ city, x, z }, i) => {
+      const pole = group(poles, x, .03, z), set = H.sets[city.set][1];
       disc(pole, set, .125, .05, 0, .025, 0, .11, 20);
       const stand = disc(pole, set, .085, .06, 0, .075, 0, .075, 20);
       disc(pole, brass, .013, .5, 0, .32, 0, .011, 8);
       disc(pole, brass, .026, .03, 0, .58, 0, .01, 8);
-      const cloth = print(180, 120, ctx => GamesBoardFlags.paint(ctx, city.country, 0, 0, 180));
-      box(pole, [white, white, white, white, cloth, cloth].map(paint), .3, .2, .014, .155, .45, 0);
+      box(pole, white, .3, .2, .0138, .155, .45, 0);
+      for (const side of [1, -1]) {
+        const cloth = mesh(pole, new TableThree.PlaneGeometry(.3, .2), bunting, .155, .45, side * .007), uv = cloth.geometry.attributes.uv;
+        if (side < 0) cloth.rotation.y = Math.PI;
+        cloth.castShadow = false;
+        // A hair inside its cell, so that a neighbour's colours never bleed in.
+        for (let k = 0; k < uv.count; k++)
+          uv.setXY(k, (i % COLS + .01 + uv.getX(k) * .98) / COLS, 1 - (Math.floor(i / COLS) + .99 - uv.getY(k) * .98) / ROWS);
+      }
       stands[city.index] = { stand, set };
-    }
+    });
+    fuse(poles, Object.values(stands).map(({ stand }) => stand));
     // Four little districts fill the corners: finance, the airport, the docks and the fair.
     const district = (x, z, ground) => {
       const root = group(scene, x * 3.45, .03, z * 3.45);
-      box(root, "#e0af5a", 1.56, .07, 1.56, 0, .035, 0, .03);
+      box(root, "#c9a56a", 1.56, .07, 1.56, 0, .035, 0, .03);
       box(root, ground, 1.48, .07, 1.48, 0, .06, 0, .03);
       return group(root, 0, .095, 0);
     };
-    const finance = district(-1, -1, "#33515a");
-    for (const [x,z,w,h,color] of [[-.5,-.45,.3,.75,"#d56b45"],[0,-.5,.32,1.3,"#77b6aa"],[.48,-.42,.3,1,ivory],
-        [-.48,.12,.34,1.05,"#77b6aa"],[.5,.14,.3,.7,"#d56b45"],[0,.02,.4,1.62,ivory]]) {
+    const finance = district(-1, -1, "#1d2536");
+    const glass = ["#ffd591", "#bfe3ff"].map((shine, k) => lit(print(256, 512, ctx => {
+      ctx.fillStyle = "#101626";
+      ctx.fillRect(0, 0, 256, 512);
+      for (let y = 0; y < 26; y++) for (let x = 0; x < 10; x++) {
+        const on = (x * 7 + y * 13 + x * y * (3 + k) + y * y) % 11 < 5;
+        ctx.fillStyle = on ? shine : "#22304d";
+        ctx.globalAlpha = on ? .5 + (x * 5 + y * 3) % 6 / 12 : 1;
+        ctx.fillRect(6 + x * 25, 6 + y * 19.4, 19, 13);
+      }
+    }), .8)).map(mat => Object.assign(mat, { roughness:.25, metalness:.4 }));
+    const crown = Object.assign(paint("#c9a56a").clone(), { metalness:.9, roughness:.25 });
+    for (const [x,z,w,h,k] of [[-.5,-.45,.3,.75,0],[0,-.5,.32,1.3,1],[.48,-.42,.3,1,0],[-.48,.12,.34,1.05,1],[.5,.14,.3,.7,0],[0,.02,.4,1.62,0]]) {
+      // Each tower steps in twice on its way up.
       const block = group(finance,x,0,z);
-      box(block,color,w,h,w,0,h/2,0,.015);
-      box(block,slate,w+.04,.05,w+.04,0,h,0,.012);
-      box(block,color,w*.66,.1,w*.66,0,h+.07,0,.012);
-      for (let j=.14; j<h-.1; j+=.17) box(block,slate,w*.76,.07,w+.012,0,j,0);
-      for (let j=.14; j<h-.1; j+=.17) box(block,slate,w+.012,.07,w*.76,0,j,0);
-      if (!x && z > 0) { disc(block,"#20726c",.2,.3,0,h+.27,0,.02,4).rotation.y = Math.PI/4; disc(block,brass,.018,.2,0,h+.48,0); }
+      let y = 0;
+      for (const [share, size] of [[.62,1],[.26,.8],[.12,.56]]) {
+        box(block,glass[k],w*size,h*share,w*size,0,y+h*share/2,0);
+        y += h * share;
+        box(block,crown,w*size+.02,.018,w*size+.02,0,y,0);
+      }
+      disc(block,crown,.014,h*.22,0,y+h*.11,0,.004,8);
     }
     for (const x of [-.55,-.18,.18,.55]) { disc(finance,"#795333",.02,.12,x,.06,.56); disc(finance,"#3c9257",.09,.24,x,.22,.56,.01,8); }
 
-    const airport = district(1, -1, "#7fa866");
+    const airport = district(1, -1, "#23443d");
     const plane = (parent, x, y, z, color, turn, size = 1) => {
       const jet = group(parent, x, y, z);
       jet.rotation.y = turn;
@@ -474,7 +573,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
     disc(scene, "#cfe6ee", .008, .9, -1.75, .45, -.9, .008, 6);
     plane(scene, -1.75, .86, -.9, "#ce6841", .5, 1.15);
 
-    const docks = district(-1, 1, "#2b86a6");
+    const docks = district(-1, 1, "#12405f");
     box(docks, "#b9ad95", 1.46, .09, .5, 0, .045, -.48, .015);
     const crates = ["#ce6841","#6a9f35","#397bcd","#e9a413","#9670d6"];
     for (let i = 0; i < 9; i++) box(docks, crates[i * 3 % 5], .2, .1, .1, -.52 + i % 5 * .22, .14 + (i > 4 ? .1 : 0), -.6);
@@ -493,7 +592,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
     const boat = group(docks, .1, 0, .6); boat.rotation.y = .4;
     box(boat, white, .22, .05, .09, 0, .03, 0, .02); disc(boat, "#7a5634", .007, .3, 0, .19, 0); box(boat, "#e9a413", .1, .2, .008, .055, .2, 0);
 
-    const fair = district(1, 1, "#79a94f");
+    const fair = district(1, 1, "#23453a");
     const hub = group(fair, -.24, .6, -.3), cabin = ["#e24e81","#ffcf5a","#42b3c8","#f07b3f","#9670d6","#6a9f35"];
     hub.rotation.y = Math.PI / 4;
     for (let i = 0; i < 12; i++) {
@@ -517,14 +616,15 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
     disc(balloon, "#e24e81", .17, .1, 0, .27, 0, .19, 18); disc(balloon, "#e9a413", .19, .09, 0, .365, 0, .14, 18); disc(balloon, "#e24e81", .14, .05, 0, .435, 0, .03, 18);
     disc(fair, "#d8cbb0", .005, .9, .3, .45, -.25);
 
+    for (const place of [finance, airport, docks, fair]) kit.later(() => { fuse(place.parent); });
     const cards = {};
     for (const [i,deck] of Object.keys(H.decks).entries()) {
-      const sign = i ? 1 : -1, color = i ? "#127060" : "#713961";
+      const sign = i ? 1 : -1, color = i ? "#0d4d4a" : "#4a2466";
       const stack = group(scene,sign*2.03,.03,2.14);
       stack.rotation.y = -sign*.09;
-      box(stack,ivory,1.24,.205,1.63,0,.106,0,.04);
+      box(stack,"#1a1f2e",1.24,.205,1.63,0,.106,0,.04);
       const card = group(stack,0,.245,0);
-      box(card,ivory,1.24,.06,1.63,0,0,0,.027);
+      box(card,"#c9a56a",1.24,.06,1.63,0,0,0,.027);
       decal(card,print(256,340,ctx => {
         ctx.fillStyle = color;
         ctx.fillRect(0,0,256,340);
@@ -532,12 +632,12 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
         ctx.strokeStyle = ctx.fillStyle = "#ffdf91";
         for (const pad of [9,18]) ctx.strokeRect(pad,pad,256-2*pad,340-2*pad);
         ctx.textAlign = "center";
-        ctx.font = "112px Georgia";
+        ctx.font = "112px Atlas, Georgia, serif";
         ctx.fillText(sign === 1 ? "£" : "✦",128,180);
-        ctx.font = "bold 43px Georgia";
+        ctx.font = "bold 43px Atlas, Georgia, serif";
         ctx.fillText(H.deckNames[deck],128,260,207);
       }),1.18,1.57,0,.032,0);
-      const front = print(256,340,() => {});
+      const front = print(256,340,() => {},{ live:true });
       const face = decal(card,front,1.18,1.57,0,-.032,0);
       face.rotation.x = Math.PI/2;
       face.rotation.z = Math.PI;
@@ -552,7 +652,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       ctx.fillRect(0,0,256,340);
       ctx.fillStyle = slate;
       ctx.textAlign = "center";
-      ctx.font = "bold 36px Georgia";
+      ctx.font = "bold 36px Atlas, Georgia, serif";
       ctx.fillText(H.deckNames[deck],128,54);
       ctx.font = "bold 24px Arial";
       const words = H.decks[deck][id].text.split(" ");

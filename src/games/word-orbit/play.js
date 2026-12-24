@@ -102,7 +102,8 @@ function words() {
       if (team !== g.current) return kinds;
       if (g.phase === "clue") return giver === i ? ["clue"] : kinds;
       // A team sharing one phone hands it round, so its clue-giver may tap for the others.
-      return giver !== i || members(team).length === 1 ? [...kinds, "guess", "stop"] : kinds;
+      // Every clue needs at least one guess, so stopping comes after the first card.
+      return giver !== i || members(team).length === 1 ? [...kinds, "guess", ...(g.guessesUsed ? ["stop"] : [])] : kinds;
     },
     act(i, kind, value) {
       const mine = Array.isArray(value) && this.open(i).includes(kind) && value[0] === s.step;
@@ -301,7 +302,7 @@ function words() {
     }
 
     return `<section class="cw-panel cw-key-panel" data-tv>
-      <div class="cw-label"><span>Secret Key Card</span><span>TV offline</span></div>
+      <div class="cw-label"><span>Secret Key Card</span><span>On this TV</span></div>
       <div class="cw-key-note">Clue-givers see the key privately on their phone, or reveal it briefly on TV.</div>
       ${btn("Show key briefly", () => setPeek(1))}
       ${table ? `<div class="cw-btn-row">${btn("Overview", () => table.preset(false))}${btn("Close up", () => table.preset(true))}</div>` : ""}
@@ -361,7 +362,7 @@ function words() {
           ${btn("Cancel", () => { s.pendingIndex = -1; render(); })}
         </div>`
       : `<div class="cw-controls">
-          ${btn("End guessing", () => act({ type: "endGuessing" }), "cw-end-btn")}
+          ${btn("End guessing", () => act({ type: "endGuessing" }), "cw-end-btn", !g.guessesUsed)}
         </div>`;
 
     const cardButtons = g.board

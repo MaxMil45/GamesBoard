@@ -1,35 +1,35 @@
-main[data-table="orbit"]:has(.cw-scene) {
+main[data-table="orbit"].has-cw-scene {
   width: 100%;
   max-width: none;
   margin: 0;
   background: #0d1d24;
   font-size: clamp(14px, min(1.1vw, 1.98vh), 40px);
 }
-main:has(.cw-scene) > header {
+main.has-cw-scene > header {
   height: 8vh;
   min-height: 3.4em;
   margin: 0;
   padding: 0 1.8vw;
   border-bottom: 1px solid #f0cb8255;
 }
-main:has(.cw-scene) > header + .row {
+main.has-cw-scene > header + .row {
   position: absolute;
-  inset: 0 24% auto;
+  top: 0; right: 24%; bottom: auto; left: 24%;
   height: max(8vh, 3.4em);
   justify-content: center;
   gap: 0.9em;
 }
-main[data-table="orbit"]:has(.cw-scene) > header + .row h2 {
+main[data-table="orbit"].has-cw-scene > header + .row h2 {
   font: 1.55em Atlas, Georgia, serif;
   margin: 0;
 }
-main:has(.cw-scene) .active {
+main.has-cw-scene .active {
   color: #ffe09c;
   border-left: 1px solid #fff4;
   padding-left: 0.9em;
 }
-main:has(.cw-scene) > .row + .row,
-main:has(.cw-scene) > footer {
+main.has-cw-scene > .row + .row,
+main.has-cw-scene > footer {
   display: none;
 }
 
@@ -43,7 +43,7 @@ main:has(.cw-scene) > footer {
 .cw-stage,
 .cw-stage::after {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
 }
 .cw-stage {
   display: grid;
@@ -111,7 +111,7 @@ main:has(.cw-scene) > footer {
 .cw-left,
 .cw-right {
   position: absolute;
-  inset: 3.2% auto 3.2% 1.4%;
+  top: 3.2%; right: auto; bottom: 3.2%; left: 1.4%;
   width: 18.8%;
   display: flex;
   flex-direction: column;
@@ -164,6 +164,7 @@ main:has(.cw-scene) > footer {
   background: color-mix(in srgb, var(--team) 16%, #102430);
   box-shadow: inset 0 0 0 1px var(--team);
 }
+@supports not (color: color-mix(in srgb, red, red)) { .cw-team.cw-active { background: var(--team-16-102430); } }
 .cw-team-head {
   display: flex;
   align-items: baseline;
@@ -251,6 +252,7 @@ main:has(.cw-scene) > footer {
   background: var(--cell);
   color: var(--ink);
 }
+@supports not (aspect-ratio: 1) { .cw-mini-key span { height: 1.9em; } }
 .cw-mini-key span.rev {
   opacity: 0.34;
 }
@@ -270,6 +272,7 @@ main:has(.cw-scene) > footer {
   justify-content: space-between;
   gap: 0.6em;
 }
+@supports not (color: color-mix(in srgb, red, red)) { .cw-clue-box { border: 1px solid var(--team-60-ffffff22); } }
 .cw-clue-word {
   font: 900 1.48em/1.05 "Segoe UI", Arial, sans-serif;
   color: #fff9eb;
@@ -477,7 +480,7 @@ main:has(.cw-scene) > footer {
 }
 
 @media (max-aspect-ratio: 4/3), (max-width: 900px) {
-  main:has(.cw-scene) > header + .row {
+  main.has-cw-scene > header + .row {
     position: static;
     height: auto;
     padding: 0.5em;
@@ -499,7 +502,7 @@ main:has(.cw-scene) > footer {
   }
   .cw-stage {
     position: relative;
-    inset: auto;
+    top: auto; right: auto; bottom: auto; left: auto;
     width: 100%;
     height: 76vw;
   }

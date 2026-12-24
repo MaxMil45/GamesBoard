@@ -1,0 +1,52 @@
+/* Lighter page effects for a TV. Nothing here moves anything: a picture is only drawn with less work.
+   A shadow made by a filter is redrawn with its picture, and an endless animation keeps the whole TV busy. */
+.tv-level .cover, .tv-level .tq-gems, .tv-level .yk-card img, .tv-level .mf-lines path, .tv-level .rb-won { filter: none !important; }
+.tv-level .tq-drift { display: none; }
+
+/* Small print, made big enough for a sofa: 20 pixels on a 1080p picture, whatever size the page thinks it is.
+   Larger words keep their own size, because every rule here only names words that were smaller than this. */
+.tv-level { --sofa: min(1.06vw, 1.885vh); }
+.tv-level .cw-banner em, .tv-level .cw-label, .tv-level .cw-meta-row, .tv-level .cw-key-note, .tv-level .cw-key-warn, .tv-level .cw-guesses-left,
+.tv-level .cw-prompt, .tv-level .cw-error, .tv-level .cw-scene .cw-num-grid button, .tv-level .cw-scene button, .tv-level .cw-history,
+.tv-level .cw-result-summary, .tv-level .cw-result-cell,
+.tv-level .rl-label, .tv-level .rl-player span, .tv-level .rl-bank, .tv-level .rl-inspect span, .tv-level .rl-crew em, .tv-level .rl-place,
+.tv-level .rl-scene .rl-grid button, .tv-level .rl-history, .tv-level .rl-prompt,
+.tv-level .op-label, .tv-level .op-player span, .tv-level .op-inspect span, .tv-level .op-scene .op-grid button, .tv-level .op-history, .tv-level .op-prompt,
+.tv-level .op-deed header small, .tv-level .op-deed footer, .tv-level .op-deed p, .tv-level .op-fee, .tv-level .op-calls, .tv-level .op-tip,
+.tv-level .op-paddle em, .tv-level .op-result li span,
+.tv-level .bf-banner em, .tv-level .bf-label, .tv-level .bf-fleet li, .tv-level .bf-log div, .tv-level .bf-note, .tv-level .bf-prompt, .tv-level .bf-warn,
+.tv-level .bf-ships button, .tv-level .bf-controls button, .tv-level .bf-action > button, .tv-level .bf-peek button, .tv-level .bf-peek small, .tv-level .bf-shot small,
+.tv-level .tc-scene button.tq-peek, .tv-level .spark-stats,
+.tv-level .ri-tools, .tv-level .ri-tools button, .tv-level .ri-kicker, .tv-level .ri-steps, .tv-level .ri-realms > div + div, .tv-level .ri-realms > div + div small,
+.tv-level .ri-list button, .tv-level .ri-duel div, .tv-level .ri-duel span, .tv-level .ri-adjust button, .tv-level .ri-result > div + div,
+.tv-level .ri-log, .tv-level .ri-hand small, .tv-level .ri-team, .tv-level .ri-team span, .tv-level .rb-side small,
+.tv-level .gw-panel button, .tv-level .gw-plate small, .tv-level .yk-gallery li, .tv-level .mf-cast,
+.tv-level main > header button,
+.tv-level .options button, .tv-level .setup button b, .tv-level .setup button small, .tv-level .setup .seat small, .tv-level .setup .cw-themes button { font-size: var(--sofa); }
+.tv-level .cw-team-count small, .tv-level .ri-banner strong small { font-size: calc(var(--sofa) * .92); }
+.tv-level .bf-pad .bf-axis { font-size: calc(var(--sofa) * .9); }
+/* The rules fit on one screen, because a remote cannot scroll a page it is not on. */
+.tv-level dialog.how:not(.yk-gallery) { width: 84vw; max-height: 94vh; }
+.tv-level dialog.how:not(.yk-gallery) dl { display: block; columns: 2; column-gap: 2.4em; }
+.tv-level dialog.how dt { break-after: avoid; }
+.tv-level dialog.how dd { break-inside: avoid; }
+
+/* Some TVs cut off the outer edge of the picture. The table may run into it, but words may not. */
+body.tv-level main[data-table]:not([data-table=""]) > header, body.tv-level main[data-table]:not([data-table=""]) > header + .row { padding-top: 1.4vh; }
+.tv-level .ri-game { padding-right: 1.4vw; }
+.tv-level .ri-banner { padding-left: 2.6vw; }
+.tv-level .ri-banner h2 { font-size: 1.45em; }
+
+/* Room for the larger print. */
+.tv-level .cw-label, .tv-level .op-label, .tv-level .rl-label, .tv-level .bf-label, .tv-level .ri-kicker { letter-spacing: .02em; }
+.tv-level .setup[data-game="7"] h1 { font-size: 2.8em; }
+.tv-level .setup[data-game="7"] h2 { margin-top: .7em; }
+.tv-level .setup[data-game="7"] .setup-go { margin-top: .9em !important; }
+.tv-level .setup button small { line-height: 1.25; }
+.tv-level .bf-fleet ul { gap: .02em; margin-top: .3em; }
+/* A square's name is small in the grid, so the chosen one stands up out of it. */
+.tv-level .bf-pad button.bf-cell:focus { position: relative; z-index: 2; transform: scale(1.7); }
+.tv-level .setup[data-game="7"] .yk-house { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 60em; }
+.tv-level .bf-label { padding-right: .4em; }
+.tv-level .setup[data-game="7"] .seat { padding: .45em .6em; }
+.tv-level .setup[data-game="7"] .seat i { font-size: 1.4em; }

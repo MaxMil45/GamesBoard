@@ -11,6 +11,7 @@ const knowRules = [
   ["drawMatch", "Draw until you can", "Keep drawing until a card fits."],
   ["force", "Force play", "A drawn card that fits has to be played."],
   ["jumpIn", "Jump in", "Holding the very same card? Play it, even out of turn."],
+  ["mischief", "Mischief Pack", "Shuffle in 16 new cards: sweep a colour, hand on a potato, start a storm."],
 ];
 function knowHouse() {
   const house = { ...GamesBoardKnow.RULES };
@@ -38,7 +39,25 @@ function knowSettings() {
     knowRules.map(([key, name, about]) => btn("<b>" + name + " · " + (house[key] ? "On" : "Off") + "</b><small>" + about + "</small>",
       set({ [key]:!house[key] }), house[key] ? "on" : "")).join("") +
     btn("<b>" + house.hand + " cards each</b><small>The size of the first hand.</small>",
-      set({ hand:GamesBoardKnow.HANDS[(GamesBoardKnow.HANDS.indexOf(house.hand) + 1) % GamesBoardKnow.HANDS.length] })) + "</div>";
+      set({ hand:GamesBoardKnow.HANDS[(GamesBoardKnow.HANDS.indexOf(house.hand) + 1) % GamesBoardKnow.HANDS.length] })) + btn("<b>See the new cards</b><small>What every Mischief card does.</small>", knowGallery) + "</div>";
+}
+// The Mischief Pack on show, one of each.
+function knowGallery() {
+  const dialog = document.createElement("dialog"), K = GamesBoardKnow;
+  dialog.className = "how yk-gallery";
+  dialog.dataset.tv = "";
+  KnowCards.ready.then(() => {
+    dialog.innerHTML = "<h2>The Mischief Pack</h2><ul>" + Object.entries(K.about).map(([face, words], i) => {
+      const card = K.cards.find(c => c.face === face && (c.color === null || c.color === i));
+      return '<li><img alt="" src="' + KnowCards.picture(card.id) + '"><b>' + K.faces[face] + "</b><span>" + words + "</span></li>";
+    }).join("") + '</ul><button class="primary">Got it</button>';
+    const close = dialog.querySelector("button");
+    close.onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+    close.focus();
+  });
 }
 
 function know() {
@@ -46,7 +65,7 @@ function know() {
   const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"].slice(0, teams);
   s.settings ||= { level:knowOption("level", 1) };
   let g = s.match ||= K.create(teams, knowTargets[knowOption("target", 0)], gameRandom, knowHouse());
-  let table, timer, catcher, jumper, chosen = null, shownTo = null, shownDismissed = -1, effect = null;
+  let table, timer, catcher, jumper, chosen = null, ink = null, shownTo = null, shownDismissed = -1, effect = null;
   let here = false; // someone with a phone has asked to play on this screen instead
   const seats = Array.from({ length:teams }, (_, i) => i);
   const sharing = () => seats.filter(p => !isBot(p) && (here || !phoneNames[p]));
@@ -99,7 +118,13 @@ function know() {
       who + " doubted it and was wrong, so draws " + n + ".";
     const { face, color:own } = K.cards[card];
     const played = who + (g.event.jump ? " jumped in with " : " played ") + K.label(card);
-    if (g.event.swap !== undefined) return played + " and swapped hands with " + player(g.event.swap) + ".";
+    const { swept, to, storm, whirl } = g.event, picked = own === null ? " and picked " + inkName(g.color) : "";
+    if (g.event.swap !== undefined) return played + picked + (picked ? ", then swapped" : " and swapped") + " hands with " + player(g.event.swap) + ".";
+    if (whirl) return played + picked + ". Every hand is shuffled and dealt again.";
+    if (storm) return played + picked + ". Everyone else draws a card.";
+    if (swept !== undefined) return played + (swept ? " and swept out " + count(swept, "more card") + "." : ".");
+    if (to !== undefined) return played + " and handed " + player(to) + " a card.";
+    if (face === "encore") return played + " and goes again.";
     if (g.event.rotate) return played + ". Every hand moves on.";
     if (g.event.pending) return played + (own === null ? ", picked " + inkName(g.color) : "") + ". " + g.event.pending + " cards are waiting.";
     return played + (own === null ? " and picked " + inkName(g.color) + "." :
@@ -111,7 +136,7 @@ function know() {
     if (s !== session || s.completed) return;
     g = s.match = K.apply(g, action, gameRandom);
     s.step++;
-    chosen = null;
+    chosen = ink = null;
     const { type, call, count:n } = g.event;
     effect = effectFor();
     sfx(type === "catch" || n > 1 ? "pay" : type === "call" || call ? "set" : effect ? "knock" : "card");
@@ -131,6 +156,12 @@ function know() {
     if (type === "accept") return fx("hit", "+" + n, player(g.event.seat) + " draws");
     if (type !== "play") return null;
     const { face } = K.cards[card];
+    const { swept, to, storm, whirl } = g.event;
+    if (whirl) return fx("swap", "↻", "All hands shuffled!");
+    if (storm) return fx("two", "Storm!", "Everyone else draws one");
+    if (swept) return fx("wild", "Clear out!", swept + 1 + " cards gone");
+    if (to !== undefined) return fx("wild", "Hot potato!", player(to) + " gets a card");
+    if (face === "encore") return fx("wild", "Encore!", player(g.event.seat) + " goes again");
     if (swap !== undefined) return fx("swap", "⇄", "Hands swapped!");
     if (rotate) return fx("swap", "↻", "Every hand moves on!");
     if (face === "wild4") return fx("four", "+4", pending ? pending + " waiting" : "Draw four or challenge");
@@ -157,11 +188,11 @@ function know() {
     },
     act(p, kind, value) {
       if (!this.open(p).includes(kind) || !Array.isArray(value)) return;
-      const [mark, a, b, c] = value;
+      const [mark, a, b, c, d] = value;
       // Calls and catches race each other. Everything else belongs to one exact turn.
       if (kind === "catch" ? mark !== g.exposed : kind !== "call" && mark !== g.tick) return;
       try {
-        act({ type:kind, seat:p, ...(kind === "play" ? { card:a, color:b, swap:c } : kind === "jump" ? { card:a, swap:b } : kind === "color" ? { color:a } : {}) });
+        act({ type:kind, seat:p, ...(kind === "play" ? { card:a, color:b, swap:c, pass:d } : kind === "jump" ? { card:a, swap:b } : kind === "color" ? { color:a } : {}) });
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
         broadcast();
@@ -169,13 +200,16 @@ function know() {
     },
     view(p) {
       const { tick, phase, current, dir, color, exposed, round, target, result, event } = g;
-      const evHit = event.hit ?? (event.type === "catch" ? event.from : event.type === "take" ? event.seat : null);
-      const penalty = ["catch","take","accept","challenge"].includes(event.type) ||
+      const struck = event.storm && p !== event.seat;
+      const evHit = struck ? p : event.hit ?? (event.type === "catch" ? event.from : event.type === "take" ? event.seat : null);
+      const penalty = struck ? event.storm[p] : ["catch","take","accept","challenge"].includes(event.type) ||
         (event.type === "play" && event.hit !== undefined && (event.count || 0) > 0) ? (event.count || 0) : 0;
       return { kind:"know", seat:p, rules:K.rules(g), pending:g.pending || 0, jumps:K.jumps(g, p), mayKeep:phase === "drawn" && p === current && K.mayKeep(g),
         hit:evHit, tick, phase, current, dir, color, exposed, round, target, result, top:K.top(g), hand:g.hands[p],
         drawn:p === current ? g.drawn : null, canCall:canCall(p), called:g.called === p, news:story(), count:event.count || 0,
-        event:{ tick:g.eventTick ?? s.step, type:event.type, seat:event.seat, hit:evHit, swap:event.swap ?? null, rotate:Boolean(event.rotate), penalty },
+        event:{ tick:g.eventTick ?? s.step, type:event.type, seat:event.seat, hit:evHit, swap:event.swap ?? null, rotate:Boolean(event.rotate || event.whirl), penalty,
+          // Only the player who was handed the card may see which one it was.
+          passed:event.to === p ? event.passed : null },
         // Only the player who doubted may see the other hand.
         shown:g.shown?.to === p ? { name:player(g.shown.from), cards:g.shown.cards } : null,
         doubt:phase === "challenge" && p === current ? { name:player(g.bluff.from), color:g.bluff.color } : null,
@@ -208,7 +242,9 @@ function know() {
     if (needGate && shownTo !== p) return '<div class="yk-hand"><p>Pass the screen to ' + player(p) + ".</p>" +
       '<div class="yk-moves">' + btn("Show my cards", () => { shownTo = p; render(); }, "primary") + shouts + "</div></div>";
     const jumps = K.jumps(g, p), can = mine ? K.playable(g) : jumps;
-    const needsSwap = id => K.rules(g).sevenZero && K.cards[id].face === 7 && g.hands[p].length > 1;
+    const needsSwap = id => (K.rules(g).sevenZero && K.cards[id].face === 7 || K.cards[id].face === "trade") && g.hands[p].length > 1;
+    const needsPass = id => K.cards[id].face === "potato" && g.hands[p].length > 2;
+    const passing = chosen !== null && needsPass(chosen);
     const move = (card, more = {}) => act({ type:mine ? "play" : "jump", seat:p, card, ...more });
     const picks = make => '<div class="yk-colors">' + K.colors.map((name, c) => btn(name, doing(make(c)), "yk-ink" + c)).join("") + "</div>";
     let line = "Waiting for " + player(g.current) + ".", extra = "";
@@ -219,14 +255,20 @@ function know() {
       line = player(g.bluff.from) + " may only play this without a " + inkName(g.bluff.color) + " card in hand. If you are right they draw 4. If you are wrong you draw 6.";
       extra = btn("Draw 4", doing({ type:"accept" })) + btn("Challenge", doing({ type:"challenge" }));
     } else if (chosen !== null && can.includes(chosen)) {
-      if (K.cards[chosen].color === null) {
+      if (passing) line = "Hot potato! Pick a card to hand to " + player(K.after(g, p)) + ".";
+      else if (K.cards[chosen].color === null && ink === null) {
         line = "Which colour next?" + (K.bluff(g, chosen, g.hands[p]) ? " You still hold " + inkName(g.color) + ", so a challenge would cost you 4." : "");
-        extra = picks(color => ({ type:"play", card:chosen, color }));
+        extra = !needsSwap(chosen) ? picks(color => ({ type:"play", card:chosen, color })) :
+          '<div class="yk-colors">' + K.colors.map((name, c) => btn(name, () => {
+            if (teams === 2) return move(chosen, { color:c, swap:1 - p });
+            ink = c;
+            render();
+          }, "yk-ink" + c)).join("") + "</div>";
       } else {
         line = "Swap hands with whom?";
-        extra = seats.filter(i => i !== p).map(i => btn(player(i) + " · " + g.hands[i].length, () => move(chosen, { swap:i }))).join("");
+        extra = seats.filter(i => i !== p).map(i => btn(player(i) + " · " + g.hands[i].length, () => move(chosen, { swap:i, ...(ink !== null && { color:ink }) }))).join("");
       }
-      extra += btn("Back", () => { chosen = null; render(); });
+      extra += btn("Back", () => { chosen = ink = null; render(); });
     } else if (mine && g.phase === "drawn") {
       line = "You drew " + K.label(g.drawn) + (K.mayKeep(g) ? ". Play it or keep it." : ". Force play: it has to go down.");
       if (K.mayKeep(g)) extra = btn("Keep it", doing({ type:"keep" }));
@@ -241,12 +283,13 @@ function know() {
     if (!mine && jumps.length && chosen === null) line = "You hold the same card. Jump in!";
     if (g.shown?.to === p) line = player(g.shown.from) + " held " + g.shown.cards.map(K.label).join(", ") + ". " + line;
     const cards = KnowCards.sorted(g.hands[p]).map(id => btn('<img alt="' + K.label(id) + '" src="' + KnowCards.picture(id) + '">', () => {
-      if (K.cards[id].color !== null && !needsSwap(id)) return move(id);
+      if (passing) return move(chosen, { pass:id });
+      if (K.cards[id].color !== null && !needsSwap(id) && !needsPass(id)) return move(id);
       // With one other player there is nobody to choose between.
-      if (needsSwap(id) && teams === 2) return move(id, { swap:1 - p });
+      if (K.cards[id].color !== null && needsSwap(id) && teams === 2) return move(id, { swap:1 - p });
       chosen = id;
       render();
-    }, "yk-card" + (id === g.drawn ? " new" : ""), !can.includes(id) || chosen !== null)).join("");
+    }, "yk-card" + (id === g.drawn ? " new" : ""), passing ? id === chosen : !can.includes(id) || chosen !== null)).join("");
     return '<div class="yk-hand"><p>' + line + '</p><div class="yk-moves">' + extra + '</div><div class="yk-cards">' + cards + "</div></div>";
   }
   function done() {

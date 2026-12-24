@@ -5,7 +5,7 @@ const { chromium } = require("playwright"), { pathToFileURL } = require("node:ur
   const presses = Number(process.argv[2] || 600), wanted = process.argv.slice(3).map(Number);
   const b = await chromium.launch({ channel:"msedge" });
   let problems = 0;
-  await Promise.all((wanted.length ? wanted : [0,1,2,3,4,5,6,7]).map(async game => {
+  await Promise.all((wanted.length ? wanted : [0,1,2,3,4,5,6,7,8]).map(async game => {
     const p = await (await b.newContext({ viewport:{ width:1280, height:720 }, reducedMotion:"reduce" })).newPage();
     const seen = new Set();
     const report = text => { if (!seen.has(text) && seen.size < 6) { seen.add(text); problems++; console.log("game", game, text); } };
@@ -13,7 +13,8 @@ const { chromium } = require("playwright"), { pathToFileURL } = require("node:ur
     p.on("console", m => m.type() === "error" && report("CONSOLE " + m.text().slice(0, 200)));
     await p.addInitScript(() => localStorage.setItem("gamesboard:quality", "Low"));
     await p.goto(pathToFileURL(process.cwd() + "/index.html").href);
-    let matches = 0, idle = 0, seed = game * 7919 + 1;
+    await p.evaluate(() => GamesBoardLoader.all());
+    let matches = 0, idle = 0, last = "", seed = game * 7919 + 1;
     const random = n => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) % n;
     await p.evaluate(game => intro(game), game);
     for (let n = 0; n < presses; n++) {
@@ -41,6 +42,10 @@ const { chromium } = require("playwright"), { pathToFileURL } = require("node:ur
       if (state === "lost") { report("left the game page: " + await p.evaluate(() => document.querySelector("main").innerText.slice(0, 200))); await p.evaluate(game => intro(game), game); }
       if (state === "wait") {
         await p.waitForTimeout(250);
+        // Several computers may play in a row; that is not a dead end while the screen keeps changing.
+        const now = await p.evaluate(() => document.querySelector("main").innerText);
+        if (now !== last) idle = 0;
+        last = now;
         if (++idle > 60) { report("DEAD END: " + await p.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " ").slice(0, 400))); idle = 0; await p.evaluate(game => intro(game), game); }
       } else idle = 0;
     }

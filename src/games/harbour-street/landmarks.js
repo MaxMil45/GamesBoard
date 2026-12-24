@@ -900,11 +900,12 @@ globalThis.GamesBoardLandmarks = (() => {
   const turbine = (x, z, h, turn) => [disc(0, "#f4f4f0", .025, h, x, h / 2, z, .014, 8), box(0, "#e6e6e0", .05, .05, .1, x, h, z),
     ...[0, 1, 2].map(k => { const a = turn + k * 2 * Math.PI / 3; return box(0, "#ffffff", .035, .34, .012, x - .17 * Math.sin(a), h + .17 * Math.cos(a), z + .06, [0, 0, a]); })];
   const specials = Object.fromEntries(Object.entries({
-    // Start: a painted finish-line arch over a road, with bunting, a kiosk and a camper setting off.
+    // Start: a dark gantry with a lit frame over a road, with bunting, a kiosk and a camper setting off.
     0: [box(0, "#59626a", 2.9, .02, .5, 0, .01, .22), ...[-1.2, -.8, -.4, 0, .4, .8, 1.2].map(x => box(0, "#fff3cf", .2, .012, .03, x, .026, .22)),
-      ...[-.62, .62].flatMap(x => [box(0, "#1d6554", .2, 1.02, .2, x, .51, .22), box(0, gold, .24, .06, .24, x, .05, .22), box(0, gold, .24, .05, .24, x, 1.02, .22), spire(0, "#c9503c", .16, .24, x, 1.04, .22)]),
-      box(0, "#1d6554", 1.5, .26, .12, 0, .92, .22), box(0, "#fff3cf", 1.36, .16, .13, 0, .92, .225),
-      ...Array.from({ length:14 }, (_, i) => box(0, i % 2 ? "#1f2a2e" : "#fff3cf", .09, .05, .14, (i - 6.5) * .095, .765, .22)),
+      ...[-.72, .72].flatMap(x => [box(0, "#1c2233", .13, 1.1, .16, x, .55, .22), box(0, gold, .2, .05, .24, x, .035, .22), part(0, "glow", "#5fffc0", [.012, .92, .012, 6], [x, .56, .306])]),
+      box(0, "#1c2233", 1.57, .2, .2, 0, 1.04, .22), box(0, gold, 1.6, .025, .22, 0, 1.15, .22),
+      ...[.96, 1.12].map(y => part(0, "glow", "#5fffc0", [.012, 1.5, .012, 6], [0, y, .325], [0, 0, Math.PI / 2])),
+      ...Array.from({ length:22 }, (_, i) => box(0, (i + (i > 10)) % 2 ? "#0c0f18" : "#f1f3f8", .06, .06, .02, (i % 11 - 5) * .06, i > 10 ? 1.01 : 1.07, .325)),
       ...Array.from({ length:11 }, (_, i) => box(0, ["#e24e81", gold, "#42b3c8"][i % 3], .07, .08, .012, (i - 5) * .27, .56 - .0055 * (25 - (i - 5) ** 2), -.4)),
       ...[-1.42, 1.42].map(x => disc(0, "#5b4633", .016, .62, x, .31, -.4, .016, 6)),
       vehicle(0, "#e8562a", 1.08, .24, .34, "#fff3cf"), stall(0, "#c0504d", "#ffe3a0", -1.15, -.55), tree(0, 1.2, -.62), tree(0, .8, -.7, "#5c9a45"), flowers(0, "#e24e81", -.4, .72, .5), flowers(0, gold, .4, .72, .5)],
@@ -975,33 +976,61 @@ globalThis.GamesBoardLandmarks = (() => {
     return { top, half };
   }
 
-  // Each growth stage bakes into one painted mesh, plus one per lamp colour, to keep the board quick to draw.
+  // The solid parts bake into one painted mesh, in order of growth, so a stage is simply how much of it is drawn.
+  // Lamps are one mesh per colour and only shown at the hotel stage.
   function build(kit, parent, index) {
-    const T = TableThree, root = kit.group(parent), meshes = [], batches = new Map();
-    const grey = kit.paint("#8a8f96");
-    for (const p of [...parts(index), ...sceneryOf(index), ...special(index)]) {
-      const key = p.stage + (p.shape === "glow" ? p.color : "");
-      if (!batches.has(key)) batches.set(key, { stage:p.stage, glow:p.shape === "glow" && p.color, list:[] });
-      const shape = p.shape === "box" ? new T.BoxGeometry(...p.size) :
-        new T.CylinderGeometry(p.size[2], p.size[0], p.size[1], p.size[3]);
-      batches.get(key).list.push({ shape, color:p.color, x:p.at[0], y:p.at[1], z:p.at[2], turn:p.turn });
-    }
-    for (const { stage:from, glow:color, list } of batches.values()) {
-      const lit = color && new T.MeshStandardMaterial({ color, emissive:color, emissiveIntensity:1.4 });
-      const obj = kit.bake(root, list, lit);
-      if (lit) obj.castShadow = false;
-      obj.userData.stage = from;
-      obj.userData.material = obj.material;
-      meshes.push(obj);
-    }
+    const T = TableThree, root = kit.group(parent);
+    let finish = null, wish = null;
+    kit.later(() => {
+      finish = raise();
+      if (wish) finish(...wish);
+    });
     return { root, set(level, mortgaged = false) {
-      const n = stage(level);
-      for (const obj of meshes) {
-        obj.visible = obj.userData.stage <= n;
-        obj.material = mortgaged ? grey : obj.userData.material;
-      }
-      kit.invalidate?.();
+      wish = [level, mortgaged];
+      if (finish) finish(level, mortgaged);
     } };
+
+    function raise() {
+      const meshes = [], lamps = new Map(), solid = [];
+      const grey = kit.paint("#8a8f96");
+      // Stone, brick and leaf as they look after dark: less colour and a touch deeper.
+      const dusk = color => {
+        const tone = new T.Color(color), { h, s, l } = tone.getHSL({ h:0, s:0, l:0 });
+        return "#" + tone.setHSL(h, s * .78, l * .86).getHexString();
+      };
+      // On a TV round parts have fewer sides, which nobody can count from the sofa.
+      const sides = n => kit.tv ? Math.max(5, Math.min(n, 8)) : n;
+      for (const p of [...parts(index), ...sceneryOf(index), ...special(index)].sort((a, b) => a.stage - b.stage)) {
+        const shape = p.shape === "box" ? (p.turn ? new T.BoxGeometry(...p.size) : kit.block(...p.size)) :
+          new T.CylinderGeometry(p.size[2], p.size[0], p.size[1], sides(p.size[3]));
+        const glows = p.shape === "glow", part = { stage:p.stage, shape, color:glows ? p.color : dusk(p.color), x:p.at[0], y:p.at[1], z:p.at[2], turn:p.turn };
+        if (!glows) solid.push(part);
+        else if (lamps.has(p.color)) lamps.get(p.color).push(part);
+        else lamps.set(p.color, [part]);
+      }
+      const reach = Array(6).fill(0);
+      for (const { stage:from, shape } of solid) for (let n = from; n < 6; n++) reach[n] += (shape.index || shape.attributes.position).count;
+      const add = (list, lit) => {
+        if (!list.length) return null;
+        const obj = kit.bake(root, list, lit);
+        if (lit) obj.castShadow = false;
+        obj.userData.material = obj.material;
+        meshes.push(obj);
+        return obj;
+      };
+      const body = add(solid);
+      const lights = [...lamps].map(([color, list]) => add(list, new T.MeshStandardMaterial({ color, emissive:color, emissiveIntensity:1.4 })));
+      return (level, mortgaged) => {
+        const n = stage(level);
+        if (body) {
+          body.visible = reach[n] > 0;
+          body.geometry.setDrawRange(0, reach[n]);
+        }
+        for (const lamp of lights) lamp.visible = n === 5;
+        for (const obj of meshes) obj.material = mortgaged ? grey : obj.userData.material;
+        kit.invalidate?.();
+      };
+    }
   }
   return { has, parts, scenery:sceneryOf, special, ground, stage, hubs, levelOf, bounds, build };
 })();

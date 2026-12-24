@@ -329,6 +329,12 @@ function quiz() {
     }).join("");
   }
 
+  // After the reveal, everyone who tapped an answer is shown beside it. Being wrong is more fun in company.
+  function picked(i, chosen) {
+    if (!Object.keys(guesses).length) return "";
+    const who = g.players.map((_, n) => n).filter(n => (n === g.current ? chosen : guesses[n]) === i);
+    return who.length ? `<span class="tq-picks">${who.map((n, k) => `<i style="--team:${colors[n]};--k:${k}">${partyText(player(n))}</i>`).join("")}</span>` : "";
+  }
   // The question takes the whole screen. The board waits behind it.
   function questionStage() {
     const q = g.question, r = g.phase === "reveal" ? g.result : null, cat = G.categories[q.category];
@@ -337,11 +343,11 @@ function quiz() {
     const answers = q.options.map((option, i) => {
       const look = r ? (i === right ? "right" : i === chosen ? "wrong" : "faded") : "";
       const mark = r && i === right ? "✓" : r && i === chosen ? "✗" : "ABCD"[i];
-      return btn(`<b>${mark}</b><span>${partyText(option)}</span>`, () => answer(i), "tc-choice " + look, Boolean(r));
+      return btn(`<b>${mark}</b><span>${partyText(option)}</span>${r ? picked(i, chosen) : ""}`, () => answer(i), "tc-choice " + look, Boolean(r));
     }).join("");
     const again = r && (r.hit || teams === 1);
     return `<section class="tq ${q.final ? "tq-final" : ""} ${r ? (r.hit ? "tq-hit" : "tq-miss") : ""}" style="--band:${cat.color};--ink:${cat.ink}">
-      ${backdrop(cat.icon)}
+      ${backdrop}
       <div class="tq-top">
         <span class="tq-cat"><i>${cat.icon}</i>${partyText(cat.name)}</span>
         <span class="tq-stake">${r ? "" : partyText(stake(q))}</span>
@@ -371,9 +377,8 @@ function quiz() {
     </section>`;
   }
 
-  // A drift of the topic's own picture behind the question.
-  const backdrop = icon => '<div class="tq-drift" aria-hidden="true">' + Array.from({ length: 14 }, (_, i) =>
-    `<i style="left:${(i * 37 + 4) % 100}%;top:${(i * 53 + 7) % 100}%;font-size:${3 + i * 7 % 5}em;animation-delay:-${i * 1.7}s">${icon}</i>`).join("") + "</div>";
+  // Slow rings of light behind the question, in the colour of the topic or the team.
+  const backdrop = '<div class="tq-drift" aria-hidden="true"><i></i><i></i><i></i></div>';
   const pips = n => Array.from({ length: 9 }, (_, i) => `<i class="${{ 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n].includes(i) ? "on" : ""}"></i>`).join("");
 
   // How many this team has answered correctly in a row, up to now.
@@ -413,7 +418,7 @@ function quiz() {
     const news = busy ? "Here it comes…" : final ? "Every gem is home. Reach the Central Hub for the Final Question." :
       p.tokens.length ? `${left} more ${left === 1 ? "gem" : "gems"} to go.` : "Roll, pick a topic, answer. Collect " + (goal === 6 ? "all six gems." : goal + " gems.");
     return `<section class="tq tq-roll" style="--band:${colors[g.current]};--ink:#10142d">
-      ${backdrop("❓")}
+      ${backdrop}
       ${showTop("<i>🎲</i>Trivial Chase")}
       <div class="tq-duo">
         ${gemWheel(p, g.current)}

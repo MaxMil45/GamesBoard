@@ -1,0 +1,136 @@
+{
+ "made": "2026-12-23T14:37:16.698Z",
+ "browser": "159.0.4402.78",
+ "quality": "Flat board",
+ "viewport": "1920x1080",
+ "rates": {
+  "6": {
+   "0": {
+    "load": 1297,
+    "pick": 859,
+    "open": 3323,
+    "freeze": 1172,
+    "kb": 943,
+    "median": 4.2,
+    "worst": 1354,
+    "slow": 0.8,
+    "freezes": 2,
+    "longest": 1145,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 2.9,
+     "graphics": 0,
+     "canvas": 9.1,
+     "contexts": 0
+    },
+    "tier": "Flat board 8.6 ms"
+   },
+   "2": {
+    "load": 958,
+    "pick": 425,
+    "open": 1273,
+    "freeze": 829,
+    "kb": 1451,
+    "median": 4.2,
+    "worst": 1237,
+    "slow": 0.8,
+    "freezes": 2,
+    "longest": 401,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 4.2,
+     "graphics": 0,
+     "canvas": 9,
+     "contexts": 0
+    },
+    "tier": "Flat board 8.9 ms"
+   },
+   "3": {
+    "load": 1085,
+    "pick": 452,
+    "open": 5557,
+    "freeze": 4003,
+    "kb": 947,
+    "median": 4.2,
+    "worst": 921,
+    "slow": 0.1,
+    "freezes": 2,
+    "longest": 670,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 2.9,
+     "graphics": 0,
+     "canvas": 27.5,
+     "contexts": 0
+    },
+    "tier": "Flat board 12.0 ms"
+   },
+   "4": {
+    "load": 1105,
+    "pick": 495,
+    "open": 1057,
+    "freeze": 614,
+    "kb": 1343,
+    "median": 4.3,
+    "worst": 771,
+    "slow": 2.9,
+    "freezes": 1,
+    "longest": 580,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.09,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 4.1,
+     "graphics": 0,
+     "canvas": 13.7,
+     "contexts": 0
+    },
+    "tier": "Flat board 10.4 ms"
+   },
+   "7": {
+    "load": 750,
+    "pick": 125,
+    "open": 1556,
+    "freeze": 1351,
+    "kb": 698,
+    "median": 4.2,
+    "worst": 413,
+    "slow": 2.3,
+    "freezes": 2,
+    "longest": 377,
+    "calls": 0,
+    "triangles": 0,
+    "idle": {
+     "cpu": 0.12,
+     "frames": 0
+    },
+    "memory": {
+     "heap": 2.7,
+     "graphics": 0,
+     "canvas": 0,
+     "contexts": 0
+    },
+    "tier": "Flat board 11.8 ms"
+   }
+  }
+ },
+ "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+}

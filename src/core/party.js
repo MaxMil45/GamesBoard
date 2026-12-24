@@ -1,11 +1,14 @@
 // Shared by the TV and the phones: how to play each game, and the winner's confetti.
 const GamesBoardParty = (() => {
-  // Short enough to read aloud before a match. Keys are the names on the boxes.
+  // One colour for every seat, the same on the TV and on the phones.
+  const seats = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6","#7f9dff","#f2ede0","#d09a62","#ff5d6c"];
+  // Short enough to read before a match. Keys are the names on the boxes.
+  // The Listen button tells the same rules in its own words. If a rule changes, change tools/voice.py too.
   const rules = {
     "Codewords": [
       ["Goal", "Find all of your team’s agents on the grid before the other team finds theirs."],
       ["Clue", "One player on each team takes the secret key on their phone and gives one word and a number."],
-      ["Guess", "The rest of the team picks words, up to one more than the number. A wrong pick ends the turn."],
+      ["Guess", "The rest of the team picks words, at least one and up to one more than the number. A wrong pick ends the turn."],
       ["0 and ∞", "A clue can be for 0 words, meaning none of yours fit it, or for ∞. Both let the team guess as often as they dare."],
       ["Phones", "Seats 1, 3 and 5 play together against seats 2, 4 and 6. Everyone but the clue-giver can tap the words."],
       ["Careful", "Pick the Blackout card and your team loses at once."],
@@ -30,7 +33,8 @@ const GamesBoardParty = (() => {
       ["Reinforce", "You get armies for the lands you hold, with a bonus for a whole continent."],
       ["Attack", "Roll against a neighbour, or attack until it is settled. The highest dice are compared and ties go to the defender."],
       ["Fortify", "Finish by moving armies once along your own lands."],
-      ["Cards", "Conquer at least one land to earn a card. Trade sets of three for more armies."]],
+      ["Cards", "Conquer at least one land to earn a card. Trade sets of three for more armies."],
+      ["Maps", "Before a match, choose the whole world, with extra sea routes if you like, or the Lost Isles: 48 lands and two whirlpools."]],
     "Guess Which": [
       ["Goal", "Name the other side’s mystery face first."],
       ["Turn", "Type any yes or no question. The faces it rules out flip down."],
@@ -46,7 +50,16 @@ const GamesBoardParty = (() => {
       ["Turn", "Match the colour, number or symbol on the pile, or draw a card."],
       ["One card left", "Press You know! before the next player starts, or anyone can catch you."],
       ["Wild Draw Four", "Only allowed without a card in the current colour. The next player may challenge."],
-      ["House rules", "Stacking, sevens and zeros, jump in and more can be switched on before a match."]],
+      ["House rules", "Stacking, sevens and zeros, jump in and more can be switched on before a match."],
+      ["Mischief Pack", "16 extra cards you can shuffle in. Lift one on your phone to read what it does."]],
+    "Mafia": [
+      ["Goal", "The town must vote out the Mafia. The Mafia win when they are as many as everyone else."],
+      ["Night", "Everyone chooses someone on their phone at the same time, so nobody can tell who has a power."],
+      ["Roles", "The Mafia pick a victim. The Doctor protects one player. The Detective learns whether one player is Mafia."],
+      ["Day", "See who did not wake up, then talk. Lie if you have to. Tap a name to point at them on the TV."],
+      ["Vote", "Votes stay secret until everyone has voted. The most votes leaves town, and a tie sends nobody away."],
+      ["Ghosts", "Once you are out you see every role. Guess who the Mafia will visit next, and tell nobody."],
+      ["Players", "Five to ten, best with a phone each. There is one Mafia player up to seven and two from eight."]],
   };
 
   function howTo(title) {
@@ -54,7 +67,7 @@ const GamesBoardParty = (() => {
     const dialog = document.createElement("dialog");
     dialog.className = "how";
     dialog.dataset.tv = "";
-    const heading = document.createElement("h2"), list = document.createElement("dl"), close = document.createElement("button");
+    const heading = document.createElement("h2"), list = document.createElement("dl"), close = document.createElement("button"), listen = document.createElement("button"), foot = document.createElement("div");
     heading.textContent = "How to play " + title;
     for (const [term, text] of rules[title]) {
       const name = document.createElement("dt"), about = document.createElement("dd");
@@ -65,8 +78,21 @@ const GamesBoardParty = (() => {
     close.textContent = "Got it";
     close.className = "primary";
     close.onclick = () => dialog.close();
-    dialog.onclose = () => dialog.remove();
-    dialog.append(heading, list, close);
+    const quiet = () => { listen.textContent = "🔊 Listen"; listen.setAttribute("aria-pressed", false); };
+    quiet();
+    listen.onclick = () => {
+      if (listen.getAttribute("aria-pressed") === "true") return GamesBoardVoice.stop();
+      listen.textContent = "■ Stop";
+      listen.setAttribute("aria-pressed", true);
+      GamesBoardVoice.explain(title, quiet);
+    };
+    dialog.onclose = () => {
+      if (listen.getAttribute("aria-pressed") === "true") GamesBoardVoice.stop();
+      dialog.remove();
+    };
+    foot.className = "how-foot";
+    foot.append(close, listen);
+    dialog.append(heading, list, foot);
     document.body.append(dialog);
     dialog.showModal();
     close.focus();
@@ -79,7 +105,7 @@ const GamesBoardParty = (() => {
     const layer = document.createElement("div"), inks = ["#d8433b","#eaa51c","#2c9560","#2d6fc4","#ce95ff","#fff6e0"];
     layer.className = "confetti";
     layer.setAttribute("aria-hidden", "true");
-    for (let k = 0; k < 110; k++) {
+    for (let k = 0; k < (document.body.matches(".tv-level") ? 60 : 110); k++) {
       const bit = document.createElement("i");
       bit.style.cssText = "left:" + (k * 37 % 101) + "%;background:" + inks[k % inks.length] + ";animation-delay:" + (k * 53 % 140) / 100 +
         "s;animation-duration:" + (2.4 + (k * 29 % 17) / 10) + "s;--sway:" + ((k * 71 % 21) - 10) + "vw";
@@ -176,5 +202,5 @@ const GamesBoardParty = (() => {
     return night();
   }
   const standing = n => Object.entries(n.wins).sort((a, b) => b[1] - a[1]);
-  return { rules, howTo, confetti, callout, hush, cheers, cheer, night, tally, standing, resetNight };
+  return { seats, rules, howTo, confetti, callout, hush, cheers, cheer, night, tally, standing, resetNight };
 })();

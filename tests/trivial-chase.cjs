@@ -14,6 +14,7 @@ const assert = require("node:assert/strict");
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", m => { if (m.type() === "warning") console.warn(m.text().slice(0, 180)); });
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
+    await page.evaluate(() => GamesBoardLoader.all());
 
     // Play a legal 4-team match into Round 2 so every team is out on the wheel with gems slotted
     // and the active team is answering an HQ question with the 3D card risen from the deck.
@@ -71,6 +72,9 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
     await page.waitForTimeout(250);
+    // The table fades in once it is set out.
+    await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await page.waitForTimeout(400);
     await page.screenshot({ path: "docs/screens/trivial-chase.png" });
     console.log("Captured mid-game screenshot at round", await page.evaluate(() => s.match.round));
 
@@ -82,6 +86,7 @@ const assert = require("node:assert/strict");
 
     // Reload and resume from localStorage snapshot
     await page.reload();
+    await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: "Continue · Trivial Chase", exact: true }).click();
     // One press goes straight from the answer to the next roll.
     await page.getByRole("button", { name: "Roll again", exact: true }).click();
@@ -116,11 +121,12 @@ http.serve_forever()`], { windowsHide: true });
     const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     tv.on("pageerror", error => errors.push(error.message));
     await tv.goto(tvUrl);
+    await tv.evaluate(() => GamesBoardLoader.all());
     const phones = await Promise.all([1, 2].map(async seatNum => {
       const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
       p.on("pageerror", error => errors.push(error.message));
       await p.goto(base);
-      await p.waitForFunction(() => document.querySelector("#connection").textContent.includes("Connected"));
+      await p.waitForFunction(() => document.querySelector("#connection").title === "Connected");
       await p.locator(`#seats [data-seat="${seatNum}"]`).click();
       await p.locator("#join").click();
       return p;

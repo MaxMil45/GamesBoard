@@ -1,31 +1,31 @@
-main[data-table="isles"]:has(.ri-game) {
+main[data-table="isles"].has-ri-game {
   width: 100%;
   max-width: none;
   margin: 0;
   background: #0c1c2b;
   font-size: clamp(13px,min(1.08vw,1.92vh),40px);
 }
-main[data-table="isles"]:has(.ri-game) > header {
+main[data-table="isles"].has-ri-game > header {
   margin: 0;
   padding: 0 1.6vw;
   height: 7.5vh;
   min-height: 3.25em;
   border-bottom: 1px solid #e0be7859;
 }
-main:has(.ri-game) > header + .row {
+main.has-ri-game > header + .row {
   position: absolute;
   height: max(7.5vh,3.25em);
-  inset: 0 25% auto;
+  top: 0; right: 25%; bottom: auto; left: 25%;
   justify-content: center;
   pointer-events: none;
 }
-main[data-table="isles"]:has(.ri-game) > header + .row h2 {
+main[data-table="isles"].has-ri-game > header + .row h2 {
   font: 1.68em Atlas,Georgia,serif;
   margin: 0;
   color: #ffedcf;
 }
-main:has(.ri-game) .active { color: #eccb91; border-left: 1px solid #fff4; padding-left: 1em; }
-main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
+main.has-ri-game .active { color: #eccb91; border-left: 1px solid #fff4; padding-left: 1em; }
+main.has-ri-game > .row + .row, main.has-ri-game > footer { display: none; }
 .ri-game {
   display: grid;
   grid-template-columns: 1fr 22em;
@@ -51,7 +51,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 .ri-stage::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   box-shadow: inset 0 0 4vw #0413238c;
   pointer-events: none;
 }
@@ -64,6 +64,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 }
 .ri-stage canvas.ri-flat {
   border: .25em solid #bb894d;
+  width: 97%;
   width: min(97%,175cqh);
   height: auto;
   cursor: pointer;
@@ -85,9 +86,11 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   background: linear-gradient(90deg,color-mix(in srgb,var(--tint) 34%,#0d2231),#0d2231 72%);
   border-bottom: .2em solid var(--tint);
 }
+@supports not (color: color-mix(in srgb, red, red)) { .ri-banner { background: linear-gradient(90deg,var(--tint-34-0d2231),#0d2231 72%); } }
 .ri-banner h2 {
   margin: 0;
   color: #fff8e6;
+  font: 1.6em/1.12 Atlas,Georgia,serif;
   font: clamp(1.2em,2.15cqw,1.75em)/1.12 Atlas,Georgia,serif;
   text-align: center;
 }
@@ -102,7 +105,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   color: #0d2231;
   font: 1.9em/1.15 Atlas,Georgia,serif;
 }
-.ri-banner strong small { font: 700 .45em Signal,sans-serif; }
+.ri-banner strong small { color: inherit; font: 700 .45em Signal,sans-serif; }
 .ri-tools { display: flex; gap: .4em; font-size: .85em; }
 .ri-game button {
   background: #254859;
@@ -170,6 +173,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   background: #06192894;
 }
 .ri-orders { border-top: .26em solid var(--tint); background: color-mix(in srgb,var(--tint) 9%,#081b2a); }
+@supports not (color: color-mix(in srgb, red, red)) { .ri-orders { background: var(--tint-9-081b2a); } }
 .ri-income { display: flex; flex-wrap: wrap; gap: .35em; margin-top: .3em; }
 .ri-income span { padding: .2em .6em; border-radius: 1em; background: #ffffff14; }
 .ri-income b { color: var(--tint); }
@@ -182,8 +186,8 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   text-shadow: 0 1px 2px #5c0f0f;
 }
 .ri-chance { position: relative; height: 2em; border-radius: .45em; overflow: hidden; background: #0a1c2c; box-shadow: inset 0 0 0 1px #ffffff24; }
-.ri-chance i { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--win)) 0 0); background: linear-gradient(90deg,#c9403a,#e9b44a 55%,#4fbf79); }
-.ri-chance b { position: absolute; inset: 0; display: grid; place-items: center; text-shadow: 0 1px 3px #000; }
+.ri-chance i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; clip-path: inset(0 calc(100% - var(--win)) 0 0); background: linear-gradient(90deg,#c9403a,#e9b44a 55%,#4fbf79); }
+.ri-chance b { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; text-shadow: 0 1px 3px #000; }
 .ri-realms > div + div { display: grid; grid-template-columns: 1fr 1fr; gap: .4em .7em; margin-top: .6em; font-size: .82em; }
 .ri-realms > div + div div { display: grid; grid-template-columns: 1fr auto; gap: .1em .3em; align-items: baseline; }
 .ri-realms > div + div b { color: #ffd98c; }
@@ -218,6 +222,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   background: color-mix(in srgb,var(--team) 14%,#0a1c2c);
   font-size: .91em;
 }
+@supports not (color: color-mix(in srgb, red, red)) { .ri-duel div { background: var(--team-14-0a1c2c); } }
 .ri-duel span { display: block; font-size: .88em; color: #fff6e3; }
 .ri-duel strong { color: #ffd479; }
 .ri-waits { display: grid; gap: .45em; }
@@ -272,6 +277,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   flex-wrap: wrap;
 }
 .ri-team.ri-active { box-shadow: inset 0 0 0 1px var(--team); background: color-mix(in srgb,var(--team) 15%,#122638); }
+@supports not (color: color-mix(in srgb, red, red)) { .ri-team.ri-active { background: var(--team-15-122638); } }
 .ri-team b, .ri-team strong { color: var(--team); white-space: nowrap; }
 .ri-team strong { font-size: 1.2em; }
 .ri-team span { font-size: .9em; color: #d0e0ea; }
@@ -281,7 +287,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 .ri-sweep {
   position: absolute;
   z-index: 3;
-  inset: 36% 0 auto;
+  top: 36%; right: 0; bottom: auto; left: 0;
   padding: .5em 0 .6em;
   text-align: center;
   color: #0c1f2c;
@@ -301,7 +307,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 .ri-battle {
   position: absolute;
   z-index: 4;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,2.1fr) minmax(0,1fr);
   align-items: center;
@@ -324,7 +330,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 .rb-side h3 { margin: .15em 0 0; font: 1.55em/1.1 Atlas,Georgia,serif; color: var(--team); overflow-wrap: anywhere; }
 .rb-side strong { display: block; font: 4.6em/1 Atlas,Georgia,serif; }
 .rb-side p { margin: .3em 0 0; font-weight: 700; }
-.rb-side em { position: absolute; inset: 1.1em 0 auto; font: 4em/1 Atlas,Georgia,serif; color: #ff6a55; opacity: 0; text-shadow: 0 .06em .2em #000; }
+.rb-side em { position: absolute; top: 1.1em; right: 0; bottom: auto; left: 0; font: 4em/1 Atlas,Georgia,serif; color: #ff6a55; opacity: 0; text-shadow: 0 .06em .2em #000; }
 .rb-troops { display: flex; flex-wrap: wrap; justify-content: center; gap: .22em; min-height: 3.1em; margin-top: .5em; }
 .rb-troops i {
   width: .72em;
@@ -341,11 +347,11 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 .rb-taken .rb-verdict, .rb-held .rb-verdict { font-size: 2.6em; animation: rb-stamp .45s cubic-bezier(.2,1.6,.4,1); }
 @keyframes rb-stamp { from { transform: scale(2.2); opacity: 0; } }
 .rb-die { position: relative; width: 4em; height: 4em; perspective: 22em; transition: transform .25s, filter .25s; }
-.rb-lift, .rb-cube { position: absolute; inset: 0; transform-style: preserve-3d; }
-.rb-shadow { position: absolute; inset: 78% -6% -22%; border-radius: 50%; background: radial-gradient(#000c,transparent 68%); }
+.rb-lift, .rb-cube { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform-style: preserve-3d; }
+.rb-shadow { position: absolute; top: 78%; right: -6%; bottom: -22%; left: -6%; border-radius: 50%; background: radial-gradient(#000c,transparent 68%); }
 .rb-face {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   display: grid;
   grid: repeat(3,1fr) / repeat(3,1fr);
   padding: .5em;
@@ -367,7 +373,7 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
 .rb-lost { transform: scale(.86) rotate(7deg); filter: grayscale(.75) brightness(.5); }
 .high-contrast .ri-rail, .high-contrast .ri-orders { background: #000; }
 @media (max-aspect-ratio: 4/3), (max-width: 900px) {
-  main:has(.ri-game) > header + .row { position: static; }
+  main.has-ri-game > header + .row { position: static; }
   .ri-game { display: flex; flex-direction: column; height: auto; }
   .ri-board { order: -1; }
   .ri-stage { height: 56vw; }
@@ -375,3 +381,19 @@ main:has(.ri-game) > .row + .row, main:has(.ri-game) > footer { display: none; }
   .ri-team { flex-basis: 42%; }
   .ri-rail { overflow: visible; }
 }
+
+/* Choosing a map before a match */
+.ri-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5em; max-width: 34em; margin-bottom: .5em; }
+.setup .ri-maps button { display: grid; grid-template-columns: 6em 1fr; column-gap: .7em; align-content: center; padding: .45em .65em; text-align: left; font-size: .8em; line-height: 1.25; }
+.ri-maps svg { grid-row: 1 / 3; width: 100%; border-radius: .35em; background: #164a6d; }
+.ri-maps button:last-child svg { background: #1d5f7d; }
+.ri-maps path { fill: #f3d090; fill-rule: evenodd; }
+.ri-maps b { align-self: end; }
+.ri-maps small { font-weight: 400; font-size: .88em; opacity: .8; }
+.ri-maps button.on { outline: .18em solid #8dc6ff; }
+@media (max-width: 700px) { .ri-maps { grid-template-columns: 1fr; } }
+.setup[data-game="4"] .setup-card { padding-top: 9vh; }
+.setup[data-game="4"] h1 { font-size: 3.6em; }
+.setup[data-game="4"] h2 { margin-top: .5em; margin-bottom: .25em; }
+.setup[data-game="4"] .setup-go { margin-top: .8em !important; }
+.setup[data-game="4"] .yk-house.four { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 34em; }

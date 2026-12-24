@@ -2,31 +2,32 @@
 
 ## 3D tabletop edition
 
-Seven of the eight games run on a shared Three.js tabletop (src/core/table3d) with classic rules, and Guess Which uses a CSS 3D wall of 24 flip-up cards. Games without WebGL 2 fall back to a flat board. Display names are unchanged: Codewords, Trivial Chase, Oligopoly, The Road of Life, Risky Isles, Guess Which, Battlefleet and You Know.
+Seven of the nine games run on a shared Three.js tabletop (src/core/table3d) with classic rules, Guess Which uses a CSS 3D wall of 24 flip-up cards, and Mafia an SVG town. Games without WebGL 2 fall back to a flat board. Display names are unchanged: Codewords, Trivial Chase, Oligopoly, The Road of Life, Risky Isles, Guess Which, Battlefleet, You Know and Mafia.
 
 | Game | Table | Modes | Computer |
 |---|---|---|---|
 | Oligopoly | 40-space capital-city board, dice, houses and hotels, card decks | 2–4 teams, multi-deed trades, last solvent or 12/24 rounds | 1–3 opponents, 4 levels |
 | Trivial Chase | Question show with topic cards and a gem wheel, over a six-spoke board | 1–6 teams, three or six gems, optional timer | — |
-| Risky Isles | Natural Earth world map, 42 territories, dice tray | 2–4 teams plus a neutral army for two teams | 4 levels |
+| Risky Isles | Natural Earth world map with 42 territories and optional extra sea routes, or the invented Lost Isles with 48, dice tray | 2–4 teams plus a neutral army for two teams | 4 levels |
 | Codewords | 5×5 word cards, key stand, spies behind the cards, ten themes | Two teams, optional co-op, own words | — |
 | The Road of Life | 111-space road through eleven themed places, spinner, peg cars, follow camera | 2–4 teams | 4 levels |
 | Guess Which | A wall of 24 flip-up faces and a question box | Typed questions, own photos, solo or two teams, best of 1/3/5 | 3 levels |
 | Battlefleet | Upright shot board and flat fleet board, ships and pegs | Solo or two teams, optional salvo | 3 levels |
-| You Know | Card table with a hand at every seat, deck, pile and direction ring | 2–6 people and computers, one round or first to 200/500, optional house rules | 3 levels |
+| You Know | Card table with a hand at every seat, deck, pile and direction ring | 2–6 people and computers, one round or first to 200/500, optional house rules and a 16-card Mischief Pack | 3 levels |
+| Mafia | A town with a house for every player, lights, arrows and graves | 5–10 people and computers, optional Jester, clock and narrator | 1 level |
 
-Every game saves at version 2, except Oligopoly and Guess Which at 3 and You Know, which is on its first. Saves from the earlier flat versions show a "previous version" message instead of loading. Phones receive private information (Codewords key, Guess Which mystery face, Battlefleet fleet) through the existing relay and can hide it.
+Every game saves at version 2, except Oligopoly and Guess Which at 3 and You Know and Mafia, which are on their first. Saves from the earlier flat versions show a "previous version" message instead of loading. Phones receive private information (Codewords key, Guess Which mystery face, Battlefleet fleet) through the existing relay and can hide it.
 
 ## Phones and live play
 
-- A game sets `companion` (index.html) to give each phone its own data and let several seats act at once. The relay carries those actions on `acts`, separate from `moves`, which still mirrors the TV's buttons one seat at a time. All eight games use it. Risky Isles, Guess Which, You Know, Codewords and The Road of Life have their own phone.js, which loads only when a match starts (`screens` in phone.html). Menus and results still mirror buttons.
+- A game sets `companion` (index.html) to give each phone its own data and let several seats act at once. The relay carries those actions on `acts`, separate from `moves`, which still mirrors the TV's buttons one seat at a time. All nine games use it. Risky Isles, Guess Which, You Know, Codewords, The Road of Life and Mafia have their own phone.js, which loads only when a match starts (`screens` in phone.html). Menus and results still mirror buttons.
 - In Codewords several phones share a team, so its companion also sets `seats` (how many phones may act) and `members(team)`. While it runs, no buttons are mirrored. Only the clue-giver's own view carries the key, and `s.givers` remembers who that is.
 - The auction clock and the computers' thinking time live in play.js (`runSale`). The engine only knows bids and the hammer, so saves and tests stay deterministic.
-- For a future TV app: the TV page is plain web code that works with arrow keys, OK and Back, and scales its own 3D resolution. server.py would need a home on the TV or on another device, because phones connect through it.
+- For TV browsers and a future TV app: the TV page is plain web code for Chromium 85 and up that works with arrow keys, OK and Back, loads each game when it is picked, and chooses its own graphics level (docs/architecture.md, docs/performance.md). server.py would need a home on the TV or on another device, because phones connect through it.
 
 ## Verification
 
-The rule suite (158 tests) and relay suite (20 tests) pass alongside the Edge browser checks: smoke across all eight games, phone controllers, game-night drama checks, Oligopoly takeover/table checks, per-game 3D checks (WebGL, resume, previous-version save and flat fallback), and monkey testing.
+The rule suite (181 tests) and relay suite (21 tests) pass alongside the Edge browser checks: smoke across all nine games, phone controllers, Mafia on seven phones, four phones pressing random buttons in every game, game-night drama checks, Oligopoly takeover/table checks, per-game 3D checks (WebGL, resume, previous-version save and flat fallback), and monkey testing.
 
 Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 
