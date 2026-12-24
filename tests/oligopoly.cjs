@@ -65,7 +65,13 @@ const assert = require("node:assert/strict");
     assert.deepEqual(tiles.keys,[1,3,5,6,8,9,11,13,14,15,16,18,19,21,23,24,25,26,27,29,31,32,34,35,37,39]);
     assert.equal(tiles.pips,2);
     assert.ok(tiles.worst.triangles < 3000,"City " + tiles.worst.index + " hotel uses " + tiles.worst.triangles + " triangles");
-    await click("Auction");
+    // Say what was on screen if the button is not there: this has only happened on a runner without a graphics chip.
+    await click("Auction").catch(async error => {
+      console.log(await page.evaluate(() => JSON.stringify({ level:GamesBoardQuality.level(), phase:s.match.phase, step:s.step, game,
+        scene:document.querySelector("main section")?.className, buttons:[...document.querySelectorAll("main button")].map(b => b.innerText.replace(/\s+/g, " ") + (b.disabled ? " (off)" : "")) })));
+      console.log(errors);
+      throw error;
+    });
     // Without phones each team has its own paddle on this screen. A resumed auction starts its clock afresh.
     const paddle = (team, name) => page.locator(".op-paddle").nth(team).getByRole("button",{name,exact:true}).click({timeout:10000});
     await paddle(0,"£10");
