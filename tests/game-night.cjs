@@ -13,8 +13,6 @@ const { join } = require("node:path");
     const shot = name => process.env.GAMESBOARD_CAPTURES && page.screenshot({ path:join(process.env.GAMESBOARD_CAPTURES, name + ".png") });
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
     await page.evaluate(() => GamesBoardLoader.all());
-    // A machine without a graphics chip would otherwise drop to the flat boards, which have no cards to turn over.
-    await page.evaluate(() => localStorage.setItem("gamesboard:quality", "High"));
 
     // Codewords: touching the Blackout flips the card in front of everyone before the result appears.
     await page.evaluate(() => {
@@ -27,22 +25,28 @@ const { join } = require("node:path");
     await page.waitForTimeout(600);
     await shot("codewords");
     const word = await page.evaluate(() => s.match.board[s.match.key.indexOf("loss")]);
-    // A slow machine could reach the result before the test looked, so the click and the look are one step.
-    const [atClick, history] = await page.evaluate(word => {
-      new MutationObserver((_, seen) => {
-        if (document.querySelector(".callout strong")?.textContent !== "Blackout!") return;
-        window.sawBlackout = true;
-        seen.disconnect();
-      }).observe(document.body, { childList:true });
-      [...document.querySelectorAll(".cw-card-picker button")].find(b => b.textContent.trim() === word).click();
-      return [[s.match.phase, document.querySelectorAll(".cw-stage canvas").length, document.querySelectorAll(".result, .callout").length],
-        document.querySelector(".cw-history").innerText];
+    // The page itself notes what shows and when: without a graphics chip the whole flip can pass before a test gets to look.
+    const before = await page.evaluate(word => {
+      window.shownInOrder = [];
+      new MutationObserver(() => {
+        for (const k of [".callout", ".result"]) {
+          const found = document.querySelector(k);
+          if (found && !shownInOrder.some(x => x[0] === k)) shownInOrder.push([k, found.textContent]);
+        }
+      }).observe(document.body, { childList:true, subtree:true });
+      [...document.querySelectorAll(".cw-card-picker button")].find(b => (b.getAttribute("aria-label") || b.textContent.trim()) === word).click();
+      return [s.match.phase, document.querySelectorAll(".cw-stage canvas").length, document.querySelectorAll(".result, .callout").length, document.querySelector(".cw-history").innerText];
     }, word);
-    assert.deepEqual(atClick, ["over", 1, 0]);
-    assert.doesNotMatch(history, /BLACKOUT/);
-    await page.waitForFunction(() => window.sawBlackout);
-    await shot("blackout");
+    assert.deepEqual(before.slice(0, 3), ["over", 1, 0]);
+    assert.doesNotMatch(before[3], /BLACKOUT/);
+    if (process.env.GAMESBOARD_CAPTURES) {
+      await page.locator(".callout").getByText("Blackout!").waitFor();
+      await shot("blackout");
+    }
     await page.locator(".result").waitFor();
+    const seen = await page.evaluate(() => window.shownInOrder);
+    assert.deepEqual(seen.map(x => x[0]), [".callout", ".result"]);
+    assert.match(seen[0][1], /Blackout!/);
     assert.match(await page.locator(".tonight").innerText(), /Tonight · 1 game[\s\S]*Team 2\s+1/);
     await shot("result");
 

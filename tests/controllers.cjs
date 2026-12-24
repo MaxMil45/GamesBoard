@@ -507,7 +507,7 @@ server.stderr.pipe(process.stderr);
     await phones[0].getByRole('button',{name:'Listen'}).click();
     await phones[0].waitForFunction(()=>heard[1]?.currentTime>0);
     await phones[0].getByRole('button',{name:'Got it'}).click();
-    // A dialog says it has closed a moment after the click, not during it.
+    // The browser reports a closed panel a moment after the tap.
     await phones[0].waitForFunction(()=>heard[1].paused);
     await houseDeal([[2],[30,60,61]],1,{});
     await inHand(0,'Red 2').click();
