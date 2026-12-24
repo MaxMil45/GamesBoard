@@ -1022,10 +1022,17 @@
     pointers.delete(e.pointerId);
     if (pointers.size === 0) setTimeout(() => { if (pointers.size === 0) lift(); });
   }, true);
+  // The request waiting for the next turn. A sleeping phone or a dropped network can leave it unanswered for good,
+  // so it is given up after longer than the server ever holds it, and at once when the phone is back.
+  let asking;
+  const askAgain = () => asking?.abort();
   async function poll(n, signal) {
     while (!signal.aborted) {
+      const attempt = asking = new AbortController(), stop = () => attempt.abort();
+      signal.addEventListener("abort", stop);
+      const limit = setTimeout(stop, 25000);
       try {
-        const response = await request("state?wait=1&seat=" + n + "&last=" + last, null, signal);
+        const response = await request("state?wait=1&seat=" + n + "&last=" + last, null, attempt.signal);
         if (response.status === 403 && !signal.aborted) return leaveSeat("The host freed your seat. Choose another one.");
         if (!response.ok) throw Error();
         if (response.status === 204) continue;
@@ -1035,11 +1042,15 @@
         if (!signal.aborted) render(data, n);
       } catch (error) {
         if (signal.aborted) return;
+        if (attempt.signal.aborted) continue;   // given up: ask again at once
         // A lost network has no message worth keeping, but a page that cannot be drawn does.
         if (error.message && !/fetch|network|load failed/i.test(error.message)) console.warn("The page could not be drawn", error);
         msg.textContent = "Reconnecting…";
         last = "";
         await new Promise(resolve => setTimeout(resolve, 1200));
+      } finally {
+        clearTimeout(limit);
+        signal.removeEventListener("abort", stop);
       }
     }
   }
@@ -1047,6 +1058,7 @@
   heartbeat(true);
   setInterval(() => heartbeat(false), 5000);
   // A phone that wakes up catches up at once.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(true); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { askAgain(); heartbeat(true); } });
+  addEventListener("online", () => { askAgain(); heartbeat(true); });
 </script>
 </html>
