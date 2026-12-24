@@ -19,6 +19,19 @@ async function setup(page, mutate, dice = [], { teams = 2, solo = false, skill =
 }
 const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = ${owner};`;
 
+// Some messages close themselves sooner than a slow runner can look. Keep a record of everything shown,
+// and let a check hold a takeover open while it reads and presses it.
+function watch() {
+  const later = window.setTimeout;
+  window.setTimeout = (run, ms, ...rest) => later(run, window.holdTakeovers && [1500, 2500, 3000].includes(ms) ? 600000 : ms, ...rest);
+  window.shown = "";
+  new MutationObserver(records => {
+    for (const node of records.flatMap(r => [...r.addedNodes])) if (node.nodeType === 1)
+      for (const el of [node, ...node.querySelectorAll("*")]) if (el.matches(".op-takeover, .op-notice, .callout"))
+        window.shown += el.className + " " + el.textContent.replace(/\s+/g, " ") + "\n";
+  }).observe(document, {childList:true, subtree:true});
+}
+
 (async () => {
   const browser = await chromium.launch({channel:"msedge", args:["--enable-unsafe-swiftshader"]});
   const errors = [];
@@ -26,8 +39,13 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     const page = await browser.newPage({viewport:{width:1280, height:720}});
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug", "1"));
+    page.setDefaultTimeout(WAIT);
+    await page.addInitScript(watch);
     await page.goto(URL);
     await page.evaluate(() => GamesBoardLoader.all());
+    const wasShown = text => page.waitForFunction(text => new RegExp(text, "i").test(window.shown), text.source, {timeout:WAIT});
+    const forget = () => page.evaluate(() => { window.shown = ""; });
+    const hold = on => page.evaluate(on => { window.holdTakeovers = on; }, on);
     const button = name => page.getByRole("button", {name, exact:true});
     const inView = async locator => {
       const box = await locator.boundingBox();
@@ -91,25 +109,33 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
 
     // When a computer lands the takeover says what it paid. On Quick the news line does.
     const rich = own(0, 37, 39) + "g.deeds[37].level = g.deeds[39].level = 4; g.current = 1; g.players[1].pos = 36; g.players[1].cash = 3000;";
+    await hold(true);
     await setup(page, rich, [1, 2], { solo:true });
     await page.locator(".op-take-ai").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-take-word").innerText(), /Paid £1,710 rent to Team 1/);
+    await hold(false);
+    await forget();
     await setup(page, rich, [1, 2], { solo:true, pace:1 });
-    await page.locator(".op-toast").filter({hasText:"Paid £1,710 rent to Team 1"}).waitFor({timeout:WAIT});
+    await wasShown(/op-toast.*Paid £1,710 rent to Team 1/);
     // Completing a set is announced.
     await setup(page, own(0, 37) + "g.players[0].pos = 36;", [1, 2]);
     await button("Roll dice").click();
     assert.match(await page.locator(".op-take-word").innerText(), /completes your Ruby set/);
+    await forget();
     await button("Buy £420").click();
-    assert.match(await page.locator(".callout").innerText(), /Ruby set!\s+Team 1 owns every one/);
+    await wasShown(/Ruby set!\s*Team 1 owns every one/);
     console.log("News passed");
 
     // A card is shown large while it is drawn, and cash is not given away before the piece arrives.
     await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
     await button("Roll dice").click();
-    await page.locator(".op-card").waitFor({timeout:WAIT});
-    assert.match(await page.locator(".op-card").innerText(), /mural/);
-    assert.match(await page.locator(".op-player").first().innerText(), /£1,500/);
+    // Read the card and the cash at the same moment: the card does not stay up for long.
+    const drawn = await (await page.waitForFunction(() => {
+      const card = document.querySelector(".op-card");
+      return card && [card.textContent, document.querySelector(".op-player").innerText];
+    }, null, {timeout:WAIT})).jsonValue();
+    assert.match(drawn[0], /mural/);
+    assert.match(drawn[1], /£1,500/);
     await button("End turn").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-player").first().innerText(), /£1,575[\s\S]*\+£75/);
     console.log("Card passed");
