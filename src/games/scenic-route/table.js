@@ -159,6 +159,52 @@ function roadFace(ctx, space, size) {
   ctx.restore();
 }
 
+// Every space's face is one cell of a single sheet, so all spaces share one texture. The same sizes as the table's
+// own print(), so that a sheet painted ahead of time can be copied over dot for dot.
+const roadSheet = () => {
+  const low = document.body.classList.contains("low-power") || localStorage.getItem("gamesboard:quality") === "Low";
+  const cols = 12, rows = Math.ceil(GamesBoardRoad.spaces.length / cols), cell = low ? 100 : 200;
+  const share = GamesBoardQuality.tv() ? .75 : 1;
+  return { cols, rows, cell, share, width:cols * cell, height:rows * cell };
+};
+function roadFaceAt(ctx, i, { cols, cell }) {
+  ctx.save();
+  ctx.translate(i % cols * cell, Math.floor(i / cols) * cell);
+  roadFace(ctx, GamesBoardRoad.spaces[i], cell);
+  ctx.restore();
+}
+
+// The faces are the slowest thing on the table to paint: a weak TV takes several frames over every new colour emoji.
+// So they are started while the players are still on the setup page, one at a time to leave the remote its turn,
+// and the table takes over however many are done.
+let roadAhead = null;
+function roadPaintAhead() {
+  if (roadAhead || GamesBoardQuality.flat()) return;
+  const sheet = roadSheet(), canvas = document.createElement("canvas");
+  canvas.width = Math.round(sheet.width * sheet.share);
+  canvas.height = Math.round(sheet.height * sheet.share);
+  const pen = canvas.getContext("2d");
+  if (sheet.share !== 1) pen.scale(sheet.share, sheet.share);
+  const mine = roadAhead = { canvas, sheet, done:0 };
+  (function step() {
+    if (roadAhead !== mine) return;
+    // Left without starting: give the memory back.
+    if (!document.querySelector('.setup[data-game="3"]')) {
+      canvas.width = canvas.height = 1;
+      roadAhead = null;
+      return;
+    }
+    if (mine.done < GamesBoardRoad.spaces.length) roadFaceAt(pen, mine.done++, sheet);
+    setTimeout(step, mine.done < GamesBoardRoad.spaces.length ? 20 : 500);
+  })();
+}
+// Whatever was painted ahead, if it still fits the graphics setting. It is handed over once.
+function roadTakeFaces(sheet) {
+  const ahead = roadAhead;
+  roadAhead = null;
+  return ahead && ahead.sheet.cell === sheet.cell && ahead.sheet.share === sheet.share ? ahead : null;
+}
+
 // The wheel sits on an island in the lake. onEvent tells the screen what the car is passing.
 function roadTable(colors, onPick, onLost, onSpin) {
   const R = GamesBoardRoad, { spaces } = R, plan = R.layout(), land = roadLand(plan), layout = plan.map((p, i) => ({ ...p, y:land.rise[i], slope:land.slope[i] })), T = TableThree, { x:halfX, z:halfZ } = roadWorldSize;
@@ -205,17 +251,20 @@ function roadTable(colors, onPick, onLost, onSpin) {
     });
     const world = roadWorld(kit, layout, land);
 
-    // Every face is one cell of a single sheet, so all spaces share one texture.
-    const COLS = 12, ROWS = Math.ceil(spaces.length / COLS), CELL = low ? 100 : 200;
-    const sheet = print(COLS * CELL, ROWS * CELL, function* (ctx) {
-      for (const [i, sp] of spaces.entries()) {
+    const faces = roadSheet(), { cols:COLS, rows:ROWS } = faces, ahead = roadTakeFaces(faces);
+    const sheet = print(faces.width, faces.height, function* (ctx) {
+      if (ahead) {
         ctx.save();
-        ctx.translate(i % COLS * CELL, Math.floor(i / COLS) * CELL);
-        roadFace(ctx, sp, CELL);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(ahead.canvas, 0, 0);
         ctx.restore();
+        ahead.canvas.width = ahead.canvas.height = 1;
+      }
+      for (let i = ahead?.done || 0; i < spaces.length; i++) {
+        roadFaceAt(ctx, i, faces);
         yield;
       }
-    }, { tv:.75 });
+    }, { tv:faces.share });
     const track = group(scene);
     spaces.forEach((sp, i) => {
       const a = layout[i], spot = group(track, a.x, a.y, a.z);

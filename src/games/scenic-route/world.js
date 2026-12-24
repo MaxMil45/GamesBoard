@@ -47,10 +47,16 @@ function roadLand(layout) {
     return (rise[b] - rise[a]) / (Math.hypot(layout[b].x - p.x, layout[b].z - p.z) + Math.hypot(p.x - layout[a].x, p.z - layout[a].z));
   });
   const soft = t => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);
-  // How far (x, z) is from a line, and how far along it the nearest point lies.
-  const near = (x, z, ax, az, bx, bz) => {
-    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    return [Math.hypot(ax + dx * t - x, az + dz * t - z), t];
+  // The lines of the road and the water, measured once: ground() is asked thousands of times while the table is built.
+  const line = (ax, az, bx, bz) => ({ ax, az, dx:bx - ax, dz:bz - az, long:(bx - ax) * (bx - ax) + (bz - az) * (bz - az) });
+  const roads = legs.map(([ax, az, bx, bz, from, to]) => ({ ...line(ax, az, bx, bz), from, climb:to - from }));
+  const waters = Object.values(roadRivers).map(({ path, wide, bed }) => ({ wide, bed, lines:path.slice(1).map((p, i) => line(...path[i], ...p)) }));
+  // How far along a line the nearest point to (x, z) lies, and then how far away that is.
+  // Math.sqrt, not Math.hypot, which is several times slower.
+  const along = (x, z, l) => Math.max(0, Math.min(1, ((x - l.ax) * l.dx + (z - l.az) * l.dz) / l.long));
+  const away = (x, z, l, t) => {
+    const u = l.ax + l.dx * t - x, v = l.az + l.dz * t - z;
+    return Math.sqrt(u * u + v * v);
   };
   const lake = (x, z) => Math.max(0, Math.hypot((x - .8) / 7.7, (z + 2.2) / 4.25) - 1) * 5;
   function ground(x, z) {
@@ -63,17 +69,20 @@ function roadLand(layout) {
       total += w;
       high += w * height;
     };
-    for (const [ax, az, bx, bz, a, b] of legs) {
-      const [far, t] = near(x, z, ax, az, bx, bz);
-      pull(Math.max(0, far - .95), a + (b - a) * t - .02, 3);
+    for (const road of roads) {
+      const t = along(x, z, road);
+      pull(Math.max(0, away(x, z, road, t) - .95), road.from + road.climb * t - .02, 3);
     }
-    for (const [cx, cz, w, d, height] of roadLevels) pull(Math.hypot(Math.max(0, Math.abs(x - cx) - w), Math.max(0, Math.abs(z - cz) - d)), height * roadSteep, 1);
+    for (const [cx, cz, w, d, height] of roadLevels) {
+      const u = Math.max(0, Math.abs(x - cx) - w), v = Math.max(0, Math.abs(z - cz) - d);
+      pull(Math.sqrt(u * u + v * v), height * roadSteep, 1);
+    }
     const water = lake(x, z);
     pull(water, 0, 1.5);
     let y = high / total * shore * soft(water / .9);
-    for (const { path, wide, bed } of Object.values(roadRivers)) {
+    for (const { lines, wide, bed } of waters) {
       let far = 9;
-      for (let i = 1; i < path.length; i++) far = Math.min(far, near(x, z, ...path[i - 1], ...path[i])[0]);
+      for (const l of lines) far = Math.min(far, away(x, z, l, along(x, z, l)));
       if (far < wide * 2) y = Math.min(y, bed + Math.max(0, y - bed) * soft((far - wide * .8) / (wide * .9)));
     }
     return y;
