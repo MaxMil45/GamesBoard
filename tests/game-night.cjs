@@ -85,9 +85,11 @@ const { join } = require("node:path");
       return s.match.sides[1].ships[4].cells[0];
     });
     await page.waitForTimeout(300);
-    await page.locator('[data-cell="' + cell + '"]').click();
-    const sees = () => page.evaluate(() => [document.querySelector(".bf-scene").innerText, document.querySelectorAll(".callout, .bf-cell.hit").length]);
-    const [text, marks] = await sees();
+    // Click and look in one step, or a slow machine lands the shell in between.
+    const [text, marks] = await page.evaluate(cell => {
+      document.querySelector('[data-cell="' + cell + '"]').click();
+      return [document.querySelector(".bf-scene").innerText, document.querySelectorAll(".callout, .bf-cell.hit").length];
+    }, cell);
     assert.doesNotMatch(text, /Hit/);
     assert.equal(marks, 0);
     await page.locator(".callout").getByText("Hit!").waitFor();

@@ -50,6 +50,17 @@ const assert = require("node:assert/strict");
     assert.ok(await page.evaluate(() => validSave(matchSnapshot())));
     await page.evaluate(() => resumeMatchSnapshot({version:1,game:3,payload:{}}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version of The Road of Life/);
+    // The space faces are started on the setup page, handed to the table, and dropped if nobody starts.
+    await page.evaluate(() => intro(3));
+    await page.waitForFunction(() => roadAhead?.done > 3);
+    await page.evaluate(() => home());
+    await page.waitForFunction(() => !roadAhead);
+    for (const enough of [4, 111]) {
+      await page.evaluate(() => intro(3));
+      await page.waitForFunction(n => roadAhead?.done >= n, enough);
+      assert.equal(await page.evaluate(() => { start(2,true); return roadAhead; }), null);
+      await page.waitForFunction(() => { const c = document.querySelector("canvas"); return c && !("warming" in c.dataset); });
+    }
     await page.evaluate(() => {
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function(kind,...rest) {

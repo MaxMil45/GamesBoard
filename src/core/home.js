@@ -336,6 +336,6 @@ function intro(i) {
     btn(symbol("star") + (favourite ? " Favourite" : " Add favourite"), () => toggleFavourite(i)) + "</div></div></section>", 1);
   paintSeats();
   (buttons()[held] || $.querySelector(".setup-start")).focus();
-  // Fetch the table while people choose, after this page has been drawn.
-  if (!GamesBoardLoader.ready(i, true)) requestAnimationFrame(() => setTimeout(() => GamesBoardLoader.prepare(i, true).catch(() => {}), 60));
+  // Fetch the table while people choose, after this page has been drawn. The Road of Life also starts its pictures.
+  requestAnimationFrame(() => setTimeout(() => GamesBoardLoader.prepare(i, true).then(() => { if (i === 3) roadPaintAhead(); }, () => {}), 60));
 }

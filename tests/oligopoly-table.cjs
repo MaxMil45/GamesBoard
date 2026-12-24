@@ -4,6 +4,8 @@ const {chromium} = require("playwright");
 const {pathToFileURL} = require("node:url");
 const assert = require("node:assert/strict");
 
+// A CI runner without a graphics card draws very slowly, so wait long for each step.
+const WAIT = 60000;
 const URL = pathToFileURL(process.cwd() + "/index.html").href;
 async function setup(page, mutate, dice = [], { teams = 2, solo = false, skill = 1, pace = 0 } = {}) {
   await page.evaluate(([mutate, dice, teams, solo, skill, pace]) => {
@@ -17,6 +19,19 @@ async function setup(page, mutate, dice = [], { teams = 2, solo = false, skill =
 }
 const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = ${owner};`;
 
+// Some messages close themselves sooner than a slow runner can look. Keep a record of everything shown,
+// and let a check hold a takeover open while it reads and presses it.
+function watch() {
+  const later = window.setTimeout;
+  window.setTimeout = (run, ms, ...rest) => later(run, window.holdTakeovers && [1500, 2500, 3000].includes(ms) ? 600000 : ms, ...rest);
+  window.shown = "";
+  new MutationObserver(records => {
+    for (const node of records.flatMap(r => [...r.addedNodes])) if (node.nodeType === 1)
+      for (const el of [node, ...node.querySelectorAll("*")]) if (el.matches(".op-takeover, .op-notice, .callout"))
+        window.shown += el.className + " " + el.textContent.replace(/\s+/g, " ") + "\n";
+  }).observe(document, {childList:true, subtree:true});
+}
+
 (async () => {
   const browser = await chromium.launch({channel:"msedge", args:["--enable-unsafe-swiftshader"]});
   const errors = [];
@@ -24,8 +39,13 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     const page = await browser.newPage({viewport:{width:1280, height:720}});
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug", "1"));
+    page.setDefaultTimeout(WAIT);
+    await page.addInitScript(watch);
     await page.goto(URL);
     await page.evaluate(() => GamesBoardLoader.all());
+    const wasShown = text => page.waitForFunction(text => new RegExp(text, "i").test(window.shown), text.source, {timeout:WAIT});
+    const forget = () => page.evaluate(() => { window.shown = ""; });
+    const hold = on => page.evaluate(on => { window.holdTakeovers = on; }, on);
     const button = name => page.getByRole("button", {name, exact:true});
     const inView = async locator => {
       const box = await locator.boundingBox();
@@ -62,16 +82,19 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await inView(button("Send offer"));
     await button("Send offer").click();
     assert.match(await sheet.innerText(), /Team 1 offers Team 2 a deal/);
+    await forget();
     await button("Accept").click();
     assert.deepEqual(await page.evaluate(() => [s.match.deeds[39].owner, s.match.players[0].cash]), [0, 1290]);
-    assert.match(await page.locator(".op-notice").innerText(), /Team 1 completes the Ruby set/);
+    await wasShown(/Team 1 completes the Ruby set/);
     console.log("Trade passed");
 
     // Building keeps the list open for the next house.
     await button("Build").click();
+    await hold(true);
     await button("Washington · House 1 £200").click();
     await button("Continue").click();
-    await button("Ottawa · House 1 £200").waitFor({timeout:3000});
+    await hold(false);
+    await button("Ottawa · House 1 £200").waitFor({timeout:WAIT});
     console.log("Build list passed");
 
     // The auction room shows who leads, and a computer bids by itself.
@@ -79,36 +102,44 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await button("Roll dice").click();
     await button("Auction").click();
     await button("£10").click();
-    await page.waitForFunction(() => s.match.auction?.leader > 0, null, {timeout:5000});
-    await button("Out").waitFor({timeout:9000});
+    await page.waitForFunction(() => s.match.auction?.leader > 0, null, {timeout:WAIT});
+    await button("Out").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-paddles").innerText(), /Computer 1[\s\S]*Leading/);
     await inView(button("Out"));
     await button("Out").click();
-    await page.waitForFunction(() => s.match.deeds[39].owner > 0, null, {timeout:20000});
+    await page.waitForFunction(() => s.match.deeds[39].owner > 0, null, {timeout:WAIT});
     console.log("Auction passed");
 
     // When a computer lands the takeover says what it paid. On Quick the news line does.
     const rich = own(0, 37, 39) + "g.deeds[37].level = g.deeds[39].level = 4; g.current = 1; g.players[1].pos = 36; g.players[1].cash = 3000;";
+    await hold(true);
     await setup(page, rich, [1, 2], { solo:true });
-    await page.locator(".op-take-ai").waitFor({timeout:9000});
+    await page.locator(".op-take-ai").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-take-word").innerText(), /Paid £1,710 rent to Team 1/);
+    await hold(false);
+    await forget();
     await setup(page, rich, [1, 2], { solo:true, pace:1 });
-    await page.locator(".op-toast").filter({hasText:"Paid £1,710 rent to Team 1"}).waitFor({timeout:9000});
+    await wasShown(/op-toast.*Paid £1,710 rent to Team 1/);
     // Completing a set is announced.
     await setup(page, own(0, 37) + "g.players[0].pos = 36;", [1, 2]);
     await button("Roll dice").click();
     assert.match(await page.locator(".op-take-word").innerText(), /completes your Ruby set/);
+    await forget();
     await button("Buy £420").click();
-    assert.match(await page.locator(".callout").innerText(), /Ruby set!\s+Team 1 owns every one/);
+    await wasShown(/Ruby set!\s*Team 1 owns every one/);
     console.log("News passed");
 
     // A card is shown large while it is drawn, and cash is not given away before the piece arrives.
     await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
     await button("Roll dice").click();
-    await page.locator(".op-card").waitFor({timeout:6000});
-    assert.match(await page.locator(".op-card").innerText(), /mural/);
-    assert.match(await page.locator(".op-player").first().innerText(), /£1,500/);
-    await button("End turn").waitFor({timeout:8000});
+    // Read the card and the cash at the same moment: the card does not stay up for long.
+    const drawn = await (await page.waitForFunction(() => {
+      const card = document.querySelector(".op-card");
+      return card && [card.textContent, document.querySelector(".op-player").innerText];
+    }, null, {timeout:WAIT})).jsonValue();
+    assert.match(drawn[0], /mural/);
+    assert.match(drawn[1], /£1,500/);
+    await button("End turn").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-player").first().innerText(), /£1,575[\s\S]*\+£75/);
     console.log("Card passed");
 
@@ -124,7 +155,7 @@ const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = $
     await button("Continue").click();
     await button("Declare bankruptcy").click();
     await button("See who wins").click();
-    await button("Play again").waitFor({timeout:20000});
+    await button("Play again").waitFor({timeout:WAIT});
     assert.equal(await page.locator(".op-result li").count(), 4);
     assert.match(await page.locator(".op-result li").first().innerText(), /Computer \d/);
     assert.match(await page.locator(".op-result li").last().innerText(), /Team 1[\s\S]*Bankrupt/);

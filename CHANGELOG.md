@@ -6,6 +6,7 @@
 - **Every area has a landmark you can name from the sofa:** a great university for the college path, a works with a turning cog, twin towers, a windmill, a snowy mountain with a cable car, a canyon casino, a big wheel, a lighthouse, a cottage and a castle.
 - **Almost every space has its own scene beside it,** and every area has its own road surface, ground and name sign. Arrows point the way at Start and at the fork.
 - Floating islands, a waterfall under a rainbow, boats and a whale surround the island.
+- It opens sooner: the pictures on the spaces are started while you are still choosing players.
 - The rules, the spaces and saved matches are unchanged.
 
 ## Livelier moments
