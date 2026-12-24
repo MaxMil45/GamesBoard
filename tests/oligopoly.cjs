@@ -3,6 +3,9 @@ const {chromium} = require("playwright");
 const {pathToFileURL} = require("node:url");
 const assert = require("node:assert/strict");
 
+// A runner without a graphics chip draws so slowly that a button can take far longer than usual to be clicked.
+const WAIT = 60000;
+
 (async () => {
   const browser = await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader"]});
   const errors = [];
@@ -13,7 +16,7 @@ const assert = require("node:assert/strict");
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug","1"));
     await page.goto(pathToFileURL(process.cwd()+"/index.html").href);
     await page.evaluate(() => GamesBoardLoader.all());
-    const click = name => page.getByRole("button",{name,exact:true}).click({timeout:10000});
+    const click = name => page.getByRole("button",{name,exact:true}).click({timeout:WAIT});
     await page.evaluate(() => {
       const H = GamesBoardHarbour;
       let seed = 40;
@@ -65,15 +68,9 @@ const assert = require("node:assert/strict");
     assert.deepEqual(tiles.keys,[1,3,5,6,8,9,11,13,14,15,16,18,19,21,23,24,25,26,27,29,31,32,34,35,37,39]);
     assert.equal(tiles.pips,2);
     assert.ok(tiles.worst.triangles < 3000,"City " + tiles.worst.index + " hotel uses " + tiles.worst.triangles + " triangles");
-    // Say what was on screen if the button is not there: this has only happened on a runner without a graphics chip.
-    await click("Auction").catch(async error => {
-      console.log(await page.evaluate(() => JSON.stringify({ level:GamesBoardQuality.level(), phase:s.match.phase, step:s.step, game,
-        scene:document.querySelector("main section")?.className, buttons:[...document.querySelectorAll("main button")].map(b => b.innerText.replace(/\s+/g, " ") + (b.disabled ? " (off)" : "")) })));
-      console.log(errors);
-      throw error;
-    });
+    await click("Auction");
     // Without phones each team has its own paddle on this screen. A resumed auction starts its clock afresh.
-    const paddle = (team, name) => page.locator(".op-paddle").nth(team).getByRole("button",{name,exact:true}).click({timeout:10000});
+    const paddle = (team, name) => page.locator(".op-paddle").nth(team).getByRole("button",{name,exact:true}).click({timeout:WAIT});
     await paddle(0,"£10");
     await paddle(1,"Out");
     await page.reload();
@@ -81,7 +78,7 @@ const assert = require("node:assert/strict");
     await click("Continue · Oligopoly");
     await paddle(2,"Out");
     assert.equal(await page.evaluate(() => s.match.phase),"end");
-    await page.getByRole("button",{name:/^(Next roll|End turn)$/}).click({timeout:10000});
+    await page.getByRole("button",{name:/^(Next roll|End turn)$/}).click({timeout:WAIT});
     await page.evaluate(() => {
       // A 1 + 2 from 33 reaches Fortune. Use a cash card for a short animation.
       s.match.players[s.match.current].pos = 33;
@@ -89,7 +86,7 @@ const assert = require("node:assert/strict");
       s.randomState = 19;
     });
     await click("Roll dice");
-    await page.getByRole("button",{name:"End turn",exact:true}).waitFor({timeout:12000});
+    await page.getByRole("button",{name:"End turn",exact:true}).waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-history").innerText(),/mural/);
     await page.evaluate(() => resumeMatchSnapshot({version:2,game:2,payload:{auction:{}}}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version/);
