@@ -31,6 +31,19 @@ const inTakeover = (page, name) => takeover(page).getByRole("button", {name, exa
 const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")]
   .filter(b => !b.closest("[data-tv], .tv-only, header") && !b.hidden).map(b => b.innerText.trim()));
 
+// Some messages close themselves sooner than a slow runner can look. Keep a record of everything shown,
+// and let a check hold a takeover open while it reads and presses it.
+function watch() {
+  const later = window.setTimeout;
+  window.setTimeout = (run, ms, ...rest) => later(run, window.holdTakeovers && [1500, 2500, 3000].includes(ms) ? 600000 : ms, ...rest);
+  window.shown = "";
+  new MutationObserver(records => {
+    for (const node of records.flatMap(r => [...r.addedNodes])) if (node.nodeType === 1)
+      for (const el of [node, ...node.querySelectorAll("*")]) if (el.matches(".op-takeover, .op-notice, .callout"))
+        window.shown += el.className + " " + el.textContent.replace(/\s+/g, " ") + "\n";
+  }).observe(document, {childList:true, subtree:true});
+}
+
 (async () => {
   const browser = await chromium.launch({channel:"msedge", args:["--enable-unsafe-swiftshader"]});
   const errors = [];
@@ -38,8 +51,13 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     const page = await browser.newPage({viewport:{width:1920, height:1080}});
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug", "1"));
+    page.setDefaultTimeout(WAIT);
+    await page.addInitScript(watch);
     await page.goto(URL);
     await page.evaluate(() => GamesBoardLoader.all());
+    const wasShown = text => page.waitForFunction(text => new RegExp(text, "i").test(window.shown), text.source, {timeout:WAIT});
+    const forget = () => page.evaluate(() => { window.shown = ""; });
+    const hold = on => page.evaluate(on => { window.holdTakeovers = on; }, on);
     const roll = () => page.getByRole("button", {name:"Roll dice", exact:true}).click();
 
     // Camera: close up on the active piece by default, looking in across its space from that side,
@@ -96,12 +114,13 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
 
     // Rent: another team's Washington shows the rent and continues by itself.
     await setup(page, "g.players[0].pos = 36;" + ownSet(39, 1, 1), [1, 2]);
+    await forget();
     await roll();
-    await takeover(page).waitFor({timeout:WAIT});
-    assert.match(await takeover(page).innerText(), /rent/i);
+    await wasShown(/op-take-rent.*rent/);
     await takeover(page).waitFor({state:"detached", timeout:WAIT});
     console.log("Rent passed");
 
+    await hold(true);
     // Rent text is this turn's payment: exact when paid, "owes" when short, none when mortgaged.
     await setup(page, "g.players[0].pos = 36; g.log = ['Paid £99 rent to T1'];" + ownSet(39, 1, 1), [1, 2]);
     await roll();
@@ -121,6 +140,7 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await takeover(page).waitFor({timeout:WAIT});
     assert.match(await takeover(page).innerText(), /Owes? £210 rent/i);
     await inTakeover(page, "Continue").click();
+    await hold(false);
     console.log("Rent text passed");
 
     // Short of cash: the buy takeover can step back to the board to mortgage, then buy.
@@ -160,8 +180,9 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     // Grow: building a house on Washington opens a short takeover that closes by itself.
     await setup(page, "g.players[0].pos = 20;" + ownSet(39, 0, 0), []);
     await page.getByRole("button", {name:"Build", exact:true}).click();
+    await forget();
     await page.getByRole("button", {name:"Washington · House 1 £200", exact:true}).click();
-    await takeover(page).waitFor({timeout:WAIT});
+    await wasShown(/op-take-grow/);
     await takeover(page).waitFor({state:"detached", timeout:WAIT});
     assert.equal(await page.evaluate(() => s.match.deeds[39].level), 1);
     console.log("Grow passed");
@@ -172,8 +193,9 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
     await takeover(page).waitFor({timeout:WAIT});
     assert.match(await takeover(page).locator("h2").innerText(), /L\s*O\s*N\s*D\s*O\s*N/i);
     assert.match(await takeover(page).locator(".op-take-title small").innerText(), /hub.*available/i);
+    await forget();
     await inTakeover(page, "Buy £180").click();
-    await page.locator(".op-takeover.op-take-grow").waitFor({timeout:WAIT});
+    await wasShown(/op-take-grow/);
     await takeover(page).waitFor({state:"detached", timeout:WAIT});
     const hub = await page.evaluate(() => {
       const table = __oligopolyTable, pips = table.landmarks.get(35).root.parent.userData.pips;
