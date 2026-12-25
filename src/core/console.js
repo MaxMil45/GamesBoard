@@ -164,19 +164,20 @@ function joinRoom() {
       const res = await hostRequest("seats");
       if (!res.ok) throw Error();
       const seats = await res.json();
+      const blocked = await hostRequest("blocked").then(r => r.ok ? r.json() : [], () => []);
       const inMatch = game >= 0 && Number.isInteger(s.step) && !s.completed;
       const canCover = inMatch && GamesBoardCover.supported(game);
       if (inMatch) GamesBoardCover.updateSeats(seats, {
         isPermanentBot: isBot,
         inMatch,
-        maxSeats: game === 8 ? 10 : [1, 7].includes(game) ? 6 : 4,
+        maxSeats: teams,
       });
-      const sig = JSON.stringify([seats, canCover ? GamesBoardCover.covered() : []]);
+      const sig = JSON.stringify([seats, blocked, canCover ? GamesBoardCover.covered() : []]);
       if (!force && sig === lastSeats) return;
       lastSeats = sig;
       roster.replaceChildren();
       const seenSeats = new Set();
-      dialog.classList.toggle("seated", seats.length > 0 || canCover);
+      dialog.classList.toggle("seated", seats.length > 0 || blocked.length > 0 || canCover);
       const coverButton = (seatIndex) => {
         const covered = isCovered(seatIndex);
         const toggle = document.createElement("button");
@@ -226,6 +227,24 @@ function joinRoom() {
           line.append(coverButton(idx));
           roster.append(line);
         }
+      }
+      for (const { id, name } of blocked) {
+        const line = document.createElement("div"), allow = document.createElement("button");
+        line.textContent = name + " (released)";
+        allow.textContent = "Allow back";
+        allow.onclick = async () => {
+          allow.disabled = true;
+          try {
+            if (!(await hostRequest("allow", JSON.stringify({ id }))).ok) throw Error();
+            await refresh(true);
+            dialog.querySelector("button").focus();
+          } catch {
+            allow.disabled = false;
+            allow.textContent = "Retry";
+          }
+        };
+        line.append(allow);
+        roster.append(line);
       }
       const reload = document.createElement("button");
       reload.textContent = "Refresh seats";

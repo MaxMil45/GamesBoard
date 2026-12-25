@@ -123,7 +123,7 @@ server.stderr.pipe(process.stderr);
     await vote(6, "Ana");
     await tv.waitForFunction(() => s.match.votes.filter(v => v !== null).length === 5);
     await tv.evaluate(() => { phoneNames[5] = undefined; mafia(); });
-    await tv.locator(".mf-bar").getByText("Player 6, who should leave?").waitFor();
+    await tv.locator(".mf-bar").getByText("Fay, who should leave?").waitFor();
     await tv.locator(".mf-bar").getByRole("button", { name:"Nobody" }).click();
     await tv.waitForFunction(() => s.match.phase === "verdict");
     await tv.waitForTimeout(700);
@@ -145,6 +145,43 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(() => s.match.picks[0] === 2 && s.match.picks[1] === 2);
     assert.deepEqual(await tv.evaluate(() => [2,3,4].flatMap(p => companion.view(p).partners)), []);
     console.log("Mafia partners passed");
+
+    // The TV takes over from the phones and hands back, also while a role or an answer is open on it.
+    const mfBar = tv.locator(".mf-bar"), swap = name => tv.getByRole("button", { name, exact:true }).click();
+    const quiet = async () => {
+      assert.doesNotMatch(await mfBar.innerText(), /Mafia|Detective|Doctor|Villager|Pass the screen|You chose/);
+      assert.equal(await mfBar.locator("button").count(), 0);
+    };
+    const closed = () => tv.evaluate(() => [0,1,2,3,4,6].every(p => !companion.open(p).length));
+    await quiet();
+    await swap("Use this screen instead");
+    await mfBar.getByRole("button", { name:"I am Cy" }).click();
+    assert.match(await mfBar.innerText(), /Detective/);
+    await phones[2].getByText("Playing on the big screen").waitFor();
+    assert.ok(await closed());
+    await swap("Use phones again");
+    await quiet();
+    await swap("Use this screen instead");
+    // Cy has to say who is holding the screen again.
+    await mfBar.getByRole("button", { name:"I am Cy" }).click();
+    await mfBar.getByRole("button", { name:"Ana" }).click();
+    await mfBar.getByText("Ana is in the Mafia").waitFor();
+    await swap("Use phones again");
+    await quiet();
+    assert.doesNotMatch(await tv.locator("main").innerText(), /is in the Mafia/);
+    await phones[2].locator(".answer.bad").getByText("Ana is in the Mafia.").waitFor();
+    await choose(3, "Cy");
+    await tv.waitForFunction(() => s.match.picks[3] === 2);
+    // Everybody shares the screen for a vote, and goes back to the phones halfway.
+    await tv.evaluate(() => { s.match.phase = "vote"; s.step++; mafia(); });
+    await swap("Use this screen instead");
+    await mfBar.getByText("Ana, who should leave?").waitFor();
+    await swap("Use phones again");
+    await mfBar.getByText("who should leave?").waitFor({ state:"detached" });
+    await tap(0, "Nobody");
+    await tap(0, /^Vote for/);
+    await tv.waitForFunction(() => s.match.votes[0] !== null);
+    console.log("Mafia from phones to the TV and back passed");
 
     // One screen, everybody sharing it. Each role presses the same number of buttons.
     const one = watch(await browser.newPage({ viewport:{ width:1280, height:720 } }));

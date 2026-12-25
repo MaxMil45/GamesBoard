@@ -7,6 +7,7 @@
     "controllers": "node tests/controllers.cjs",
     "oligopoly": "node tests/oligopoly.cjs && node tests/oligopoly-takeover.cjs && node tests/oligopoly-table.cjs",
     "mafia": "node tests/mafia.cjs",
+    "seats": "node tests/seats.cjs",
     "smoke": "node smoke.cjs",
     "monkey": "node tests/monkey.cjs",
     "phone-monkey": "node tests/phone-monkey.cjs",

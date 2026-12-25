@@ -203,7 +203,12 @@ function mafia() {
     const [title, text] = story(), hide = secret !== null || turnOf !== null;
     show(row("<h2>Mafia</h2><b class=active>" + (g.phase === "roles" ? "Before dark" : (["night","morning"].includes(g.phase) ? "Night " : "Day ") + g.night) + " · " + (living().length + (waking && g.last.hit !== null ? 1 : 0)) + " in town</b>") +
       '<section class="mf-scene' + (hide ? " mf-hidden" : "") + '" data-tv><div class="mf-stage"></div><div class="mf-story"><h2 aria-live="polite">' + title + "</h2><p>" + text + '</p></div><div class="mf-bar">' + controls() + "</div>" +
-      (!here && humans.some(p => phoneNames[p]) ? '<div class="yk-swap">' + btn("Use this screen instead", () => { here = true; render(); }) + "</div>" : "") + "</section>");
+      (humans.some(p => phoneNames[p]) ? '<div class="yk-swap">' + btn(here ? "Use phones again" : "Use this screen instead", () => {
+        here = !here;
+        // A role that is open on this screen goes back to its player's phone.
+        if (turnOf === null || phoneNames[turnOf]) turnOf = secret = null;
+        render();
+      }) + "</div>" : "") + "</section>");
     $.querySelector(".mf-stage").append(town.root);
     // Settle the old scene first, so the change from night to day is seen.
     town.root.getBoundingClientRect();

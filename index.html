@@ -291,7 +291,7 @@
       seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
       player = (i = turn) => isBot(i)
         ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
-        : sharedName(i) || phoneNames[i] || (game >= 0 && !s.completed ? GamesBoardCover.awayName(i) : "") || (game > 6 ? "Player " : "Team ") + (i + 1),
+        : sharedName(i) || phoneNames[i] || (game >= 0 && !s.completed ? GamesBoardCover.awayName(i) || seatNames[i] : "") || (game > 6 ? "Player " : "Team ") + (i + 1),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
@@ -496,7 +496,7 @@
     }
     // `winners` lists the winning seats, for the evening's score. Leave it out when nobody competed.
     function end(msg, summary, winners) {
-      const again = { n: teams, solo: !!s.solo, bots: s.bots || null },
+      const again = { n: teams, solo: !!s.solo, bots: s.bots || null, seats: [...GamesBoardCover.empty(), ...roomNames().keys()] },
         people = (i) => crew(i).length ? crew(i).map((seat) => phoneNames[seat]) : [teams === 1 && !phoneNames[0] ? "You" : player(i)],
         names = Array.from({ length: teams }, (_, i) => people(i)).flat();
       if (teams === 1 && (game === 5 || game === 6)) names.push("Computer");
@@ -546,7 +546,7 @@
               "</h2>" +
               (night ? tonight(night) : "") +
               '<div class="row again">' +
-              btn("Play again", () => start(again.n, again.solo, again.bots), "primary") +
+              btn("Play again", () => start(again.n, again.solo, again.bots, again.seats.filter((i) => i < again.n && !roomNames()[i])), "primary") +
               btn("Change players or options", () => intro(game)) +
               (night && night.games >= 1 ? btn("End night", () => showAwards("result")) : "") +
               "</div>",
@@ -741,6 +741,7 @@
             ? snapshot.payload
             : { step: 0, log: "" };
         GamesBoardCover.reset(s, game);
+        GamesBoardCover.coverEmpty(Array.isArray(s.empty) ? s.empty.filter((i) => Number.isInteger(i) && i >= 0 && i < teams) : []);
         playGame();
       } catch (error) {
         home();
@@ -813,9 +814,10 @@
       },
     );
     GamesBoardQuality.apply();
-    function start(n, solo = false, bots = null) {
+    // `empty` lists seats that nobody sits in, for the computer to play.
+    function start(n, solo = false, bots = null, empty = []) {
       if (!GamesBoardLoader.ready(game, true))
-        return GamesBoardLoader.open(game, true, () => start(n, solo, bots));
+        return GamesBoardLoader.open(game, true, () => start(n, solo, bots, empty));
       localStorage.setItem(
         "gamesboard:recents",
         JSON.stringify(
@@ -837,6 +839,9 @@
       };
       actions = [];
       GamesBoardCover.reset(s, game);
+      GamesBoardCover.coverEmpty(empty);
+      // A new match is a new chance for a player the host released.
+      if (host) hostRequest("allow", "{}").catch(() => {});
       playGame();
     }
     // One step back: close a panel, or leave a game for the main menu. The match stays saved for Continue.
@@ -1007,6 +1012,7 @@
         // Teammates act through their own screens, so no phone may press the TV's buttons.
         if (companion.seats) Object.assign(state, { seat: 0, seats: companion.seats, controls: [] });
       }
+      if (game === 0 && !s.completed && codewordsTeams() === 2) state.sides = Array.from({ length: 6 }, (_, i) => "Team " + (i % 2 + 1));
       const night = GamesBoardParty.night();
       if (night.games) state.night = GamesBoardParty.standing(night).slice(0, 8).map(([name, wins]) => [name.slice(0, 40), Math.floor(wins)]);
       const now = JSON.stringify([game, s.step, state.seat, state.controls]);
@@ -1131,15 +1137,18 @@
               "Lobby refresh failed with HTTP " + response.status,
             );
           let lobby = await response.json();
-          seatsChanged(lobby.players);
+          let seats = null;
           try {
             let seatsRes = await hostRequest("seats");
-            if (seatsRes.ok) {
-              let seats = await seatsRes.json();
+            if (seatsRes.ok) seats = await seatsRes.json();
+          } catch {}
+          seatsChanged(lobby.players, seats || undefined);
+          try {
+            if (seats) {
               GamesBoardCover.updateSeats(seats, {
                 isPermanentBot: isBot,
                 inMatch: game >= 0 && Number.isInteger(s.step) && !s.completed,
-                maxSeats: game === 8 ? 10 : [1, 7].includes(game) ? 6 : 4,
+                maxSeats: teams,
               });
             }
           } catch {}
