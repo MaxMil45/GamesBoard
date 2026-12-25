@@ -1,0 +1,215 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+function load(file) {
+  vm.runInThisContext(fs.readFileSync(new URL("../" + file, import.meta.url), "utf8"), { filename: file });
+}
+
+load("src/core/cover.js");
+load("src/games/harbour-street/board-data.js");
+load("src/games/harbour-street/engine.js");
+load("src/games/scenic-route/board-data.js");
+load("src/games/scenic-route/engine.js");
+load("src/games/crown-isles/board-data.js");
+load("src/games/crown-isles/lost-data.js");
+load("src/games/crown-isles/engine.js");
+load("src/games/sonar-sweep/board-data.js");
+load("src/games/sonar-sweep/engine.js");
+load("src/games/last-card/engine.js");
+load("src/games/mafia/engine.js");
+
+const Cover = globalThis.GamesBoardCover;
+const DELAY = Cover.COVER_DELAY_MS / 1000;
+
+function seeded(seed = 1) {
+  let x = seed >>> 0;
+  return () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+}
+
+test("supported games exclude games without a complete legal AI", () => {
+  assert.deepEqual(Cover.SUPPORTED_GAMES, [2, 3, 4, 6, 7, 8]);
+  assert.equal(Cover.supported(0), false, "Codewords has no AI");
+  assert.equal(Cover.supported(1), false, "Trivial Chase has no AI");
+  assert.equal(Cover.supported(5), false, "Guess Which AI cannot pick/answer/flip");
+  assert.equal(Cover.COVER_DELAY_MS, 20000);
+});
+
+test("brief flicker never triggers cover; sustained silence covers then hands straight back", () => {
+  const session = { step: 1 };
+  const events = [];
+  Cover.reset(session, 2, list => events.push([...list]));
+
+  // Normal heartbeat and a brief flicker under COVER_DELAY_MS.
+  Cover.updateSeats([
+    { seat: 1, name: "Ana", claim: "c1", online: true, away: 2 },
+    { seat: 2, name: "Ben", claim: "c2", online: true, away: DELAY - 0.1 },
+  ]);
+  assert.deepEqual(Cover.covered(), []);
+  assert.equal(events.length, 0);
+
+  // Sustained dropout at DELAY hands seat 2 (index 1) to the computer.
+  Cover.updateSeats([
+    { seat: 1, name: "Ana", claim: "c1", online: true, away: 2 },
+    { seat: 2, name: "Ben", claim: "c2", online: true, away: DELAY },
+  ]);
+  assert.deepEqual(Cover.covered(), [1]);
+  assert.equal(Cover.reason(1), "away");
+  assert.equal(Cover.awayName(1), "Ben");
+  assert.deepEqual(events, [[1]]);
+
+  // Past server online timeout, name stays available and seat remains covered.
+  Cover.updateSeats([
+    { seat: 1, name: "Ana", claim: "c1", online: true, away: 3 },
+    { seat: 2, name: "Ben", claim: "c2", online: false, away: 35 },
+  ]);
+  assert.deepEqual(Cover.covered(), [1]);
+  assert.equal(Cover.awayName(1), "Ben");
+
+  // Phone reconnects -> hands seat straight back.
+  Cover.updateSeats([
+    { seat: 1, name: "Ana", claim: "c1", online: true, away: 1 },
+    { seat: 2, name: "Ben", claim: "c2", online: true, away: 0.2 },
+  ]);
+  assert.deepEqual(Cover.covered(), []);
+  assert.deepEqual(events, [[1], []]);
+});
+
+test("hand-over and return wait until a half-made move finishes", () => {
+  const session = { step: 2 };
+  const events = [];
+  Cover.reset(session, 4, list => events.push([...list]));
+  Cover.setBusy(true);
+
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: false, away: DELAY + 5 }]);
+  assert.deepEqual(Cover.covered(), [], "must not take over mid-move");
+  assert.equal(events.length, 0);
+
+  Cover.setBusy(false);
+  assert.deepEqual(Cover.covered(), [0], "takes over once move settles");
+  assert.deepEqual(events, [[0]]);
+
+  // Now simulate phone returning during another in-flight move.
+  Cover.setBusy(true);
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: true, away: 0.5 }]);
+  assert.deepEqual(Cover.covered(), [0], "must not hand back mid-move");
+  assert.equal(Cover.isPendingReturn(0), true);
+
+  Cover.setBusy(false);
+  assert.deepEqual(Cover.covered(), [], "hands back immediately when move finishes");
+  assert.deepEqual(events, [[0], []]);
+});
+
+test("host manual cover persists for connected phone, suppresses auto-cover when stopped while offline, and clears on reconnect", () => {
+  const session = { step: 3 };
+  const events = [];
+  Cover.reset(session, 7, list => events.push([...list]));
+
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: true, away: 1 }]);
+  // Host covers a connected player (e.g. stepped away from the table).
+  Cover.setManual(0, true);
+  assert.deepEqual(Cover.covered(), [0]);
+  assert.equal(Cover.reason(0), "host");
+
+  // Phone's regular heartbeat must not undo a manual cover set while connected.
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: true, away: 0.5 }]);
+  assert.deepEqual(Cover.covered(), [0]);
+
+  // Host stops covering a seat whose phone is offline: stays uncovered until reconnect.
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: false, away: 40 }]);
+  Cover.setManual(0, false);
+  assert.deepEqual(Cover.covered(), []);
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: false, away: 45 }]);
+  assert.deepEqual(Cover.covered(), [], "must not immediately re-cover after host stopped it");
+
+  // Reconnect clears suppression, so a later dropout can auto-cover again.
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: true, away: 0.5 }]);
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: false, away: DELAY + 2 }]);
+  assert.deepEqual(Cover.covered(), [0]);
+
+  // Host manually covers an offline player, then the phone reconnects -> hands straight back.
+  Cover.setManual(0, true);
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: true, away: 0.5 }]);
+  assert.deepEqual(Cover.covered(), []);
+});
+
+test("unsupported games, permanent bots, and released seats are handled safely", () => {
+  const session = { step: 0 };
+  Cover.reset(session, 0); // Codewords
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: false, away: 60 }]);
+  assert.deepEqual(Cover.covered(), []);
+  assert.equal(Cover.setManual(0, true), false);
+
+  Cover.reset(session, 8); // Mafia
+  Cover.updateSeats(
+    [
+      { seat: 1, name: "Ana", claim: "c1", online: false, away: 60 },
+      { seat: 2, name: "Bot", claim: "c2", online: false, away: 60 },
+    ],
+    { isPermanentBot: i => i === 1 },
+  );
+  assert.deepEqual(Cover.covered(), [0]);
+
+  // Seat released from room disappears from cover state.
+  Cover.updateSeats([]);
+  assert.deepEqual(Cover.covered(), []);
+  assert.equal(Cover.awayName(0), "");
+});
+
+test("You Know AI makes identical legal move regardless of opponents' hidden cards", () => {
+  const K = globalThis.GamesBoardKnow;
+  const g1 = K.create(3, 0, seeded(7));
+  const g2 = structuredClone(g1);
+  // Swap cards between opponents' hands while keeping counts identical.
+  const a = g2.hands[1].pop();
+  const b = g2.hands[2].pop();
+  g2.hands[1].push(b);
+  g2.hands[2].push(a);
+
+  const m1 = K.ai(g1, 2, seeded(99));
+  const m2 = K.ai(g2, 2, seeded(99));
+  assert.deepEqual(m1, m2);
+  const next = K.apply(g1, m1, seeded(100));
+  assert.equal(K.valid(next, 3), true);
+});
+
+test("Battlefleet chooseShot makes identical legal shot regardless of hidden enemy ship positions", () => {
+  const F = globalThis.GamesBoardFleet;
+  const g1 = F.create({ mode: "teams", level: 2, random: seeded(3) });
+  g1.sides[0].ships = F.randomFleet(seeded(10));
+  g1.sides[1].ships = F.randomFleet(seeded(20));
+  g1.phase = "battle";
+  g1.current = 0;
+  g1.left = 1;
+
+  const g2 = structuredClone(g1);
+  g2.sides[1].ships = F.randomFleet(seeded(999));
+
+  const shot1 = F.chooseShot(g1, 0, seeded(42), 2);
+  const shot2 = F.chooseShot(g2, 0, seeded(42), 2);
+  assert.equal(shot1, shot2);
+  assert.equal(F.apply(g1, { type: "fire", cell: shot1 }).events.some(e => e.type === "invalid"), false);
+});
+
+test("Mafia AI makes identical legal choice regardless of hidden non-mate roles", () => {
+  const M = globalThis.GamesBoardMafia;
+  const g1 = M.create(6, { jester: false, reveal: true }, seeded(11));
+  // Pick a villager seat so nobody's role is visible to them.
+  const p = g1.roles.findIndex(r => r === "villager");
+  g1.phase = "vote";
+  const g2 = structuredClone(g1);
+  const others = g2.roles.map((r, i) => i).filter(i => i !== p);
+  // Permute the other seats' secret roles.
+  const firstRole = g2.roles[others[0]];
+  for (let i = 0; i < others.length - 1; i++) g2.roles[others[i]] = g2.roles[others[i + 1]];
+  g2.roles[others.at(-1)] = firstRole;
+
+  const m1 = M.ai(g1, p, seeded(55));
+  const m2 = M.ai(g2, p, seeded(55));
+  assert.deepEqual(m1, m2);
+  const next = M.apply(g1, m1);
+  assert.equal(M.valid(next, 6), true);
+  // TV view never exposes any living player's role.
+  assert.deepEqual(M.view(g1, null).known.every(r => r === null), true);
+});

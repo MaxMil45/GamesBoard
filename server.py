@@ -81,11 +81,14 @@ def store_save(record):
     flush_save()
 
 
+ONLINE_SECONDS = 30
+
+
 def active_players():
     now = time.monotonic()
     return {
         str(seat): {"name": p["name"], "ready": p["ready"], "badge": p["badge"]}
-        for seat, p in lobby.items() if now - p["seen"] < 30
+        for seat, p in lobby.items() if now - p["seen"] < ONLINE_SECONDS
     }
 
 
@@ -97,7 +100,7 @@ def valid_state(data):
             and len(data["title"]) <= 80 and type(data.get("seat")) is int
             and 0 <= data["seat"] <= 12 and type(seats) is int and 0 <= seats <= 12):
         return False
-    for key in ("winners", "noCheer"):
+    for key in ("winners", "noCheer", "covered"):
         if key in data:
             items = data[key]
             if not (isinstance(items, list) and len(items) <= 12 and all(type(n) is int and 1 <= n <= 12 for n in items)):
@@ -240,9 +243,11 @@ class Relay(BaseHTTPRequestHandler):
             return self.reply(result, 200 if result else 204)
         if url.path == ROOM + "seats":
             with changed:
+                now = time.monotonic()
                 active = active_players()
                 seats = [{"seat": n, "name": p["name"], "claim": p["claim"],
-                          "online": str(n) in active} for n, p in sorted(lobby.items())]
+                          "online": str(n) in active,
+                          "away": round(max(0, now - p["seen"]), 1)} for n, p in sorted(lobby.items())]
             return self.reply(seats)
         if url.path == ROOM + "lobby":
             token = (query.get("token", [""])[0] or self.headers.get("X-GamesBoard-Token")
@@ -286,14 +291,17 @@ class Relay(BaseHTTPRequestHandler):
                     view["headline"] = str(state.get("headline", ""))[:200]
                     # Lets a phone that reconnects place a running clock correctly.
                     view["age"] = round((time.monotonic() - state_time) * 1000)
-                    view["controls"] = state["controls"] if owner and playing and state["seat"] in (0, seat) else []
+                    is_covered = seat in state.get("covered", [])
+                    view["controls"] = state["controls"] if owner and playing and not is_covered and state["seat"] in (0, seat) else []
                     # Tonight's score is for everyone, players and watchers alike.
                     view["night"] = state.get("night", [])
                     if "winners" in state:
                         view["winners"] = state["winners"]
                     if "noCheer" in state:
                         view["noCheer"] = state["noCheer"]
-                    view["dashboard"] = state.get("dashboards", {}).get(str(seat)) if owner and playing else None
+                    if "covered" in state:
+                        view["covered"] = state["covered"]
+                    view["dashboard"] = state.get("dashboards", {}).get(str(seat)) if owner and playing and not is_covered else None
             return self.reply(view, 200 if view else 204)
         self.reply(status=404)
 
@@ -384,6 +392,8 @@ class Relay(BaseHTTPRequestHandler):
                 return 403, False
             if state.get("seats", 0) > 0 and seat > state["seats"]:
                 return 403, False
+            if seat in state.get("covered", []):
+                return 409, False
             if (move or not state or type(data.get("id")) is not int
                     or not state.get("since", state["id"]) <= data["id"] <= state["id"]
                     or type(index) is not int or state["seat"] not in (0, seat)
@@ -411,6 +421,8 @@ class Relay(BaseHTTPRequestHandler):
                 acts.append({"seat": seat, "kind": kind, "value": value})
                 changed.notify_all()
                 return 204, False
+            if kind != "cheer" and seat in state.get("covered", []):
+                return 409, False
             if kind not in state.get("open", {}).get(str(seat), []):
                 return 409, False
             if sum(act["seat"] == seat and act["kind"] != "cheer" for act in acts) >= 3:

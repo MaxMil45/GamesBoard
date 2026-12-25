@@ -25,8 +25,8 @@ function isles() {
   let lastTurn = g.current;
   const name = i => C.territories[i].name;
   const armies = n => n + (n === 1 ? " army" : " armies");
-  const auto = () => s.solo && C.actor(g) === 1;
-  const onPhone = p => !hereFor.has(p) && !!phoneNames[p] && !(s.solo && p === 1);
+  const auto = () => playsAsBot(C.actor(g));
+  const onPhone = p => !hereFor.has(p) && (Boolean(phoneNames[p]) || isCovered(p)) && !(s.solo && p === 1);
   const remote = () => !auto() && onPhone(C.actor(g));
   // Log lines name teams as T1 to T4. Show the name the table uses.
   const named = text => text.replace(/\bT([1-4])\b/g,(_,n) => holder(n - 1));
@@ -53,9 +53,16 @@ function isles() {
     table.dispose();
     table = table.flat();
     busy = false;
+    GamesBoardCover.setBusy(false);
     s.match = g;
     if (s === session) render();
   }
+  GamesBoardCover.attach(session, game, () => {
+    if (s !== session || s.completed) return;
+    clearTimeout(timer);
+    if (isCovered(C.actor(g))) reset();
+    render();
+  });
   // Seat 3 is the grey neutral army in a two-team match. The array is shared with the table, so set it before drawing.
   colors[2] = teams === 2 ? "#8d939c" : "#ab84e9";
   const holder = i => teams === 2 && i === 2 ? "Neutral" : player(i);
@@ -84,6 +91,7 @@ function isles() {
       if (!busy) sound(g.last.killed ? "hit" : "miss");
     }
     s.match = busy ? past : g;
+    GamesBoardCover.setBusy(busy);
     render();
     if (busy) fight(prepared);
     else if (battled && g.phase !== "over") conquest(past);
@@ -96,6 +104,7 @@ function isles() {
       if (!busy) return;
       busy = false;
       s.match = g;
+      GamesBoardCover.setBusy(false);
       if (s !== session) return;
       render();
       if (g.phase !== "over") conquest(before);
@@ -118,7 +127,7 @@ function isles() {
     session,
     together:() => setup(),
     open(p) {
-      if (busy || s.solo && p === 1 || g.phase === "over" || p >= g.hands.length) return [];
+      if (busy || playsAsBot(p) || g.phase === "over" || p >= g.hands.length) return [];
       if (setup()) return g.reserve[p] ? ["deploy","auto"] : [];
       if (claiming()) return p === g.current ? ["claim","claimAll"] : [];
       if (p !== C.actor(g)) return [];
@@ -281,7 +290,7 @@ function isles() {
   }
   function panelContent() {
     if (busy) return ["Rolling dice",name(g.last.from)+" → "+name(g.last.to),""];
-    if (auto()) return ["The computer is thinking",{ claim:"Picking its next country.", attack:"Looking for a weak border.", fortify:"Tidying up its lines." }[g.phase] || "Placing its armies.",""];
+    if (auto()) return [isCovered(C.actor(g)) ? "Computer covering " + player(C.actor(g)) : "The computer is thinking",{ claim:"Picking its next country.", attack:"Looking for a weak border.", fortify:"Tidying up its lines." }[g.phase] || "Placing its armies.",""];
     if (remote()) return watchPanel();
     if (trading) return tradePanel();
     if (claiming()) return ["Claim a country","Pick any bare country on the map. Whole " + C.realm.toLowerCase() + "s earn bonus armies every turn.",
@@ -383,7 +392,7 @@ function isles() {
   }
   function cardsPanel() {
     const cards = g.hands[turn];
-    if (onPhone(turn)) return `<section class="ri-hand"><div class="ri-kicker">${player(turn)} holds ${cards.length}${cards.length === 1 ? " card" : " cards"}
+    if (onPhone(turn) || isCovered(turn)) return `<section class="ri-hand"><div class="ri-kicker">${player(turn)} holds ${cards.length}${cards.length === 1 ? " card" : " cards"}
       <span>Next set +${C.tradeValue(g.trades)}</span></div></section>`;
     return `<section class="ri-hand"><div class="ri-kicker">Hand · ${cards.length}
       <span>Next set +${C.tradeValue(g.trades)}</span></div>
@@ -445,7 +454,12 @@ function isles() {
     $.querySelector(".ri-orders .ri-duel ~ .primary")?.focus({preventScroll:true});
     table.update(busy ? past : g,focus.from,focus.to,busy || auto() || remote() ? [] : choices(),spotlit(),tint);
     announce();
-    if (!busy && auto()) timer = setTimeout(() => { if (s === session) act(C.ai(g,prefs.skill,gameRandom)); },claiming() ? 260 : 620);
+    const deployBot = setup() ? g.reserve.findIndex((n, p) => n > 0 && playsAsBot(p)) : -1;
+    if (!busy && deployBot >= 0) timer = setTimeout(() => {
+      if (s === session && setup() && g.reserve[deployBot] > 0 && playsAsBot(deployBot))
+        act({ ...C.ai({ ...g, current:deployBot }, prefs.skill, gameRandom), seat:deployBot });
+    }, 620);
+    else if (!busy && auto()) timer = setTimeout(() => { if (s === session) act(C.ai(g,prefs.skill,gameRandom)); },claiming() ? 260 : 620);
   }
   render();
 }

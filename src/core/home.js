@@ -190,6 +190,7 @@ function nightLine() {
 }
 function home() {
   GamesBoardLoader.cancel();
+  GamesBoardCover.reset();
   game = -1;
   s = {};
   companion = null;   // it holds the last table and everything painted for it
@@ -225,12 +226,39 @@ function joinCode() {
 const seatBadges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
 const seatName = name => String(name).replace(/[<>&"'`]/g, "").trim().slice(0, 16) || "Player";
 function seatPills() {
-  return Object.entries(lobbyPlayers).map(([seat, p]) =>
-    '<span class="seat-pill" style="--team:' + GamesBoardParty.seats[(seat - 1) % 10] + '">' +
-    seatBadges[p.badge] + " " + seatName(p.name) + "</span>").join("");
+  const pills = Object.entries(lobbyPlayers).map(([seat, p]) => {
+    const idx = Number(seat) - 1, covered = game >= 0 && !s.completed && isCovered(idx);
+    return '<span class="seat-pill' + (covered ? " covered" : "") + '" style="--team:' + GamesBoardParty.seats[idx % 10] + '">' +
+      seatBadges[p.badge] + " " + seatName(p.name) + (covered ? " · Computer covering" : "") + "</span>";
+  });
+  if (game >= 0 && !s.completed) {
+    for (const idx of GamesBoardCover.covered()) {
+      if (lobbyPlayers[idx + 1]) continue;
+      pills.push('<span class="seat-pill covered" style="--team:' + GamesBoardParty.seats[idx % 10] + '">' +
+        "🤖 " + seatName(player(idx)) + " · Computer covering</span>");
+    }
+  }
+  return pills.join("");
+}
+function paintCoverBar() {
+  const old = document.querySelector(".cover-bar");
+  const list = game >= 0 && !s.completed ? GamesBoardCover.covered() : [];
+  if (!list.length) {
+    old?.remove();
+    return;
+  }
+  const names = list.map(i => player(i));
+  const who = names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
+  const bar = old || document.createElement("div");
+  bar.className = "cover-bar";
+  bar.setAttribute("role", "status");
+  bar.setAttribute("aria-live", "polite");
+  bar.textContent = "Computer covering " + who;
+  if (!old) document.body.append(bar);
 }
 function paintSeats() {
   const list = $.querySelector(".lobby-seats"), header = $.querySelector("header");
+  paintCoverBar();
   if (list) list.innerHTML = seatPills() || "<small>Nobody has joined yet</small>";
   header.querySelector(".lobby-status")?.remove();
   if (!host || list) return;

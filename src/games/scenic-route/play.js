@@ -11,7 +11,7 @@ function life() {
   }
   let g = s.match, table, timeout, bannerTimer, busy = false, prior = g, picked = g.players[g.current].pos, lastHop = 0;
   const current = () => g.players[g.current];
-  const automated = () => s.solo && g.current === 1;
+  const automated = () => playsAsBot(g.current);
   const money = n => (n < 0 ? "−" : "") + "£" + Math.abs(n).toLocaleString("en-GB");
   const describe = {
     start:"Choose college, with a tuition loan and better careers later, or start working now.",
@@ -43,9 +43,15 @@ function life() {
     table?.dispose();
     table = null;
     busy = false;
+    GamesBoardCover.setBusy(false);
     s.match = g;
     if (s === session) render();
   }
+  GamesBoardCover.attach(session, game, () => {
+    if (s !== session || s.completed) return;
+    clearTimeout(timeout);
+    render();
+  });
   try {
     table = roadTable(colors, inspect, fallback, () => {
       if (!busy && !automated() && g.phase === "spin") act({ type:"spin" });
@@ -61,7 +67,7 @@ function life() {
   companion = {
     session,
     together:() => false,
-    open:i => busy || g.phase === "over" || i !== g.current || isBot(i) ? [] : ["go"],
+    open:i => busy || g.phase === "over" || i !== g.current || playsAsBot(i) ? [] : ["go"],
     act(i, kind, value) {
       if (!this.open(i).includes(kind) || !Array.isArray(value) || value[0] !== s.step) return broadcast();
       const n = value[1];
@@ -76,7 +82,7 @@ function life() {
     },
     view(i) {
       const state = busy ? prior : g;
-      return { kind:"road", step:s.step, seat:i, busy, current:state.current, phase:state.phase, round:state.round, bot:isBot(state.current),
+      return { kind:"road", step:s.step, seat:i, busy, current:state.current, phase:state.phase, round:state.round, bot:playsAsBot(state.current),
         offer:state.current === i ? state.offer?.cards || [] : [], card:!busy && drawn?.seat === i && state.current === i ? drawn : null,
         news:named(state.log.at(-1) || ""), players:state.players.map((p, k) => ({ ...p, name:player(k), color:colors[k], worth:R.worth(state, k) })) };
     },
@@ -99,11 +105,13 @@ function life() {
     const still = !table || document.body.matches(".reduced-motion,.low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (table && result.events.length && !still) {
       busy = true;
+      GamesBoardCover.setBusy(true);
       s.match = prior;
       render();
       table.play(result.events, mover, () => {
         busy = false;
         s.match = g;
+        GamesBoardCover.setBusy(false);
         if (s === session) render();
       }, event => {
         if (s === session) show(event, mover);
@@ -228,7 +236,7 @@ function life() {
   function panelContent() {
     const p = current(), b = R.spaces[p.pos];
     if (busy) return ["On the road", "Following " + player(g.current), " "];
-    if (automated()) return ["Computer’s turn", "Choosing a move…", " "];
+    if (automated()) return [isCovered(g.current) ? "Computer covering " + player(g.current) : "Computer’s turn", "Choosing a move…", " "];
     const last = safeText(named(g.log.at(-1) || ""));
     const others = R.others(g);
     switch (g.phase) {

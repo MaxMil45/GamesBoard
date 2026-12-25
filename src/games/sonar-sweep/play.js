@@ -64,8 +64,9 @@ function sea() {
   const name = side => (ai ? (side === 0 ? D.humanName : D.aiName) : player(side));
   const isReady = side => g.phase !== "place" || Boolean(g.ready?.[side]) || (!g.ready && side < g.placing);
   // A side that plays on its phone does not need a second set of controls on the TV.
-  const onPhone = side => !here && Boolean(phoneNames[side]);
-  const automated = () => ai && g.phase === "battle" && g.current === 1;
+  const onPhone = side => !here && (Boolean(phoneNames[side]) || isCovered(side));
+  const automated = () => g.phase === "battle" && (ai ? g.current === 1 : isCovered(g.current));
+  const coverPlace = () => !ai && g.phase === "place" ? ([0, 1].find(side => isCovered(side) && !isReady(side)) ?? -1) : -1;
   const shooter = () => g.current;
   // Where fleets are visible on this screen: always for a single player, only on request for teams.
   const fleetVisible = () => ai || peekStep === 2;
@@ -83,8 +84,19 @@ function sea() {
     table?.dispose();
     table = null;
     busy = false;
+    GamesBoardCover.setBusy(false);
     if (s === session) render();
   }
+  GamesBoardCover.attach(session, game, () => {
+    if (s !== session || s.completed) return;
+    clearTimeout(timer);
+    timer = 0;
+    if (peekStep && isCovered(peekSide)) {
+      peekStep = 0;
+      peekSide = -1;
+    }
+    render();
+  });
 
   try {
     table = battlefleetTable(g.mode, onCell, fallback);
@@ -99,7 +111,7 @@ function sea() {
     session,
     together: () => !ai && g.phase === "place",
     open(side) {
-      if (busy || side > (ai ? 0 : 1)) return [];
+      if (busy || side > (ai ? 0 : 1) || playsAsBot(side)) return [];
       if (g.phase === "battle") return side === g.current ? ["fire"] : [];
       if (g.phase !== "place" || isReady(side)) return [];
       return F.fleetComplete(g.sides[side].ships) ? ["place", "shuffle", "ready"] : ["place", "shuffle"];
@@ -168,11 +180,13 @@ function sea() {
     if (shot && table) sfx("shell");
     if (shot && table) {
       busy = true;
+      GamesBoardCover.setBusy(true);
       incoming = shot;
       render();
       const started = performance.now();
       table.playShot(shot, g, land, () => {
         busy = false;
+        GamesBoardCover.setBusy(false);
         if (s !== session) return;
         if (g.phase === "over" && performance.now() - started < 50) {
           resultReady = true; // reduced motion: nothing to wait for
@@ -195,11 +209,22 @@ function sea() {
   function aiShot() {
     timer = 0;
     if (s !== session || s.completed || busy || !automated()) return;
-    const cell = F.chooseShot(g, 1, gameRandom);
+    const cell = F.chooseShot(g, g.current, gameRandom);
     if (cell >= 0) {
       cursor = cell;
       act({ type: "fire", cell });
     }
+  }
+  function aiPlace() {
+    timer = 0;
+    if (s !== session || s.completed || busy) return;
+    const side = coverPlace();
+    if (side < 0) return;
+    if (!F.fleetComplete(g.sides[side].ships)) {
+      g = s.match = F.apply(g, { type: "shuffle", side, fleet: F.randomFleet(gameRandom) }).state;
+      s.step++;
+    }
+    act({ type: "ready", side });
   }
 
   function placeAt(cell) {
@@ -251,8 +276,10 @@ function sea() {
   }
 
   function setPeek(step) {
+    const active = g.phase === "place" ? g.placing : g.current;
+    if (step && isCovered(active)) return;
     peekStep = step;
-    peekSide = step ? (g.phase === "place" ? g.placing : g.current) : -1;
+    peekSide = step ? active : -1;
     render();
   }
 
@@ -383,7 +410,7 @@ function sea() {
   }
 
   function privateMap() {
-    if (ai || peekStep !== 2) return "";
+    if (ai || peekStep !== 2 || isCovered(peekSide)) return "";
     const rows = F.fleetRows(g, peekSide);
     const cells = ["<i></i>"];
     for (let c = 1; c <= 10; c++) cells.push(`<b>${c}</b>`);
@@ -401,6 +428,7 @@ function sea() {
   function peekControls() {
     if (ai) return "";
     const who = g.phase === "place" ? g.placing : g.current;
+    if (isCovered(who)) return "";
     if (peekStep === 1) {
       return `<div class="bf-peek" data-tv>
         <div class="bf-warn">Everyone except ${safeText(name(who))}: look away from the screen.</div>
@@ -463,6 +491,12 @@ function sea() {
     const side = g.phase === "place" ? g.placing : g.current;
     const color = D.sides[side].color;
     const notice = message ? `<div class="bf-note" role="alert">${safeText(message)}</div>` : "";
+    if (!ai && isCovered(side)) {
+      return `<section class="bf-panel bf-action bf-remote" style="--team:${color}">
+        <h2>Computer covering ${safeText(player(side))}</h2>
+        <p>${busy ? "Shell in the air…" : g.phase === "place" ? "Finishing fleet placement secretly." : "Choosing the next shot…"}</p>
+      </section>`;
+    }
     if (onPhone(side) && !automated()) {
       const rows = [0, 1].slice(0, ai ? 1 : 2).map(k => {
         const placed = F.fleetStatus(g, k).filter(ship => ship.placed).length;
@@ -622,6 +656,7 @@ function sea() {
     });
     if (g.phase === "battle" || onPad) focusPad();
     if (automated() && !busy && !timer) timer = setTimeout(aiShot, 850);
+    else if (coverPlace() >= 0 && !busy && !timer) timer = setTimeout(aiPlace, 850);
   }
 
   // Keep remote focus near the last square used, even after neighbouring squares are taken.

@@ -54,6 +54,7 @@ class RelayTests(unittest.TestCase):
         server.lobby[1]["seen"] -= 31
         seat = self.get("seats", self.host)[1][0]
         self.assertFalse(seat["online"])
+        self.assertGreaterEqual(seat["away"], 30)
         self.rejected(403, self.post, "release", seat, self.player)
         self.post("release", seat, self.host)
         self.rejected(403, self.post, "lobby", self.join, self.player)
@@ -61,6 +62,39 @@ class RelayTests(unittest.TestCase):
         self.post("lobby", self.join, self.other)
         self.rejected(409, self.post, "release", seat, self.host)
         self.assertEqual(self.get("lobby")[1]["ready"], 1)
+
+    def test_covered_seat_is_blocked_and_handed_back(self):
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=2), self.other)
+        view = dict(
+            id=1, title="You Know", seat=0, seats=2, covered=[1],
+            dashboards={"1": "secret-hand", "2": "other-hand"},
+            controls=[dict(i=0, label="Play", off=False)],
+            open={"1": [], "2": ["play"]},
+        )
+        self.rejected(400, self.post, "state", dict(view, covered=[True]), self.host)
+        self.rejected(400, self.post, "state", dict(view, covered=[13]), self.host)
+        self.post("state", view, self.host)
+
+        covered_view = self.get("state?seat=1", self.player)[1]
+        self.assertEqual(covered_view["covered"], [1])
+        self.assertEqual(covered_view["controls"], [])
+        self.assertIsNone(covered_view["dashboard"])
+        self.rejected(409, self.post, "moves", dict(id=1, i=0, seat=1), self.player)
+        self.rejected(409, self.post, "acts", dict(seat=1, kind="play", value=1), self.player)
+        # Table talk cheers still work while covered.
+        self.assertEqual(self.post("acts", dict(seat=1, kind="cheer", value=1), self.player), 204)
+
+        other_view = self.get("state?seat=2", self.other)[1]
+        self.assertEqual(other_view["dashboard"], "other-hand")
+        self.assertEqual(len(other_view["controls"]), 1)
+
+        # Uncovering restores controls and dashboard at once.
+        self.post("state", dict(view, id=2, covered=[], open={"1": ["play"], "2": ["play"]}), self.host)
+        restored = self.get("state?seat=1", self.player)[1]
+        self.assertEqual(restored["covered"], [])
+        self.assertEqual(restored["dashboard"], "secret-hand")
+        self.assertEqual(len(restored["controls"]), 1)
 
     def test_table_talk(self):
         self.post("lobby", self.join, self.player)
