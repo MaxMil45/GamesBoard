@@ -350,6 +350,8 @@ async function begin(i, room, go) {
   }
   if (game === i && $.querySelector(".setup")) go();
 }
+// Two teams or one, in the match or on the setup page. In two teams, odd seats play for Team 1 and even seats for Team 2.
+const codewordsTeams = () => Number.isInteger(s.step) ? teams : lineUps[0][picked[0] ?? 0][1];
 function lineUp(i) {
   const names = tableNames(i), joined = names.length;
   if (!seatPlans[i]) {
@@ -364,7 +366,10 @@ function lineUp(i) {
     const empty = picked[i] === undefined && GamesBoardCover.supported(i) ? [...names.keys()].filter(k => k < n && !names[k]) : [];
     const note = empty.length ? "<p>" + (empty.length > 1 ? "Seats " : "Seat ") + empty.map(k => k + 1).join(" and ") + (empty.length > 1 ? " are" : " is") +
       " empty, so the computer plays there. Somebody without a phone? Select " + list[at][0] + " and they play on this screen.</p>" : "";
-    return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>" + note,
+    const bare = i === 0 && n === 2 && names.some(Boolean) ? [0, 1].filter(team => !names.some((name, k) => name && k % 2 === team)) : [];
+    const warning = bare.length ? "<p>⚠️ Team " + (bare[0] + 1) + " has no phone yet. Seats " + (bare[0] ? "2, 4 and 6" : "1, 3 and 5") +
+      " are on Team " + (bare[0] + 1) + ". To change seat, tap Edit on your phone. Or play without a phone, on this screen.</p>" : "";
+    return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>" + note + warning,
       begin:() => begin(i, room, () => start(n, !!solo, null, empty)) };
   }
   // Mafia is for people: once there are enough phones, the computers stay out unless somebody asks for them.

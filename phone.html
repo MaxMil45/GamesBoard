@@ -257,7 +257,7 @@
   el("buzz").onchange = () => localStorage.setItem("gamesboard-buzz", el("buzz").checked ? "yes" : "no");
   const buzz = pattern => { if (el("buzz").checked) navigator.vibrate?.(pattern); };
   let badge = Number(localStorage.getItem("gamesboard-badge") ?? Math.floor(Math.random() * 6)) || 0;
-  let wanted = mySeat, taken = {}, held = [], blocked = [], lobbyLoaded = false, eager = false, chosen = false;
+  let wanted = mySeat, taken = {}, held = [], blocked = [], sides = [], lobbyLoaded = false, eager = false, chosen = false;
   let joined = -1, last = "", busy = false, polling, queue = Promise.resolve(), seatSig = "", beating = false, beatAgain = false;
   const withTimeout = (ms = 6000) => typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
   const badges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
@@ -268,7 +268,7 @@
     el("face").textContent = badges[badge];
     el("identity").textContent = myName();
     [...el("badges").children].forEach((b, i) => b.setAttribute("aria-pressed", i === badge));
-    const sig = JSON.stringify([mySeat, wanted, held, blocked, seatColors.map((_, i) => taken[i + 1]?.name || "")]);
+    const sig = JSON.stringify([mySeat, wanted, held, blocked, sides, seatColors.map((_, i) => taken[i + 1]?.name || "")]);
     if (sig !== seatSig) {
       seatSig = sig;
       el("seats").replaceChildren(...seatColors.map((color, i) => {
@@ -279,6 +279,7 @@
         b.append("Seat " + seat, Object.assign(document.createElement("small"), {
           textContent: mine ? "You" : isBlocked ? "Released" : who?.name || (held.includes(seat) ? "Away" : "Free"),
         }));
+        if (sides[i]) b.append(Object.assign(document.createElement("small"), { textContent:sides[i] }));
         b.disabled = (held.includes(seat) || isBlocked) && !mine;
         b.setAttribute("aria-pressed", seat === wanted);
         b.onclick = () => { wanted = seat; chosen = true; identity(); };
@@ -907,6 +908,8 @@
   function render(data, n) {
     if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road","mafia"].includes(data.dashboard?.kind)) buzz(35);
     last = data.id;
+    sides = Array.isArray(data.sides) ? data.sides : [];
+    identity();
     box.replaceChildren();
     const heading = document.querySelector("main > h2"), who = taken[data.seat]?.name;
     heading.hidden = msg.hidden = false;

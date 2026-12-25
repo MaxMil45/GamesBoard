@@ -6,6 +6,7 @@
 - **Leaving no longer stops the game.** When a player taps Watch, moves to another seat or is released, the computer takes over that seat until somebody sits down in it.
 - **Mafia:** after **Use this screen instead**, **Use phones again** sends every secret back to the phones.
 - **Released somebody by mistake?** Press **Allow back** in the Players panel. A new match lets everyone back in as well.
+- **Codewords:** phones show which team each seat is on, and the TV says so before the start when a team has no phone.
 
 ## Slow computers
 

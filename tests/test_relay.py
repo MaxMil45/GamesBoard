@@ -302,6 +302,13 @@ class RelayTests(unittest.TestCase):
         no_token = self.get("lobby")[1]
         self.assertNotIn("blocked", no_token)
 
+    def test_phones_choosing_a_seat_hear_the_teams(self):
+        state = dict(id=1, title="Codewords", seat=0, seats=0, controls=[], sides=["Team 1", "Team 2"])
+        for bad in ("Team 1", [1], ["x" * 21], ["Team"] * 13):
+            self.rejected(400, self.post, "state", dict(state, sides=bad), self.host)
+        self.post("state", state, self.host)
+        self.assertEqual(self.get("state?seat=0", self.player)[1]["sides"], ["Team 1", "Team 2"])
+
     def test_released_phones_may_be_allowed_back(self):
         def release(seat):
             self.post("release", next(s for s in self.get("seats", self.host)[1] if s["seat"] == seat), self.host)

@@ -111,7 +111,9 @@ server.stderr.pipe(process.stderr);
     console.log("Leaving a seat in the middle of a match passed");
     }
     if (part !== "gaps") {
+    await tv.evaluate(() => home());
     await sit(cy, "Cy", 3);
+    await sit(ben, "Ben", 2);
 
     // A phone that is asleep when the match starts still has its place, and wakes up in it.
     const ana = await open(base, { width:390, height:844 }), asleep = () => tv.waitForFunction(() => !phoneNames.includes("Ana") && roomNames().includes("Ana"));
@@ -164,6 +166,31 @@ server.stderr.pipe(process.stderr);
     await stuck.waitFor({ state:"detached" });
     await sit(ben, "Ben", 3);
     console.log("Release and allow back passed");
+
+    // Codewords: seats 1 and 3 are both on Team 1. The phones say so while choosing a seat, and the TV warns.
+    const warning = tv.locator(".setup-card").getByText("Team 2 has no phone yet"), labels = () => ana.locator("#seats button").allInnerTexts();
+    await tv.evaluate(() => home());
+    await sit(cy, "Cy", 5);
+    await sit(ana, "Ana", 1);
+    await tv.evaluate(() => intro(0));
+    await warning.waitFor();
+    await ana.locator("#edit").click();
+    await ana.locator("#seats").getByText("Team 2").first().waitFor();
+    assert.deepEqual((await labels()).map(text => /Team \d/.exec(text)?.[0]), ["Team 1","Team 2","Team 1","Team 2","Team 1","Team 2",...Array(await ana.locator("#seats button").count() - 6)]);
+    if (process.env.SHOTS) { await tv.screenshot({ path:process.env.SHOTS + "/tv.png" }); await ana.screenshot({ path:process.env.SHOTS + "/phone.png" }); }
+    // One team together needs no labels and no warning.
+    await tv.getByRole("button", { name:"Co-operative" }).click();
+    await ana.locator("#seats").getByText("Team 2").first().waitFor({ state:"detached" });
+    assert.equal(await warning.count(), 0);
+    await tv.getByRole("button", { name:"Two teams" }).click();
+    await warning.waitFor();
+    // Starting is still possible, and the phones keep saying which team a seat is on.
+    await start(0);
+    await ana.locator("#seats").getByText("Team 2").first().waitFor();
+    await sit(ana, "Ana", 2);
+    await tv.evaluate(() => { home(); intro(0); });
+    await warning.waitFor({ state:"detached" });
+    console.log("Codewords teams passed");
     }
     assert.deepEqual(errors, []);
   } finally {

@@ -1012,6 +1012,7 @@
         // Teammates act through their own screens, so no phone may press the TV's buttons.
         if (companion.seats) Object.assign(state, { seat: 0, seats: companion.seats, controls: [] });
       }
+      if (game === 0 && !s.completed && codewordsTeams() === 2) state.sides = Array.from({ length: 6 }, (_, i) => "Team " + (i % 2 + 1));
       const night = GamesBoardParty.night();
       if (night.games) state.night = GamesBoardParty.standing(night).slice(0, 8).map(([name, wins]) => [name.slice(0, 40), Math.floor(wins)]);
       const now = JSON.stringify([game, s.step, state.seat, state.controls]);

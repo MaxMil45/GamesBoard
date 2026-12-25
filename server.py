@@ -107,6 +107,9 @@ def valid_state(data):
             items = data[key]
             if not (isinstance(items, list) and len(items) <= 12 and all(type(n) is int and 1 <= n <= 12 for n in items)):
                 return False
+    sides = data.get("sides", [])
+    if not (isinstance(sides, list) and len(sides) <= 12 and all(isinstance(side, str) and len(side) <= 20 for side in sides)):
+        return False
     night = data.get("night", [])
     if not (isinstance(night, list) and len(night) <= 12 and all(
             isinstance(row, list) and len(row) == 2 and isinstance(row[0], str) and len(row[0]) <= 40
@@ -320,6 +323,8 @@ class Relay(BaseHTTPRequestHandler):
                     view["controls"] = state["controls"] if owner and playing and not is_covered and state["seat"] in (0, seat) else []
                     # Tonight's score is for everyone, players and watchers alike.
                     view["night"] = state.get("night", [])
+                    # Which team each seat is on, for phones that are choosing one.
+                    view["sides"] = state.get("sides", [])
                     if "awards" in state:
                         view["awards"] = state["awards"]
                     if "winners" in state:
