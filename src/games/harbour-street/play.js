@@ -14,7 +14,7 @@ function oligopoly() {
   // Also screen-only: the state on show while a move plays out, the deed being inspected, the last
   // auction lot staged, a passing announcement, and the cash changes to flash on the ledger.
   let past = null, inspected = null, stagedLot = null, watching = false;
-  let notice = null, noticeTimer, flash = null, lastHop = 0;
+  let notice = null, noticeTimer, rollTimer, flash = null, lastHop = 0;
   const current = () => g.players[g.current];
   const target = () => g.auction?.lots[0] ?? current().pos;
   const bots = g.players.map((_,i) => i).filter(isBot), people = g.players.map((_,i) => i).filter(i => !isBot(i));
@@ -69,7 +69,7 @@ function oligopoly() {
     if (event.dice) {
       sfx("dice");
       const [x, y] = event.dice, still = document.body.matches(".reduced-motion, .low-power") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => {
+      rollTimer = setTimeout(() => {
         // Without motion the move is already over, so the total only gives way to other news.
         if (s === session && (busy || still && !notice)) announce(`<b>${x} + ${y} = ${x + y}</b>${x === y ? "<span>Doubles!</span>" : ""}`, "op-rolled", still ? 2000 : 1300);
       }, still ? 0 : ms);
@@ -84,6 +84,8 @@ function oligopoly() {
   }
   function showCard({ deck, id }, ms) {
     sfx("card");
+    // A card can be drawn before a slow machine has got round to showing the total. The total must not replace it.
+    clearTimeout(rollTimer);
     announce(`<small>${H.deckNames[deck]}</small><p>${H.decks[deck][id].text}</p>`, "op-card op-card-" + deck.toLowerCase(), ms);
   }
   function announce(html, kind, ms) {
@@ -775,7 +777,11 @@ function oligopoly() {
         if (paddle >= 0) (places[paddle] && !places[paddle].disabled ? places[paddle] : places.find(x => !x.disabled))?.focus();
       } else {
         const wait = { rent:3000, own:1500, grow:1500, ai:2500 }[takeover.kind];
-        if (wait) timeout = setTimeout(() => { if (s === session && takeover) closeTakeover(); }, wait);
+        // Count from when it is on the screen: a slow machine can take seconds to draw it. Two frames, because
+        // the first one is asked for before anything is painted.
+        if (wait) requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (scene.isConnected) timeout = setTimeout(() => { if (s === session && takeover) closeTakeover(); }, wait);
+        }));
         return;
       }
       stagedLot = takeover.index;

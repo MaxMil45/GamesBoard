@@ -1,5 +1,11 @@
 # Changelog
 
+## Slow computers
+
+- **Oligopoly:** the drawn card is no longer replaced by the dice total when the computer stalls.
+- **Oligopoly:** city screens that close themselves now count from when they are on the screen, so they can be read.
+- The GitHub tests run each suite on its own.
+
 ## The Road of Life, redesigned
 
 - **The road goes somewhere.** It climbs from the campus to a mountain pass and drops to the beach, with bridges over a river, a ravine and a stream of lava. Cars tilt as they climb.
