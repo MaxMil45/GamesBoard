@@ -510,3 +510,79 @@ test("cards to a hub pay double, to a utility ten times the dice, and a birthday
   const birthday = H.decks.Treasury.findIndex(c => c.each);
   assert.deepEqual(visit("Treasury",birthday,14), [1514,1490,0]);
 });
+
+test("quick start deals equal deeds, charges printed prices, keeps £300, avoids complete sets and passes save checks", () => {
+  const hasFullSet = (g, id) => {
+    const owned = H.owned(g, id);
+    return owned.some(b => {
+      const group = H.board.filter(x => b.kind === "street" ? x.set === b.set : x.kind === b.kind);
+      return group.every(x => g.deeds[x.index].owner === id);
+    });
+  };
+  const makeRng = seed => {
+    let s = seed >>> 0;
+    return () => ((s = Math.imul(s, 1664525) + 1013904223 >>> 0) / 2**32);
+  };
+  // Quick start off matches the original start exactly.
+  for (const count of [2, 3, 4]) {
+    for (const limit of [0, 12, 24]) {
+      const plain = H.create(count, limit);
+      assert.deepEqual(H.create(count, limit, {}, { quick: false }), plain);
+      assert.ok(plain.deeds.every(d => d.owner === -1 && d.level === 0 && !d.mortgaged));
+      assert.ok(plain.players.every(p => p.cash === 1500));
+      assert.deepEqual(plain.log, []);
+    }
+  }
+  // Many random seeds for 2, 3 and 4 teams, plus degenerate constant RNGs that exercise the fallback.
+  const expected = { 2:5, 3:4, 4:3 };
+  const sources = [
+    ...Array.from({ length: 120 }, (_, i) => makeRng(1000 + i * 7919)),
+    () => 0,
+    () => 0.999999,
+  ];
+  for (const count of [2, 3, 4]) {
+    for (const [k, rng] of sources.entries()) {
+      const limit = [0, 12, 24][k % 3];
+      const g = H.create(count, limit, {}, { quick: true, random: rng });
+      assert.equal(g.limit, limit);
+      assert.ok(H.valid(g, count));
+      assert.ok(H.valid(JSON.parse(JSON.stringify(g)), count));
+      const allDealt = [];
+      for (let id = 0; id < count; id++) {
+        const mine = H.owned(g, id);
+        assert.equal(mine.length, expected[count]);
+        const spent = mine.reduce((sum, b) => sum + b.price, 0);
+        assert.equal(g.players[id].cash, 1500 - spent);
+        assert.ok(g.players[id].cash >= 300, `team ${id} had cash ${g.players[id].cash}`);
+        assert.equal(H.worth(g, id), 1500);
+        assert.equal(hasFullSet(g, id), false);
+        for (const b of mine) {
+          assert.ok(b.price > 0);
+          assert.equal(g.deeds[b.index].level, 0);
+          assert.equal(g.deeds[b.index].mortgaged, false);
+          allDealt.push(b.index);
+        }
+      }
+      assert.equal(new Set(allDealt).size, count * expected[count]);
+      assert.equal(g.log.length, count);
+      for (let id = 0; id < count; id++) {
+        assert.ok(g.log[id].startsWith("T" + (id + 1) + " dealt "));
+      }
+    }
+  }
+  // Same random seed reproduces the exact same opening deal.
+  const a = H.create(3, 12, {}, { quick: true, random: makeRng(77) });
+  const b = H.create(3, 12, {}, { quick: true, random: makeRng(77) });
+  assert.deepEqual(a, b);
+  // Computers play a quick-start match to completion with valid saved states throughout.
+  const rng = makeRng(2026);
+  const die = () => 1 + Math.floor(rng() * 6);
+  let g = H.create(4, 12, {}, { quick: true, random: rng });
+  for (let i = 0; i < 1200 && g.phase !== "over"; i++) {
+    assert.ok(H.valid(g, 4));
+    const action = H.ai(g, 2);
+    if (action.type === "roll") action.dice = [die(), die()];
+    g = H.apply(g, action).state;
+  }
+  assert.equal(g.phase, "over");
+});

@@ -20,14 +20,50 @@ globalThis.GamesBoardHarbour = (() => {
   function check(ok) {
     if (!ok) throw new RangeError("Illegal Oligopoly action");
   }
-  function create(count, limit = 0, order = {}) {
+  const dealSize = count => ({ 2:5, 3:4, 4:3 })[count];
+  function dealDeeds(count, random = Math.random) {
+    const per = dealSize(count), pool = board.filter(b => b.price);
+    const hasSet = hand => {
+      const ids = new Set(hand.map(b => b.index));
+      return hand.some(b => group(b).every(x => ids.has(x.index)));
+    };
+    const withinBudget = hand => hand.reduce((sum, b) => sum + b.price, 0) <= 1200;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const deck = pool.slice();
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      const hands = Array.from({length:count}, (_, i) => deck.slice(i * per, (i + 1) * per));
+      if (hands.every(hand => withinBudget(hand) && !hasSet(hand))) return hands;
+    }
+    // Deterministic fallback if a caller's random source keeps failing the constraints.
+    const buckets = new Map();
+    for (const b of pool) {
+      const key = b.kind === "street" ? b.set : b.kind;
+      buckets.set(key, [...(buckets.get(key) || []), b]);
+    }
+    const lists = [...buckets.values()], longest = Math.max(...lists.map(list => list.length));
+    const interleaved = [];
+    for (let k = 0; k < longest; k++) for (const list of lists) if (list[k]) interleaved.push(list[k]);
+    return Array.from({length:count}, (_, i) => interleaved.slice(0, count * per).filter((_, k) => k % count === i));
+  }
+  function create(count, limit = 0, order = {}, opts = {}) {
     check(Number.isInteger(count) && count >= 2 && count <= 4 && Number.isInteger(limit) && limit >= 0);
     const players = Array.from({length:count}, () => ({ cash:1500, pos:0, cell:0, cards:[], out:false }));
     const decksInPlay = {};
     for (const key of Object.keys(decks)) decksInPlay[key] = order[key]?.slice() ?? decks[key].map((_, i) => i);
-    return { players, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
+    const g = { players, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
       dice:[1,1], deeds:board.map(() => ({ owner:-1, level:0, mortgaged:false })),
       log:[], traded:false, history:[], earned:{}, snubs:{} };
+    if (opts.quick) {
+      dealDeeds(count, opts.random || Math.random).forEach((hand, id) => {
+        players[id].cash -= hand.reduce((sum, b) => sum + b.price, 0);
+        for (const b of hand) g.deeds[b.index].owner = id;
+        log(g, "T" + (id + 1) + " dealt " + hand.map(b => b.name).join(", "));
+      });
+    }
+    return g;
   }
   function supply(g) {
     let houses = 32, hotels = 12;

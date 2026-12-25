@@ -6,7 +6,7 @@ function oligopoly() {
   if (!s.match) {
     const order = {};
     for (const [key, cards] of Object.entries(H.decks)) order[key] = shuffle(cards.map((_,i) => i));
-    s.match = H.create(teams, prefs.rounds, order);
+    s.match = H.create(teams, prefs.rounds, order, { quick: !!prefs.quick, random: gameRandom });
   }
   let g = s.match, table, cityStage, staged = false, timeout, menu, draft, busy = false;
   // The city takeover is screen-only state: it is never saved, so a resumed match shows the normal panel.
