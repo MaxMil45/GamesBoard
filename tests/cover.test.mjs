@@ -213,3 +213,32 @@ test("Mafia AI makes identical legal choice regardless of hidden non-mate roles"
   // TV view never exposes any living player's role.
   assert.deepEqual(M.view(g1, null).known.every(r => r === null), true);
 });
+
+test("a sleeping phone's player is asked to wake it, twice at most, before the computer plays", t => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  Cover.reset({ step: 1 }, 7);
+  const seats = away => [{ seat: 1, name: "Ana", claim: "a", online: true, away: 0 }, { seat: 2, name: "Ben", claim: "b", online: away < 20, away }];
+  Cover.updateSeats(seats(DELAY));
+  assert.equal(Cover.turn(0), 0, "Ana is here");
+  assert.equal(Cover.turn(1), Cover.WAKE_MS);
+  assert.deepEqual(Cover.waking(), [1]);
+  t.mock.timers.tick(5000);
+  assert.equal(Cover.turn(1), Cover.WAKE_MS - 5000, "drawing again does not restart the wait");
+  t.mock.timers.tick(Cover.WAKE_MS);
+  assert.equal(Cover.turn(1), 0);
+  assert.deepEqual(Cover.waking(), []);
+  Cover.turn(0);
+  assert.equal(Cover.turn(1), Cover.WAKE_MS, "second chance");
+  Cover.turn(0);
+  assert.equal(Cover.turn(1), 0, "no third wait");
+  // Waking the phone ends the cover and earns the chances back.
+  Cover.updateSeats(seats(0));
+  assert.deepEqual(Cover.covered(), []);
+  Cover.turn(0);
+  Cover.updateSeats(seats(DELAY));
+  assert.equal(Cover.turn(1), Cover.WAKE_MS);
+  // A seat the host covers by hand never waits.
+  Cover.reset({ step: 1 }, 7);
+  Cover.setManual(1, true);
+  assert.equal(Cover.turn(1), 0);
+});

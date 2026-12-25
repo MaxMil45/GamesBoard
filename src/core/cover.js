@@ -21,6 +21,17 @@ globalThis.GamesBoardCover = (() => {
   const suppressed = new Set(); // 0-based seats host uncovered while still offline
   const active = new Set();// 0-based seats currently committed as covered (never changes while busy)
   let onChange = null;
+  // A phone that locked itself looks just like one that left, so its player gets a moment to wake it
+  // before the computer takes their turn. After missing two in a row, the computer plays straight away.
+  const WAKE_MS = 12000, WAKE_TRIES = 2;
+  const missed = new Map(); // 0-based seat -> turns missed since its phone was last here
+  let turnKey = null, wakeSeats = [], wakeUntil = 0;
+
+  function clearTurn() {
+    turnKey = null;
+    wakeSeats = [];
+    wakeUntil = 0;
+  }
 
   function reset(nextSession = null, nextGame = -1, changeFn = null) {
     session = nextSession;
@@ -31,6 +42,8 @@ globalThis.GamesBoardCover = (() => {
     manual.clear();
     suppressed.clear();
     active.clear();
+    missed.clear();
+    clearTurn();
   }
 
   // Attach a running game's change handler without clearing covers already toggled for this match.
@@ -92,6 +105,7 @@ globalThis.GamesBoardCover = (() => {
         // If host covered it while the phone was still connected, keep the host's choice.
         suppressed.delete(index);
         auto.delete(index);
+        missed.delete(index);
         if (manual.has(index) && wasAway) manual.delete(index);
       } else if (!suppressed.has(index)) {
         auto.add(index);
@@ -104,6 +118,7 @@ globalThis.GamesBoardCover = (() => {
         auto.delete(index);
         manual.delete(index);
         suppressed.delete(index);
+        missed.delete(index);
       }
     }
     if (syncActive()) onChange?.(covered());
@@ -141,6 +156,21 @@ globalThis.GamesBoardCover = (() => {
     return false;
   }
 
+  // Say whose turn it is each time a game draws. Returns how long the computer should still wait.
+  // `key` names the turn, for phases where several seats act at once.
+  function turn(who, key = who) {
+    if (key !== turnKey) {
+      clearTurn();
+      turnKey = key;
+      wakeSeats = [who].flat().filter(i => isCovered(i) && auto.has(i) && !manual.has(i) && (missed.get(i) || 0) < WAKE_TRIES);
+      for (const i of wakeSeats) missed.set(i, (missed.get(i) || 0) + 1);
+      if (wakeSeats.length) wakeUntil = Date.now() + WAKE_MS;
+    }
+    return waking().length ? wakeUntil - Date.now() : 0;
+  }
+  // Seats whose players are being asked to wake their phone.
+  const waking = () => Date.now() < wakeUntil ? wakeSeats.filter(isCovered) : [];
+
   const isCovered = index => isActiveMatch() && active.has(index);
   const covered = () => isActiveMatch() ? [...active].sort((a, b) => a - b) : [];
   const isManual = index => manual.has(index);
@@ -153,6 +183,7 @@ globalThis.GamesBoardCover = (() => {
 
   return {
     COVER_DELAY_MS,
+    WAKE_MS,
     SUPPORTED_GAMES,
     supported,
     reset,
@@ -161,6 +192,8 @@ globalThis.GamesBoardCover = (() => {
     setManual,
     setBusy,
     flush,
+    turn,
+    waking,
     isCovered,
     covered,
     isManual,

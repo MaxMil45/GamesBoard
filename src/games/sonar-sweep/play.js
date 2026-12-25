@@ -655,7 +655,8 @@ function sea() {
       };
     });
     if (g.phase === "battle" || onPad) focusPad();
-    if (automated() && !busy && !timer) timer = setTimeout(aiShot, 850);
+    const hold = busy || g.phase !== "battle" ? 0 : coverWait(g.current);
+    if (automated() && !busy && !timer) timer = setTimeout(aiShot, hold + 850);
     else if (coverPlace() >= 0 && !busy && !timer) timer = setTimeout(aiPlace, 850);
   }
 

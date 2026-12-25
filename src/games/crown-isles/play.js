@@ -454,12 +454,13 @@ function isles() {
     $.querySelector(".ri-orders .ri-duel ~ .primary")?.focus({preventScroll:true});
     table.update(busy ? past : g,focus.from,focus.to,busy || auto() || remote() ? [] : choices(),spotlit(),tint);
     announce();
+    const hold = busy || setup() ? 0 : coverWait(C.actor(g));
     const deployBot = setup() ? g.reserve.findIndex((n, p) => n > 0 && playsAsBot(p)) : -1;
     if (!busy && deployBot >= 0) timer = setTimeout(() => {
       if (s === session && setup() && g.reserve[deployBot] > 0 && playsAsBot(deployBot))
         act({ ...C.ai({ ...g, current:deployBot }, prefs.skill, gameRandom), seat:deployBot });
     }, 620);
-    else if (!busy && auto()) timer = setTimeout(() => { if (s === session) act(C.ai(g,prefs.skill,gameRandom)); },claiming() ? 260 : 620);
+    else if (!busy && auto()) timer = setTimeout(() => { if (s === session) act(C.ai(g,prefs.skill,gameRandom)); },hold + (claiming() ? 260 : 620));
   }
   render();
 }

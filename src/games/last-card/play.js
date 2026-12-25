@@ -344,8 +344,9 @@ function know() {
     if (hunters.length && Math.random() < [.3,.6,.9][level]) catcher = setTimeout(() => {
       if (s === session && g.exposed !== null) act({ type:"catch", seat:hunters[Math.floor(Math.random() * hunters.length)] });
     }, 1500 + Math.random() * 1300);
+    const hold = coverWait(g.current);
     if (playsAsBot(g.current)) timer = setTimeout(() => { if (s === session) act(K.ai(g, level, gameRandom)); },
-      g.exposed !== null ? 3000 : effect || g.event.count > 1 ? 2300 : 1350);
+      hold + (g.exposed !== null ? 3000 : effect || g.event.count > 1 ? 2300 : 1350));
     const botJumpCard = p => {
       const options = K.jumps(g, p);
       if (!options.length) return null;

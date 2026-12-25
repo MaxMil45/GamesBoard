@@ -822,9 +822,10 @@ function oligopoly() {
         (places.find(x => x.innerText.replace("✓ ","").trim() === held) || places[0])?.focus();
       }
     }
+    const hold = busy || g.auction ? 0 : coverWait(H.actor(g));
     if (!busy && automated() && !stranded()) timeout = setTimeout(() => {
       if (s === session) act(H.ai(g,prefs.skill));
-    }, brisk() ? 300 : g.offer ? 1000 : 650);
+    }, hold + (brisk() ? 300 : g.offer ? 1000 : 650));
   }
   render();
 }

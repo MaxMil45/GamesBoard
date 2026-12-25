@@ -247,14 +247,23 @@ function paintCoverBar() {
     old?.remove();
     return;
   }
-  const names = list.map(i => player(i));
+  const waking = GamesBoardCover.waking();
+  const names = (waking.length ? waking : list).map(i => player(i));
   const who = names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
   const bar = old || document.createElement("div");
   bar.className = "cover-bar";
   bar.setAttribute("role", "status");
   bar.setAttribute("aria-live", "polite");
-  bar.textContent = "Computer covering " + who;
+  bar.classList.toggle("waking", waking.length > 0);
+  const text = waking.length ? who + ", wake your phone to play!" : "Computer covering " + who;
+  if (bar.textContent !== text) bar.textContent = text;
   if (!old) document.body.append(bar);
+}
+// Games call this when they draw a turn, and add the wait to their computer's thinking time.
+function coverWait(who, key) {
+  const wait = GamesBoardCover.turn(who, key);
+  paintCoverBar();
+  return wait;
 }
 function paintSeats() {
   const list = $.querySelector(".lobby-seats"), header = $.querySelector("header");

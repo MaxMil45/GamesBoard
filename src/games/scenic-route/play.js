@@ -329,9 +329,10 @@ function life() {
       stage.append(table.canvas);
       if (!busy) table.update(view());
     } else stage.append(roadFlat(g, colors, inspect, picked));
+    const hold = busy ? 0 : coverWait(g.current);
     if (!busy && automated()) timeout = setTimeout(() => {
       if (s === session) act(R.ai(g, s.settings?.skill ?? 1));
-    }, 650);
+    }, hold + 650);
   }
   render();
 }

@@ -222,7 +222,10 @@ function mafia() {
     clearInterval(tick);
     clearTimeout(lateTimer);
     if (["roles","night","vote"].includes(g.phase)) {
-      const bots = M.waiting(g).filter(playsAsBot);
+      // Only the vote waits for a sleeping phone. Naming someone at night would hint at their role.
+      const hold = g.phase === "vote" ? coverWait(M.waiting(g), "vote " + stamp()) : 0;
+      const bots = M.waiting(g).filter(p => playsAsBot(p) && !(hold && isCovered(p)));
+      if (hold) later(render, hold);
       // A computer in the Mafia lets a person choose first.
       const ready = bots.filter(p => g.phase !== "night" || g.roles[p] !== "mafia" || !M.mates(g, p).some(i => !playsAsBot(i) && g.alive[i] && g.picks[i] === null));
       if (ready.length) later(() => act(M.ai(g, ready[Math.floor(gameRandom() * ready.length)], gameRandom)), g.phase === "roles" ? 60 : 700 + Math.random() * 900);
