@@ -169,7 +169,7 @@ function joinRoom() {
       if (inMatch) GamesBoardCover.updateSeats(seats, {
         isPermanentBot: isBot,
         inMatch,
-        maxSeats: game === 8 ? 10 : [1, 7].includes(game) ? 6 : 4,
+        maxSeats: teams,
       });
       const sig = JSON.stringify([seats, canCover ? GamesBoardCover.covered() : []]);
       if (!force && sig === lastSeats) return;

@@ -127,11 +127,12 @@ globalThis.GamesBoardCover = (() => {
         auto.add(index);
       }
     }
-    // Clear state for any seat that was released from the room.
+    // A seat somebody left (Watch, Release or another seat) goes to the computer until somebody takes it.
     for (const index of [...known.keys()]) {
       if (!present.has(index)) {
         known.delete(index);
-        auto.delete(index);
+        if (inMatch && supported(gameId) && index < maxSeats && !isPermanentBot(index)) auto.add(index);
+        else auto.delete(index);
         manual.delete(index);
         suppressed.delete(index);
         missed.delete(index);

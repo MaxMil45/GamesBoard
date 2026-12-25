@@ -1145,7 +1145,7 @@
               GamesBoardCover.updateSeats(seats, {
                 isPermanentBot: isBot,
                 inMatch: game >= 0 && Number.isInteger(s.step) && !s.completed,
-                maxSeats: game === 8 ? 10 : [1, 7].includes(game) ? 6 : 4,
+                maxSeats: teams,
               });
             }
           } catch {}

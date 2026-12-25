@@ -87,6 +87,28 @@ server.stderr.pipe(process.stderr);
     assert.deepEqual((await table()).computers, []);
     await tv.evaluate(() => { delete picked[3]; home(); });
     console.log("Gaps between the seats passed");
+
+    // Leaving in the middle of a match: Ben watches on his own turn, comes back, and later moves to another seat.
+    await sit(ben, "Ben", 1);
+    await sit(cy, "Cy", 2);
+    await start(3);
+    await plays(ben, 1);
+    assert.equal(await tv.evaluate(() => turn), 0);
+    await ben.locator("#edit").click();
+    await ben.evaluate(() => document.getElementById("watch").click()); // Only shown when every seat is taken.
+    await tv.waitForFunction(() => isCovered(0) && !isCovered(1));
+    await tv.waitForFunction(() => turn === 1); // The computer played on.
+    await sit(ben, "Ben", 1);
+    await tv.waitForFunction(() => !isCovered(0));
+    await plays(ben, 1);
+    await sit(ben, "Ben", 4);
+    await tv.waitForFunction(() => isCovered(0));
+    await sit(ben, "Ben", 1);
+    await tv.waitForFunction(() => !isCovered(0));
+    // Released by the host.
+    await tv.evaluate(async () => hostRequest("release", JSON.stringify((await (await hostRequest("seats")).json()).find(p => p.name === "Ben"))));
+    await tv.waitForFunction(() => isCovered(0));
+    console.log("Leaving a seat in the middle of a match passed");
     }
     if (part !== "gaps") {
     await sit(cy, "Cy", 3);

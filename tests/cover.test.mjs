@@ -79,6 +79,8 @@ test("brief flicker never triggers cover; sustained silence covers then hands st
 test("hand-over and return wait until a half-made move finishes", () => {
   const session = { step: 2 };
   const events = [];
+  Cover.reset();
+  Cover.updateSeats([]);
   Cover.reset(session, 4, list => events.push([...list]));
   Cover.setBusy(true);
 
@@ -151,10 +153,41 @@ test("unsupported games, permanent bots, and released seats are handled safely",
   );
   assert.deepEqual(Cover.covered(), [0]);
 
-  // Seat released from room disappears from cover state.
-  Cover.updateSeats([]);
-  assert.deepEqual(Cover.covered(), []);
+  // A seat released from the room is played by the computer. A permanent bot stays what it was.
+  Cover.updateSeats([], { isPermanentBot: i => i === 1 });
+  assert.deepEqual(Cover.covered(), [0]);
   assert.equal(Cover.awayName(0), "");
+});
+
+test("a seat somebody left is covered until somebody takes it", () => {
+  const ana = { seat: 1, name: "Ana", claim: "c1", online: true, away: 0 }, ben = { seat: 2, name: "Ben", claim: "c2", online: true, away: 0 };
+  const cy = { seat: 3, name: "Cy", claim: "c3", online: true, away: 0 };
+  const update = list => Cover.updateSeats(list, { maxSeats: 2 });
+  Cover.reset({ step: 0 }, 3);
+  update([ana, ben, cy]);
+  // Ana taps Watch, or the host releases her. Her turn does not wait for a phone.
+  update([ben, cy]);
+  assert.deepEqual(Cover.covered(), [0]);
+  assert.equal(Cover.turn(0), 0);
+  // Cy, who was only watching, leaves too. That is no seat in this match.
+  update([ben]);
+  assert.deepEqual(Cover.covered(), [0]);
+  // Ben moves over to her seat, so his own is the empty one now.
+  update([{ ...ben, seat: 1 }]);
+  assert.deepEqual(Cover.covered(), [1]);
+  // Ana comes back in the other seat.
+  update([{ ...ben, seat: 1 }, { ...ana, seat: 2 }]);
+  assert.deepEqual(Cover.covered(), []);
+  // The host can still hand an empty seat to somebody at the TV.
+  update([{ ...ben, seat: 1 }]);
+  Cover.setManual(1, false);
+  update([{ ...ben, seat: 1 }]);
+  assert.deepEqual(Cover.covered(), []);
+
+  // Between matches nobody is covered.
+  Cover.reset();
+  update([]);
+  assert.deepEqual(Cover.covered(), []);
 });
 
 test("the computer plays empty seats until somebody sits down", () => {
