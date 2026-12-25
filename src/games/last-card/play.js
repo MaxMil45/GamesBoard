@@ -68,7 +68,7 @@ function know() {
   let table, timer, catcher, jumper, chosen = null, ink = null, shownTo = null, shownDismissed = -1, effect = null;
   let here = false; // someone with a phone has asked to play on this screen instead
   const seats = Array.from({ length:teams }, (_, i) => i);
-  const sharing = () => seats.filter(p => !isBot(p) && (here || !phoneNames[p]));
+  const sharing = () => seats.filter(p => !playsAsBot(p) && (here || !phoneNames[p]));
   const pendingShown = () => Boolean(g.shown && sharing().includes(g.shown.to) && g.shown.to !== g.current && shownDismissed !== g.tick);
   const count = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const inkName = c => K.colors[c].toLowerCase();
@@ -102,6 +102,13 @@ function know() {
     clearTimeout(jumper);
     table.dispose();
   }).observe($, { childList:true });
+  GamesBoardCover.attach(session, game, () => {
+    if (s !== session || s.completed) return;
+    clearTimeout(timer);
+    clearTimeout(catcher);
+    clearTimeout(jumper);
+    render();
+  });
 
   // What just happened, in a sentence for the room.
   function story() {
@@ -180,7 +187,7 @@ function know() {
     session,
     together:() => false,
     open(p) {
-      if (isBot(p) || g.phase === "over") return [];
+      if (playsAsBot(p) || g.phase === "over") return [];
       if (g.phase === "round") return ["next"];
       const turnMoves = { play:["play","draw"], stack:["play","draw"], drawn:K.mayKeep(g) ? ["play","keep"] : ["play"], color:["color"], challenge:["accept","challenge"] };
       const mine = p !== g.current ? [] : turnMoves[g.phase];
@@ -333,12 +340,13 @@ function know() {
   function plan() {
     if (g.result || pendingShown()) return;
     const level = s.settings.level;
-    const hunters = seats.filter(p => isBot(p) && canCatch(p));
+    const hunters = seats.filter(p => playsAsBot(p) && canCatch(p));
     if (hunters.length && Math.random() < [.3,.6,.9][level]) catcher = setTimeout(() => {
       if (s === session && g.exposed !== null) act({ type:"catch", seat:hunters[Math.floor(Math.random() * hunters.length)] });
     }, 1500 + Math.random() * 1300);
-    if (isBot(g.current)) timer = setTimeout(() => { if (s === session) act(K.ai(g, level, gameRandom)); },
-      g.exposed !== null ? 3000 : effect || g.event.count > 1 ? 2300 : 1350);
+    const hold = coverWait(g.current);
+    if (playsAsBot(g.current)) timer = setTimeout(() => { if (s === session) act(K.ai(g, level, gameRandom)); },
+      hold + (g.exposed !== null ? 3000 : effect || g.event.count > 1 ? 2300 : 1350));
     const botJumpCard = p => {
       const options = K.jumps(g, p);
       if (!options.length) return null;
@@ -349,7 +357,7 @@ function know() {
       }
       return card;
     };
-    const twins = seats.filter(p => isBot(p) && botJumpCard(p) !== null);
+    const twins = seats.filter(p => playsAsBot(p) && botJumpCard(p) !== null);
     if (twins.length && Math.random() < [.25,.55,.85][level]) jumper = setTimeout(() => {
       const p = twins.find(i => botJumpCard(i) !== null);
       if (s !== session || p === undefined) return;

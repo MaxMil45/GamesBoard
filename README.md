@@ -13,6 +13,8 @@ Open index.html with the src folder beside it for offline play. Use the arrows a
 
 The server uses HTTP on port 8765. Keep it on a private network without port forwarding. A returning phone must use the same browser storage. Release a seat by switching to spectator. If a phone is lost, open Players on the TV, select Release beside the seat and confirm. The old phone cannot rejoin that seat until the room restarts.
 
+In games that already have a computer player able to take legal turns (Oligopoly, The Road of Life, Risky Isles, Battlefleet, You Know and Mafia), if a player's phone stays silent for 20 seconds a computer covers that seat without revealing any hidden cards, roles or fleets. A banner on the TV names who is being covered. A phone that locked itself looks the same as one that left, so when that player's turn comes (or the vote in Mafia) the TV first asks them to wake their phone and waits 12 seconds. After two missed turns the computer plays straight away. When the phone reconnects, the seat, hand and secrets are handed straight back once any move in progress finishes. Open **Players** on the TV during a match to start or stop covering a seat by hand. Codewords, Trivial Chase and Guess Which keep waiting because they do not have a complete computer player for all seat actions.
+
 The launcher keeps the latest unfinished network match in ~/.gamesboard/match.json on the host computer. Restart the server, open the new private TV URL and choose Continue. Reconnect phones using the new QR code. Completing a match clears the relay save. Keep the file private because it includes hidden game information.
 
 ## Choose a game

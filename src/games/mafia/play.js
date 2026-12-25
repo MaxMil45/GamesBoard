@@ -25,7 +25,7 @@ function mafia() {
   // `turnOf` is who holds the screen, and `secret` is what only they may read.
   let turnOf = null, secret = null, here = false, late = false, spoken = -1, ends = 0, timers = [], tick, lateTimer, stage = "", waking = 0;
   const humans = seats.filter(i => !isBot(i)), living = () => M.living(g), stamp = () => g.night * 10 + ["roles","night","morning","day","vote","verdict"].indexOf(g.phase);
-  const sharing = () => humans.filter(p => here || !phoneNames[p]);
+  const sharing = () => humans.filter(p => !isCovered(p) && (here || !phoneNames[p]));
   const list = who => who.length < 2 ? who.join("") : who.slice(0, -1).join(", ") + " and " + who.at(-1);
   const later = (fn, ms) => timers.push(setTimeout(() => { if (s === session && !s.completed) fn(); }, ms));
   const calm = () => { timers.forEach(clearTimeout); timers = []; };
@@ -39,6 +39,17 @@ function mafia() {
     clearTimeout(waking);
     clearTimeout(lateTimer);
   }).observe($, { childList:true });
+  GamesBoardCover.attach(session, game, () => {
+    if (s !== session || s.completed) return;
+    if (turnOf !== null && isCovered(turnOf)) {
+      turnOf = null;
+      secret = null;
+    }
+    calm();
+    clearInterval(tick);
+    clearTimeout(lateTimer);
+    render();
+  });
 
   const theRole = i => { const role = M.ROLES[g.roles[i]].name; return g.roles[i] === "villager" ? "a Villager" : g.roles[i] === "mafia" ? "in the Mafia" : "the " + role; };
   // The line everyone hears, and a second one to read. Never anything the table should not know.
@@ -121,7 +132,7 @@ function mafia() {
     session, seats:teams,
     together:() => true,
     open(p) {
-      if (p >= teams || isBot(p) || here) return [];
+      if (p >= teams || playsAsBot(p) || here) return [];
       if (g.phase === "roles") return g.ready[p] ? [] : ["ready"];
       if (g.phase === "night") return M.mayPick(g, p) ? ["pick"] : [];
       if (g.phase === "day") return g.alive[p] ? ["point","ready"] : [];
@@ -142,12 +153,12 @@ function mafia() {
     view(p) {
       const [title, text] = story(), clock = g.phase === "day" && s.settings.talk ? { left:Math.max(0, Math.round(ends - performance.now())), total:s.settings.talk * 1000 } : null;
       return { kind:"mafia", seat:p, stamp:stamp(), ...shown(M.view(g, p)), names:seats.map(player), colors, title, text, clock, elsewhere:here,
-        waiting:M.waiting(g).length, needed:Math.floor(humans.filter(i => g.alive[i]).length / 2) + 1 };
+        waiting:M.waiting(g).length, needed:Math.floor(humans.filter(i => !isCovered(i) && g.alive[i]).length / 2) + 1 };
     },
   };
   // More than half of the people still in it want to vote.
   function keen() {
-    const people = humans.filter(i => g.alive[i]);
+    const people = humans.filter(i => !isCovered(i) && g.alive[i]);
     if (g.phase === "day" && people.filter(i => g.ready[i]).length * 2 > people.length) act({ type:"call" });
   }
 
@@ -211,17 +222,20 @@ function mafia() {
     clearInterval(tick);
     clearTimeout(lateTimer);
     if (["roles","night","vote"].includes(g.phase)) {
-      const bots = M.waiting(g).filter(isBot);
+      // Only the vote waits for a sleeping phone. Naming someone at night would hint at their role.
+      const hold = g.phase === "vote" ? coverWait(M.waiting(g), "vote " + stamp()) : 0;
+      const bots = M.waiting(g).filter(p => playsAsBot(p) && !(hold && isCovered(p)));
+      if (hold) later(render, hold);
       // A computer in the Mafia lets a person choose first.
-      const ready = bots.filter(p => g.phase !== "night" || g.roles[p] !== "mafia" || !M.mates(g, p).some(i => !isBot(i) && g.alive[i] && g.picks[i] === null));
+      const ready = bots.filter(p => g.phase !== "night" || g.roles[p] !== "mafia" || !M.mates(g, p).some(i => !playsAsBot(i) && g.alive[i] && g.picks[i] === null));
       if (ready.length) later(() => act(M.ai(g, ready[Math.floor(gameRandom() * ready.length)], gameRandom)), g.phase === "roles" ? 60 : 700 + Math.random() * 900);
       if (!late) lateTimer = setTimeout(() => { if (s === session && !s.completed) { late = true; render(); } }, 30000);
     }
     if (g.phase === "day") {
-      const speaker = living().find(p => isBot(p) && M.speaks(g, p)), quiet = living().filter(p => isBot(p) && g.points[p] === null);
+      const speaker = living().find(p => playsAsBot(p) && M.speaks(g, p)), quiet = living().filter(p => playsAsBot(p) && g.points[p] === null);
       if (speaker !== undefined) later(() => { sfx("pop"); act({ type:"claim", seat:speaker }); }, 1600);
       else if (quiet.length) later(() => { sfx("pop"); act(M.ai(g, quiet[Math.floor(gameRandom() * quiet.length)], gameRandom)); }, 1500 + Math.random() * 1200);
-      else if (!humans.some(p => g.alive[p])) later(() => act({ type:"call" }), 3000);
+      else if (!humans.some(p => !isCovered(p) && g.alive[p])) later(() => act({ type:"call" }), 3000);
       const clock = $.querySelector(".mf-clock");
       if (s.settings.talk) {
         // A resumed match starts its talk again.

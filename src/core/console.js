@@ -164,16 +164,40 @@ function joinRoom() {
       const res = await hostRequest("seats");
       if (!res.ok) throw Error();
       const seats = await res.json();
-      const sig = JSON.stringify(seats);
+      const inMatch = game >= 0 && Number.isInteger(s.step) && !s.completed;
+      const canCover = inMatch && GamesBoardCover.supported(game);
+      if (inMatch) GamesBoardCover.updateSeats(seats, {
+        isPermanentBot: isBot,
+        inMatch,
+        maxSeats: game === 8 ? 10 : [1, 7].includes(game) ? 6 : 4,
+      });
+      const sig = JSON.stringify([seats, canCover ? GamesBoardCover.covered() : []]);
       if (!force && sig === lastSeats) return;
       lastSeats = sig;
       roster.replaceChildren();
-      dialog.classList.toggle("seated", seats.length > 0);
-      for (const player of seats) {
+      const seenSeats = new Set();
+      dialog.classList.toggle("seated", seats.length > 0 || canCover);
+      const coverButton = (seatIndex) => {
+        const covered = isCovered(seatIndex);
+        const toggle = document.createElement("button");
+        toggle.textContent = covered ? "Stop cover" : "Cover";
+        toggle.onclick = () => {
+          GamesBoardCover.setManual(seatIndex, !covered);
+          paintSeats();
+          refresh(true);
+        };
+        return toggle;
+      };
+      for (const playerEntry of seats) {
+        const idx = playerEntry.seat - 1;
+        seenSeats.add(idx);
         const line = document.createElement("div");
+        const status = canCover && isCovered(idx)
+          ? " (computer covering)"
+          : playerEntry.online ? "" : " (offline)";
+        line.textContent = "T" + playerEntry.seat + " · " + playerEntry.name + status;
+        if (canCover && idx < teams && !isBot(idx)) line.append(coverButton(idx));
         const release = document.createElement("button");
-        line.textContent = "T" + player.seat + " · " + player.name +
-          (player.online ? "" : " (offline)");
         release.textContent = "Release";
         release.onclick = async () => {
           if (release.textContent === "Release") {
@@ -182,7 +206,7 @@ function joinRoom() {
           }
           release.disabled = true;
           try {
-            const response = await hostRequest("release", JSON.stringify(player));
+            const response = await hostRequest("release", JSON.stringify(playerEntry));
             if (!response.ok && response.status !== 409) throw Error();
             await refresh(true);
             dialog.querySelector("button").focus();
@@ -193,6 +217,15 @@ function joinRoom() {
         };
         line.append(release);
         roster.append(line);
+      }
+      if (canCover) {
+        for (let idx = 0; idx < teams; idx++) {
+          if (seenSeats.has(idx) || isBot(idx)) continue;
+          const line = document.createElement("div");
+          line.textContent = "T" + (idx + 1) + " · " + player(idx) + (isCovered(idx) ? " (computer covering)" : "");
+          line.append(coverButton(idx));
+          roster.append(line);
+        }
       }
       const reload = document.createElement("button");
       reload.textContent = "Refresh seats";

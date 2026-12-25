@@ -932,6 +932,25 @@
       }
     }
     cheered = data.headline;
+    const isCovered = Array.isArray(data.covered) && data.covered.includes(n) && !data.headline;
+    if (isCovered) {
+      screenNow = null;
+      dragging = false;
+      latest = null;
+      deal = null;
+      drawDeal(null);
+      drawSale({ sale:null });
+      clearInterval(clockTimer);
+      statusNote.textContent = "";
+      drawNight(data);
+      msg.textContent = "";
+      el("game").replaceChildren(make("div", "say spectator",
+        make("h2", "", "Computer covering your seat"),
+        make("p", "", "You’ll get your seat, hand and secrets back as soon as the current move finishes.")));
+      el("more").replaceChildren();
+      box.className = "";
+      return;
+    }
     const watching = data.seats > 0 && (!n || n > data.seats) && !data.headline;
     if (watching) {
       screenNow = null;

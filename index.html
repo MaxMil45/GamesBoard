@@ -231,6 +231,7 @@
   <script src="src/core/loader.js"></script>
   <script src="src/core/box-art/shelf.js"></script>
   <script src="src/core/console.js"></script>
+  <script src="src/core/cover.js"></script>
   <script src="src/core/home.js"></script>
   <script src="src/core/settings.js"></script>
   <script>
@@ -279,6 +280,8 @@
       panel = (h) => "<div class=panel>" + h + "</div>",
       // Seats a computer plays. Older saves only say that everyone after the first seat is one.
       isBot = (i) => Array.isArray(s.bots) ? s.bots.includes(i) : !!s.solo && i > 0,
+      isCovered = (i) => GamesBoardCover.isCovered(i),
+      playsAsBot = (i) => isBot(i) || isCovered(i),
       // The phones playing for one team, when a game lets several share it.
       crew = (i) => (companion?.session === s && companion.members?.(i)) || [],
       sharedName = (i) => {
@@ -288,7 +291,7 @@
       seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
       player = (i = turn) => isBot(i)
         ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
-        : sharedName(i) || phoneNames[i] || (game > 6 ? "Player " : "Team ") + (i + 1),
+        : sharedName(i) || phoneNames[i] || (game >= 0 && !s.completed ? GamesBoardCover.awayName(i) : "") || (game > 6 ? "Player " : "Team ") + (i + 1),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
@@ -392,9 +395,17 @@
         help.textContent = "How to play";
         help.onclick = () => GamesBoardParty.howTo(games[game][0]);
         $.querySelector("header strong").after(help);
+        if (host && !s.completed && GamesBoardCover.supported(game)) {
+          const players = document.createElement("button");
+          players.className = "help-open tv-only";
+          players.textContent = "Players";
+          players.onclick = joinRoom;
+          help.after(players);
+        }
       }
       dress();
       persistLocalSnapshot();
+      paintCoverBar();
       if (host) broadcast();
       let a = $.querySelectorAll(
         game < 0
@@ -428,6 +439,7 @@
       const night = winners && GamesBoardParty.tally(winners.flatMap((i) => i < teams ? people(i) : "Computer"), names);
       actions = [];
       s.completed = true;
+      GamesBoardCover.reset();
       s.winners = Array.isArray(winners) ? winners.flatMap((i) => crew(i).length ? crew(i) : i).map((i) => i + 1) : undefined;
       // What the phones announce, in plain words.
       headline = String(summary || msg).split("</h2>")[0].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -601,6 +613,7 @@
           snapshot.payload && typeof snapshot.payload === "object"
             ? snapshot.payload
             : { step: 0, log: "" };
+        GamesBoardCover.reset(s, game);
         playGame();
       } catch (error) {
         home();
@@ -696,6 +709,7 @@
         ...(game === 3 && { settings: { skill: roadSkill() } }),
       };
       actions = [];
+      GamesBoardCover.reset(s, game);
       playGame();
     }
     // One step back: close a panel, or leave a game for the main menu. The match stays saved for Continue.
@@ -851,6 +865,7 @@
         completed: !!s.completed,
         headline: s.completed ? headline : "",
         noCheer: mutedSeats(),
+        covered: s.completed ? [] : GamesBoardCover.covered().map((i) => i + 1),
         ...(s.completed ? (Array.isArray(s.winners) ? { winners: s.winners } : {}) : { winners: [] }),
         dashboards: {},
       };
@@ -858,7 +873,7 @@
         state.open = {};
         for (let i = 0; i < (companion.seats || teams); i++) {
           state.dashboards[i + 1] = companion.view(i);
-          state.open[i + 1] = companion.open(i);
+          state.open[i + 1] = isCovered(i) ? [] : companion.open(i);
         }
         if (companion.together()) state.seat = 0;
         // Teammates act through their own screens, so no phone may press the TV's buttons.
@@ -989,10 +1004,21 @@
             );
           let lobby = await response.json();
           seatsChanged(lobby.players);
+          try {
+            let seatsRes = await hostRequest("seats");
+            if (seatsRes.ok) {
+              let seats = await seatsRes.json();
+              GamesBoardCover.updateSeats(seats, {
+                isPermanentBot: isBot,
+                inMatch: game >= 0 && Number.isInteger(s.step) && !s.completed,
+                maxSeats: game === 8 ? 10 : [1, 7].includes(game) ? 6 : 4,
+              });
+            }
+          } catch {}
         } catch (error) {
           console.warn("Could not refresh the room lobby", error);
         }
-        await new Promise((resolve) => setTimeout(resolve, game < 0 || $.querySelector(".setup") ? 1000 : 3000));
+        await new Promise((resolve) => setTimeout(resolve, game < 0 || $.querySelector(".setup") ? 1000 : 2000));
       }
     }
     home();

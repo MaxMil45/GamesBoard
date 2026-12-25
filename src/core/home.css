@@ -25,6 +25,9 @@ main.has-lobby > footer, main.has-setup > footer { display: none; }
 .lobby-join small { color: #46606a; }
 .lobby-seats { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .6em; }
 .seat-pill { padding: .18em .65em; border-radius: .5em; background: #14272e; color: #fff; font-weight: 700; font-size: .92em; border-left: .3em solid var(--team); white-space: nowrap; }
+.seat-pill.covered { background: #3b2d12; color: #ffe4a3; }
+.cover-bar { position: fixed; top: 1.2vh; left: 50%; z-index: 17; padding: .35em 1.1em; border-radius: 99em; background: #2d230d; color: #ffe4a3; border: 2px solid #ffd98a; font-weight: 750; font-size: clamp(14px, 1.05vw, 24px); letter-spacing: 0; pointer-events: none; transform: translateX(-50%); box-shadow: 0 .25em 1em #0009; white-space: nowrap; }
+.cover-bar.waking { background: #ffd98a; color: #14272e; font-size: clamp(18px, 1.7vw, 40px); }
 .lobby .library { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: .7em; }
 .lobby .library .tile { height: 3.1em; display: grid; place-items: center; padding: 0 .3em; border-radius: .6em; background: #1a2f38; color: #e8ecdf; font: 700 1em "Segoe UI", sans-serif; text-align: center; box-shadow: none; transform: none; outline-offset: .15em; }
 .lobby .library .tile.too-small { opacity: .42; }
