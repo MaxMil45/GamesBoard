@@ -101,7 +101,7 @@ test('ties are handled fairly for champions and streaks', () => {
   assert.deepEqual(streak.winners, ['Ana', 'Ben']);
 });
 
-test('covered seats are excluded from award eligibility and streaks', () => {
+test('covered seats earn no awards beyond their scoreboard total', () => {
   const { party } = loadParty(() => 1_700_000_000_000);
   party.tally(['Ana'], ['Ana', 'Ben'], { game: 2, title: 'Oligopoly', covered: ['Ana'] });
   party.tally(['Ana'], ['Ana', 'Ben'], {
@@ -115,11 +115,10 @@ test('covered seats are excluded from award eligibility and streaks', () => {
 
   const res = party.awards();
   const champ = res.items.find(a => a.id === 'champion');
-  assert.deepEqual(champ.winners, ['Ben']);
+  assert.deepEqual(champ.winners, ['Ana', 'Ben']); // level on the scoreboard
   // Ana's covered close win must not earn Nerve of Steel.
   assert.equal(res.items.find(a => a.id === 'close'), undefined);
-  // Ben's uncovered wins earn champion / streak / etc., while covered games don't credit Ana.
-  assert.ok(res.items.every(a => !a.winners.includes('Ana')));
+  assert.deepEqual(res.items.find(a => a.id === 'streak').winners, ['Ben']);
 });
 
 test('old saves without log load cleanly and never invent log-only awards', () => {
@@ -157,4 +156,20 @@ test('prototype-colliding names and malformed log entries are handled safely', (
   const champ = res.items.find(a => a.id === 'champion');
   assert.ok(champ.winners.includes('toString'));
   assert.ok(champ.winners.includes('constructor'));
+});
+
+test('the champion matches the scoreboard, and nobody is said to have beaten an absent player', () => {
+  const { party } = loadParty(() => 1_700_000_000_000);
+  // Ben's phone dropped for a moment in two of the games he won.
+  party.tally(['Ben'], ['Ana', 'Ben'], { game: 1, title: 'Trivial Chase', covered: ['Ben'] });
+  party.tally(['Ben'], ['Ana', 'Ben'], { game: 2, title: 'Oligopoly', covered: ['Ben'] });
+  party.tally(['Ana'], ['Ana', 'Ben'], { game: 3, title: 'Road of Life' });
+  const champion = party.awards().items.find(a => a.id === 'champion');
+  assert.deepEqual(champion.winners, ['Ben']);
+
+  // Ana and Ben end level; Cal only ever beat Ana.
+  const other = loadParty(() => 1_700_000_000_000).party;
+  for (const name of ['Ana', 'Ben', 'Ana', 'Ben']) other.tally([name], ['Ana', 'Ben'], { game: 1, title: 'Trivial Chase' });
+  other.tally(['Cal'], ['Ana', 'Cal'], { game: 2, title: 'Oligopoly' });
+  assert.ok(!other.awards().items.some(a => a.line.includes('Ana & Ben')));
 });

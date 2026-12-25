@@ -341,7 +341,6 @@ const GamesBoardParty = (() => {
       const cleanWinners = e.winners.filter(p => !bots.has(p) && !cov.has(p));
       const winnerSet = new Set(e.winners);
       for (const p of cleanWinners) {
-        inc(wins, p);
         addSet(gamesWon, p, e.title);
         const wait = Object.hasOwn(dry, p) ? dry[p] : 0;
         if (wait >= 2 && (!Object.hasOwn(comeback, p) || wait > comeback[p].dry)) {
@@ -408,7 +407,14 @@ const GamesBoardParty = (() => {
     }
 
     const candidates = [];
-    const top = topKeys(wins);
+    // The champion must match the scoreboard shown under the awards, so its totals count, even for a
+    // player whose phone dropped for a moment.
+    const botNames = new Set(log.flatMap(e => e.bots || []));
+    const board = Object.create(null);
+    for (const [name, count] of Object.entries(n.wins || {})) {
+      if (!isAutoBot(name) && !botNames.has(name)) board[name] = count;
+    }
+    const top = topKeys(board);
     if (top.best >= 1) {
       const tied = top.names.length > 1;
       candidates.push({
@@ -455,7 +461,7 @@ const GamesBoardParty = (() => {
       const chasers = new Map();
       for (const e of log) {
         const bots = new Set(e.bots || []), cov = new Set(e.covered || []);
-        const leadersPresent = e.players.some(p => leaderSet.has(p) && !bots.has(p) && !cov.has(p));
+        const leadersPresent = top.names.every(p => e.players.includes(p) && !cov.has(p));
         if (!leadersPresent) continue;
         for (const w of e.winners) {
           if (!bots.has(w) && !cov.has(w) && !leaderSet.has(w) && !chasers.has(w)) {
@@ -499,7 +505,7 @@ const GamesBoardParty = (() => {
     }
     const regular = topKeys(plays);
     if (regular.best >= 2) {
-      const allOf = regular.best === log.length ? "all " + regular.best : String(regular.best);
+      const allOf = regular.best === n.games ? "all " + regular.best : String(regular.best);
       candidates.push({
         id:"regular", icon:"🪑", title:"Iron Stamina", winners:regular.names,
         line:"Played " + allOf + " games tonight. Still smiling.",
