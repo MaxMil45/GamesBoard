@@ -35,7 +35,9 @@ const phoneLabels = page => page.evaluate(() => [...$.querySelectorAll("button")
 // and let a check hold a takeover open while it reads and presses it.
 function watch() {
   const later = window.setTimeout;
-  window.setTimeout = (run, ms, ...rest) => later(run, window.holdTakeovers && [1500, 2500, 3000].includes(ms) ? 600000 : ms, ...rest);
+  window.setTimeout = (run, ms, ...rest) => later(run, window.holdTakeovers && [1500, 2500, 3000].includes(ms) ? 600000 :
+    // 950 ms is the wait for the dice total. One check makes it late, as a busy machine does.
+    window.lateTotal && ms === 950 ? 2500 : ms, ...rest);
   window.shown = "";
   new MutationObserver(records => {
     for (const node of records.flatMap(r => [...r.addedNodes])) if (node.nodeType === 1)
@@ -186,6 +188,44 @@ function watch() {
     await takeover(page).waitFor({state:"detached", timeout:WAIT});
     assert.equal(await page.evaluate(() => s.match.deeds[39].level), 1);
     console.log("Grow passed");
+
+    // Slow machines: drawing can stall for seconds. A record of what was shown cannot tell a message people read
+    // from one that was gone at once, so make the stall happen.
+    // A card can be up before the dice total has been shown. A late total must not replace it.
+    // Only the 3D board shows a total, and a slow runner drops to the flat one unless told not to.
+    await page.evaluate(() => localStorage.setItem("gamesboard:quality", "Standard"));
+    await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
+    await forget();
+    await page.evaluate(() => { window.lateTotal = true; });
+    await roll();
+    await page.getByRole("button", {name:"End turn", exact:true}).waitFor({timeout:WAIT});
+    await page.evaluate(() => { window.lateTotal = false; });
+    await wasShown(/op-card/);
+    assert.doesNotMatch(await page.evaluate(() => window.shown), /op-card[\s\S]*op-rolled/);
+    await page.evaluate(() => localStorage.removeItem("gamesboard:quality"));
+    // A screen that closes itself gets its full time, counted from when it has been drawn.
+    await setup(page, "g.players[0].pos = 36;" + ownSet(39, 0, 0), [1, 2]);
+    await page.evaluate(() => {
+      let box, painted;
+      window.onScreen = null;
+      new MutationObserver((_, observer) => {
+        const found = document.querySelector(".op-take-own");
+        if (found && !box) {
+          box = found;
+          // Longer to draw than this screen's 1.5 s.
+          for (const end = performance.now() + 2000; performance.now() < end;);
+          requestAnimationFrame(() => requestAnimationFrame(() => { painted = box.isConnected && performance.now(); }));
+        } else if (!found && box) {
+          observer.disconnect();
+          window.onScreen = painted ? performance.now() - painted : 0;
+        }
+      }).observe($, {childList:true, subtree:true});
+    });
+    await roll();
+    await page.waitForFunction(() => window.onScreen !== null, null, {timeout:WAIT});
+    const onScreen = await page.evaluate(() => window.onScreen);
+    assert.ok(onScreen > 1400, "the screen was up for " + Math.round(onScreen) + " ms");
+    console.log("Slow drawing passed");
 
     // Hub: landing on London Hub opens the takeover; buying it plays the hub's growth and the pips count hubs held.
     await setup(page, "g.players[0].pos = 32; g.deeds[5].owner = 0;", [1, 2]);

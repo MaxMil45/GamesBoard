@@ -19,17 +19,30 @@ async function setup(page, mutate, dice = [], { teams = 2, solo = false, skill =
 }
 const own = (owner, ...list) => `for (const i of [${list}]) g.deeds[i].owner = ${owner};`;
 
-// Some messages close themselves sooner than a slow runner can look. Keep a record of everything shown,
-// and let a check hold a takeover open while it reads and presses it.
+// Messages close themselves, and computers bid, sooner than a slow runner can look or click. Keep a record of
+// everything shown, and let a check hold a takeover open, or keep the computers waiting, while it reads and presses.
 function watch() {
-  const later = window.setTimeout;
-  window.setTimeout = (run, ms, ...rest) => later(run, window.holdTakeovers && [1500, 2500, 3000].includes(ms) ? 600000 : ms, ...rest);
+  const later = window.setTimeout, waiting = [];
+  window.setTimeout = (run, ms, ...rest) => {
+    // A computer takes 1.1 to 3.7 s over a bid, never a whole number of milliseconds.
+    if (window.holdComputers && ms > 1100 && ms < 3700 && !Number.isInteger(ms)) return waiting.push([run, ms]) && 0;
+    return later(run, window.holdTakeovers && [1500, 2500, 3000].includes(ms) ? 600000 : ms, ...rest);
+  };
+  // The computers kept waiting start thinking. Any asked after them wait again while holdComputers is set.
+  window.askComputers = () => waiting.splice(0).forEach(([run, ms]) => later(run, ms));
   window.shown = "";
   new MutationObserver(records => {
     for (const node of records.flatMap(r => [...r.addedNodes])) if (node.nodeType === 1)
       for (const el of [node, ...node.querySelectorAll("*")]) if (el.matches(".op-takeover, .op-notice, .callout"))
         window.shown += el.className + " " + el.textContent.replace(/\s+/g, " ") + "\n";
   }).observe(document, {childList:true, subtree:true});
+  // Note the cash beside a drawn card the moment it goes up. An observer hears of it later, and on a slow
+  // runner the move can have ended by then.
+  const append = Element.prototype.append;
+  Element.prototype.append = function (...nodes) {
+    append.apply(this, nodes);
+    if (nodes[0]?.matches?.(".op-card")) window.drawn ||= [nodes[0].textContent, document.querySelector(".op-player").innerText];
+  };
 }
 
 (async () => {
@@ -65,7 +78,11 @@ function watch() {
     });
     assert.deepEqual(clash, []);
     await button("Overview").click();
-    await page.waitForTimeout(700);
+    // Count once the whole board is drawn. A slow runner is still setting out the table, with one thing on it.
+    await page.waitForFunction(() => {
+      const {calls, zoom} = __oligopolyTable.cameraState();
+      return !("warming" in document.querySelector(".op-stage canvas").dataset) && Math.abs(zoom - 1) < .05 && calls > 1;
+    }, null, {timeout:WAIT});
     const { calls } = await page.evaluate(() => __oligopolyTable.cameraState());
     assert.ok(calls < 900, calls + " draw calls");
     console.log("Layout passed ·", calls, "draw calls");
@@ -99,14 +116,20 @@ function watch() {
 
     // The auction room shows who leads, and a computer bids by itself.
     await setup(page, "g.players[0].pos = 36;", [1, 2], { teams:4, solo:true, skill:3 });
+    // Hold the computers until the opening bid is in. On a slow runner one of them bids first, and £10 is gone.
+    await page.evaluate(() => { window.holdComputers = true; });
     await button("Roll dice").click();
     await button("Auction").click();
     await button("£10").click();
+    assert.deepEqual(await page.evaluate(() => [s.match.auction.leader, s.match.auction.bid]), [0, 10]);
+    // One computer answers by itself. The next one waits while the room is read.
+    await page.evaluate(() => askComputers());
     await page.waitForFunction(() => s.match.auction?.leader > 0, null, {timeout:WAIT});
     await button("Out").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-paddles").innerText(), /Computer 1[\s\S]*Leading/);
     await inView(button("Out"));
     await button("Out").click();
+    await page.evaluate(() => { window.holdComputers = false; askComputers(); });
     await page.waitForFunction(() => s.match.deeds[39].owner > 0, null, {timeout:WAIT});
     console.log("Auction passed");
 
@@ -130,17 +153,17 @@ function watch() {
     console.log("News passed");
 
     // A card is shown large while it is drawn, and cash is not given away before the piece arrives.
+    // Stay on the 3D board: a slow runner drops to the flat one, where a move takes no time.
+    await page.evaluate(() => localStorage.setItem("gamesboard:quality", "Standard"));
     await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [8, ...g.decks.Fortune.filter(i => i !== 8)];", [1, 2]);
+    await page.evaluate(() => { window.drawn = null; });
     await button("Roll dice").click();
-    // Read the card and the cash at the same moment: the card does not stay up for long.
-    const drawn = await (await page.waitForFunction(() => {
-      const card = document.querySelector(".op-card");
-      return card && [card.textContent, document.querySelector(".op-player").innerText];
-    }, null, {timeout:WAIT})).jsonValue();
+    const drawn = await (await page.waitForFunction(() => window.drawn, null, {timeout:WAIT})).jsonValue();
     assert.match(drawn[0], /mural/);
     assert.match(drawn[1], /£1,500/);
     await button("End turn").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-player").first().innerText(), /£1,575[\s\S]*\+£75/);
+    await page.evaluate(() => localStorage.removeItem("gamesboard:quality"));
     console.log("Card passed");
 
     // Three quick computers take their turns and hand the dice back.
@@ -151,8 +174,11 @@ function watch() {
 
     // A bankrupt human can jump to the result, which ranks everyone and fits the screen.
     await setup(page, own(1, 37, 39) + "g.deeds[37].level = g.deeds[39].level = 3; g.players[0].pos = 36; g.players[0].cash = 10;", [1, 2], { teams:4, solo:true, skill:2 });
+    // The rent screen closes itself. Hold it, so Continue is still there to press.
+    await hold(true);
     await button("Roll dice").click();
     await button("Continue").click();
+    await hold(false);
     await button("Declare bankruptcy").click();
     await button("See who wins").click();
     await button("Play again").waitFor({timeout:WAIT});
