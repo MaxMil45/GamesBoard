@@ -37,6 +37,7 @@ jobs:
           - { suite: controllers, run: npm run controllers }
           - { suite: game-night, run: npm run game-night }
           - { suite: seats, run: npm run seats }
+          - { suite: mafia, run: npm run mafia }
           # The three parts of npm run oligopoly.
           - { suite: oligopoly-match, run: node tests/oligopoly.cjs }
           - { suite: oligopoly-takeover, run: node tests/oligopoly-takeover.cjs }

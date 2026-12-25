@@ -4,6 +4,7 @@
 
 - **Nobody who joined is left out.** A match now has room for every seat taken in the room, also when a seat in between is empty or a phone is asleep. The computer plays an empty seat until somebody sits down. Trivial Chase and Guess Which have no computer player, so there the players move down to fill the gap and each phone follows.
 - **Leaving no longer stops the game.** When a player taps Watch, moves to another seat or is released, the computer takes over that seat until somebody sits down in it.
+- **Mafia:** after **Use this screen instead**, **Use phones again** sends every secret back to the phones.
 
 ## Slow computers
 
