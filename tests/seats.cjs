@@ -140,6 +140,30 @@ server.stderr.pipe(process.stderr);
     await Promise.all([plays(ana, 2), plays(ben, 3)]);
     await sit(ana, "Ana", 6);
     console.log("Sleeping phones passed");
+
+    // Released by mistake: the phone stays out until the host allows it back, or until a new match.
+    const release = () => tv.evaluate(async () => hostRequest("release", JSON.stringify((await (await hostRequest("seats")).json()).find(p => p.name === "Ben"))));
+    const stuck = ben.locator("#seats button", { hasText:"Released" }), panel = tv.locator("dialog.join"), sitting = () => tv.evaluate(async () => (await (await hostRequest("seats")).json()).some(p => p.name === "Ben"));
+    await release();
+    await stuck.waitFor();
+    assert.ok(await stuck.isDisabled());
+    await ben.reload();
+    await stuck.waitFor();
+    assert.equal(await sitting(), false);
+    await tv.evaluate(() => joinRoom());
+    await panel.getByText("Ben (released)").waitFor();
+    await panel.getByRole("button", { name:"Allow back" }).click();
+    await panel.getByText("Ben (released)").waitFor({ state:"detached" });
+    await stuck.waitFor({ state:"detached" });
+    assert.equal(await sitting(), false);
+    await tv.evaluate(() => document.querySelector("dialog.join").close());
+    await sit(ben, "Ben", 3);
+    await release();
+    await stuck.waitFor();
+    await start(1);
+    await stuck.waitFor({ state:"detached" });
+    await sit(ben, "Ben", 3);
+    console.log("Release and allow back passed");
     }
     assert.deepEqual(errors, []);
   } finally {

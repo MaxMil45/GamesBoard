@@ -40,6 +40,7 @@ lobby = {}
 room_save = None
 save_path = None
 released = set()
+blocks = {}  # Phones the host released, by token, so that the host can allow them back.
 moved = {}  # Seats each phone may still ask for after the host moved it, by token.
 
 
@@ -262,6 +263,13 @@ class Relay(BaseHTTPRequestHandler):
                           "online": str(n) in active,
                           "away": round(max(0, now - p["seen"]), 1)} for n, p in sorted(lobby.items())]
             return self.reply(seats)
+        if url.path == ROOM + "blocked":
+            if not self.host():
+                return self.reply(status=403)
+            with changed:
+                sitting = {p["token"] for p in lobby.values()}
+                away = [b for token, b in blocks.items() if token not in sitting]
+            return self.reply(away)
         if url.path == ROOM + "lobby":
             token = (query.get("token", [""])[0] or self.headers.get("X-GamesBoard-Token")
                      or self.headers.get("X-Player") or "")
@@ -328,7 +336,7 @@ class Relay(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers.get("Host", ""):
             return self.reply(status=403)
-        if self.path in (ROOM + "state", ROOM + "save", ROOM + "release", ROOM + "seats") and not self.host():
+        if self.path in (ROOM + "state", ROOM + "save", ROOM + "release", ROOM + "allow", ROOM + "seats") and not self.host():
             return self.reply(status=403)
         save_dirty = False
         try:
@@ -368,12 +376,20 @@ class Relay(BaseHTTPRequestHandler):
             seat = data.get("seat")
             if type(seat) is not int or seat not in lobby or data.get("claim") != lobby[seat]["claim"]:
                 return 409, False
-            token = lobby.pop(seat)["token"]
+            entry = lobby.pop(seat)
+            token = entry["token"]
+            blocks[token] = {"id": entry["claim"], "name": entry["name"]}
             # A sleeping phone may still ask for the seat it had before the host moved it.
             released.update((n, token) for n in (seat, *moved.pop(token, ())))
             if move and move["seat"] == seat:
                 move = None
             changed.notify_all()
+        elif self.path == ROOM + "allow":
+            # One phone, or everyone when a new match starts.
+            allowed = {token for token, b in blocks.items() if data.get("id") in (None, b["id"])}
+            released.difference_update([block for block in released if block[1] in allowed])
+            for token in allowed:
+                del blocks[token]
         elif self.path == ROOM + "seats":
             # Close the gaps: everyone moves down to the first free seat, in the same order.
             for new, old in enumerate(sorted(lobby), 1):

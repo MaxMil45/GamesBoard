@@ -840,6 +840,8 @@
       actions = [];
       GamesBoardCover.reset(s, game);
       GamesBoardCover.coverEmpty(empty);
+      // A new match is a new chance for a player the host released.
+      if (host) hostRequest("allow", "{}").catch(() => {});
       playGame();
     }
     // One step back: close a panel, or leave a game for the main menu. The match stays saved for Continue.

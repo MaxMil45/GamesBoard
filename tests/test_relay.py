@@ -25,6 +25,7 @@ class RelayTests(unittest.TestCase):
         server.lobby.clear()
         server.released.clear()
         server.moved.clear()
+        server.blocks.clear()
         server.state = {}
         server.move = None
         server.acts.clear()
@@ -300,6 +301,37 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(by_other["blocked"], [])
         no_token = self.get("lobby")[1]
         self.assertNotIn("blocked", no_token)
+
+    def test_released_phones_may_be_allowed_back(self):
+        def release(seat):
+            self.post("release", next(s for s in self.get("seats", self.host)[1] if s["seat"] == seat), self.host)
+        self.post("lobby", dict(self.join, seat=1, name="Ana"), self.player)
+        self.post("lobby", dict(self.join, seat=2, name="Ben"), self.other)
+        release(1)
+        release(2)
+        self.rejected(403, self.get, "blocked", self.player)
+        self.rejected(403, self.post, "allow", {}, self.player)
+        blocked = self.get("blocked", self.host)[1]
+        self.assertEqual([b["name"] for b in blocked], ["Ana", "Ben"])
+        self.assertEqual(set(blocked[0]), {"id", "name"})  # Never the phone's own key.
+        # A released phone does not come back by itself.
+        self.rejected(403, self.post, "lobby", dict(self.join, seat=1, name="Ana"), self.player)
+        # The host allows Ana back, and only her.
+        self.post("allow", {"id": blocked[0]["id"]}, self.host)
+        self.assertEqual(self.get("lobby?token=" + "a" * 32)[1]["blocked"], [])
+        self.post("lobby", dict(self.join, seat=1, name="Ana"), self.player)
+        self.rejected(403, self.post, "lobby", dict(self.join, seat=2, name="Ben"), self.other)
+        # Released from two seats: allowed back to both.
+        release(1)
+        self.post("lobby", dict(self.join, seat=3, name="Ana"), self.player)
+        self.assertEqual([b["name"] for b in self.get("blocked", self.host)[1]], ["Ben"])
+        release(3)
+        self.assertEqual([b["name"] for b in self.get("blocked", self.host)[1]], ["Ben", "Ana"])
+        # A new match allows everyone.
+        self.post("allow", {}, self.host)
+        self.assertEqual(self.get("blocked", self.host)[1], [])
+        self.post("lobby", dict(self.join, seat=1, name="Ana"), self.player)
+        self.post("lobby", dict(self.join, seat=2, name="Ben"), self.other)
 
     def test_closing_the_gaps_moves_phones_down(self):
         third = {"X-Player": "c" * 32}
