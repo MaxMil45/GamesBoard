@@ -23,12 +23,15 @@ function strategySetup(i) {
       ["defence", "Defence dice · ", ["Automatic", "You choose"], ["Defenders always roll all they can, so attacks never wait.", "The defending team picks its dice every time."]],
     ].map(([key, label, names, about]) => btn("<b>" + label + names[prefs[key]] + "</b><small>" + about[prefs[key]] + "</small>",
       () => cycle(key, 2), prefs[key] ? "on" : "")).join("") + "</div>";
-  return row(btn(length, () => cycle("length", 3)) + btn(level, () => cycle("skill", 4)) +
+  return row(btn(length, () => cycle("length", 3)) +
+    (i === 2 ? btn("Quick start · " + ["Off", "On"][prefs.quick], () => cycle("quick", 2)) : "") +
+    btn(level, () => cycle("skill", 4)) +
     (i === 2 ? btn("Computer turns · " + ["Full", "Quick"][prefs.pace], () => cycle("pace", 2)) : ""));
 }
 function strategyPreferences(i) {
   const read = (key, other = 1) => Number(localStorage.getItem("strategy:" + i + key) ?? other);
   const length = read("length");
   return { length, skill:read("skill"), pace:read("pace", 0), rounds:(i === 2 ? [12,0,24] : [6,0,15])[length],
+    ...(i === 2 && { quick:read("quick", 0) ? 1 : 0 }),
     ...(i === 4 && { map:read("map", 0) ? 1 : 0, routes:read("routes", 0) ? 1 : 0, draft:read("draft", 0), deploy:read("deploy", 0), defence:read("defence", 0) }) };
 }

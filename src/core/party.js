@@ -22,7 +22,8 @@ const GamesBoardParty = (() => {
       ["Goal", "Be the last team with money, or the richest when the rounds run out."],
       ["Turn", "Roll two dice. Buy the city you land on or auction it to everyone. Doubles roll again."],
       ["Build", "Own a whole colour set to double its rent, then add houses and a hotel."],
-      ["Deals", "Offer a trade from your phone at any time. Mortgage a deed when you are short."]],
+      ["Deals", "Offer a trade from your phone at any time. Mortgage a deed when you are short."],
+      ["Quick start", "Turn on Quick start before a match to deal each team an equal handful of deeds, paid from starting cash. Nobody starts below £300 or with a complete set."]],
     "The Road of Life": [
       ["Goal", "Retire with the most money."],
       ["Start", "College costs a loan but leads to better jobs. A career starts paying straight away."],
