@@ -3,22 +3,51 @@ name: Tests
 on:
   workflow_dispatch:
 
+# One job for each suite, so that a failing one does not hide the results of the others.
 jobs:
-  test:
+  relay:
+    name: relay
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m compileall -q server.py
+      - run: python -m unittest tests/test_relay.py
+
+  rules:
+    name: rules
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+      - run: npm test
+
+  browser:
+    name: ${{ matrix.suite }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: smoke, run: npm run smoke }
+          - { suite: controllers, run: npm run controllers }
+          - { suite: game-night, run: npm run game-night }
+          # The three parts of npm run oligopoly.
+          - { suite: oligopoly-match, run: node tests/oligopoly.cjs }
+          - { suite: oligopoly-takeover, run: node tests/oligopoly-takeover.cjs }
+          - { suite: oligopoly-table, run: node tests/oligopoly-table.cjs }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      # The controller checks start server.py.
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - run: python -m compileall -q server.py
-      - run: python -m unittest tests/test_relay.py
-      - run: npm test
       - run: npm ci
-      - run: npm run smoke
-      - run: npm run controllers
-      - run: npm run game-night
-      - run: npm run oligopoly
+      - run: ${{ matrix.run }}
