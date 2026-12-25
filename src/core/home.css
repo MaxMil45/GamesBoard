@@ -76,8 +76,9 @@ main.has-op-scene header .lobby-status, main[data-table]:not([data-table=""]) he
   .setup h1 { font-size: 3em; }
   .seats { grid-template-columns: 1fr 1fr; }
 }
-.lobby-night { margin-top: .7em; font-size: .9em; color: #d9d3e8; }
+.lobby-night { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .55em; margin-top: .7em; font-size: .9em; color: #d9d3e8; }
 .lobby-night b { color: #ffd98a; }
+.lobby-night .night-open { padding: .24em .75em; font-size: .92em; background: #1f3a44; color: #ffd98a; border: 1px solid #ffd98a66; border-radius: 99px; }
 /* A game is on its way, or could not be fetched. */
 .table-loading { position: fixed; left: 50%; bottom: 7vh; z-index: 30; padding: .7em 1.5em; border-radius: 99em; background: #f6efdc; color: #14272e; font-weight: 750; font-size: 1.15em; box-shadow: 0 .4em 1.6em #0009; transform: translateX(-50%); animation: loading-in .25s both; }
 .table-loading.failed { background: #ffc9b8; }

@@ -110,6 +110,12 @@ def valid_state(data):
             isinstance(row, list) and len(row) == 2 and isinstance(row[0], str) and len(row[0]) <= 40
             and type(row[1]) is int and row[1] >= 0 for row in night)):
         return False
+    awards = data.get("awards", [])
+    if not (isinstance(awards, list) and len(awards) <= 5 and all(
+            isinstance(row, list) and len(row) == 2 and isinstance(row[0], str) and len(row[0]) <= 60
+            and isinstance(row[1], list) and len(row[1]) <= 12 and all(isinstance(name, str) and len(name) <= 40 for name in row[1])
+            for row in awards)):
+        return False
     # "open" lists what each seat may do right now, whoever's turn it is.
     allowed = data.get("open", {})
     if not isinstance(allowed, dict) or not all(
@@ -295,6 +301,8 @@ class Relay(BaseHTTPRequestHandler):
                     view["controls"] = state["controls"] if owner and playing and not is_covered and state["seat"] in (0, seat) else []
                     # Tonight's score is for everyone, players and watchers alike.
                     view["night"] = state.get("night", [])
+                    if "awards" in state:
+                        view["awards"] = state["awards"]
                     if "winners" in state:
                         view["winners"] = state["winners"]
                     if "noCheer" in state:

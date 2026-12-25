@@ -919,7 +919,17 @@
       talkBtn.setAttribute("aria-expanded", "false");
     }
     // The match is over: say who won, and celebrate on the winner's phone.
-    if (data.headline) {
+    if (data.title === "Tonight’s Awards") {
+      const me = taken[n]?.name;
+      const list = Array.isArray(data.awards) ? data.awards : [];
+      const mine = me ? list.filter(([, who]) => Array.isArray(who) && who.includes(me)).map(([title]) => title) : [];
+      heading.textContent = mine.length ? "You got an award! 🏆" : "Tonight’s Awards";
+      msg.textContent = mine.length ? mine.join(" · ") : "See the awards ceremony on the TV.";
+      if (mine.length && cheered !== data.headline) {
+        buzz([60,50,60]);
+        GamesBoardParty.confetti();
+      }
+    } else if (data.headline) {
       const me = taken[n]?.name;
       const mine = Array.isArray(data.winners)
         ? data.winners.includes(n)
