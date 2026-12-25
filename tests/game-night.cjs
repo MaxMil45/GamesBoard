@@ -66,7 +66,26 @@ const { join } = require("node:path");
     assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1));
     await page.waitForTimeout(700);
     await shot("home");
+
+    // End night shows awards built from tonight's real games, works with the TV remote, and fits on screen.
+    await page.getByRole("button", { name:"End night", exact:true }).click();
+    await page.locator(".night-awards").waitFor();
+    assert.match(await page.locator(".night-awards").innerText(), /Tonight’s Awards/);
+    assert.ok(await page.locator(".award-card").count() >= 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1));
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Start new night");
+    await page.keyboard.press("Escape");
+    await page.locator(".lobby").waitFor();
+    await page.getByRole("button", { name:"End night", exact:true }).click();
+    await page.locator(".night-awards").waitFor();
+    await page.getByRole("button", { name:"Start new night", exact:true }).click();
+    await page.getByRole("button", { name:"Confirm new night", exact:true }).click();
+    await page.locator(".lobby").waitFor();
+    assert.equal(await page.evaluate(() => GamesBoardParty.night().games), 0);
+
     // The next evening starts from nothing.
+    await page.evaluate(() => GamesBoardParty.tally(["Ana"], ["Ana", "Ben"], { game:0, title:"Codewords" }));
     assert.equal(await page.evaluate(() => {
       const n = JSON.parse(localStorage.getItem("gamesboard:night"));
       localStorage.setItem("gamesboard:night", JSON.stringify({ ...n, at:Date.now() - 7 * 3600 * 1000 }));

@@ -185,8 +185,9 @@ function nightLine() {
   const n = GamesBoardParty.night(), [first, second] = GamesBoardParty.standing(n);
   if (!first?.[1]) return "";
   const level = second?.[1] === first[1];
-  return '<div class="lobby-night">👑 <b>' + (level ? "It’s level tonight" : safeText(first[0]) + (first[0] === "You" ? " lead" : " leads") + " tonight") + "</b> " +
-    GamesBoardParty.standing(n).filter(([, wins]) => wins).slice(0, 4).map(([name, wins]) => safeText(name) + ": " + wins).join(" · ") + "</div>";
+  return '<div class="lobby-night" data-tv>👑 <b>' + (level ? "It’s level tonight" : safeText(first[0]) + (first[0] === "You" ? " lead" : " leads") + " tonight") + "</b> " +
+    GamesBoardParty.standing(n).filter(([, wins]) => wins).slice(0, 4).map(([name, wins]) => safeText(name) + ": " + wins).join(" · ") +
+    (n.games >= 1 ? " " + btn("End night", () => showAwards("home"), "night-open") : "") + "</div>";
 }
 function home() {
   GamesBoardLoader.cancel();

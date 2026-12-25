@@ -430,13 +430,87 @@
       "#ff9aa4",
       "Everyone gets a secret role on their phone, and somebody is in the Mafia. By night the Mafia choose a victim while the Detective and the Doctor do their work. By day you argue, point fingers and vote. Best with a phone each, and computers can fill empty houses.",
     ]);
+    // Public, non-hidden closeness summary at match end for end-of-night awards.
+    function closeFinishInfo(winners, people) {
+      if (teams < 2 || !Array.isArray(winners) || winners.length !== 1) return null;
+      const w = winners[0];
+      if (!Number.isInteger(w) || w < 0 || w >= teams || game === 8) return null;
+      const winnerNames = people(w);
+      if (game === 0) {
+        if (score.length !== 2 || s.match?.lossReason === "lossCard") return null;
+        const left = score[1 - w];
+        if (score[w] === 0 && left === 1) {
+          return { winners:winnerNames, runnerUp:people(1 - w), ratio:1 / 9, detail:"1 agent left" };
+        }
+        return null;
+      }
+      if (game === 6) {
+        const sides = s.match?.sides, hist = s.match?.history;
+        if (!Array.isArray(sides) || !Array.isArray(hist) || !sides[w]?.ships) return null;
+        const hitByFoe = new Set(hist.filter(([side]) => side === 1 - w).map(([, cell]) => cell));
+        const allCells = sides[w].ships.flatMap((sh) => sh?.cells || []);
+        const left = allCells.filter((c) => !hitByFoe.has(c)).length;
+        if (allCells.length && left > 0 && left <= 2) {
+          return { winners:winnerNames, runnerUp:people(1 - w), ratio:left / allCells.length, detail:left + (left === 1 ? " ship square left" : " ship squares left") };
+        }
+        return null;
+      }
+      const others = Array.from({ length:teams }, (_, i) => i).filter((i) => i !== w);
+      const best = score[w], runnerVal = Math.max(...others.map((i) => score[i]));
+      if (!Number.isFinite(best) || !Number.isFinite(runnerVal) || runnerVal >= best) return null;
+      const runnerIdx = others.filter((i) => score[i] === runnerVal);
+      const runnerNames = runnerIdx.flatMap(people);
+      const gap = best - runnerVal;
+      if (game === 1) {
+        const goal = GamesBoardTrivial.goal(s.match || {});
+        if (runnerVal === goal - 1) return { winners:winnerNames, runnerUp:runnerNames, ratio:1 / goal, detail:"1 gem" };
+        return null;
+      }
+      if (game === 2 || game === 3) {
+        if (runnerVal > 0 && gap / best <= 0.15) {
+          return { winners:winnerNames, runnerUp:runnerNames, ratio:gap / best, detail:"£" + gap.toLocaleString("en-GB") };
+        }
+        return null;
+      }
+      if (game === 4) {
+        const alive = score.filter((x) => x > 0).length;
+        if (alive > 1 && runnerVal > 0 && (gap <= 3 || gap / best <= 0.15)) {
+          return { winners:winnerNames, runnerUp:runnerNames, ratio:gap / best, detail:gap + (gap === 1 ? " land" : " lands") };
+        }
+        return null;
+      }
+      if (game === 5) {
+        if ((s.match?.bestOf || 1) > 1 && gap === 1) {
+          return { winners:winnerNames, runnerUp:runnerNames, ratio:1 / s.match.bestOf, detail:"the deciding round" };
+        }
+        return null;
+      }
+      if (game === 7) {
+        const target = s.match?.target || 0;
+        if (target > 0 && runnerVal >= 0 && (gap <= 25 || gap / best <= 0.15)) {
+          return { winners:winnerNames, runnerUp:runnerNames, ratio:Math.min(1, gap / Math.max(best, target)), detail:gap + (gap === 1 ? " point" : " points") };
+        }
+        return null;
+      }
+      return null;
+    }
     // `winners` lists the winning seats, for the evening's score. Leave it out when nobody competed.
     function end(msg, summary, winners) {
       const again = { n: teams, solo: !!s.solo, bots: s.bots || null },
         people = (i) => crew(i).length ? crew(i).map((seat) => phoneNames[seat]) : [teams === 1 && !phoneNames[0] ? "You" : player(i)],
         names = Array.from({ length: teams }, (_, i) => people(i)).flat();
       if (teams === 1 && (game === 5 || game === 6)) names.push("Computer");
-      const night = winners && GamesBoardParty.tally(winners.flatMap((i) => i < teams ? people(i) : "Computer"), names);
+      const botNames = Array.from({ length: teams }, (_, i) => isBot(i) ? people(i) : []).flat();
+      if (teams === 1 && (game === 5 || game === 6)) botNames.push("Computer");
+      const coveredNames = GamesBoardCover.everCovered().flatMap((i) => i < teams ? people(i) : []);
+      const close = closeFinishInfo(winners, people);
+      const night = winners && GamesBoardParty.tally(winners.flatMap((i) => i < teams ? people(i) : "Computer"), names, {
+        game,
+        title: games[game][0],
+        bots: botNames,
+        covered: coveredNames,
+        close,
+      });
       actions = [];
       s.completed = true;
       GamesBoardCover.reset();
@@ -474,6 +548,7 @@
               '<div class="row again">' +
               btn("Play again", () => start(again.n, again.solo, again.bots), "primary") +
               btn("Change players or options", () => intro(game)) +
+              (night && night.games >= 1 ? btn("End night", () => showAwards("result")) : "") +
               "</div>",
           ) +
           "</section>",
@@ -490,6 +565,58 @@
       return '<div class="tonight"><b>' + (n.run > 1 ? "🔥 " + safeText(n.last) + (n.last === "You" ? " have" : " has") + " won " + n.run + " in a row" :
         "Tonight · " + n.games + (n.games === 1 ? " game" : " games")) + "</b><ol>" +
         list.slice(0, 8).map(([name, wins]) => '<li class="' + (best > 0 && wins === best ? "top" : "") + '"><span>' + (best > 0 && wins === best ? "👑 " : "") + safeText(name) + "</span><b>" + wins + "</b></li>").join("") + "</ol></div>";
+    }
+    const formatAwardNames = (list) => list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " & " + list.at(-1);
+    function showAwards() {
+      const n = GamesBoardParty.night();
+      const result = GamesBoardParty.awards(n);
+      GamesBoardLoader.cancel();
+      GamesBoardCover.reset();
+      game = -1;
+      companion = null;
+      actions = [];
+      let armed = false;
+      const awardList = result.items.slice(0, 5).map((a) => [a.title.slice(0, 60), a.winners.slice(0, 12).map((w) => w.slice(0, 40))]);
+      s = { completed: true, awards: true, awardList };
+      headline = result.items.length
+        ? "Tonight’s Awards · " + result.items[0].title + ": " + formatAwardNames(result.items[0].winners)
+        : "Tonight’s Awards";
+      sound("result");
+      const sub = result.games + (result.games === 1 ? " game" : " games") +
+        (result.players ? " · " + result.players + (result.players === 1 ? " player" : " players") : "");
+      const cards = result.items.length
+        ? '<div class="awards-grid">' + result.items.map((a, i) =>
+          '<article class="award-card" style="--d:' + (i * 0.08).toFixed(2) + 's">' +
+          '<div class="award-icon" aria-hidden="true">' + a.icon + "</div>" +
+          '<div class="award-title">' + safeText(a.title) + "</div>" +
+          '<div class="award-winner">' + safeText(formatAwardNames(a.winners)) + "</div>" +
+          '<p class="award-line">' + safeText(a.line) + "</p></article>").join("") + "</div>"
+        : '<p class="awards-empty">' + safeText(result.note || "Play a few games tonight to earn awards.") + "</p>";
+      const note = result.items.length && result.note ? '<p class="awards-note">' + safeText(result.note) + "</p>" : "";
+      const resetBtn = () => {
+        if (!armed) {
+          armed = true;
+          const b = $.querySelector(".awards-reset");
+          if (b) { b.textContent = "Confirm new night"; b.classList.add("danger"); }
+          return;
+        }
+        GamesBoardParty.resetNight();
+        home();
+      };
+      show(
+        '<section class="night-awards" data-tv><div class="tag">GAME NIGHT AWARDS</div>' +
+        "<h1>Tonight’s Awards</h1>" +
+        '<p class="awards-sub">' + safeText(sub) + "</p>" +
+        cards + note +
+        (n.games ? tonight(n) : "") +
+        '<div class="row awards-foot">' +
+        btn("Back to library", home, "primary") +
+        (n.games ? btn("Start new night", resetBtn, "awards-reset") : "") +
+        "</div></section>",
+        0,
+      );
+      scrollTo(0, 0);
+      if (result.items.length) GamesBoardParty.confetti();
     }
     function standings() {
       const gGoal = game === 1 ? GamesBoardTrivial.goal(s.match || {}) : 6;
@@ -716,7 +843,7 @@
     function goBack() {
       const dialog = document.querySelector("dialog[open]");
       if (dialog) dialog.close();
-      else if (game >= 0) home();
+      else if (game >= 0 || s.awards) home();
     }
     // A TV's own browser answers its Back button by leaving the page. A spare step in the page's history, added
     // once there is something to go back from, turns that into one step back instead.
@@ -748,7 +875,7 @@
           e.target.blur();
           return;
         }
-        if (game >= 0) {
+        if (game >= 0 || s.awards) {
           e.preventDefault();
           home();
         }
@@ -858,7 +985,7 @@
       });
       let state = {
         id,
-        title: game < 0 ? "GamesBoard" : games[game][0],
+        title: game < 0 ? (s.awards ? "Tonight’s Awards" : "GamesBoard") : games[game][0],
         seat: teams > 1 && $.querySelector("h2+.active") ? turn + 1 : 0,
         seats: game >= 0 && !s.completed ? teams : 0,
         controls,
@@ -867,6 +994,7 @@
         noCheer: mutedSeats(),
         covered: s.completed ? [] : GamesBoardCover.covered().map((i) => i + 1),
         ...(s.completed ? (Array.isArray(s.winners) ? { winners: s.winners } : {}) : { winners: [] }),
+        ...(s.awards && Array.isArray(s.awardList) ? { awards: s.awardList } : {}),
         dashboards: {},
       };
       if (companion?.session === s && !s.completed) {

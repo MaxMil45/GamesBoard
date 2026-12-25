@@ -2,6 +2,7 @@
 
 ## Slow computers
 
+- **Game night awards:** choose **End night** on a result screen or the start screen to see 3–5 lighthearted awards from what really happened tonight (ignoring seats covered by the computer), with a matching line on phones.
 - **Oligopoly:** the drawn card is no longer replaced by the dice total when the computer stalls.
 - **Oligopoly:** city screens that close themselves now count from when they are on the screen, so they can be read.
 - The GitHub tests run each suite on its own.

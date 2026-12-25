@@ -20,6 +20,7 @@ globalThis.GamesBoardCover = (() => {
   const manual = new Set();// 0-based seats covered by host by hand
   const suppressed = new Set(); // 0-based seats host uncovered while still offline
   const active = new Set();// 0-based seats currently committed as covered (never changes while busy)
+  const ever = new Set();  // 0-based seats that were covered at any point in this match
   let onChange = null;
   // A phone that locked itself looks just like one that left, so its player gets a moment to wake it
   // before the computer takes their turn. After missing two in a row, the computer plays straight away.
@@ -42,6 +43,7 @@ globalThis.GamesBoardCover = (() => {
     manual.clear();
     suppressed.clear();
     active.clear();
+    ever.clear();
     missed.clear();
     clearTurn();
   }
@@ -71,6 +73,7 @@ globalThis.GamesBoardCover = (() => {
       const should = isActiveMatch() && desired(index);
       if (should && !active.has(index)) {
         active.add(index);
+        ever.add(index);
         changed = true;
       } else if (!should && active.has(index)) {
         active.delete(index);
@@ -173,6 +176,7 @@ globalThis.GamesBoardCover = (() => {
 
   const isCovered = index => isActiveMatch() && active.has(index);
   const covered = () => isActiveMatch() ? [...active].sort((a, b) => a - b) : [];
+  const everCovered = () => isActiveMatch() ? [...ever].sort((a, b) => a - b) : [];
   const isManual = index => manual.has(index);
   const isAuto = index => auto.has(index);
   const reason = index => manual.has(index) ? "host" : auto.has(index) ? "away" : "";
@@ -196,6 +200,7 @@ globalThis.GamesBoardCover = (() => {
     waking,
     isCovered,
     covered,
+    everCovered,
     isManual,
     isAuto,
     reason,
