@@ -157,6 +157,25 @@ test("unsupported games, permanent bots, and released seats are handled safely",
   assert.equal(Cover.awayName(0), "");
 });
 
+test("the computer plays empty seats until somebody sits down", () => {
+  const match = { step: 0 };
+  Cover.reset(match, 3);
+  Cover.updateSeats([{ seat: 2, name: "Ben", claim: "c2", online: true, away: 0 }]);
+  Cover.coverEmpty([0]);
+  assert.deepEqual(match.empty, [0]); // Saved with the match, for Continue.
+  assert.deepEqual(Cover.covered(), [0]);
+  assert.deepEqual(Cover.empty(), [0]);
+  // There is no phone to wake, so its turns do not wait.
+  assert.equal(Cover.turn(0), 0);
+  Cover.updateSeats([{ seat: 1, name: "Ana", claim: "c1", online: true, away: 0 }, { seat: 2, name: "Ben", claim: "c2", online: true, away: 0 }]);
+  assert.deepEqual(Cover.covered(), []);
+  assert.deepEqual(match.empty, []);
+
+  Cover.reset({ step: 0 }, 1); // Trivial Chase has no computer player.
+  Cover.coverEmpty([0]);
+  assert.deepEqual(Cover.covered(), []);
+});
+
 test("You Know AI makes identical legal move regardless of opponents' hidden cards", () => {
   const K = globalThis.GamesBoardKnow;
   const g1 = K.create(3, 0, seeded(7));

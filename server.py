@@ -40,6 +40,7 @@ lobby = {}
 room_save = None
 save_path = None
 released = set()
+moved = {}  # Seats each phone may still ask for after the host moved it, by token.
 
 
 def load_save(path):
@@ -209,6 +210,12 @@ class Relay(BaseHTTPRequestHandler):
             self.headers.get("X-Player", "").encode(), lobby[seat]["token"].encode()
         )
 
+    def new_seat(self, seat):
+        # Where a phone sits now, if the host moved it off the seat it is asking for.
+        if seat not in moved.get(self.headers.get("X-Player", ""), ()):
+            return 0
+        return next((n for n in lobby if self.owns(n)), 0)
+
     def do_GET(self):
         global request_count
         with count_lock:
@@ -261,6 +268,7 @@ class Relay(BaseHTTPRequestHandler):
             with changed:
                 active = active_players()
                 held = sorted(lobby)
+                mine = next((n for n, p in lobby.items() if token and p["token"] == token), 0)
                 blocked = sorted(s for s, t in released if token and t == token)
             payload = {
                 "room": ROOM.strip("/"), "players": active,
@@ -270,6 +278,7 @@ class Relay(BaseHTTPRequestHandler):
             }
             if token:
                 payload["blocked"] = blocked
+                payload["seat"] = mine
             return self.reply(payload)
         if url.path == ROOM + "save":
             with changed:
@@ -282,11 +291,13 @@ class Relay(BaseHTTPRequestHandler):
                 return self.reply(status=400)
             with changed:
                 fresh = changed.wait_for(
-                    lambda: (seat, self.headers.get("X-Player")) in released or
+                    lambda: (seat, self.headers.get("X-Player")) in released or self.new_seat(seat) or
                     (bool(state) and query.get("last") != [str(state["id"])]), wait
                 )
                 if (seat, self.headers.get("X-Player")) in released:
                     return self.reply(status=403)
+                if self.new_seat(seat):
+                    return self.reply(status=409)
                 view = None
                 if fresh:
                     owner = self.owns(seat)
@@ -317,7 +328,7 @@ class Relay(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers.get("Host", ""):
             return self.reply(status=403)
-        if self.path in (ROOM + "state", ROOM + "save", ROOM + "release") and not self.host():
+        if self.path in (ROOM + "state", ROOM + "save", ROOM + "release", ROOM + "seats") and not self.host():
             return self.reply(status=403)
         save_dirty = False
         try:
@@ -357,9 +368,22 @@ class Relay(BaseHTTPRequestHandler):
             seat = data.get("seat")
             if type(seat) is not int or seat not in lobby or data.get("claim") != lobby[seat]["claim"]:
                 return 409, False
-            released.add((seat, lobby.pop(seat)["token"]))
+            token = lobby.pop(seat)["token"]
+            # A sleeping phone may still ask for the seat it had before the host moved it.
+            released.update((n, token) for n in (seat, *moved.pop(token, ())))
             if move and move["seat"] == seat:
                 move = None
+            changed.notify_all()
+        elif self.path == ROOM + "seats":
+            # Close the gaps: everyone moves down to the first free seat, in the same order.
+            for new, old in enumerate(sorted(lobby), 1):
+                if new != old:
+                    lobby[new] = lobby.pop(old)
+                    token = lobby[new]["token"]
+                    moved.setdefault(token, set()).add(old)
+                    moved[token].discard(new)
+                    released.discard((new, token))
+                    move = None
             changed.notify_all()
         elif self.path == ROOM + "lobby":
             seat = data.get("seat")
@@ -371,6 +395,12 @@ class Relay(BaseHTTPRequestHandler):
                     type(badge) is not int or not 0 <= badge < 6 or
                     len(token) != 32 or not token.isalnum()):
                 return 400, False
+            # A phone that has not heard about its new seat yet still names the old one.
+            current = self.new_seat(seat)
+            if current:
+                seat = current
+            else:
+                moved.pop(token, None)
             # A heartbeat from the old phone must not reclaim a released seat.
             if (seat, token) in released:
                 return 403, False

@@ -390,6 +390,13 @@
       taken = lobby.players;
       held = lobby.held;
       blocked = Array.isArray(lobby.blocked) ? lobby.blocked : [];
+      // The TV closed a gap between the seats, so this phone follows its player to the new one.
+      if (n && lobby.seat && lobby.seat !== n && n === mySeat) {
+        resetView();
+        mySeat = wanted = lobby.seat;
+        localStorage.setItem(room, mySeat);
+        return heartbeat(true);
+      }
       lobbyLoaded = true;
       const available = seat => !held.includes(seat) && !blocked.includes(seat);
       // Suggest the first free seat, so joining takes a name and one tap.
@@ -1063,6 +1070,7 @@
       try {
         const response = await request("state?wait=1&seat=" + n + "&last=" + last, null, attempt.signal);
         if (response.status === 403 && !signal.aborted) return leaveSeat("The host freed your seat. Choose another one.");
+        if (response.status === 409 && !signal.aborted) { joined = -1; return heartbeat(true); }
         if (!response.ok) throw Error();
         if (response.status === 204) continue;
         const data = await response.json(), arrived = performance.now();

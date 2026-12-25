@@ -1,5 +1,9 @@
 # Changelog
 
+## A seat for everyone
+
+- **Nobody who joined is left out.** A match now has room for every seat taken in the room, also when a seat in between is empty or a phone is asleep. The computer plays an empty seat until somebody sits down. Trivial Chase and Guess Which have no computer player, so there the players move down to fill the gap and each phone follows.
+
 ## Slow computers
 
 - **Game night awards:** choose **End night** on a result screen or the start screen to see 3–5 lighthearted awards from what really happened tonight (ignoring seats covered by the computer), with a matching line on phones.

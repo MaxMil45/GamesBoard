@@ -57,6 +57,19 @@ globalThis.GamesBoardCover = (() => {
     onChange = typeof changeFn === "function" ? changeFn : null;
   }
 
+  // Seats that nobody sits in when a match starts. The computer plays them until somebody does.
+  function coverEmpty(indexes) {
+    if (!isActiveMatch()) return;
+    for (const index of indexes) auto.add(index);
+    keepEmpty();
+    if (syncActive()) onChange?.(covered());
+  }
+  const empty = () => [...auto].filter(i => !known.has(i));
+  // Kept with the match, so that Continue covers the same seats.
+  function keepEmpty() {
+    if (isActiveMatch() && (session.empty || empty().length)) session.empty = empty();
+  }
+
   function isActiveMatch() {
     return !!session && !session.completed && supported(gameId);
   }
@@ -124,6 +137,7 @@ globalThis.GamesBoardCover = (() => {
         missed.delete(index);
       }
     }
+    keepEmpty();
     if (syncActive()) onChange?.(covered());
   }
 
@@ -140,6 +154,7 @@ globalThis.GamesBoardCover = (() => {
       // Keep an offline seat uncovered until its phone reconnects and drops again.
       if (info && (!info.online || info.away >= COVER_DELAY_MS / 1000)) suppressed.add(index);
     }
+    keepEmpty();
     const changed = syncActive();
     if (changed) onChange?.(covered());
     return changed;
@@ -165,7 +180,7 @@ globalThis.GamesBoardCover = (() => {
     if (key !== turnKey) {
       clearTurn();
       turnKey = key;
-      wakeSeats = [who].flat().filter(i => isCovered(i) && auto.has(i) && !manual.has(i) && (missed.get(i) || 0) < WAKE_TRIES);
+      wakeSeats = [who].flat().filter(i => isCovered(i) && known.has(i) && auto.has(i) && !manual.has(i) && (missed.get(i) || 0) < WAKE_TRIES);
       for (const i of wakeSeats) missed.set(i, (missed.get(i) || 0) + 1);
       if (wakeSeats.length) wakeUntil = Date.now() + WAKE_MS;
     }
@@ -192,6 +207,8 @@ globalThis.GamesBoardCover = (() => {
     supported,
     reset,
     attach,
+    coverEmpty,
+    empty,
     updateSeats,
     setManual,
     setBusy,

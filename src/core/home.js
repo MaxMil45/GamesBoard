@@ -277,20 +277,28 @@ function paintSeats() {
   strip.innerHTML = seatPills();
   header.append(strip);
 }
-function seatsChanged(players) {
-  const before = JSON.stringify(lobbyPlayers), named = phoneNames.join();
+// Everyone with a seat in the room, by seat. A phone that has gone to sleep keeps its seat.
+let seatNames = [];
+const roomNames = () => Array.from({ length:Math.max(phoneNames.length, seatNames.length) }, (_, k) => phoneNames[k] || seatNames[k] || "");
+function seatsChanged(players, seats) {
+  const before = JSON.stringify(lobbyPlayers) + seatNames, named = phoneNames.join();
   lobbyPlayers = players;
+  if (seats) {
+    seatNames = [];
+    for (const { seat, name } of seats) seatNames[seat - 1] = seatName(name);
+  }
   phoneNames = [];
   for (const [seat, p] of Object.entries(players)) phoneNames[seat - 1] = seatName(p.name);
   // Teammates come and go while a match is on, and each phone lists them.
   if (companion?.seats && companion.session === s && !s.completed && phoneNames.join() !== named) broadcast();
-  if (JSON.stringify(players) === before && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
+  const same = JSON.stringify(players) + seatNames === before;
+  if (same && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
   if ($.querySelector(".lobby")) {
     markFits();
     spotlight(selectedGame);
   }
   // A new player takes an open seat on the setup page at once.
-  if ($.querySelector(".setup") && JSON.stringify(players) !== before && !document.querySelector("dialog[open]")) return intro(game);
+  if ($.querySelector(".setup") && !same && !document.querySelector("dialog[open]")) return intro(game);
   paintSeats();
 }
 
@@ -317,8 +325,33 @@ function roadSetup() {
     intro(3);
   }));
 }
+// Phones that can play at once. Codewords has six seats for its two teams.
+const phoneRoom = i => i === 0 ? 6 : seatPlans[i] ? mostSeats[i] : Math.max(...lineUps[i].map(([, n]) => n));
+// The players in seat order. Trivial Chase and Guess Which have no computer to play an empty seat, so there everyone
+// moves down to fill it. The other games do that only when a seat is beyond the last one they have.
+function tableNames(i, room = phoneRoom(i)) {
+  const names = roomNames();
+  return [1, 5].includes(i) || names.length > room ? names.filter(Boolean) : names;
+}
+let closing = false;
+async function begin(i, room, go) {
+  if (closing) return;
+  const names = roomNames(), gap = names.includes("");
+  if (!host || !gap || tableNames(i, room).length === names.length) return go();
+  closing = true;
+  try {
+    await hostRequest("seats", "{}");
+    const [lobby, seats] = await Promise.all([fetch("lobby", { cache:"no-store" }), hostRequest("seats")]);
+    seatsChanged((await lobby.json()).players, await seats.json());
+  } catch (error) {
+    console.warn("Could not close the gaps between the seats", error);
+  } finally {
+    closing = false;
+  }
+  if (game === i && $.querySelector(".setup")) go();
+}
 function lineUp(i) {
-  const joined = phoneNames.filter(Boolean).length;
+  const names = tableNames(i), joined = names.length;
   if (!seatPlans[i]) {
     const list = lineUps[i];
     // Until someone chooses, follow the number of phones at the table.
@@ -326,18 +359,23 @@ function lineUp(i) {
     const seats = Math.min(Math.max(joined, 1), Math.max(...list.map(([, n]) => n)));
     const match = list.findIndex(([, n, solo]) => n === seats && (joined > 1 ? !solo : solo || n === 1 && i !== 0));
     const at = picked[i] ?? Math.max(0, match);
-    return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>",
-      begin:() => start(list[at][1], !!list[at][2]) };
+    const [, n, solo] = list[at], room = i === 0 ? 6 : solo ? 1 : n;
+    // Whoever picks a number of players is counting people who share this screen.
+    const empty = picked[i] === undefined && GamesBoardCover.supported(i) ? [...names.keys()].filter(k => k < n && !names[k]) : [];
+    const note = empty.length ? "<p>" + (empty.length > 1 ? "Seats " : "Seat ") + empty.map(k => k + 1).join(" and ") + (empty.length > 1 ? " are" : " is") +
+      " empty, so the computer plays there. Somebody without a phone? Select " + list[at][0] + " and they play on this screen.</p>" : "";
+    return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>" + note,
+      begin:() => begin(i, room, () => start(n, !!solo, null, empty)) };
   }
   // Mafia is for people: once there are enough phones, the computers stay out unless somebody asks for them.
   const people = i === 8 && !picked[8] && joined >= fewestSeats[8];
   const needed = Math.max(people ? 0 : seatPlans[i].length, Math.min(mostSeats[i], joined));
-  const plan = Array.from({ length: needed }, (_, k) => phoneNames[k] ? "person" : (seatPlans[i][k] || "person"));
+  const plan = Array.from({ length: needed }, (_, k) => names[k] ? "person" : k < joined && !picked[i] ? "computer" : (seatPlans[i][k] || "person"));
   if (!plan.includes("person")) plan[0] = "person";
   const pieces = (i === 8 ? Array(10).fill("🏠") : ["✈️","⛵","🚂","🎈","🚲","🛹"]).slice(0, mostSeats[i]), colors = GamesBoardParty.seats;
   const tiles = pieces.map((piece, k) => {
     if (k > plan.length) return "";
-    const open = k === plan.length, phone = phoneNames[k], kind = plan[k];
+    const open = k === plan.length, phone = names[k], kind = plan[k];
     const last = k === plan.length - 1 && k >= fewestSeats[i];
     const next = () => {
       picked[i] = true;
@@ -354,7 +392,7 @@ function lineUp(i) {
       .replace("<button", '<button style="--team:' + colors[k] + '"');
   }).join("");
   const bots = plan.flatMap((kind, k) => kind === "computer" ? [k] : []);
-  return { html:'<div class="seats">' + tiles + "</div>", begin:() => start(plan.length, bots.length > 0, bots) };
+  return { html:'<div class="seats">' + tiles + "</div>", begin:() => begin(i, plan.length, () => start(plan.length, bots.length > 0, bots)) };
 }
 function intro(i) {
   if (!GamesBoardLoader.ready(i)) return GamesBoardLoader.open(i, false, () => intro(i));

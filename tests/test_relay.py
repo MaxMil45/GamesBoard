@@ -24,6 +24,7 @@ class RelayTests(unittest.TestCase):
     def setUp(self):
         server.lobby.clear()
         server.released.clear()
+        server.moved.clear()
         server.state = {}
         server.move = None
         server.acts.clear()
@@ -299,6 +300,30 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(by_other["blocked"], [])
         no_token = self.get("lobby")[1]
         self.assertNotIn("blocked", no_token)
+
+    def test_closing_the_gaps_moves_phones_down(self):
+        third = {"X-Player": "c" * 32}
+        self.post("lobby", dict(self.join, seat=2, name="Ben"), self.player)
+        self.post("lobby", dict(self.join, seat=5, name="Cy"), self.other)
+        self.rejected(403, self.post, "seats", {}, self.player)
+        self.post("state", dict(id=1, title="Game", seat=0, seats=0, controls=[]), self.host)
+        self.post("seats", {}, self.host)
+        held = lambda: [(s["seat"], s["name"]) for s in self.get("seats", self.host)[1]]
+        self.assertEqual(held(), [(1, "Ben"), (2, "Cy")])
+        # A phone asking for its old seat is sent to the new one, even while it waits for the TV.
+        self.rejected(409, self.get, "state?seat=2", self.player)
+        self.assertEqual(self.get("lobby?token=" + "a" * 32)[1]["seat"], 1)
+        self.post("lobby", dict(self.join, seat=5, name="Cy"), self.other)
+        self.assertEqual(held(), [(1, "Ben"), (2, "Cy")])
+        # Once it has followed, its old seat is a free seat like any other.
+        self.post("lobby", dict(self.join, seat=2, name="Cy"), self.other)
+        self.post("lobby", dict(self.join, seat=5, name="Cy"), self.other)
+        self.assertEqual(held(), [(1, "Ben"), (5, "Cy")])
+        # Released after a move it never heard about: the seat it still remembers is closed to it as well.
+        self.post("lobby", dict(self.join, seat=3, name="Dee"), third)
+        self.post("seats", {}, self.host)
+        self.post("release", self.get("seats", self.host)[1][2], self.host)
+        self.rejected(403, self.post, "lobby", dict(self.join, seat=5, name="Cy"), self.other)
 
     def test_winners_and_no_cheer_forwarding(self):
         self.post("lobby", self.join, self.player)

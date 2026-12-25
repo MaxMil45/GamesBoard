@@ -1,0 +1,127 @@
+// Run with node tests/seats.cjs, or add "gaps" or "asleep" for one half. Phones in awkward seats on the real relay in Edge: gaps between the seats, sleeping
+// phones and players who come and go. Nobody who has joined may be left out of a match.
+const { spawn } = require("node:child_process");
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const part = process.argv[2];
+// A silent phone counts as asleep after 7 seconds here instead of 30, to keep this quick.
+const server = spawn("python", ["-u", "-c", `import server
+server.ONLINE_SECONDS = 7
+http = server.RoomServer(('127.0.0.1',0),server.Relay)
+print(f'http://127.0.0.1:{http.server_port}{server.ROOM}tv#{server.HOST_KEY}')
+http.serve_forever()`], { windowsHide:true });
+server.stderr.pipe(process.stderr);
+(async () => {
+  let browser;
+  try {
+    const url = (await new Promise(done => server.stdout.once("data", done))).toString().trim(), base = new URL("./", url).href, errors = [];
+    browser = await chromium.launch({ channel:"msedge" });
+    const open = async (address, viewport) => {
+      const page = await (await browser.newContext({ viewport })).newPage();
+      page.setDefaultTimeout(30000);
+      page.on("pageerror", e => errors.push(e.stack));
+      await page.goto(address);
+      return page;
+    };
+    const tv = await open(url, { width:1280, height:720 });
+    await tv.evaluate(() => GamesBoardLoader.all());
+    // Sits a phone down, or moves it to another seat.
+    const sit = async (phone, name, seat) => {
+      if (await phone.locator("#profile").isHidden()) await phone.locator("#edit").click();
+      await phone.locator("#name").fill(name);
+      await phone.locator(`#seats [data-seat="${seat}"]:enabled`).click();
+      await phone.locator("#join").click();
+      await tv.waitForFunction(([name, seat]) => roomNames().indexOf(name) === seat - 1 && roomNames().filter(n => n === name).length === 1, [name, seat]);
+    };
+    const start = async game => {
+      await tv.evaluate(game => intro(game), game);
+      await tv.locator(".setup-start").click();
+      await tv.waitForFunction(() => Number.isInteger(s.step) && !s.completed);
+    };
+    const table = () => tv.evaluate(() => ({ teams, names:Array.from({ length:teams }, (_, i) => player(i)), computers:Array.from({ length:teams }, (_, i) => i).filter(playsAsBot) }));
+    // In the match, with this seat's own view, and not told to watch.
+    const plays = (phone, seat) => phone.waitForFunction(seat => +document.body.dataset.seat === seat && !document.querySelector("#play").hidden &&
+      !/Watching the match|Follow the TV/.test(document.body.innerText), seat);
+    const ben = await open(base, { width:390, height:844 }), cy = await open(base, { width:390, height:844 });
+    await sit(ben, "Ben", 2);
+
+    if (part !== "asleep") {
+    // Trivial Chase and Guess Which have no computer for an empty seat, and Battlefleet has no third seat. Everyone moves down.
+    for (const game of [1, 5, 6]) for (const seats of [[2, 3], [1, 3]]) {
+      await tv.evaluate(() => home());
+      await sit(cy, "Cy", 5);
+      await sit(ben, "Ben", seats[0]);
+      await sit(cy, "Cy", seats[1]);
+      await start(game);
+      assert.deepEqual(await table(), { teams:2, names:["Ben", "Cy"], computers:[] }, "game " + game + " seats " + seats);
+      await Promise.all([plays(ben, 1), plays(cy, 2)]);
+    }
+    // The others keep every seat as it is, and the computer plays the empty one.
+    for (const seats of [[2, 3], [1, 3]]) {
+      await tv.evaluate(() => home());
+      await sit(cy, "Cy", 5);
+      await sit(ben, "Ben", seats[0]);
+      await sit(cy, "Cy", seats[1]);
+      for (const game of [2, 7, 3, 4]) {
+        await start(game);
+        const { teams, names, computers } = await table();
+        assert.equal(teams, 3, "game " + game);
+        assert.deepEqual([names[seats[0] - 1], names[2], computers], ["Ben", "Cy", [seats[0] === 1 ? 1 : 0]], "game " + game + " seats " + seats);
+        await Promise.all([plays(ben, seats[0]), plays(cy, 3)]);
+      }
+    }
+    // Continue, after the TV was reloaded, still has the computer in the empty seat.
+    await tv.waitForFunction(() => readData("last-match", null)?.payload.empty?.length === 1);
+    await tv.reload();
+    await tv.evaluate(() => GamesBoardLoader.all());
+    await tv.evaluate(() => resumeMatchSnapshot(readData("last-match", null)));
+    await tv.waitForFunction(() => game === 4 && Number.isInteger(s.step) && playsAsBot(1) && !playsAsBot(0) && !playsAsBot(2));
+    await tv.waitForFunction(() => roomNames().length === 3);
+    // Someone on the sofa without a phone: picking the number of players keeps the computer out.
+    await sit(ben, "Ben", 2);
+    await tv.evaluate(() => intro(3));
+    assert.match(await tv.locator(".setup-card").innerText(), /Seat 1 is empty, so the computer plays there/);
+    await tv.getByRole("button", { name:"3 players" }).click();
+    await tv.locator(".setup-start").click();
+    await tv.waitForFunction(() => Number.isInteger(s.step));
+    assert.deepEqual((await table()).computers, []);
+    await tv.evaluate(() => { delete picked[3]; home(); });
+    console.log("Gaps between the seats passed");
+    }
+    if (part !== "gaps") {
+    await sit(cy, "Cy", 3);
+
+    // A phone that is asleep when the match starts still has its place, and wakes up in it.
+    const ana = await open(base, { width:390, height:844 }), asleep = () => tv.waitForFunction(() => !phoneNames.includes("Ana") && roomNames().includes("Ana"));
+    await sit(ana, "Ana", 1);
+    await ana.context().setOffline(true);
+    await asleep();
+    for (const game of [1, 2, 3, 4, 7]) {
+      await start(game);
+      const { teams, names } = await table();
+      assert.deepEqual([teams, names], [3, ["Ana", "Ben", "Cy"]], "game " + game);
+    }
+    await ana.context().setOffline(false);
+    await Promise.all([plays(ana, 1), plays(cy, 3)]);
+    // Moved while asleep, then moved again: it still finds its seat, and may go back to an old one later.
+    await tv.evaluate(() => home());
+    await sit(ana, "Ana", 6);
+    await ana.context().setOffline(true);
+    await asleep();
+    await start(1);
+    assert.deepEqual((await table()).names, ["Ben", "Cy", "Ana"]);
+    await tv.evaluate(() => home());
+    await sit(ben, "Ben", 5);
+    await start(1);
+    assert.deepEqual((await table()).names, ["Cy", "Ana", "Ben"]);
+    await ana.context().setOffline(false);
+    await Promise.all([plays(ana, 2), plays(ben, 3)]);
+    await sit(ana, "Ana", 6);
+    console.log("Sleeping phones passed");
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    server.kill();
+  }
+})().catch(error => { console.error(error); process.exit(1); });
