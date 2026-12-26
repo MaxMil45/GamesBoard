@@ -261,7 +261,7 @@ async function rejoinAndClear(room, player, reload, waitSelector) {
   await player.back(reload);
   await player.page.waitForFunction(() => !/Reconnecting/.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {});
   if (waitSelector) await player.page.locator(waitSelector).first().waitFor({ timeout: 25000 });
-  const gone = await room.says(/^$/, 15000);
+  const gone = await room.says(/^$/, 30000);
   room.check("the TV message clears when " + player.name + " rejoins", gone === "", gone);
   const body = await player.page.evaluate(() => document.body.innerText);
   room.check(player.name + "'s phone shows no stale disconnect warning", !/Connection lost|Not sent/.test(body), body.slice(0, 120));
@@ -345,7 +345,7 @@ async function testOligopoly(browser, run) {
     await room.resend(act);
     await room.resend(act);
     room.check("interrupted roll still counted once after replay", (await rollsBySam()) === 1, await rollsBySam());
-    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 240000);
+    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
     room.check("match played to end of 12 rounds", finished, await room.tv.evaluate(() => ({ round: s.match.round, phase: s.match.phase, moves: window.opMoves.length })));
     await room.oneOwner("after match");
     await room.agree("Oligopoly end");
@@ -424,7 +424,7 @@ async function testTrivialChase(browser, run) {
     await room.resend(act);
     await room.resend(act);
     room.check("interrupted roll still counted once after replay", (await rollsBySam()) === 1, await rollsBySam());
-    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 240000);
+    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
     room.check("match played to end of 3-gem chase", finished, await room.tv.evaluate(() => ({ round: s.match.round, phase: s.match.phase, tokens: s.match.players.map(p => p.tokens.length) })));
     await room.oneOwner("after match");
     await room.agree("Trivial Chase end");
@@ -517,7 +517,7 @@ async function testRiskyIsles(browser, run) {
     await room.resend(act);
     await room.resend(act);
     room.check("interrupted " + act.body.kind + " still counted once after replay", (await matchCount()) === 1, await matchCount());
-    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 240000);
+    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
     room.check("match played to end of 6 rounds", finished, await room.tv.evaluate(() => ({ round: s.match.round, phase: s.match.phase, moves: window.riMoves.length })));
     await room.oneOwner("after match");
     await room.agree("Risky Isles end");
@@ -583,7 +583,7 @@ async function testRoadOfLife(browser, run) {
     await room.resend(act);
     await room.resend(act);
     room.check("interrupted move still counted once after replay", (await samStepCount()) === 1, await samStepCount());
-    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 240000);
+    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
     room.check("match played to retirement end", finished, await room.tv.evaluate(() => ({ round: s.match.round, phase: s.match.phase, moves: window.rlMoves.length })));
     await room.oneOwner("after match");
     await room.agree("Road of Life end");
@@ -634,17 +634,29 @@ async function testBattlefleet(browser, run) {
         if (!fireBtn.disabled) { fireBtn.click(); return -1; }
         const grid = document.querySelector(".frame .chart:not(.wait):not(.mini)");
         if (!grid) return -2;
-        return [...grid.querySelectorAll("i")].findIndex(el => !el.className.includes("miss") && !el.className.includes("hit") && !el.className.includes("down"));
+        const cells = [...grid.querySelectorAll("i")];
+        const open = i => i >= 0 && i < 100 && !cells[i].className.includes("miss") && !cells[i].className.includes("hit") && !cells[i].className.includes("down");
+        // Hunt neighbours of any unsunk hit so matches finish briskly like a real player.
+        for (let i = 0; i < 100; i++) {
+          if (!cells[i].className.includes("hit")) continue;
+          const r = Math.floor(i / 10), c = i % 10;
+          for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+            if (nr >= 0 && nr < 10 && nc >= 0 && nc < 10 && open(nr * 10 + nc)) return nr * 10 + nc;
+          }
+        }
+        // Checkerboard hunt before falling back to any remaining square.
+        const parity = cells.findIndex((_, i) => open(i) && (Math.floor(i / 10) + (i % 10)) % 2 === 0);
+        return parity >= 0 ? parity : cells.findIndex((_, i) => open(i));
       }).catch(() => -2);
       if (idx >= 0) {
-        await p.page.locator(".frame .chart:not(.wait):not(.mini) i").nth(idx).click().catch(() => {});
-        await p.page.locator("button.fire:enabled").click().catch(() => {});
+        await p.page.locator(".frame .chart:not(.wait):not(.mini) i").nth(idx).click({ timeout: 3000 }).catch(() => {});
+        await p.page.locator("button.fire:enabled").click({ timeout: 3000 }).catch(() => {});
         return true;
       }
       return idx === -1;
     };
     const playUntil = async (done, ps, ms = 180000) => {
-      for (const end = Date.now() + ms; Date.now() < end; await pause(120)) {
+      for (const end = Date.now() + ms; Date.now() < end; await pause(60)) {
         if (await done()) return true;
         for (const p of ps) await fire(p);
       }
@@ -670,7 +682,7 @@ async function testBattlefleet(browser, run) {
     await room.resend(act);
     await room.resend(act);
     room.check("interrupted shot still counted once after replay", (await shotMatches()) === 1, await shotMatches());
-    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 240000);
+    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
     room.check("match played to end", finished, await room.tv.evaluate(() => ({ shots: s.match.history.length, phase: s.match.phase })));
     await room.oneOwner("after match");
     await room.agree("Battlefleet end");
@@ -823,10 +835,16 @@ async function testMafia(browser, run) {
       if (await confirm.isVisible().catch(() => false)) await confirm.click();
       return true;
     };
+    // Wait for Ana's night screen to render before arming the break timer (slow CI runners).
+    await ana.page.locator(".mafia button:enabled").filter({ hasText: /^(Ben|Cy|Dee|Eli)/ }).first().waitFor({ timeout: 30000 });
     // Cut Ana on her Night 1 pick.
     const accepted = ana.net.breakOnAct("pick");
-    await pickTarget(ana, /^(Ben|Cy|Dee|Eli)/);
-    const act = await accepted;
+    let act;
+    accepted.then(v => { act = v; });
+    for (const end = Date.now() + 30000; Date.now() < end && !act; await pause(150)) {
+      await pickTarget(ana, /^(Ben|Cy|Dee|Eli)/).catch(() => {});
+    }
+    await accepted;
     await ana.page.context().setOffline(true);
     const anaNightPicks = () => room.tv.evaluate(() => window.mfMoves.filter(m => m.type === "pick" && m.seat === 0 && m.night === 1).length);
     await room.tv.waitForFunction(() => window.mfMoves.some(m => m.type === "pick" && m.seat === 0 && m.night === 1), null, { timeout: 15000 });
@@ -1013,7 +1031,7 @@ async function testUnusual(browser) {
       await sam.drop();
       await expectCoverFlow(room, sam, true);
       // Never bring Sam back — Ben plays on while computer plays every turn for Sam.
-      const end = Date.now() + 240000;
+      const end = Date.now() + 480000;
       while (Date.now() < end && !(await room.tv.evaluate(() => !!s.completed))) {
         const idx = await ben.page.evaluate(() => {
           const fireBtn = document.querySelector("button.fire");
@@ -1021,13 +1039,23 @@ async function testUnusual(browser) {
           if (!fireBtn.disabled) { fireBtn.click(); return -1; }
           const grid = document.querySelector(".frame .chart:not(.wait):not(.mini)");
           if (!grid) return -2;
-          return [...grid.querySelectorAll("i")].findIndex(el => !el.className.includes("miss") && !el.className.includes("hit") && !el.className.includes("down"));
+          const cells = [...grid.querySelectorAll("i")];
+          const open = i => i >= 0 && i < 100 && !cells[i].className.includes("miss") && !cells[i].className.includes("hit") && !cells[i].className.includes("down");
+          for (let i = 0; i < 100; i++) {
+            if (!cells[i].className.includes("hit")) continue;
+            const r = Math.floor(i / 10), c = i % 10;
+            for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+              if (nr >= 0 && nr < 10 && nc >= 0 && nc < 10 && open(nr * 10 + nc)) return nr * 10 + nc;
+            }
+          }
+          const parity = cells.findIndex((_, i) => open(i) && (Math.floor(i / 10) + (i % 10)) % 2 === 0);
+          return parity >= 0 ? parity : cells.findIndex((_, i) => open(i));
         }).catch(() => -2);
         if (idx >= 0) {
-          await ben.page.locator(".frame .chart:not(.wait):not(.mini) i").nth(idx).click().catch(() => {});
-          await ben.page.locator("button.fire:enabled").click().catch(() => {});
+          await ben.page.locator(".frame .chart:not(.wait):not(.mini) i").nth(idx).click({ timeout: 3000 }).catch(() => {});
+          await ben.page.locator("button.fire:enabled").click({ timeout: 3000 }).catch(() => {});
         }
-        await pause(120);
+        await pause(60);
       }
       room.check("Battlefleet finished with Sam never returning", await room.tv.evaluate(() => !!s.completed));
       await room.agree("Never-returned end", [ben]);

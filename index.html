@@ -1089,16 +1089,29 @@
       return false;
     }
     // Bids arrive on their own line, so they never wait for the screen or for each other.
+    // Acknowledge each batch on the next poll so a reloading TV cannot swallow an unacked action.
     async function listenTogether() {
+      let actsAck = 0;
+      const seenCheers = new Set();
       while (true) {
         try {
-          const res = await hostRequest("acts?wait=1");
+          const res = await hostRequest("acts?wait=1&ack=" + actsAck);
           if (res.status === 403) return;
           if (res.status === 204) continue;
           if (res.status === 200) {
-            for (const { seat, kind, value, id } of await res.json())
-              if (kind === "cheer") cheered(seat, value);
-              else if (companion?.session === s && !s.completed && !seenAct(seat, id)) companion.act(seat - 1, kind, value);
+            const batch = await res.json();
+            const seq = Number(res.headers.get("X-Acts-Seq")) || 0;
+            for (const { seat, kind, value, id } of batch)
+              if (kind === "cheer") {
+                const key = typeof id === "string" && id ? seat + ":" + id : "";
+                if (key && seenCheers.has(key)) continue;
+                if (key) {
+                  seenCheers.add(key);
+                  if (seenCheers.size > 200) seenCheers.delete(seenCheers.values().next().value);
+                }
+                cheered(seat, value);
+              } else if (companion?.session === s && !s.completed && !seenAct(seat, id)) companion.act(seat - 1, kind, value);
+            if (seq > actsAck) actsAck = seq;
             continue;
           }
         } catch (error) {

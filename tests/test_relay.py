@@ -29,6 +29,7 @@ class RelayTests(unittest.TestCase):
         server.state = {}
         server.move = None
         server.acts.clear()
+        server.acts_seq.clear()
         server.cheered.clear()
         server.seen_acts.clear()
         server.seen_cheers.clear()
@@ -469,6 +470,32 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(len(server.seen_acts), server.SEEN_ACTS_MAX)
         self.assertNotIn(("tok", "id-0"), server.seen_acts)
         self.assertIn(("tok", f"id-{server.SEEN_ACTS_MAX + 4}"), server.seen_acts)
+
+    def test_acts_kept_until_acked_across_tv_reload(self):
+        # A dying long-poll from a reloading TV must not swallow an accepted phone action.
+        import http.client
+        self.post("lobby", self.join, self.player)
+        self.post("state", dict(id=1, title="Game", seat=0, controls=[], open={"1": ["bid"]}), self.host)
+        action = dict(seat=1, kind="bid", value=25, id="bid-reload")
+        self.assertEqual(self.post("acts", action, self.player), 204)
+        # First TV poll reads the action with ack=0 (simulating pre-reload tab that dies before acking).
+        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=5)
+        conn.request("GET", server.ROOM + "acts?ack=0", headers=self.host)
+        first_res = conn.getresponse()
+        first_body = json.loads(first_res.read())
+        seq = int(first_res.getheader("X-Acts-Seq") or 0)
+        conn.close()
+        self.assertEqual(first_body, [action])
+        self.assertGreater(seq, 0)
+        # Reloaded TV polls again with ack=0 and still receives the unacked action.
+        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=5)
+        conn.request("GET", server.ROOM + "acts?ack=0", headers=self.host)
+        second_res = conn.getresponse()
+        second_body = json.loads(second_res.read())
+        conn.close()
+        self.assertEqual(second_body, [action])
+        # Once the TV acknowledges seq, the queue clears cleanly.
+        self.assertEqual(self.get(f"acts?ack={seq}", self.host)[0], 204)
 
     def test_local_addresses_filters_link_local(self):
         from unittest.mock import patch
