@@ -9,6 +9,7 @@
     "mafia": "node tests/mafia.cjs",
     "seats": "node tests/seats.cjs",
     "reconnect": "node tests/reconnect.cjs",
+    "repeat-moves": "node tests/repeat-moves.cjs",
     "smoke": "node smoke.cjs",
     "monkey": "node tests/monkey.cjs",
     "phone-monkey": "node tests/phone-monkey.cjs",
