@@ -347,8 +347,16 @@ async function testOligopoly(browser, run) {
     await room.resend(act);
     await room.resend(act);
     room.check("interrupted roll still counted once after replay", (await interruptedRollCount()) === 1, await interruptedRollCount());
-    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
-    room.check("match played to end of 12 rounds", finished, await room.tv.evaluate(() => ({ round: s.match.round, phase: s.match.phase, moves: window.opMoves.length })));
+    // Slow machines need longer for a whole match, so a stuck game is one with no move for 90 seconds.
+    let moves = 0, movedAt = Date.now(), stuck = false;
+    await playUntil(async () => {
+      const now = await room.tv.evaluate(() => ({ moves: window.opMoves.length, done: !!s.completed }));
+      if (now.moves !== moves) [moves, movedAt] = [now.moves, Date.now()];
+      stuck = !now.done && Date.now() - movedAt > 90000;
+      return now.done || stuck;
+    }, [sam, ben], 900000);
+    const finished = await room.tv.evaluate(() => !!s.completed);
+    room.check("match played to end of 12 rounds", finished, { stuck, ...await room.tv.evaluate(() => ({ round: s.match?.round, phase: s.match?.phase, moves: window.opMoves.length })) });
     await room.oneOwner("after match");
     await room.agree("Oligopoly end");
     room.onlyOwn("Oligopoly", (mine) => {
