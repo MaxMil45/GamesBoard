@@ -327,7 +327,6 @@ async function testOligopoly(browser, run) {
       }
       return false;
     };
-    const rollsBySam = () => room.tv.evaluate(() => window.opMoves.filter(m => m.type === "roll" && m.seat === 0).length);
     const accepted = sam.net.breakOnMove();
     let act;
     accepted.then(v => { act = v; });
@@ -335,7 +334,10 @@ async function testOligopoly(browser, run) {
     await accepted;
     await sam.page.context().setOffline(true);
     await room.tv.waitForFunction(() => window.opMoves.some(m => m.type === "roll" && m.seat === 0), null, { timeout: 15000 });
-    room.check("interrupted roll reached the table once", (await rollsBySam()) === 1, await rollsBySam());
+    // Track the exact interrupted roll's step so subsequent rolls played by the covering computer don't false-positive.
+    const interruptedStep = await room.tv.evaluate(() => window.opMoves.find(m => m.type === "roll" && m.seat === 0)?.step);
+    const interruptedRollCount = () => room.tv.evaluate(st => window.opMoves.filter(m => m.type === "roll" && m.seat === 0 && m.step === st).length, interruptedStep);
+    room.check("interrupted roll reached the table once", (await interruptedRollCount()) === 1, await interruptedRollCount());
     await expectCoverFlow(room, sam, true);
     const movesBefore = await room.tv.evaluate(() => window.opMoves.length);
     const progressed = await playUntil(async () => await room.tv.evaluate(n => window.opMoves.slice(n).some(m => m.seat === 0) || s.completed, movesBefore), [ben], 90000);
@@ -344,7 +346,7 @@ async function testOligopoly(browser, run) {
     await rejoinAndClear(room, sam, run % 2 === 0, "#pad, .say");
     await room.resend(act);
     await room.resend(act);
-    room.check("interrupted roll still counted once after replay", (await rollsBySam()) === 1, await rollsBySam());
+    room.check("interrupted roll still counted once after replay", (await interruptedRollCount()) === 1, await interruptedRollCount());
     const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
     room.check("match played to end of 12 rounds", finished, await room.tv.evaluate(() => ({ round: s.match.round, phase: s.match.phase, moves: window.opMoves.length })));
     await room.oneOwner("after match");
