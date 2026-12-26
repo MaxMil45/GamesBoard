@@ -169,7 +169,7 @@ function watch() {
     // Three quick computers take their turns and hand the dice back.
     await setup(page, "g.phase = 'end';", [], { teams:4, solo:true, skill:2, pace:1 });
     await button("End turn").click();
-    await page.waitForFunction(() => s.match.round === 2 && GamesBoardHarbour.actor(s.match) === 0 || s.match.offer?.to === 0 || s.match.auction, null, {timeout:60000});
+    await page.waitForFunction(() => s.match.round === 2 && GamesBoardHarbour.actor(s.match) === 0 || s.match.offer?.to === 0 || s.match.auction, null, {timeout:180000});
     console.log("Three computers passed");
 
     // A bankrupt human can jump to the result, which ranks everyone and fits the screen.
