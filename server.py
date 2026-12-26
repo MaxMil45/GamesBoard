@@ -33,7 +33,18 @@ state_time = 0
 move = None
 cheered = {}  # When each phone last sent a cheer, so table talk cannot flood the TV.
 acts = []  # Simultaneous actions such as auction bids, oldest first.
+seen_acts = {}  # Recently accepted (token, id) pairs so repeated deliveries count once.
+seen_cheers = {}
+SEEN_ACTS_MAX = 2000
+SEEN_CHEERS_MAX = 200
+ACT_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 moves_taken = 0  # Numbers each accepted move, so the TV can say which one it has handled.
+
+
+def remember(store, key, limit):
+    store[key] = True
+    while len(store) > limit:
+        store.pop(next(iter(store)))
 started = time.monotonic()
 request_count = 0
 lobby = {}
@@ -465,20 +476,36 @@ class Relay(BaseHTTPRequestHandler):
             seat, kind, value = data.get("seat"), data.get("kind"), data.get("value")
             if type(seat) is not int or not self.owns(seat):
                 return 403, False
+            # Optional message id lets retries and late copies count once; older phones omit it.
+            act_id = None
+            if "id" in data:
+                act_id = data["id"]
+                if not (isinstance(act_id, str) and ACT_ID_RE.fullmatch(act_id)):
+                    return 400, False
             # A value is one whole number, or a short list of them for a trade.
             parts = value if isinstance(value, list) else [] if value is None else [value]
             if len(parts) > 96 or not all(type(n) is int and 0 <= n < 10**8 for n in parts):
                 return 400, False
+            token = lobby[seat]["token"]
             if kind == "cheer":
                 # Table talk is always open, whoever's turn it is, and never uses up a player's real actions.
                 if type(value) is not int or value > 5:
                     return 400, False
-                now, token = time.monotonic(), lobby[seat]["token"]
+                if act_id is not None and (token, act_id) in seen_cheers:
+                    return 204, False
+                now = time.monotonic()
                 if now - cheered.get(token, -1) < .7 or any(a["seat"] == seat and a["kind"] == kind for a in acts):
                     return 429, False
                 cheered[token] = now
-                acts.append({"seat": seat, "kind": kind, "value": value})
+                if act_id is not None:
+                    remember(seen_cheers, (token, act_id), SEEN_CHEERS_MAX)
+                entry = {"seat": seat, "kind": kind, "value": value}
+                if act_id is not None:
+                    entry["id"] = act_id
+                acts.append(entry)
                 changed.notify_all()
+                return 204, False
+            if act_id is not None and (token, act_id) in seen_acts:
                 return 204, False
             if kind != "cheer" and seat in state.get("covered", []):
                 return 409, False
@@ -486,7 +513,12 @@ class Relay(BaseHTTPRequestHandler):
                 return 409, False
             if sum(act["seat"] == seat and act["kind"] != "cheer" for act in acts) >= 3:
                 return 429, False
-            acts.append({"seat": seat, "kind": kind, "value": value})
+            if act_id is not None:
+                remember(seen_acts, (token, act_id), SEEN_ACTS_MAX)
+            entry = {"seat": seat, "kind": kind, "value": value}
+            if act_id is not None:
+                entry["id"] = act_id
+            acts.append(entry)
             changed.notify_all()
         else:
             return 404, False

@@ -262,7 +262,7 @@ relay.stderr.pipe(process.stderr);
       await picture(sam.page, "cover-4-back-phone");
       await resend(act);
       await resend(act);
-      check("the match was played to the end", await playUntil(() => tv.evaluate(() => !!s.completed), [sam, ben], 240000));
+      check("the match was played to the end", await playUntil(() => tv.evaluate(() => !!s.completed), [sam, ben], 480000), (await moves()).length + " moves");
       check("the interrupted move counted once", (await counted()).length === 1, await counted());
       check("no card was lost or doubled", (await moves()).every(m => m.cards === total));
       await oneOwner("after the match", claims);

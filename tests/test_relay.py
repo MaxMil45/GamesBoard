@@ -30,6 +30,8 @@ class RelayTests(unittest.TestCase):
         server.move = None
         server.acts.clear()
         server.cheered.clear()
+        server.seen_acts.clear()
+        server.seen_cheers.clear()
         self.host = {"X-Host": server.HOST_KEY}
         self.player = {"X-Player": "a" * 32}
         self.other = {"X-Player": "b" * 32}
@@ -406,6 +408,67 @@ class RelayTests(unittest.TestCase):
         self.post("state", dict(id=1, title="Game", seat=1, controls=[dict(i=0, label="Go", off=False)]), self.host)
         self.rejected(403, self.post, "moves", dict(id=1, i=0, seat=True), self.player)
         self.rejected(409, self.post, "moves", dict(id=1, i=False, seat=1), self.player)
+
+    def test_repeated_acts_deduplicated_by_id(self):
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=2), self.other)
+        view = dict(id=1, title="Auction", seat=0, controls=[], open={"1": ["bid", "pass"], "2": ["bid"]})
+        self.post("state", view, self.host)
+
+        # Rejected act (409) must not burn its id.
+        self.rejected(409, self.post, "acts", dict(seat=2, kind="pass", id="p-closed"), self.other)
+        self.post("state", dict(view, id=2, open={"1": ["bid", "pass"], "2": ["bid", "pass"]}), self.host)
+        self.assertEqual(self.post("acts", dict(seat=2, kind="pass", id="p-closed"), self.other), 204)
+        self.assertEqual(len(self.get("acts", self.host)[1]), 1)
+
+        # Same id repeated before and after drain counts once, and returns 204.
+        first = dict(seat=1, kind="bid", value=20, id="bid-1")
+        self.assertEqual(self.post("acts", first, self.player), 204)
+        self.assertEqual(self.post("acts", first, self.player), 204)
+        got = self.get("acts", self.host)[1]
+        self.assertEqual(got, [first])
+        self.assertEqual(self.post("acts", first, self.player), 204)
+        self.assertEqual(self.get("acts", self.host)[0], 204)
+
+        # Even after open closes, retrying an already-accepted id returns 204 and queues nothing.
+        self.post("state", dict(view, id=3, open={"1": [], "2": ["bid"]}), self.host)
+        self.assertEqual(self.post("acts", first, self.player), 204)
+        self.assertEqual(self.get("acts", self.host)[0], 204)
+
+        # Same id from another player's token is independent.
+        self.post("state", dict(view, id=4, open={"1": ["bid"], "2": ["bid"]}), self.host)
+        other_same_id = dict(seat=2, kind="bid", value=30, id="bid-1")
+        self.assertEqual(self.post("acts", other_same_id, self.other), 204)
+        self.assertEqual(self.get("acts", self.host)[1], [other_same_id])
+
+        # New id from same player is a genuine second tap and still works.
+        second = dict(seat=1, kind="bid", value=40, id="bid-2")
+        self.assertEqual(self.post("acts", second, self.player), 204)
+        self.assertEqual(self.get("acts", self.host)[1], [second])
+
+        # Older phone omitting id still works and is not rejected.
+        legacy = dict(seat=1, kind="bid", value=50)
+        self.assertEqual(self.post("acts", legacy, self.player), 204)
+        self.assertEqual(self.post("acts", legacy, self.player), 204)
+        self.assertEqual(self.get("acts", self.host)[1], [legacy, legacy])
+
+        # Malformed ids (including null, empty, save-breaking < >, too long, non-string) rejected with 400.
+        for bad in (None, "", "a<b", "a b", "x" * 65, 123, True, ["a"]):
+            self.rejected(400, self.post, "acts", dict(seat=1, kind="bid", value=60, id=bad), self.player)
+
+        # Cheers deduplicate separately without polluting seen_acts.
+        cheer = dict(seat=1, kind="cheer", value=1, id="cheer-1")
+        self.assertEqual(self.post("acts", cheer, self.player), 204)
+        self.assertEqual(self.post("acts", cheer, self.player), 204)
+        self.assertEqual(self.get("acts", self.host)[1], [cheer])
+        self.assertNotIn((self.player["X-Player"], "cheer-1"), server.seen_acts)
+
+        # Bounded memory: exceeding SEEN_ACTS_MAX evicts oldest entries.
+        for k in range(server.SEEN_ACTS_MAX + 5):
+            server.remember(server.seen_acts, ("tok", f"id-{k}"), server.SEEN_ACTS_MAX)
+        self.assertEqual(len(server.seen_acts), server.SEEN_ACTS_MAX)
+        self.assertNotIn(("tok", "id-0"), server.seen_acts)
+        self.assertIn(("tok", f"id-{server.SEEN_ACTS_MAX + 4}"), server.seen_acts)
 
     def test_local_addresses_filters_link_local(self):
         from unittest.mock import patch
