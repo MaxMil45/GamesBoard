@@ -4,6 +4,8 @@ globalThis.GamesBoardCover = (() => {
   // Wait this long with no heartbeat before covering a dropped phone seat.
   // Phones ping every 5 s, so 20 s ignores brief Wi-Fi flickers and quick reloads.
   const COVER_DELAY_MS = 20000;
+  // The TV names a silent phone sooner, after two missed pings, so the host knows why a turn is slow.
+  const MISSING_SECONDS = 10;
   // Games whose existing AI can legally cover any seat using only allowed info:
   // Oligopoly (2), The Road of Life (3), Risky Isles (4), Battlefleet (6), You Know (7), Mafia (8).
   // Excluded: Codewords (0, no AI), Trivial Chase (1, no AI), Guess Which (5, AI cannot pick/answer/flip).
@@ -199,6 +201,33 @@ globalThis.GamesBoardCover = (() => {
   const isPendingReturn = index => active.has(index) && !desired(index);
   const info = index => known.get(index) || null;
   const seatList = () => seats;
+  // Seats from the latest list whose phone has dropped out, whether or not this game can cover them.
+  const missing = seatCount => seats.filter(p => p.seat <= seatCount && (!p.online || p.away >= MISSING_SECONDS)).map(p => p.seat - 1);
+  const together = names => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
+
+  // What the TV tells the host. `gone` lists the seats from missing(), `name` turns a seat into a name,
+  // and `playsOn` says whether the rest of that seat's team can carry on without it.
+  function guidance(gone, name, playsOn = () => false) {
+    const who = list => together(list.map(name)), phones = list => list.length > 1 ? " phones" : " phone";
+    const dropped = list => who(list) + "’s" + phones(list) + " dropped out";
+    const awake = waking(), lines = [];
+    if (awake.length) {
+      const others = gone.filter(i => !awake.includes(i));
+      return who(awake) + ", wake your phone to play!" + (others.length ? " " + dropped(others) + " too." : "");
+    }
+    // The host can stop the computer covering a phone that is still away. Then the match waits here too.
+    const helped = gone.filter(i => isActiveMatch() && !suppressed.has(i)), team = gone.filter(i => !helped.includes(i) && playsOn(i));
+    const awaited = gone.filter(i => !helped.includes(i) && !team.includes(i));
+    if (awaited.length) lines.push("Waiting for " + who(awaited) + ". Their" + phones(awaited) + " dropped out. Ask them to reopen the page on the same" + phones(awaited) + ".");
+    if (helped.length) lines.push(dropped(helped) + ". The computer " + (helped.every(isCovered) ? "is playing for them. " : "will play for them soon. ") +
+      (helped.length > 1 ? "They" : who(helped)) + " can rejoin with the same" + phones(helped) + ".");
+    if (team.length) lines.push(dropped(team) + ". Their team can play on. " + (team.length > 1 ? "They" : who(team)) + " can rejoin with the same" + phones(team) + ".");
+    // Seats nobody sits in, and seats the host gave to the computer while their phone was here.
+    const others = covered().filter(i => !gone.includes(i));
+    if (others.length && !lines.length) lines.push("Computer covering " + who(others));
+    return lines.join(" ");
+  }
+
   const awayName = index => isActiveMatch() ? (known.get(index)?.name || "") : "";
 
   return {
@@ -226,5 +255,7 @@ globalThis.GamesBoardCover = (() => {
     info,
     seatList,
     awayName,
+    missing,
+    guidance,
   };
 })();

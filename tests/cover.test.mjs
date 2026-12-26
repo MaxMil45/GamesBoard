@@ -294,3 +294,40 @@ test("a sleeping phone's player is asked to wake it, twice at most, before the c
   Cover.setManual(1, true);
   assert.equal(Cover.turn(1), 0);
 });
+
+test("The TV names whose phone dropped out and what to do", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const names = ["Sam", "Ben", "Cy"], name = i => names[i];
+  const list = (...away) => away.map((s, i) => ({ seat: i + 1, name: names[i], claim: names[i], online: s < 30, away: s }));
+  const says = (game, away, playsOn) => {
+    Cover.reset({ step: 0 }, game);
+    Cover.updateSeats(list(...away), { inMatch: true });
+    return Cover.guidance(Cover.missing(3), name, playsOn);
+  };
+  for (const game of [0, 1, 5, 7]) assert.equal(says(game, [0, 9, 0]), "", "a missed ping is not worth a message");
+  // The computer covers.
+  assert.equal(says(7, [12, 0, 0]), "Sam\u2019s phone dropped out. The computer will play for them soon. Sam can rejoin with the same phone.");
+  assert.equal(says(7, [25, 0, 0]), "Sam\u2019s phone dropped out. The computer is playing for them. Sam can rejoin with the same phone.");
+  assert.equal(says(7, [40, 40, 0]), "Sam and Ben\u2019s phones dropped out. The computer is playing for them. They can rejoin with the same phones.");
+  // Asked to wake up on their turn, without forgetting the other one.
+  assert.equal(Cover.turn(0), Cover.WAKE_MS);
+  assert.equal(Cover.guidance(Cover.missing(3), name), "Sam, wake your phone to play! Ben\u2019s phone dropped out too.");
+  // The host stopped the computer, so now this match waits as well.
+  t.mock.timers.tick(Cover.WAKE_MS);
+  says(7, [25, 0, 0]);
+  Cover.setManual(0, false);
+  assert.match(Cover.guidance(Cover.missing(3), name), /^Waiting for Sam\. /);
+  // Covered by the host while the phone is here: nobody dropped out.
+  says(7, [0, 0, 0]);
+  Cover.setManual(1, true);
+  assert.equal(Cover.guidance(Cover.missing(3), name), "Computer covering Ben");
+  // The match waits.
+  for (const game of [0, 1, 5]) {
+    assert.equal(says(game, [12, 0, 0]), "Waiting for Sam. Their phone dropped out. Ask them to reopen the page on the same phone.");
+    assert.equal(says(game, [40, 0, 40]), "Waiting for Sam and Cy. Their phones dropped out. Ask them to reopen the page on the same phones.");
+  }
+  assert.equal(says(0, [40, 0, 0], () => true), "Sam\u2019s phone dropped out. Their team can play on. Sam can rejoin with the same phone.");
+  // Someone who only watches holds nothing up.
+  Cover.updateSeats(list(0, 0, 40), { inMatch: true });
+  assert.deepEqual(Cover.missing(2), []);
+});

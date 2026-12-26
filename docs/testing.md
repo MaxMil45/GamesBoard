@@ -1,6 +1,6 @@
 # Verification
 
-Run the test commands in README.md (`npm test`, `npm run test:relay`, `npm run smoke`, `npm run controllers`, `npm run mafia`, `npm run game-night`, and `npm run oligopoly`) on Windows with Edge and Python. The controller test creates an isolated loopback relay. It uses six phones. Set GAMESBOARD_CAPTURES to a local directory to save phone screenshots.
+Run the test commands in README.md (`npm test`, `npm run test:relay`, `npm run smoke`, `npm run controllers`, `npm run mafia`, `npm run reconnect`, `npm run game-night`, and `npm run oligopoly`) on Windows with Edge and Python. The controller test creates an isolated loopback relay. It uses six phones. Set GAMESBOARD_CAPTURES to a local directory to save phone screenshots.
 
 Run node tests/oligopoly-takeover.cjs for the Oligopoly city takeover (buy, rent, card landing, doubles, resume, build growth and no-WebGL). With GAMESBOARD_CAPTURES set it also saves each pilot landmark at 0, 2 and 5 houses. node tests/oligopoly-table.cjs checks the board layout, trade table, auctions, matches against three computers and the result screen. npm run oligopoly runs all three Oligopoly browser checks. node tests/oligopoly.cjs checks that every city has a landmark and that each city's hotel stays under 3,000 triangles.
 
