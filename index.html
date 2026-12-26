@@ -1152,6 +1152,8 @@
               });
             }
           } catch {}
+          // A phone goes quiet or comes back without anything else on the screen changing.
+          paintCoverBar();
         } catch (error) {
           console.warn("Could not refresh the room lobby", error);
         }

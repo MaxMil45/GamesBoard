@@ -243,20 +243,19 @@ function seatPills() {
 }
 function paintCoverBar() {
   const old = document.querySelector(".cover-bar");
-  const list = game >= 0 && !s.completed ? GamesBoardCover.covered() : [];
-  if (!list.length) {
+  const live = game >= 0 && Number.isInteger(s.step) && !s.completed;
+  const gone = live ? GamesBoardCover.missing(companion?.session === s && companion.seats || teams).filter(i => !isBot(i)) : [];
+  // Only Codewords shares a team between phones, and there a teammate can take over.
+  const text = live ? GamesBoardCover.guidance(gone, i => seatNames[i] || player(i), i => !phoneNames[i] && crew(i % teams).length > 0) : "";
+  if (!text) {
     old?.remove();
     return;
   }
-  const waking = GamesBoardCover.waking();
-  const names = (waking.length ? waking : list).map(i => player(i));
-  const who = names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
   const bar = old || document.createElement("div");
   bar.className = "cover-bar";
   bar.setAttribute("role", "status");
   bar.setAttribute("aria-live", "polite");
-  bar.classList.toggle("waking", waking.length > 0);
-  const text = waking.length ? who + ", wake your phone to play!" : "Computer covering " + who;
+  bar.classList.toggle("waking", GamesBoardCover.waking().length > 0);
   if (bar.textContent !== text) bar.textContent = text;
   if (!old) document.body.append(bar);
 }
