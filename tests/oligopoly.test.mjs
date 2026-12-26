@@ -586,3 +586,106 @@ test("quick start deals equal deeds, charges printed prices, keeps £300, avoids
   }
   assert.equal(g.phase, "over");
 });
+
+test("auction bids and passes are tied to the auction id and lot, including repeated auctions of the same deed", () => {
+  // Multi-lot bankruptcy auction: lot A then lot B get distinct auction ids.
+  let g = H.create(3);
+  grant(g, 0, 1, 3);
+  g.players[0].cash = 0;
+  g = roll(g, 1, 3);
+  for (const i of [1, 3]) g = manage(g, "mortgage", i);
+  g = act(g, "bankrupt");
+  assert.equal(g.auction.lots[0], 1);
+  assert.equal(g.auction.id, 1);
+  assert.equal(g.auctionSeq, 1);
+  assert.ok(H.valid(g, 3));
+
+  // Fresh bid with matching auction id and lot succeeds.
+  const idA = g.auction.id, lotA = g.auction.lots[0];
+  g = act(g, "bid", { seat: 1, auction: idA, lot: lotA, amount: 25 });
+  assert.deepEqual([g.auction.bid, g.auction.leader], [25, 1]);
+
+  // Duplicate/lower bid on the same auction still throws.
+  assert.throws(() => act(g, "bid", { seat: 2, auction: idA, lot: lotA, amount: 25 }));
+  // Wrong lot on the right auction id throws.
+  assert.throws(() => act(g, "bid", { seat: 2, auction: idA, lot: 3, amount: 30 }));
+  // Computer player still bids cleanly on the current auction.
+  const aiBid = H.ai(g, 2, 2);
+  assert.equal(aiBid.type, "bid");
+  assert.doesNotThrow(() => H.apply(g, aiBid));
+
+  // Hammer lot A -> opens lot B with a new auction id.
+  g = act(g, "hammer");
+  assert.equal(g.auction.lots[0], 3);
+  assert.equal(g.auction.id, 2);
+  assert.equal(g.auctionSeq, 2);
+  const beforeLotB = structuredClone(g);
+
+  // Late bid and late pass from lot A delivered during lot B throw and change nothing.
+  assert.throws(() => act(g, "bid", { seat: 2, auction: idA, lot: lotA, amount: 40 }));
+  assert.throws(() => act(g, "bid", { seat: 2, auction: idA, lot: lotA, amount: 0 }));
+  assert.throws(() => act(g, "bid", { seat: 2, auction: idA, lot: 3, amount: 40 }));
+  assert.throws(() => act(g, "bid", { seat: 2, auction: 2, lot: lotA, amount: 40 }));
+  assert.deepEqual(g, beforeLotB);
+
+  // Player can immediately bid on lot B with the current id and lot.
+  g = act(g, "bid", { seat: 2, auction: 2, lot: 3, amount: 15 });
+  assert.deepEqual([g.auction.bid, g.auction.leader], [15, 2]);
+
+  // Same property auctioned twice: lot 5 goes unsold once, then is auctioned again.
+  let s = act(roll(H.create(2), 2, 3), "auction");
+  const firstId = s.auction.id, sameLot = s.auction.lots[0];
+  assert.equal(sameLot, 5);
+  assert.equal(firstId, 1);
+  s = act(s, "hammer");
+  assert.equal(s.deeds[5].owner, -1);
+  s.phase = "buy";
+  s.players[0].pos = 5;
+  s = act(s, "auction");
+  assert.equal(s.auction.lots[0], 5);
+  assert.equal(s.auction.id, 2);
+  assert.equal(s.auctionSeq, 2);
+  const beforeSecond = structuredClone(s);
+  assert.throws(() => act(s, "bid", { seat: 1, auction: firstId, lot: sameLot, amount: 20 }));
+  assert.throws(() => act(s, "bid", { seat: 1, auction: firstId, lot: sameLot, amount: 0 }));
+  assert.deepEqual(s, beforeSecond);
+  // Fresh bid on the second auction of the same deed succeeds once.
+  s = act(s, "bid", { seat: 1, auction: 2, lot: sameLot, amount: 20 });
+  assert.deepEqual([s.auction.bid, s.auction.leader], [20, 1]);
+  assert.equal(s.players[1].cash, 1500);
+  // TV / direct call without auction/lot still works.
+  s = act(s, "bid", { seat: 0, amount: 30 });
+  assert.deepEqual([s.auction.bid, s.auction.leader], [30, 0]);
+});
+
+test("pre-change mid-auction saves remain valid and advance to numbered auctions", () => {
+  const g = H.create(3);
+  g.phase = "auction";
+  g.auction = { lots: [5, 15], leader: -1, bid: 0, passed: [] };
+  assert.equal(g.auctionSeq, undefined);
+  assert.equal(g.auction.id, undefined);
+  assert.ok(H.valid(g, 3));
+
+  // Phone view tags old mid-auction saves with auction id 0; stale id 1 is refused.
+  assert.throws(() => act(g, "bid", { seat: 0, auction: 1, lot: 5, amount: 20 }));
+  const bidded = act(g, "bid", { seat: 0, auction: 0, lot: 5, amount: 20 });
+  assert.deepEqual([bidded.auction.bid, bidded.auction.leader], [20, 0]);
+
+  // After hammering lot 5, lot 15 gets id 1 and rejects the old auction id 0.
+  const next = act(bidded, "hammer");
+  assert.equal(next.auctionSeq, 1);
+  assert.equal(next.auction.id, 1);
+  assert.equal(next.auction.lots[0], 15);
+  assert.ok(H.valid(next, 3));
+  assert.throws(() => act(next, "bid", { seat: 1, auction: 0, lot: 5, amount: 30 }));
+  assert.throws(() => act(next, "bid", { seat: 1, auction: 0, lot: 15, amount: 30 }));
+  assert.equal(act(next, "bid", { seat: 1, auction: 1, lot: 15, amount: 30 }).auction.leader, 1);
+
+  // Invalid auctionSeq or auction.id values are rejected by valid().
+  for (const badSeq of [-1, 1.5, "1", null]) {
+    assert.equal(H.valid({ ...next, auctionSeq: badSeq }, 3), false);
+  }
+  for (const badId of [0, -1, 1.5, "1", null, 2]) {
+    assert.equal(H.valid({ ...next, auction: { ...next.auction, id: badId } }, 3), false);
+  }
+});

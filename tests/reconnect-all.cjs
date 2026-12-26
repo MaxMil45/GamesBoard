@@ -261,7 +261,8 @@ async function rejoinAndClear(room, player, reload, waitSelector) {
   await player.back(reload);
   await player.page.waitForFunction(() => !/Reconnecting/.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {});
   if (waitSelector) await player.page.locator(waitSelector).first().waitFor({ timeout: 25000 });
-  const gone = await room.says(/^$/, 30000);
+  // About 2 seconds on a PC, but GitHub can need over 30 to draw Risky Isles.
+  const gone = await room.says(/^$/, 90000);
   room.check("the TV message clears when " + player.name + " rejoins", gone === "", gone);
   const body = await player.page.evaluate(() => document.body.innerText);
   room.check(player.name + "'s phone shows no stale disconnect warning", !/Connection lost|Not sent/.test(body), body.slice(0, 120));
@@ -737,7 +738,8 @@ async function testCodewords(browser, run) {
     };
     // Cut Sam on their first clue.
     const accepted = sam.net.breakOnAct("clue");
-    await giveClue(sam, "HARBOUR", 1);
+    // Not a word from the board list: the game refuses a clue that is on the board.
+    await giveClue(sam, "ZEPHYR", 1);
     const act = await accepted;
     await sam.page.context().setOffline(true);
     await room.tv.waitForFunction(() => s.match.phase === "guess" && s.match.current === 0, null, { timeout: 15000 });

@@ -970,6 +970,33 @@
       if (game !== 0 || s.completed || !s.match || s.match.phase === "over") return [];
       return crew(turn).map((seat) => seat + 1);
     }
+    let saveWarningKind = "";
+    function setSaveWarning(kind) {
+      if (kind === saveWarningKind) return;
+      saveWarningKind = kind;
+      let bar = document.querySelector(".save-warning");
+      document.body.classList.toggle("has-save-warning", Boolean(kind));
+      if (!kind) {
+        bar?.remove();
+        document.documentElement.style.removeProperty("--save-bar-h");
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "save-warning";
+        bar.setAttribute("role", "status");
+        bar.setAttribute("aria-live", "polite");
+        document.body.prepend(bar);
+      }
+      bar.textContent = kind === "clear"
+        ? "Could not clear the previous save file on disk. You can keep playing."
+        : "This match is not being saved to disk. Browser saves still work. To back it up: Library → Settings → Export match snapshot.";
+      document.documentElement.style.setProperty("--save-bar-h", bar.offsetHeight + "px");
+    }
+    addEventListener("resize", () => {
+      const bar = saveWarningKind && document.querySelector(".save-warning");
+      if (bar) document.documentElement.style.setProperty("--save-bar-h", bar.offsetHeight + "px");
+    });
     function broadcast() {
       if (!host) return;
       let id = (rev = Math.max(Date.now() * 1000, rev + 1));
@@ -1033,7 +1060,15 @@
           try {
             let res = await hostRequest("state", JSON.stringify(state));
             if (res.ok) {
-              if (save) await hostRequest("save", save);
+              const stateSave = res.headers.get("X-Save-Ok");
+              if (stateSave === "0") setSaveWarning("clear");
+              else if (stateSave === "1") setSaveWarning("");
+              if (save) {
+                const saveRes = await hostRequest("save", save);
+                const diskSave = saveRes.headers.get("X-Save-Ok");
+                if (diskSave === "0") setSaveWarning("save");
+                else if (diskSave === "1") setSaveWarning("");
+              }
               return;
             }
             if (res.status < 500) {
@@ -1133,8 +1168,9 @@
             "Snapshot restore failed with HTTP " + response.status,
           );
         let body = await response.text();
+        let record = body ? JSON.parse(body) : null;
+        if (response.headers.get("X-Save-Ok") === "0") setSaveWarning(record ? "save" : "clear");
         if (!body) return false;
-        let record = JSON.parse(body);
         let snapshot = record && record.payload;
         if (games[snapshot?.game]) await GamesBoardLoader.prepare(snapshot.game);
         if (!validSave(snapshot) && !previousVersion(snapshot)) return false;

@@ -28,6 +28,12 @@ main.has-lobby > footer, main.has-setup > footer { display: none; }
 .seat-pill.covered { background: #3b2d12; color: #ffe4a3; }
 .cover-bar { position: fixed; top: .7vh; left: 50%; z-index: 17; padding: .35em 1.1em; border-radius: 99em; background: #2d230d; color: #ffe4a3; border: 2px solid #ffd98a; font-weight: 750; font-size: clamp(14px, 1.25vw, 48px); line-height: 1.15; text-align: center; letter-spacing: 0; pointer-events: none; transform: translateX(-50%); box-shadow: 0 .25em 1em #0009; width: max-content; max-width: 62vw; }
 .cover-bar.waking { background: #ffd98a; color: #14272e; font-size: clamp(18px, 1.7vw, 40px); }
+.save-warning { position: relative; z-index: 18; padding: .35em 1em; background: #6b2620; color: #fff6e0; border-bottom: 2px solid #ffb38a; font-weight: 700; font-size: clamp(13px, 1.05vw, 18px); line-height: 1.25; text-align: center; }
+body.high-contrast .save-warning { background: #000; color: #fff; border-bottom-color: #ffd98a; }
+body.has-save-warning main { position: relative; }
+body.has-save-warning main.has-lobby, body.has-save-warning main.has-setup { height: calc(100vh - var(--save-bar-h, 2.2em)); }
+body.has-save-warning .op-scene { height: calc(92vh - var(--save-bar-h, 2.2em)); }
+body.has-save-warning .cover-bar { top: calc(var(--save-bar-h, 2.2em) + .7vh); }
 .lobby .library { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: .7em; }
 .lobby .library .tile { height: 3.1em; display: grid; place-items: center; padding: 0 .3em; border-radius: .6em; background: #1a2f38; color: #e8ecdf; font: 700 1em "Segoe UI", sans-serif; text-align: center; box-shadow: none; transform: none; outline-offset: .15em; }
 .lobby .library .tile.too-small { opacity: .42; }

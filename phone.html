@@ -856,7 +856,8 @@
     page.hidden = !a || d.out;
     if (page.hidden) { wasLeading = false; lastLot = ""; return; }
     const lost = wasLeading && !a.leading;
-    if (lastLot !== a.deed.name) { buzz([60,60,60]); lastLot = a.deed.name; }
+    const lotKey = (a.id ?? 0) + ":" + a.lot;
+    if (lastLot !== lotKey) { buzz([60,60,60]); lastLot = lotKey; }
     else if (lost) buzz(180);
     wasLeading = a.leading;
     page.className = a.leading ? "lead" : lost ? "lost" : "";
@@ -876,7 +877,7 @@
         bids.querySelectorAll("button").forEach(x => x.disabled = true);
         call.textContent = "Bid sent…";
         buzz(20);
-        send("bid", a.bid + step);
+        send("bid", [a.id, a.lot, a.bid + step]);
         // If the price has not moved, the bid was not taken, so offer the buttons again.
         setTimeout(() => { if (bids.isConnected && latest) drawSale(latest); }, 1800);
       };
@@ -886,7 +887,7 @@
     out.id = "out";
     out.disabled = a.passed || a.leading;
     out.hidden = a.leading;
-    out.onclick = () => { out.disabled = true; send("pass"); };
+    out.onclick = () => { out.disabled = true; send("pass", [a.id, a.lot]); };
     page.replaceChildren(make("header", "", make("div", "", band, make("h2", "", a.deed.name), make("small", "", chance)),
       make("div", "cash", money(d.cash), make("small", "", "your cash"))), price, bar, call, bids, out);
     const tick = () => {

@@ -33,6 +33,7 @@ class RelayTests(unittest.TestCase):
         server.cheered.clear()
         server.seen_acts.clear()
         server.seen_cheers.clear()
+        server.save_failed = False
         self.host = {"X-Host": server.HOST_KEY}
         self.player = {"X-Player": "a" * 32}
         self.other = {"X-Player": "b" * 32}
@@ -520,6 +521,81 @@ class RelayTests(unittest.TestCase):
         self.assertNotIn("127.0.0.1", addrs)
         self.assertEqual(addrs[0], "10.0.0.5")
         self.assertIn("192.168.1.42", addrs)
+
+    def test_failed_disk_save_warns_host_once_preserves_old_file_and_clears(self):
+        import io
+        from contextlib import redirect_stdout
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        def post_headers(path, payload, headers):
+            req = urllib.request.Request(
+                self.base + path,
+                data=json.dumps(payload).encode(),
+                headers={"Content-Type": "application/json", **(headers or {})},
+                method="POST",
+            )
+            with urllib.request.urlopen(req) as res:
+                return res.status, dict(res.headers)
+
+        def get_headers(path, headers=None):
+            req = urllib.request.Request(self.base + path, headers=headers or {})
+            with urllib.request.urlopen(req) as res:
+                return res.status, json.loads(res.read() or b"null"), dict(res.headers)
+
+        self.post("lobby", self.join, self.player)
+        with TemporaryDirectory() as folder, patch.object(server, "save_path", Path(folder) / "match.json"):
+            # Initial good save succeeds and writes step 1.
+            status, headers = post_headers("save", {"payload": {"step": 1, "game": 2}}, self.host)
+            self.assertEqual(status, 204)
+            self.assertEqual(headers.get("X-Save-Ok"), "1")
+            self.assertEqual(server.load_save(server.save_path)["payload"], {"step": 1, "game": 2})
+
+            # Two consecutive disk failures print once, report X-Save-Ok: 0 to host, keep old file, remove .tmp.
+            out = io.StringIO()
+            real_write = Path.write_text
+
+            def fail_tmp(p, *args, **kwargs):
+                if p.suffix == ".tmp":
+                    real_write(p, "partial", encoding="utf-8")
+                    raise OSError("disk full")
+                return real_write(p, *args, **kwargs)
+
+            with patch.object(Path, "write_text", fail_tmp), redirect_stdout(out):
+                s1, h1 = post_headers("save", {"payload": {"step": 2, "game": 2}}, self.host)
+                s2, h2 = post_headers("save", {"payload": {"step": 3, "game": 2}}, self.host)
+            self.assertEqual((s1, s2), (204, 204))
+            self.assertEqual((h1.get("X-Save-Ok"), h2.get("X-Save-Ok")), ("0", "0"))
+            self.assertEqual(len(out.getvalue().strip().splitlines()), 1)
+            self.assertEqual(server.load_save(server.save_path)["payload"], {"step": 1, "game": 2})
+            self.assertFalse(server.save_path.with_suffix(".tmp").exists())
+
+            # Host GET /save reports X-Save-Ok: 0, while phones never receive save status.
+            _, _, save_h = get_headers("save", self.host)
+            self.assertEqual(save_h.get("X-Save-Ok"), "0")
+            self.post("state", dict(id=1, title="Oligopoly", seat=0, controls=[]), self.host)
+            _, phone_body, phone_h = get_headers("state?seat=1", self.player)
+            self.assertIsNone(phone_h.get("X-Save-Ok"))
+            self.assertNotIn("saveFailed", phone_body)
+
+            # Next successful save clears the warning and survives reload/restart.
+            s3, h3 = post_headers("save", {"payload": {"step": 4, "game": 2}}, self.host)
+            self.assertEqual((s3, h3.get("X-Save-Ok")), (204, "1"))
+            self.assertFalse(server.save_failed)
+            self.assertEqual(server.load_save(server.save_path)["payload"], {"step": 4, "game": 2})
+            _, _, save_h2 = get_headers("save", self.host)
+            self.assertEqual(save_h2.get("X-Save-Ok"), "1")
+
+            # Failed unlink on completed match reports X-Save-Ok: 0, then succeeding clears it.
+            out2 = io.StringIO()
+            with patch.object(Path, "unlink", side_effect=OSError("locked")), redirect_stdout(out2):
+                sc, hc = post_headers("state", dict(id=2, title="Over", seat=0, controls=[], completed=True), self.host)
+            self.assertEqual((sc, hc.get("X-Save-Ok")), (204, "0"))
+            self.assertTrue(server.save_path.exists())
+            sc2, hc2 = post_headers("state", dict(id=3, title="Over", seat=0, controls=[], completed=True), self.host)
+            self.assertEqual((sc2, hc2.get("X-Save-Ok")), (204, "1"))
+            self.assertFalse(server.save_path.exists())
 
 
 if __name__ == "__main__":
