@@ -332,8 +332,8 @@ function oligopoly() {
       const word = leads ? "Leading" : passed ? "Out" : playsAsBot(i) ? "Thinking…" : phoneNames[i] ? "Bidding by phone" : "";
       // A team without a phone bids with the buttons on this screen.
       const buttons = playsAsBot(i) || phoneNames[i] || leads ? "" : `<div>` + STEPS.map(n =>
-        command(money(a.bid + n),"bid",{seat:i,amount:a.bid + n},false,p.cash < a.bid + n)).join("") +
-        (passed ? "" : command("Out","bid",{seat:i,amount:0})) + `</div>`;
+        command(money(a.bid + n),"bid",{seat:i,auction:a.id ?? 0,lot:a.lots[0],amount:a.bid + n},false,p.cash < a.bid + n)).join("") +
+        (passed ? "" : command("Out","bid",{seat:i,auction:a.id ?? 0,lot:a.lots[0],amount:0})) + `</div>`;
       return `<section class="op-paddle ${leads ? "op-leads" : passed ? "op-passed" : ""}" style="--team:${colors[i]}">
         <b>${pieces[i]} ${player(i)}</b><span>${money(p.cash)}</span><em>${word}</em>${buttons}</section>`;
     }).join("");
@@ -359,7 +359,7 @@ function oligopoly() {
         b.rents.map((r,i) => [["Rent","1 house","2 houses","3 houses","4 houses","Hotel"][i],money(r)]) };
   }
   // Offers sent from phones. Each waits here until the table is free: no dice rolling, no lot open.
-  const asks = {}, lapsed = {};
+  const asks = {}, lapsed = {}, warnedLegacy = new Set();
   function nextAsk() {
     if (busy || g.offer || draft || g.phase === "over" || !H.funding(g) || takeover && takeover.kind !== "buy") return false;
     for (const seat of Object.keys(asks)) {
@@ -400,8 +400,32 @@ function oligopoly() {
         delete asks[i];
         return broadcast();
       }
+      if (kind === "bid" || kind === "pass") {
+        // Older phone pages omit the auction and lot identifier. Refuse safely and tell the host once.
+        if (!Array.isArray(value) || value.length !== (kind === "bid" ? 3 : 2)) {
+          const key = (g.auction.id ?? 0) + ":" + i;
+          if (!warnedLegacy.has(key)) {
+            warnedLegacy.add(key);
+            announce(player(i) + "’s phone page is out of date. Ask them to reload it before bidding or passing.", "op-toast", 4500);
+          }
+          broadcast();
+          return;
+        }
+        const [auctionId, lot, amount] = value;
+        if (auctionId !== (g.auction.id ?? 0) || lot !== g.auction.lots[0]) {
+          broadcast();
+          return;
+        }
+        try {
+          act({type:"bid",seat:i,auction:auctionId,lot,amount:kind === "pass" ? 0 : amount > 0 ? amount : -1});
+        } catch (error) {
+          // Someone else's bid landed first. The phone already has the new price.
+          if (!(error instanceof RangeError)) throw error;
+        }
+        return;
+      }
       try {
-        act(kind === "bid" || kind === "pass" ? {type:"bid",seat:i,amount:kind === "pass" ? 0 : value || -1} : {type:kind});
+        act({type:kind});
       } catch (error) {
         // Someone else's bid landed first. The phone already has the new price.
         if (!(error instanceof RangeError)) throw error;
@@ -421,7 +445,7 @@ function oligopoly() {
           cash:from === i ? -o.cash : o.cash, fee:H.transferFee(view,from === i ? o.takes : o.gives),
           sets:completed(i,o) } : null,
         buying:buying ? deedFacts(H.board[p.pos],i,view) : null, news:plain(named(view.log.at(-1) || "")),
-        sale:a ? { deed:deedFacts(H.board[a.lots[0]],i,view), bid:a.bid, steps:STEPS, leading:a.leader === i, passed:a.passed.includes(i),
+        sale:a ? { id:a.id ?? 0, lot:a.lots[0], deed:deedFacts(H.board[a.lots[0]],i,view), bid:a.bid, steps:STEPS, leading:a.leader === i, passed:a.passed.includes(i),
           leader:a.bid ? player(a.leader) : "", color:a.bid ? colors[a.leader] : "", left:sale ? Math.round(sale.ends - performance.now()) : 0, total:sale?.total || 1 } : null };
     },
   };

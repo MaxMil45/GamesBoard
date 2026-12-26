@@ -90,7 +90,7 @@ server.stderr.pipe(process.stderr);
     await phones[0].locator('#sale.lead').waitFor();
     await phones[1].locator('#sale').getByText('Ana is winning').waitFor();
     const cash = await tv.evaluate(()=>s.match.players[1].cash);
-    await tv.evaluate(()=>{companion.act(1,'bid',60);companion.act(1,'bid',99999);companion.act(5,'bid',70);});
+    await tv.evaluate(()=>{const {id=0,lots}=s.match.auction;companion.act(1,'bid',60);companion.act(1,'bid',[id-1,lots[0],70]);companion.act(1,'bid',[id,lots[0],60]);companion.act(1,'bid',[id,lots[0],99999]);companion.act(5,'bid',[id,lots[0],70]);});
     assert.deepEqual(await tv.evaluate(()=>[s.match.auction.bid,s.match.auction.leader]),[60,0]);
     assert.equal(cash,1500);
     // Then the clock runs out by itself: once, twice, sold.

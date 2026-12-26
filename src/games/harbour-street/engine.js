@@ -252,12 +252,15 @@ globalThis.GamesBoardHarbour = (() => {
   }
   function auction(g, lots) {
     g.phase = "auction";
-    g.auction = { lots, leader:-1, bid:0, passed:[] };
+    g.auctionSeq = (g.auctionSeq || 0) + 1;
+    g.auction = { id:g.auctionSeq, lots, leader:-1, bid:0, passed:[] };
   }
   // Any team may bid at any moment, and a team that dropped out may change its mind.
   // The lot closes when the hammer falls or when nobody is left to raise.
-  function bid(g, id, amount) {
+  function bid(g, id, amount, auctionId, lot) {
     const a = g.auction, p = g.players[id];
+    if (auctionId !== undefined) check(auctionId === (a.id ?? 0));
+    if (lot !== undefined) check(lot === a.lots[0]);
     check(p && !p.out && id !== a.leader);
     if (amount === 0) {
       check(!a.passed.includes(id));
@@ -350,7 +353,7 @@ globalThis.GamesBoardHarbour = (() => {
       delete g.offer;
     } else if (g.auction) {
       check(type === "bid" || type === "hammer");
-      if (type === "bid") bid(g, action.seat ?? actor(g), action.amount);
+      if (type === "bid") bid(g, action.seat ?? actor(g), action.amount, action.auction, action.lot);
       else hammer(g);
     } else if (type === "trade") {
       check(funding(g) && legalOffer(g, action) && mayOffer(g, proposer(g, action)));
@@ -571,8 +574,10 @@ globalThis.GamesBoardHarbour = (() => {
       const ids = g.decks[key].concat(held);
       if (!list(ids,16,n => integer(n,16)) || new Set(ids).size !== 16) return false;
     }
+    if (g.auctionSeq !== undefined && !integer(g.auctionSeq)) return false;
     const p = g.players[g.current], a = g.auction, debt = g.debt;
     if (g.phase === "auction") return !!a && !g.offer && !debt &&
+      (a.id === undefined || integer(a.id) && a.id > 0 && (g.auctionSeq === undefined || a.id <= g.auctionSeq)) &&
       Array.isArray(a.lots) && a.lots.length > 0 && new Set(a.lots).size === a.lots.length &&
       a.lots.every(i => integer(i,40) && board[i].price && g.deeds[i].owner < 0) &&
       Array.isArray(a.passed) && a.passed.every(live) && new Set(a.passed).size === a.passed.length &&
