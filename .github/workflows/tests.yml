@@ -2,6 +2,10 @@ name: Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      repeats:
+        description: Times to play each game in the cut connection checks
+        default: "1"
 
 # One job for each suite, so that a failing one does not hide the results of the others.
 jobs:
@@ -64,3 +68,5 @@ jobs:
           python-version: "3.13"
       - run: npm ci
       - run: ${{ matrix.run }}
+        env:
+          RUNS: ${{ inputs.repeats }}
