@@ -2,6 +2,10 @@ name: Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      repeats:
+        description: Times to play each game in the cut connection checks
+        default: "1"
 
 # One job for each suite, so that a failing one does not hide the results of the others.
 jobs:
@@ -44,6 +48,15 @@ jobs:
           - { suite: oligopoly-match, run: node tests/oligopoly.cjs }
           - { suite: oligopoly-takeover, run: node tests/oligopoly-takeover.cjs }
           - { suite: oligopoly-table, run: node tests/oligopoly-table.cjs }
+          # Reconnect checks for the other seven games and unusual cases.
+          - { suite: reconnect-oligopoly, run: node tests/reconnect-all.cjs oligopoly }
+          - { suite: reconnect-trivial-chase, run: node tests/reconnect-all.cjs trivial-chase }
+          - { suite: reconnect-risky-isles, run: node tests/reconnect-all.cjs risky-isles }
+          - { suite: reconnect-road-of-life, run: node tests/reconnect-all.cjs road-of-life }
+          - { suite: reconnect-battlefleet, run: node tests/reconnect-all.cjs battlefleet }
+          - { suite: reconnect-codewords, run: node tests/reconnect-all.cjs codewords }
+          - { suite: reconnect-mafia, run: node tests/reconnect-all.cjs mafia }
+          - { suite: reconnect-unusual, run: node tests/reconnect-all.cjs unusual }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -55,3 +68,5 @@ jobs:
           python-version: "3.13"
       - run: npm ci
       - run: ${{ matrix.run }}
+        env:
+          RUNS: ${{ inputs.repeats }}

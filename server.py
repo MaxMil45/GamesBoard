@@ -33,6 +33,9 @@ state_time = 0
 move = None
 cheered = {}  # When each phone last sent a cheer, so table talk cannot flood the TV.
 acts = []  # Simultaneous actions such as auction bids, oldest first.
+acts_boot = secrets.token_hex(4)  # Changes on every server start so a stale ack never drops fresh actions.
+acts_taken = 0  # Numbers each queued action so a reloading TV cannot lose unacked actions.
+acts_seq = {}  # id(entry) -> sequence number for currently queued entries in acts.
 seen_acts = {}  # Recently accepted (token, id) pairs so repeated deliveries count once.
 seen_cheers = {}
 SEEN_ACTS_MAX = 2000
@@ -171,7 +174,7 @@ class Relay(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, value=None, status=200, mime="application/json"):
+    def reply(self, value=None, status=200, mime="application/json", extra_headers=None):
         body = b"" if value is None else value if isinstance(value, bytes) else json.dumps(value).encode()
         try:
             self.send_response(status)
@@ -180,10 +183,13 @@ class Relay(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Content-Type-Options", "nosniff")
+            for k, v in (extra_headers or {}).items():
+                self.send_header(k, v)
             self.end_headers()
             self.wfile.write(body)
+            return True
         except (ConnectionError, TimeoutError, BrokenPipeError):
-            pass  # A controller can cancel a long poll when changing seats.
+            return False  # A controller can cancel a long poll when changing seats.
 
     def reply_file(self, path, mime):
         """Scripts and pages may be kept by the browser, which asks each time whether they changed."""
@@ -265,10 +271,42 @@ class Relay(BaseHTTPRequestHandler):
             # Keep the move until the TV acknowledges it by publishing a new view.
             return self.reply(result, 200 if result else 204)
         if url.path == ROOM + "acts":
+            ack = None
+            if "ack" in query:
+                try:
+                    ack = int(query["ack"][0])
+                except ValueError:
+                    return self.reply(status=400)
+                boot = query.get("boot", [None])[0]
+                # A TV that outlived a server restart sends a stale boot token; never drop fresh actions for it.
+                if boot is not None and boot != acts_boot:
+                    ack = 0
             with changed:
+                if ack is not None:
+                    kept = [e for e in acts if acts_seq.get(id(e), 0) > ack]
+                    if len(kept) != len(acts):
+                        dropped = {id(e) for e in acts} - {id(e) for e in kept}
+                        for key in dropped:
+                            acts_seq.pop(key, None)
+                        acts[:] = kept
                 changed.wait_for(lambda: acts, wait)
-                result, acts[:] = acts[:], []
-            return self.reply(result, 200 if result else 204)
+                result = acts[:]
+                if ack is not None:
+                    seq = max((acts_seq.get(id(e), 0) for e in result), default=0)
+                    extra = {"X-Acts-Seq": str(seq), "X-Acts-Boot": acts_boot} if result else {"X-Acts-Boot": acts_boot}
+                else:
+                    acts[:] = []
+                    extra = None
+            sent = self.reply(result, 200 if result else 204, extra_headers=extra)
+            if not sent and ack is None and result:
+                with changed:
+                    acts[:0] = result
+                    changed.notify_all()
+            elif sent and ack is None and result:
+                with changed:
+                    for e in result:
+                        acts_seq.pop(id(e), None)
+            return
         if url.path == ROOM + "seats":
             with changed:
                 now = time.monotonic()
@@ -373,7 +411,7 @@ class Relay(BaseHTTPRequestHandler):
         self.reply(status=status)
 
     def update(self, data):
-        global state, state_time, move, room_save, moves_taken
+        global state, state_time, move, room_save, moves_taken, acts_taken
         save_dirty = False
         if self.path == ROOM + "state":
             if not valid_state(data) or not isinstance(data.get("dashboards", {}), dict):
@@ -502,6 +540,8 @@ class Relay(BaseHTTPRequestHandler):
                 entry = {"seat": seat, "kind": kind, "value": value}
                 if act_id is not None:
                     entry["id"] = act_id
+                acts_taken += 1
+                acts_seq[id(entry)] = acts_taken
                 acts.append(entry)
                 changed.notify_all()
                 return 204, False
@@ -518,6 +558,8 @@ class Relay(BaseHTTPRequestHandler):
             entry = {"seat": seat, "kind": kind, "value": value}
             if act_id is not None:
                 entry["id"] = act_id
+            acts_taken += 1
+            acts_seq[id(entry)] = acts_taken
             acts.append(entry)
             changed.notify_all()
         else:
