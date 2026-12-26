@@ -33,6 +33,7 @@ state_time = 0
 move = None
 cheered = {}  # When each phone last sent a cheer, so table talk cannot flood the TV.
 acts = []  # Simultaneous actions such as auction bids, oldest first.
+acts_boot = secrets.token_hex(4)  # Changes on every server start so a stale ack never drops fresh actions.
 acts_taken = 0  # Numbers each queued action so a reloading TV cannot lose unacked actions.
 acts_seq = {}  # id(entry) -> sequence number for currently queued entries in acts.
 seen_acts = {}  # Recently accepted (token, id) pairs so repeated deliveries count once.
@@ -276,6 +277,10 @@ class Relay(BaseHTTPRequestHandler):
                     ack = int(query["ack"][0])
                 except ValueError:
                     return self.reply(status=400)
+                boot = query.get("boot", [None])[0]
+                # A TV that outlived a server restart sends a stale boot token; never drop fresh actions for it.
+                if boot is not None and boot != acts_boot:
+                    ack = 0
             with changed:
                 if ack is not None:
                     kept = [e for e in acts if acts_seq.get(id(e), 0) > ack]
@@ -288,7 +293,7 @@ class Relay(BaseHTTPRequestHandler):
                 result = acts[:]
                 if ack is not None:
                     seq = max((acts_seq.get(id(e), 0) for e in result), default=0)
-                    extra = {"X-Acts-Seq": str(seq)} if result else None
+                    extra = {"X-Acts-Seq": str(seq), "X-Acts-Boot": acts_boot} if result else {"X-Acts-Boot": acts_boot}
                 else:
                     acts[:] = []
                     extra = None

@@ -496,6 +496,19 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(second_body, [action])
         # Once the TV acknowledges seq, the queue clears cleanly.
         self.assertEqual(self.get(f"acts?ack={seq}", self.host)[0], 204)
+        # A stale ack from before a server restart (different boot token) never drops fresh actions.
+        fresh = dict(seat=1, kind="bid", value=30, id="bid-after-restart")
+        self.assertEqual(self.post("acts", fresh, self.player), 204)
+        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=5)
+        conn.request("GET", server.ROOM + f"acts?ack={seq + 99}&boot=stale000", headers=self.host)
+        stale_res = conn.getresponse()
+        stale_body = json.loads(stale_res.read())
+        fresh_boot = stale_res.getheader("X-Acts-Boot")
+        fresh_seq = int(stale_res.getheader("X-Acts-Seq") or 0)
+        conn.close()
+        self.assertEqual(stale_body, [fresh])
+        self.assertEqual(fresh_boot, server.acts_boot)
+        self.assertEqual(self.get(f"acts?ack={fresh_seq}&boot={fresh_boot}", self.host)[0], 204)
 
     def test_local_addresses_filters_link_local(self):
         from unittest.mock import patch

@@ -1091,12 +1091,17 @@
     // Bids arrive on their own line, so they never wait for the screen or for each other.
     // Acknowledge each batch on the next poll so a reloading TV cannot swallow an unacked action.
     async function listenTogether() {
-      let actsAck = 0;
+      let actsAck = 0, actsBoot = "";
       const seenCheers = new Set();
       while (true) {
         try {
-          const res = await hostRequest("acts?wait=1&ack=" + actsAck);
+          const res = await hostRequest("acts?wait=1&ack=" + actsAck + (actsBoot ? "&boot=" + encodeURIComponent(actsBoot) : ""));
           if (res.status === 403) return;
+          const boot = res.headers.get("X-Acts-Boot") || "";
+          if (boot && boot !== actsBoot) {
+            actsBoot = boot;
+            actsAck = 0;
+          }
           if (res.status === 204) continue;
           if (res.status === 200) {
             const batch = await res.json();
