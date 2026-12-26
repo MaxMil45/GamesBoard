@@ -987,15 +987,14 @@ httpd.serve_forever()
       check("Old saved match without seenActs loads cleanly",
         await tv.evaluate(() => game === 6 && s.match.phase === "place"));
 
-      // Many distinct actions (60) - no error, still dedupes first and last
-      let okMany = true;
+      // Many distinct actions (60). The relay holds three per seat, so wait until the TV has handled each three.
+      const refused = [];
       for (let k = 0; k < 60; k++) {
         const res = await postJson("acts", { seat: 1, kind: "place", value: (k % 2 ? 20 : 0) * 10 + 1, id: "many-" + k }, p1Hdr);
-        if (res.status !== 204) { okMany = false; break; }
-        if (k % 3 === 2) await pause(40);
+        if (res.status !== 204) { refused.push([k, res.status]); break; }
+        if (k % 3 === 2) await tv.waitForFunction(key => s.seenActs?.includes(key), "1:many-" + k);
       }
-      await waitDrain();
-      check("Many distinct actions (60) accepted cleanly", okMany);
+      check("Many distinct actions (60) accepted cleanly", !refused.length, refused);
 
       // Empty / malformed ids rejected (in fix mode)
       const badIds = ["", "a<b", "x".repeat(65), 123, true, []];
