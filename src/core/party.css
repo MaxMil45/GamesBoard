@@ -8,6 +8,8 @@ dialog.how dd { margin: 0 0 .7em; line-height: 1.45; }
 dialog.how button.primary { background: #ffd98a; color: #14272e; font-weight: 800; }
 dialog.how .how-foot { display: flex; flex-wrap: wrap; gap: .7em; }
 header .help-open { margin-left: auto; margin-right: .5em; }
+/* Only the first button takes the spare room, or How to play drifts onto the title when Players is there too. */
+header .help-open + .help-open { margin-left: 0; }
 .confetti { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; overflow: hidden; pointer-events: none; }
 .confetti i { position: absolute; top: -4vh; width: .9vmin; height: 1.8vmin; min-width: 6px; min-height: 12px; border-radius: 2px; animation: confetti-fall linear both; }
 @keyframes confetti-fall { to { transform: translate(var(--sway), 110vh) rotate(900deg) rotateY(720deg); } }
