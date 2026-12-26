@@ -431,9 +431,10 @@
     return node;
   }
   const money = n => "£" + n.toLocaleString("en-GB");
+  const actionId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(v => v.toString(16).padStart(2, "0")).join("");
   async function send(kind, value) {
     try {
-      const res = await request("acts", {seat:mySeat, kind, value});
+      const res = await request("acts", {seat:mySeat, kind, value, id:actionId()});
       if (!res.ok && res.status !== 409 && kind !== "cheer") (el("call") || statusNote).textContent = "Not sent. Try again.";
     } catch {
       (el("call") || statusNote).textContent = "Connection lost. Watch the TV.";
