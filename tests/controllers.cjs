@@ -71,6 +71,10 @@ server.stderr.pipe(process.stderr);
     assert.equal(await tv.locator('.cheers div').count(),1);
     // A 2 + 3 reaches the first hub. Check the phone seat follows bids and offers.
     await tv.evaluate(()=>{intro(2);start(2);const real=nextGameRandom,dice=[.2,.4];nextGameRandom=x=>dice.length?dice.shift():real(x);});
+    // How to play and Players sit side by side, clear of the title in the middle.
+    const [title,...help]=await tv.evaluate(()=>['header + .row h2','header .help-open','header .help-open + .help-open'].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return {left:r.left,right:r.right};}));
+    assert(title.right<=help[0].left,'How to play covers the title');
+    assert(help[1].left-help[0].right<40,'Players is apart from How to play');
     const hub = await tv.evaluate(()=>GamesBoardHarbour.board[5].name);
     const press = (i,name) => phones[i].locator('#pad').getByRole('button',{name,exact:true}).click();
     await press(0,'Roll dice');
