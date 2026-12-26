@@ -53,6 +53,7 @@ request_count = 0
 lobby = {}
 room_save = None
 save_path = None
+save_failed = False
 released = set()
 blocks = {}  # Phones the host released, by token, so that the host can allow them back.
 moved = {}  # Seats each phone may still ask for after the host moved it, by token.
@@ -73,28 +74,40 @@ def load_save(path):
 
 
 def flush_save():
+    global save_failed
     with save_lock:
         with changed:
             path, record = save_path, room_save
         if path is None:
-            return
+            save_failed = False
+            return True
+        temp = path.with_suffix(".tmp")
         try:
             if record is None:
                 path.unlink(missing_ok=True)
             else:
                 path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                temp = path.with_suffix(".tmp")
                 temp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
                 temp.replace(path)
+            save_failed = False
+            return True
         except (OSError, UnicodeError):
-            print("Unable to update the disk save. Check folder permissions and free space.")
+            if record is not None:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            if not save_failed:
+                print("Unable to update the disk save. Check folder permissions and free space.", flush=True)
+            save_failed = True
+            return False
 
 
 def store_save(record):
     global room_save
     with changed:
         room_save = record
-    flush_save()
+    return flush_save()
 
 
 ONLINE_SECONDS = 30
@@ -343,7 +356,8 @@ class Relay(BaseHTTPRequestHandler):
         if url.path == ROOM + "save":
             with changed:
                 saved = room_save
-            return self.reply(saved)
+                extra = {"X-Save-Ok": "0" if save_failed else "1"}
+            return self.reply(saved, extra_headers=extra)
         if url.path == ROOM + "state":
             try:
                 seat = int(query.get("seat", ["0"])[0])
@@ -406,9 +420,11 @@ class Relay(BaseHTTPRequestHandler):
             return
         except (ValueError, TypeError, KeyError, RecursionError):
             status = 400
+        extra = None
         if save_dirty:
-            flush_save()
-        self.reply(status=status)
+            ok = flush_save()
+            extra = {"X-Save-Ok": "1" if ok else "0"}
+        self.reply(status=status, extra_headers=extra)
 
     def update(self, data):
         global state, state_time, move, room_save, moves_taken, acts_taken
