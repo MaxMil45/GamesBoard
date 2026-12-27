@@ -206,7 +206,9 @@ function home() {
     "</div>" + nightLine() + '<div class="shelf"><small role="status"></small></div></div>' +
     '<div class="lobby-join" data-tv>' + (host ? joinCode() +
       '<div><b>Scan to play from your phone</b><small>Same Wi-Fi. No app needed.</small><div class="lobby-seats"></div></div>' :
-      '<div><b>Want everyone on their own phone?</b><small>Close this and open Play.cmd. It shows a code to scan.</small></div>') + "</div></div>" +
+      '<div><b>Want everyone on their own phone?</b><small>' + (location.protocol === "https:" ?
+        '<a href="https://github.com/MaxMil45/GamesBoard#play-with-phones">Run GamesBoard on your own computer</a>. It shows a code to scan.' :
+        "Close this and open Play.cmd. It shows a code to scan.") + "</small></div>") + "</div></div>" +
     '<nav class="library" aria-label="Games">' + tiles + "</nav>" +
     '<div class="tools" data-tv>' + btn(symbol("settings") + " Settings", openSettings) + "</div></section>",
   0);

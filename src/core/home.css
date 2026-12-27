@@ -16,13 +16,14 @@ main.has-lobby > footer, main.has-setup > footer { display: none; }
 .lobby-info .meta { color: #ffd98a; font-size: 1em; }
 .lobby-info p { margin: .3em 0 .9em; font-size: 1.12em; line-height: 1.4; min-height: 2.8em; text-wrap: pretty; }
 .lobby-info .row { justify-content: flex-start; }
+.lobby-info .row > span { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; }
 .lobby .shelf { margin: 0; }
 .lobby .shelf small:not(:empty) { display: block; margin-top: .8em; color: #ffc9b8; }
 .lobby-play { font-size: 1.25em; padding: .6em 1.3em; font-weight: 800; }
 .lobby-join { display: flex; align-items: center; gap: 1.2em; padding: 1em 1.3em 1em 1em; border-radius: 1em; background: #f6efdc; color: #14272e; max-width: 34em; }
 .lobby-join svg { width: 8.6em; height: 8.6em; flex: none; border-radius: .4em; }
 .lobby-join b { display: block; font-size: 1.2em; line-height: 1.2; }
-.lobby-join small { color: #46606a; }
+.lobby-join small, .lobby-join a { color: #46606a; }
 .lobby-seats { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .6em; }
 .seat-pill { padding: .18em .65em; border-radius: .5em; background: #14272e; color: #fff; font-weight: 700; font-size: .92em; border-left: .3em solid var(--team); white-space: nowrap; }
 .seat-pill.covered { background: #3b2d12; color: #ffe4a3; }
