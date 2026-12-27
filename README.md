@@ -3,6 +3,8 @@
 Nine board and party games for one big screen, with everyone's phone as their controller.
 The laptop or TV shows the table. Hidden cards, roles and fleets stay on the phones.
 
+**[Play it in your browser](https://gamesboard.vercel.app)** on one screen. To use phones as controllers, [run it on your own computer](#play-with-phones).
+
 ![The GamesBoard shelf with nine game boxes, and a button to play the chosen one](docs/screens/home.png)
 
 | | | |
