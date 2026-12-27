@@ -1,7 +1,7 @@
 // Run with node tests/battlefleet.cjs. Captures a reproducible, legally played mid-game 1920x1080 screenshot and
 // checks the 3D table, manual placement, firing, the sinking animation, reload resume, the previous-version
 // message, the flat WebGL-free fallback and two-team private fleets.
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 
@@ -107,7 +107,7 @@ const assert = require("node:assert/strict");
       await click(cell);
       await page.waitForTimeout(2800);
     }
-    assert.match(await page.locator(".bf-callout").innerText(), /Sunk the Destroyer/);
+    await page.locator(".bf-callout", { hasText:/Sunk the Destroyer/i }).waitFor({ timeout:8000 });
     assert.match(await page.locator(".bf-fleet").nth(1).innerText(), /Destroyer/);
     assert.ok(await page.locator(".bf-fleet").nth(1).locator("li.sunk").count() === 1);
 

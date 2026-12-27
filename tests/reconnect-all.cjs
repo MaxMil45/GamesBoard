@@ -6,7 +6,7 @@
 const { spawn } = require("node:child_process");
 const http = require("node:http");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 
 const target = process.argv[2] || "all";
 const RUNS = Math.max(1, Number(process.env.RUNS || 3));
@@ -378,10 +378,13 @@ async function testTrivialChase(browser, run) {
   const [sam, ben] = room.seated;
   try {
     await room.tv.evaluate(() => {
+      localStorage.setItem("gamesboard:quiz-style", "wheel");
       localStorage.setItem("gamesboard:quiz-goal", "3"); // built-in short match: 3 gems
       localStorage.setItem("gamesboard:timer", "off");
       window.tcMoves = [];
-      const { apply } = GamesBoardTrivial;
+      // A random team starts. Here it has to be Sam, who is cut off on the first roll.
+      const { apply, create } = GamesBoardTrivial;
+      GamesBoardTrivial.create = (n, options) => create(n, { ...options, starter:0 });
       GamesBoardTrivial.apply = (g, action, random) => {
         const res = apply(g, action, random);
         window.tcMoves.push({ type: action.type, seat: g.current, round: g.round });
@@ -494,7 +497,7 @@ async function testRiskyIsles(browser, run) {
       if (!btns.length) return false;
       const text = b => b.innerText.trim();
       const byText = rx => btns.find(b => rx.test(text(b)));
-      const pick = byText(/^(Confirm|Deploy|All to |Finish and draw a card|Finish attacking|End turn|Move in|Move and end turn|Place for me|Trade for )/i)
+      const pick = byText(/^(Confirm|Deploy|All to |Finish and draw a card|Finish attacking|Done attacking|End turn|Move in|Move and end turn|Place for me|Trade for )/i)
         || btns.find(b => b.classList.contains("primary"))
         || btns.find(b => !/^(Undo|Clear|Back|Change target|Whole map)$/i.test(text(b)));
       if (!pick) return false;

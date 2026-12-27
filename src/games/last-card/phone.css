@@ -1,7 +1,7 @@
 /* You Know on a phone: the pile on top, your own hand below, and the buttons under your thumb. */
 .know {display:flex;flex-direction:column;gap:12px;padding-bottom:230px}
 .know.mine {margin:-10px -16px 0;padding:10px 16px 230px;background:linear-gradient(color-mix(in srgb,var(--me) 34%,transparent),transparent 260px)}
-.know h2 {font-size:28px}
+.know h2 {font-size:clamp(20px,5.8vw,28px);text-wrap:balance}
 .know .news {margin:0;color:var(--soft);min-height:2.8em}
 .middle {display:grid;grid-template-columns:128px 1fr;gap:14px;align-items:center}
 .middle figure {margin:0;padding:8px;border-radius:18px;background:var(--ink-now)}

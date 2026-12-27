@@ -387,6 +387,12 @@ main.has-cw-scene > footer {
   color: #ff7c7c;
   border-color: #ff5c5c;
 }
+.cw-found { display: grid; gap: .1em; margin-top: .6em; padding: .6em .8em; border-radius: .6em; border-left: .4em solid #cbb893; background: #5a4f3d; color: #fff6e0; }
+.cw-found small { font-weight: 700; opacity: .85; }
+.cw-found b { font-size: 1.5em; line-height: 1.15; }
+.cw-found.cw-rev-0 { border-color: #ff8a80; background: #7b221e; }
+.cw-found.cw-rev-1 { border-color: #7fb4ff; background: #173e78; }
+.cw-found.cw-rev-loss { border-color: #ff5c5c; background: #141620; }
 .cw-scene .cw-card-picker button.cw-pending {
   outline: 0.18em solid #ffe478;
 }

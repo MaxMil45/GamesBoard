@@ -6,7 +6,30 @@ dialog.how dl { margin: 0 0 1.2em; display: grid; gap: .2em; }
 dialog.how dt { color: #ffd98a; font-weight: 800; }
 dialog.how dd { margin: 0 0 .7em; line-height: 1.45; }
 dialog.how button.primary { background: #ffd98a; color: #14272e; font-weight: 800; }
-dialog.how .how-foot { display: flex; flex-wrap: wrap; gap: .7em; }
+dialog.how .how-foot { position: sticky; bottom: -1.4em; display: flex; flex-wrap: wrap; gap: .7em; margin: 0 -1.6em -1.4em; padding: .8em 1.6em 1.1em; background: #14272e; }
+@media (min-width: 1000px) {
+  dialog.how { width: min(92vw, 62em); max-height: 95vh; padding-top: 1.1em; }
+  dialog.how h2 { margin-bottom: .6em; }
+  dialog.how dl { display: block; columns: 2; column-gap: 2.4em; }
+  dialog.how dt { break-after: avoid; }
+  dialog.how dd { break-inside: avoid; margin-bottom: .45em; line-height: 1.38; }
+}
+/* Each step has its own colour, so the row reads as a sequence from the sofa. */
+.steps-at-a-glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8em; margin: 0 0 1.2em; padding: 0; list-style: none; counter-reset: step; }
+.steps-at-a-glance li { --ink: #ffd34d; position: relative; display: grid; align-content: start; justify-items: center; gap: .15em; padding: .9em .7em .8em; border-radius: 1em; background: #fff6e0; color: #14272e; text-align: center; border-bottom: .35em solid var(--ink); counter-increment: step; }
+.steps-at-a-glance li:nth-child(2) { --ink: #ff8059; }
+.steps-at-a-glance li:nth-child(3) { --ink: #42d8dc; }
+.steps-at-a-glance li:nth-child(4) { --ink: #8fe07a; }
+.steps-at-a-glance li::before { content: counter(step); position: absolute; top: -.45em; left: -.35em; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--ink); font-weight: 900; line-height: 1.7em; text-align: center; }
+.steps-at-a-glance i { font: 2.5em/1.15 "Segoe UI Emoji", sans-serif; }
+.steps-at-a-glance b { font-size: 1.12em; line-height: 1.15; letter-spacing: 0; }
+.steps-at-a-glance span { font-size: .92em; line-height: 1.3; }
+@media (max-width: 700px) {
+  .steps-at-a-glance { grid-template-columns: none; gap: .65em; }
+  .steps-at-a-glance li { grid-template-columns: 3.4em 1fr; justify-items: start; column-gap: .7em; padding: .6em .9em .6em .6em; text-align: left; border-bottom: 0; border-left: .4em solid var(--ink); }
+  .steps-at-a-glance i { grid-row: 1 / 3; align-self: center; justify-self: center; }
+  .steps-at-a-glance span { align-self: start; }
+}
 header .help-open { margin-left: auto; margin-right: .5em; }
 /* Only the first button takes the spare room, or How to play drifts onto the title when Players is there too. */
 header .help-open + .help-open { margin-left: 0; }
@@ -67,3 +90,33 @@ header .help-open + .help-open { margin-left: 0; }
 @keyframes award-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 .reduced-motion .award-card { animation: none; }
 @media (prefers-reduced-motion: reduce) { .award-card { animation: none; } }
+/* What just happened, on the TV along the bottom and on the phones as a sheet. See beat.js. */
+.beat { position: fixed; right: 0; bottom: 3vh; left: 0; z-index: 18; display: grid; justify-items: center; pointer-events: none; }
+.beat-card { --who: #ffd98a; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1.4em; width: auto; min-width: min(92vw, 30em); max-width: min(94vw, 58em); padding: .8em 1.2em 1.05em; overflow: hidden; border-radius: 1.1em; border-left: .5em solid var(--who); background: #fff6e0; color: #14272e; box-shadow: 0 .6em 2.4em #000b; font-size: clamp(18px, 1.55vw, 36px); pointer-events: auto; animation: beat-in .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+.beat-told { flex: 1 1 14em; display: flex; align-items: center; gap: .8em; min-width: 0; }
+.beat-icon { flex: none; font: 2.6em/1 "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.beat-words { min-width: 0; }
+.beat-words small { display: block; color: #4a5c62; font-size: .72em; font-weight: 800; }
+.beat-words p { margin: 0; font-size: .86em; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.beat-words p:last-child { font-size: 1.3em; font-weight: 850; line-height: 1.16; }
+.beat-next { --who: #ffd98a; flex: none; max-width: 100%; padding: .5em .9em; border-radius: .8em; background: #14272e; color: #fff6e0; border-bottom: .25em solid var(--who); opacity: .85; transition: opacity .25s, transform .3s cubic-bezier(.2, 1.6, .4, 1); }
+.beat-next span { display: block; font-size: .68em; font-weight: 700; opacity: .8; }
+.beat-next b { font-size: 1.05em; }
+.beat.handing .beat-next { opacity: 1; transform: scale(1.06); }
+.beat.handing .beat-told { opacity: .8; }
+.beat-foot { flex: none; display: flex; gap: .5em; }
+.beat-foot button { min-height: 2.4em; padding: .3em .9em; border: 0; border-radius: .7em; background: #dfd3b4; color: #14272e; font: 750 .78em system-ui, sans-serif; }
+.beat-foot button:focus-visible { outline: 3px solid #14272e; outline-offset: 2px; }
+.beat-bar { position: absolute; right: 0; bottom: 0; left: 0; height: .32em; background: var(--who); transform-origin: left; animation: beat-run var(--ms) linear both; }
+.beat.paused .beat-bar { animation-play-state: paused; }
+.beat-big .beat-card { font-size: clamp(20px, 1.85vw, 44px); }
+.beat-short .beat-card { min-width: 0; font-size: clamp(16px, 1.35vw, 30px); padding: .55em 1.1em .75em; }
+@keyframes beat-in { from { opacity: 0; transform: translateY(40%) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes beat-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.reduced-motion .beat-card, .reduced-motion .beat-bar { animation: none; }
+@media (prefers-reduced-motion: reduce) { .beat-card, .beat-bar { animation: none; } }
+/* On a phone the news lies over the buttons that are not in use yet. */
+#beat { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
+#beat .beat-card { flex-direction: column; align-items: stretch; margin: auto; min-width: 0; max-width: 600px; font-size: 17px; }
+#beat .beat-told { flex: none; }
+#beat .beat-next { opacity: 1; }

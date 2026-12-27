@@ -16,10 +16,11 @@ globalThis.GamesBoardRoad = (() => {
 
   const salary = p => p.career === null ? 0 : careers[p.career].salary + p.raise;
   const sale = p => p.house === null ? 0 : Math.max(0, houses[p.house].sale + p.houseMod);
+  const memories = p => p.moments.reduce((sum, id) => sum + D.moments[id].value, 0);
   const homeBonus = p => p.home ? p.home.bonus + p.home.arrival : 0;
   function breakdown(g, i) {
     const p = g.players[i];
-    const parts = { cash:p.cash, house:sale(p), children:p.kids * D.childBonus,
+    const parts = { cash:p.cash, house:sale(p), children:p.kids * D.childBonus, moments:memories(p),
       retirement:homeBonus(p), loans:-p.loans * loanRepay };
     return { ...parts, total:Object.values(parts).reduce((a,b) => a + b, 0) };
   }
@@ -33,9 +34,10 @@ globalThis.GamesBoardRoad = (() => {
     const fresh = (key, ids) => order[key]?.slice() ?? ids;
     const players = Array.from({length:count}, () => ({ pos:0, cash:D.startCash, loans:0,
       career:null, raise:0, choice:null, started:false, kids:0, spouse:false,
-      house:null, houseMod:0, home:null }));
+      house:null, houseMod:0, moments:[], home:null }));
     return { players, current:0, round:1, phase:"fork", spin:1, retired:0, offer:null, card:null,
       decks:{ action:fresh("action", D.actions.map((_, i) => i)), risky:fresh("risky", D.risky.map((_, i) => i)),
+        moment:fresh("moment", D.moments.map((_, i) => i)),
         degree:fresh("degree", degreeIds), plain:fresh("plain", plainIds), house:fresh("house", houses.map((_, i) => i)) },
       log:[] };
   }
@@ -99,6 +101,15 @@ globalThis.GamesBoardRoad = (() => {
     g.phase = "end";
     switch (sp.kind) {
       case "action": case "risky": return draw(g, sp.kind, events);
+      case "moment": {
+        // A memory is kept, so the pile can run out in a long match.
+        const id = g.decks.moment.shift();
+        if (id === undefined) return log(g, name(g.current) + " enjoyed a quiet day");
+        p.moments.push(id);
+        g.card = { deck:"moment", id };
+        events.push({ deck:"moment", id });
+        return log(g, D.moments[id].text);
+      }
       case "baby": case "twins":
         p.kids += sp.kind === "baby" ? 1 : 2;
         return log(g, name(g.current) + (sp.kind === "baby" ? " welcomed a baby" : " welcomed twins"));
@@ -275,9 +286,8 @@ globalThis.GamesBoardRoad = (() => {
       Math.ceil(Math.max(0, houses[c].price - p.cash) / loanUnit) * (loanRepay - loanUnit);
     switch (g.phase) {
       case "fork": {
-        if (tier === 0) return { type:"start", lane:rng() < .5 ? "college" : "career" };
-        if (tier === 1) return { type:"start", lane:rng() < .75 ? "college" : "career" };
-        return { type:"start", lane:"college" };
+        // Both starts are worth the same, so the computer mixes them.
+        return { type:"start", lane:rng() < .5 ? "college" : "career" };
       }
       case "career": {
         const sorted = [...g.offer.cards].sort((a, b) => careers[b].salary - careers[a].salary);
@@ -287,16 +297,16 @@ globalThis.GamesBoardRoad = (() => {
       case "road": {
         if (tier === 0) return { type:"road", lane:rng() < .5 ? "family" : "risky" };
         if (tier === 1) return { type:"road", lane:"family" };
-        if (tier === 2) return { type:"road", lane:behind > 100000 ? "risky" : "family" };
+        if (tier === 2) return { type:"road", lane:behind > 40000 ? "risky" : "family" };
         // Expert: dynamic EV comparing Family (babies + mild cards) vs Risky (shorter path for arrival bonus + higher mean risky cards, penalized if low cash risks 25% loans).
         const familyPay = remainingPayDays(laneStart.family, "family");
         const riskyPay = remainingPayDays(laneStart.risky, "risky");
         const payDiff = (riskyPay - familyPay) * salary(p);
-        const cashRiskPenalty = p.cash < 50000 ? 18000 : p.cash < 80000 ? 6000 : 0;
-        const arrivalEdge = g.players.some((q, i) => i !== id && !q.home && q.pos >= p.pos - 8) ? 14000 : 4000;
-        // Family averages ~0.8 kids (+24k) + mild action EV (~+8k); Risky averages higher card EV (~+26k) + lawsuit/swap (~+16k) + shorter path arrival bonus.
-        const familyEV = 32000;
-        const riskyEV = 42000 + payDiff + arrivalEdge - cashRiskPenalty + (behind > 60000 ? 15000 : behind < -120000 ? -25000 : 0);
+        const cashRiskPenalty = p.cash < 20000 ? 6000 : p.cash < 35000 ? 2500 : 0;
+        const arrivalEdge = g.players.some((q, i) => i !== id && !q.home && q.pos >= p.pos - 8) ? 7000 : 2000;
+        // Family brings children and life moments; Risky brings bigger cards, a lawsuit, a career swap and a shorter road.
+        const familyEV = 18000;
+        const riskyEV = 18000 + payDiff + arrivalEdge - cashRiskPenalty + (behind > 25000 ? 8000 : behind < -50000 ? -10000 : 0);
         return { type:"road", lane:riskyEV > familyEV ? "risky" : "family" };
       }
       case "house": {
@@ -320,7 +330,7 @@ globalThis.GamesBoardRoad = (() => {
           const needed = Math.max(0, houses[c].price - p.cash);
           const loans = Math.ceil(needed / loanUnit);
           const cashAfter = p.cash + loans * loanUnit - houses[c].price;
-          return houseNet(c) + Math.min(cashAfter, 40000) * .12;
+          return houseNet(c) + Math.min(cashAfter, 15000) * .12;
         };
         const best = [...g.offer.cards].sort((a, b) => score(b) - score(a) || houses[a].price - houses[b].price)[0];
         return { type:"house", card:best };
@@ -346,7 +356,7 @@ globalThis.GamesBoardRoad = (() => {
         }
         if (tier === 1) {
           const best = [...candidates].sort((a, b) => salary(g.players[b]) - salary(g.players[a]))[0];
-          return salary(g.players[best]) >= salary(p) + 10000 ? { type:"swap", target:best } : { type:"keep" };
+          return salary(g.players[best]) >= salary(p) + 4000 ? { type:"swap", target:best } : { type:"keep" };
         }
         if (tier === 2) {
           const best = [...candidates].sort((a, b) => salary(g.players[b]) - salary(g.players[a]))[0];
@@ -356,8 +366,8 @@ globalThis.GamesBoardRoad = (() => {
         const better = candidates.filter(i => salary(g.players[i]) > salary(p));
         if (!better.length) return { type:"keep" };
         const best = better.sort((a, b) =>
-          (salary(g.players[b]) + (worth(g, b) >= topRival ? 8000 : 0)) -
-          (salary(g.players[a]) + (worth(g, a) >= topRival ? 8000 : 0)) || worth(g, b) - worth(g, a))[0];
+          (salary(g.players[b]) + (worth(g, b) >= topRival ? 3000 : 0)) -
+          (salary(g.players[a]) + (worth(g, a) >= topRival ? 3000 : 0)) || worth(g, b) - worth(g, a))[0];
         return { type:"swap", target:best };
       }
       case "retire": {
@@ -366,10 +376,10 @@ globalThis.GamesBoardRoad = (() => {
         const arrival = D.arrivalBonus[Math.min(g.retired, D.arrivalBonus.length - 1)];
         const mySafe = worth(g, id) + D.retirement[0].bonus + arrival;
         if (tier === 2) {
-          // Experienced: Summit Estate has higher EV (£183k vs £150k) unless comfortably ahead.
+          // Experienced: Summit Estate pays more on average unless comfortably ahead.
           const retiredRivals = g.players.flatMap((q, i) => i !== id && q.home ? [worth(g, i)] : []);
           const beatsRetired = !retiredRivals.length || mySafe > Math.max(...retiredRivals);
-          const comfortableLead = beatsRetired && -behind > 120000;
+          const comfortableLead = beatsRetired && -behind > 50000;
           return { type:"retire", dest:comfortableLead ? 0 : 1 };
         }
         // Expert: game-theoretic retirement.
@@ -385,9 +395,9 @@ globalThis.GamesBoardRoad = (() => {
         const maxExpected = Math.max(maxRetired, ...activeRivals.map(i => {
           const q = g.players[i];
           const days = remainingPayDays(q.pos, q.choice || "family");
-          return worth(g, i) + days * salary(q) + 170000 + nextArrival;
+          return worth(g, i) + days * salary(q) + 60000 + nextArrival;
         }));
-        return { type:"retire", dest:mySafe - maxExpected > 90000 ? 0 : 1 };
+        return { type:"retire", dest:mySafe - maxExpected > 35000 ? 0 : 1 };
       }
       case "end": return { type:"end" };
       default: return { type:"spin" };
@@ -439,7 +449,7 @@ globalThis.GamesBoardRoad = (() => {
         !list(g.players, count, p => p && int(p.pos, spaces.length) && int(p.cash) && int(p.loans, 400) &&
           (p.career === null || int(p.career, careers.length)) && int(p.raise, 1e6) &&
           (p.choice === null || Object.hasOwn(lanes, p.choice)) && typeof p.started === "boolean" &&
-          int(p.kids, 40) && typeof p.spouse === "boolean" && (p.house === null || int(p.house, houses.length)) &&
+          Array.isArray(p.moments) && int(p.kids, 40) && typeof p.spouse === "boolean" && (p.house === null || int(p.house, houses.length)) &&
           Number.isInteger(p.houseMod) && Math.abs(p.houseMod) < 1e6 &&
           (!p.started ? p.pos === 0 && p.career === null && !p.home : true) &&
           (p.home === null || (spaces[p.pos].kind === "home" && spaces[p.pos].dest === p.home.dest &&
@@ -452,6 +462,7 @@ globalThis.GamesBoardRoad = (() => {
     for (const [key, size] of Object.entries(deckSizes)) {
       if (!whole(g.decks?.[key], Array.from({length:size}, (_, i) => i))) return false;
     }
+    if (!whole([...(Array.isArray(g.decks?.moment) ? g.decks.moment : [null]), ...g.players.flatMap(p => p.moments)], D.moments.map((_, i) => i))) return false;
     const offer = g.offer;
     if (offer && (!["career","house"].includes(offer.kind) || !list(offer.cards, offer.kind === "house" ? 3 : 2, x => int(x)))) return false;
     for (const [deck, ids, field] of [["degree", degreeIds, "career"], ["plain", plainIds, "career"],
@@ -482,5 +493,5 @@ globalThis.GamesBoardRoad = (() => {
     }
   }
   return { create, apply, valid, ai, actor, layout, salary, sale, breakdown, worth, finalScores,
-    passengers, retireBonus, others, ...D };
+    passengers, memories, retireBonus, others, ...D };
 })();

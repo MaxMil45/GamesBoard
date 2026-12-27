@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import "../src/games/crown-isles/board-data.js";
 import "../src/games/crown-isles/lost-data.js";
+import "../src/games/crown-isles/orbit.js";
 import "../src/games/crown-isles/map.js";
 import "../src/games/crown-isles/lost-map.js";
 import "../src/games/crown-isles/engine.js";
@@ -457,5 +458,71 @@ test("Computers finish matches on the Lost Isles", () => {
       assert.ok(g.phase === "over" || C.valid(g,n));
     }
     assert.equal(g.phase,"over");
+  }
+});
+
+test("Starfall has six connected stations and works with two to four teams", () => {
+  const R = C.on("orbit");
+  assert.equal(C.chart("orbit").tiles.length,24);
+  const whole = R.create(2);
+  whole.owners.fill(0);
+  assert.equal(R.connected(whole,0).length,23);
+  for (const t of R.territories)
+    for (const j of t.neighbours) assert.ok(R.territories[j].neighbours.includes(t.id));
+  let seed = 31;
+  const random = () => ((seed = Math.imul(seed,1664525)+1013904223>>>0)/2**32);
+  for (const n of [2,3,4]) {
+    let g = R.create(n,6,undefined,undefined,{draft:n===3,quick:n!==4});
+    for (let i=0;i<3000 && g.phase!=="over";i++) {
+      assert.ok(C.valid(g,n));
+      g = R.apply(g,R.prepare(g,R.ai(g,2,random),random));
+    }
+    assert.equal(g.phase,"over");
+  }
+});
+
+test("Surprises are off until asked for, and never break a match or knock a team out", () => {
+  let seed = 9;
+  const random = () => (seed = Math.imul(seed,1664525)+1013904223>>>0)/2**32;
+  assert.equal(GamesBoardIsles.on("world").create(3).wild,undefined);
+  assert.equal(GamesBoardIsles.on("world").surprise(GamesBoardIsles.on("world").create(3),() => 0),null);
+  const seen = {};
+  for (const map of ["world","routes","lost","orbit"]) for (let k=0;k<12;k++) {
+    const C = GamesBoardIsles.on(map), n = 2+k%3, shuffled = list => list.map(x => [random(),x]).sort((a,b) => a[0]-b[0]).map(x => x[1]);
+    let g = C.create(n,8,shuffled(C.territories.map(t => t.id)),shuffled(C.cards.map((_,i) => i)),{quick:k%2>0,wild:true}), steps = 0;
+    while (g.phase !== "over") {
+      assert.ok(++steps < 6000);
+      g = C.apply(g,C.prepare(g,C.ai(g,1,random),random));
+      if (g.phase === "over") break;
+      const event = C.surprise(g,random);
+      if (!event) continue;
+      const {title,text} = C.tale(g,event), alive = g.hands.map((_,i) => g.owners.includes(i)), next = C.apply(g,event);
+      seen[map+event.kind] = true;
+      assert.ok(title && !/undefined|NaN/.test(title+text),text);
+      assert.ok(C.valid(next,n),JSON.stringify(event));
+      assert.deepEqual(next.hands.map((_,i) => next.owners.includes(i)),alive);
+      assert.deepEqual([next.current,next.phase,next.pool,next.wild.calm],[g.current,g.phase,g.pool,0]);
+      assert.notDeepEqual([next.armies,next.owners],[g.armies,g.owners]);
+      // The next one has to wait, and one like it cannot be made up.
+      assert.equal(C.surprise(next,() => 0),null);
+      g = next;
+    }
+  }
+  assert.equal(Object.keys(seen).length,20);
+  const quiet = GamesBoardIsles.on("world").create(3);
+  assert.throws(() => GamesBoardIsles.on("world").apply({...quiet,phase:"attack"},{type:"event",kind:"harvest",at:0}),RangeError);
+});
+
+test("fair start gives later teams a few extra armies on every map, and only when asked", () => {
+  for (const id of ["world", "routes", "lost", "orbit"]) {
+    const M = C.on(id), lands = M.territories.map(t => t.id), deck = M.cards.map((_, i) => i);
+    for (const n of [2, 3, 4]) {
+      const plain = M.create(n, 0, lands, deck), fair = M.create(n, 0, lands, deck, { even:true });
+      const extra = fair.reserve.map((r, i) => r - plain.reserve[i]);
+      assert.equal(extra[0], 0, id + " first team");
+      assert.ok(extra[1] > 0 && extra.every(e => e >= 0 && e <= 6), id + " " + extra);
+      assert.ok(M.valid(fair, n), id + " can be saved");
+      assert.equal(plain.even, undefined);
+    }
   }
 });

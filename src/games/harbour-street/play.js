@@ -6,7 +6,8 @@ function oligopoly() {
   if (!s.match) {
     const order = {};
     for (const [key, cards] of Object.entries(H.decks)) order[key] = shuffle(cards.map((_,i) => i));
-    s.match = H.create(teams, prefs.rounds, order, { quick: !!prefs.quick, random: gameRandom });
+    s.match = H.create(teams, prefs.rounds, order, { quick: !!prefs.quick, random: gameRandom,
+      startingCash:[1500,2000,2500][prefs.cash], doubleStart:prefs.doubleStart, bonus:prefs.bonus });
   }
   let g = s.match, table, cityStage, staged = false, timeout, menu, draft, busy = false;
   // The city takeover is screen-only state: it is never saved, so a resumed match shows the normal panel.
@@ -60,7 +61,7 @@ function oligopoly() {
   });
   try {
     table = harbourTable(colors, inspect, fallback, () => {
-      if (!busy && !menu && !automated() && !g.offer && g.phase === "roll") act({type:"roll"});
+      if (!busy && !GamesBoardBeat.holding(s) && !menu && !automated() && !g.offer && g.phase === "roll") act({type:"roll"});
     }, { onEvent:stageEvent, pace:() => brisk() && past && isBot(H.actor(past)) ? .45 : 1 });
     if (table) lifetime.observe($, {childList:true});
     if (localStorage.getItem("gamesboard:debug") === "1") globalThis.__oligopolyTable = table;
@@ -124,7 +125,7 @@ function oligopoly() {
   }
 
   function act(action) {
-    if (busy || s !== session) return;
+    if (busy || GamesBoardBeat.holding(s) || s !== session) return;
     if (action.type === "roll") action.dice = [rand(6)+1, rand(6)+1];
     const before = g, mover = g.current, from = g.players[mover].pos, auto = automated(), result = H.apply(g,action);
     const page = menu;
@@ -139,7 +140,7 @@ function oligopoly() {
       past = null;
       GamesBoardCover.setBusy(false);
       if (s !== session) return;
-      const fresh = freshLog(before.log, g.log);
+      const fresh = GamesBoardBeat.fresh(before.log, g.log);
       takeover = landing(action,mover,from,auto,fresh);
       const change = g.players.map((p,i) => p.cash - before.players[i].cash);
       // Money that went straight from one team to another travels across the ledger.
@@ -149,6 +150,7 @@ function oligopoly() {
       if (Array.isArray(page) && page.includes(action.type) && !auto && !(before.debt && !g.debt) &&
         H.owned(g,g.current).some(b => H.options(g,b.index).some(type => page.includes(type)))) menu = page;
       react(action, before, fresh, auto);
+      tell(action, mover, fresh);
       render();
     };
     if (table && result.events.length) {
@@ -160,7 +162,7 @@ function oligopoly() {
       // Without the moving table the card would only reach the log, so show it here.
       const card = result.events.filter(e => e.deck).at(-1);
       settle();
-      if (card && s === session && g.phase !== "over") showCard(card,3000);
+      if (card && s === session && g.phase !== "over") showCard(card,4500);
     }
   }
   // Sound and a short announcement for what just happened.
@@ -179,6 +181,11 @@ function oligopoly() {
       sfx("set");
       const gained = i => whole(g, i).filter(name => !whole(before, i).includes(name)), owner = g.players.findIndex((_, i) => gained(i).length);
       GamesBoardParty.callout(gained(owner)[0] + " set!", player(owner) + " owns every one", colors[owner], { ms:2200 });
+    }
+    else if (said(/^(Rest Stop · Won £250|Start · Collected £400)$/)) {
+      const rest = H.board[g.players[before.current].pos].kind === "rest";
+      GamesBoardParty.callout(rest ? "Rest Stop bonus!" : "Double payday!",
+        player(before.current) + (rest ? " wins £250" : " collects £400"), "#ffda4c", {ms:1650,minor:true});
     }
     else if (said(/^Sent to/)) sfx("lock");
     else if (said(/bankruptcy|declined/)) sfx("pay");
@@ -202,13 +209,24 @@ function oligopoly() {
     const kind = auto ? "ai" : g.phase === "buy" && g.current === mover ? "buy" : owner === mover ? "own" : "rent";
     return { index, kind, fresh };
   }
-  // The log keeps its last five lines, so this turn's lines are the ones past the old tail.
-  function freshLog(before, after) {
-    for (let k = 0; k <= after.length; k++) {
-      const kept = after.slice(0, after.length - k);
-      if (kept.every((line, i) => line === before[before.length - kept.length + i])) return after.slice(after.length - k);
+  // The turn in words: what each move did, and again as the next team takes over. Buying, bidding and offers are left alone.
+  let turnLines = [];
+  function tell(action, mover, fresh) {
+    const news = fresh.filter(line => !/ rolled | dealt /.test(line)).map(line => plain(named(line)));
+    turnLines.push(...news);
+    if (g.phase === "over" || g.auction || g.offer || g.phase === "buy" && g.current === mover) return;
+    const done = () => {
+      if (takeover && takeover.kind !== "auction") takeover = null;
+      render();
+    }, who = player(mover) + " · " + money(g.players[mover].cash), color = colors[mover];
+    if (g.current !== mover) {
+      const lines = turnLines.length ? turnLines.slice(-2) : [player(mover) + " has finished."];
+      turnLines = [];
+      return GamesBoardBeat.play({ session, size:"short", who, color, icon:pieces[mover], lines, next:player(g.current) + ", roll the dice!", nextColor:colors[g.current], done });
     }
-    return after;
+    const paid = Math.max(0, ...fresh.map(line => Number(/^Paid £(\d+) rent/.exec(line)?.[1] || 0)));
+    const size = paid >= 500 || fresh.some(line => /bankruptcy/.test(line)) ? "big" : action.type === "roll" || action.type === "accept" ? "turn" : "short";
+    GamesBoardBeat.play({ session, size, who, color, icon:pieces[mover], lines:news, done });
   }
   function closeTakeover() {
     takeover = null;
@@ -361,7 +379,7 @@ function oligopoly() {
   // Offers sent from phones. Each waits here until the table is free: no dice rolling, no lot open.
   const asks = {}, lapsed = {}, warnedLegacy = new Set();
   function nextAsk() {
-    if (busy || g.offer || draft || g.phase === "over" || !H.funding(g) || takeover && takeover.kind !== "buy") return false;
+    if (busy || GamesBoardBeat.holding(s) || g.offer || draft || g.phase === "over" || !H.funding(g) || takeover && takeover.kind !== "buy") return false;
     for (const seat of Object.keys(asks)) {
       const offer = asks[seat];
       delete asks[seat];
@@ -378,7 +396,7 @@ function oligopoly() {
     together:() => !!g.auction && !busy,
     open(i) {
       if (!g.players[i] || g.players[i].out || playsAsBot(i) || g.phase === "over") return [];
-      const o = !busy && g.offer, kinds = !busy && g.auction && i !== g.auction.leader ? ["bid","pass"] : [];
+      const free = !busy && !GamesBoardBeat.holding(s), o = free && g.offer, kinds = free && g.auction && i !== g.auction.leader ? ["bid","pass"] : [];
       const own = o && H.proposer(g,o) === i;
       if (o && o.to === i) kinds.push("accept","decline");
       if (own || asks[i]) kinds.push("withdraw");
@@ -468,8 +486,8 @@ function oligopoly() {
     else if (kind === "buy") {
       const cash = current().cash, mine = peers.filter(c => g.deeds[c.index].owner === g.current).length;
       prompt = cash < b.price ? "You have " + money(cash) + ", " + money(b.price - cash) + " short" :
-        mine === total - 1 && b.kind === "street" ? "<b>This completes your " + H.sets[b.set][0] + " set</b>" :
-        "Leaves you " + money(cash - b.price) + (mine ? " · You hold " + mine + " of " + total : "");
+        mine === total - 1 && b.kind === "street" ? "<b>This completes your " + H.sets[b.set][0] + " set</b>" + moneyAfter(cash, b.price) :
+        moneyAfter(cash, b.price) + (mine ? " · You hold " + mine + " of " + total : "");
       // "Back to board" lets a short team mortgage or trade first; the normal panel then offers Buy and Auction.
       controls = command("Buy " + money(b.price),"buy",{},true,cash < b.price) + command("Auction","auction") +
         btn("Back to board",closeTakeover);
@@ -490,13 +508,15 @@ function oligopoly() {
   function command(label, type, data = {}, primary = false, disabled = false) {
     return btn(label, () => act({type,...data}), primary ? "primary" : "", disabled);
   }
+  // What the purse would hold before and after paying.
+  const moneyAfter = (cash, price) => '<span class="op-after"><small>Your cash</small> ' + money(cash) + " → <b>" + money(cash - price) + "</b></span>";
   const choice = (label, page) => btn(label,() => navigate(page));
   const back = () => choice("Back",null);
 
   function describe(b) {
     const d = g.deeds[b.index];
-    if (!b.price) return ({start:"Collect " + money(H.salary) + " each lap",cell:"Visiting is free",
-      arrest:"Report directly to " + H.board[10].name,rest:"No payment due",tax:"Pay £" + b.tax,
+    if (!b.price) return ({start:g.doubleStart ? "£400 on Start · £200 passing" : "Collect " + money(H.salary) + " each lap",cell:"Visiting is free",
+      arrest:"Report directly to " + H.board[10].name,rest:g.bonus ? "Win £250" : "No payment due",tax:"Pay £" + b.tax,
       event:"Draw a " + b.name + " card"})[b.kind];
     const status = d.owner < 0 ? "Available" : player(d.owner) + (d.mortgaged ? " · Mortgaged" :
       d.level === 5 ? " · Hotel" : d.level ? " · " + d.level + (d.level === 1 ? " house" : " houses") : "");
@@ -632,6 +652,22 @@ function oligopoly() {
         draft = { to, gives:[], takes:[], cash:0 };
         render();
       })).join("") + back()];
+    if (menu === "route") {
+      const stops = Array.from({length:11}, (_,i) => {
+        const roll = i + 2, site = H.board[(p.pos + roll) % H.board.length];
+        const deed = g.deeds[site.index];
+        const cost = site.kind === "rest" && g.bonus ? "Win £250" :
+          site.kind === "start" ? money(g.doubleStart ? 400 : 200) : site.kind === "tax" ? "Tax " + money(site.tax) : !site.price ? "" :
+          deed.owner < 0 ? "Buy " + money(site.price) : deed.mortgaged ? "Mortgaged" :
+          deed.owner === g.current ? "Yours" : "Rent " + money(H.rent(g,site.index,roll));
+        // The number of ordered dice pairs for each total, out of 36.
+        const ways = 6 - Math.abs(7 - roll);
+        return btn(`<b style="--band:${color(site)}">${roll}</b><span>${site.name}<small>${cost}</small></span><small class="op-odds" style="--ways:${ways}">${ways}/36</small>`,
+          () => inspect(site.index), "op-stop");
+      });
+      return ["Up ahead","Dice totals and odds. Select a stop to inspect it.",
+        '<div class="op-list">' + stops.join("") + '</div>' + back()];
+    }
     if (menu === "deeds") return ["Your deeds","Select one to see its card",`<div class="op-list">${assets.map(site =>
       btn(`<i style="--band:${color(site)}"></i>` + site.name + (g.deeds[site.index].mortgaged ? " · Mortgaged" :
         site.kind === "utility" ? "" : " · " + money(H.rent(g,site.index)) + " rent"),
@@ -664,6 +700,7 @@ function oligopoly() {
       if (p.cell) controls += command("Pay " + money(H.fee),"pay",{},false,p.cash < H.fee) +
         (p.cards.length ? command("Use release card","card") : "");
     } else if (g.phase === "buy") {
+      if (p.cash >= b.price) prompt = moneyAfter(p.cash, b.price);
       controls = command("Buy " + money(b.price),"buy",{},true,p.cash < b.price) + command("Auction","auction");
     } else {
       if (p.cell) {
@@ -672,7 +709,7 @@ function oligopoly() {
       }
       controls = command(g.doubles ? "Next roll" : "End turn","end",{},true);
     }
-    let links = "";
+    let links = g.phase === "roll" && !g.debt && !p.cell && g.doubles < 2 ? choice("Up ahead","route") : "";
     for (const [name,types] of [["Build",["build"]],["Sell",["sell","clear"]],["Mortgage",["mortgage","redeem"]]]) {
       if (moves.some(m => types.includes(m.type))) links += choice(name,types);
     }
@@ -705,7 +742,7 @@ function oligopoly() {
       <span>${g.players[i].out ? "Bankrupt" : H.owned(g,i).length + " deeds"}</span><strong>${score[i] < 0 ? "" : money(score[i])}</strong></li>`).join("");
     const best = Object.entries(g.earned || {}).sort((a,b) => b[1] - a[1])[0];
     const played = g.history?.length || 0;
-    const rounds = [g.players.map(() => 1500), ...(g.history || [])];
+    const rounds = [g.players.map(() => g.startingCash ?? 1500), ...(g.history || [])];
     // A knock-out ends mid-round, so add where everyone finished.
     if (!g.limit || g.round <= g.limit) rounds.push(g.players.map((p,i) => p.out ? 0 : H.worth(g,i)));
     const confetti = Array.from({length:36}, (_, i) => `<i style="--x:${i * 37 % 100}%;--late:${i * 53 % 17 / 10}s;--spin:${i % 2 ? 1 : -1};background:${i % 3 ? colors[order[0]] : "#ffe2a3"}"></i>`).join("");
@@ -833,7 +870,7 @@ function oligopoly() {
         const wait = { rent:3000, own:1500, grow:1500, ai:2500 }[takeover.kind];
         // Count from when it is on the screen: a slow machine can take seconds to draw it. Two frames, because
         // the first one is asked for before anything is painted.
-        if (wait) requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (wait && !GamesBoardBeat.holding(s)) requestAnimationFrame(() => requestAnimationFrame(() => {
           if (scene.isConnected) timeout = setTimeout(() => { if (s === session && takeover) closeTakeover(); }, wait);
         }));
         return;
@@ -846,10 +883,11 @@ function oligopoly() {
         (places.find(x => x.innerText.replace("✓ ","").trim() === held) || places[0])?.focus();
       }
     }
+    if (GamesBoardBeat.holding(s)) return;
     const hold = busy || g.auction ? 0 : coverWait(H.actor(g));
     if (!busy && automated() && !stranded()) timeout = setTimeout(() => {
       if (s === session) act(H.ai(g,prefs.skill));
-    }, hold + (brisk() ? 300 : g.offer ? 1000 : 650));
+    }, hold + (brisk() ? 300 : GamesBoardBeat.think(g.offer ? 1000 : 650)));
   }
   render();
 }

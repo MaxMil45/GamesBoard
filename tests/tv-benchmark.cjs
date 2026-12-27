@@ -12,7 +12,7 @@
 //   --no-row       skip the nine games in a row
 // The page itself is not changed: WebGL, canvases and frames are counted from outside, so any version can be
 // compared. A slowed-down laptop is an estimate. It slows only the CPU, not the graphics chip or the memory.
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path"), fs = require("node:fs"), zlib = require("node:zlib");
 
@@ -30,6 +30,7 @@ function probe(quality) {
   Math.random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
   try {
     if (quality) localStorage.setItem("gamesboard:quality", quality);
+    localStorage.setItem("gamesboard:quiz-style", "wheel");
     localStorage.setItem("gamesboard:mf-talk", "0");
     localStorage.setItem("gamesboard:codewords-starter", "0");
   } catch {}
@@ -207,6 +208,8 @@ const mb = n => Math.round(n / 1048576 * 10) / 10;
     page.on("pageerror", e => errors.push(e.message));
     page.on("request", r => { if (r.url().startsWith("file:")) files.add(new URL(r.url()).pathname); });
     await page.addInitScript(probe, quality);
+    // The board game is the heavier half of Trivial Chase: the quiz show has no 3D table.
+    await page.addInitScript(() => localStorage.setItem("gamesboard:quiz-style", "wheel"));
     const cdp = await context.newCDPSession(page);
     await cdp.send("Performance.enable");
     await cdp.send("Emulation.setCPUThrottlingRate", { rate });

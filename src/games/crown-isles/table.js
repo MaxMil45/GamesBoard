@@ -1,8 +1,57 @@
 // A single atlas supplies both the engraved map and the accessible flat board.
-function islesTable(colors, select, onLost, map = "world") {
+function islesTable(colors, select, onLost, map = "world", preview = false) {
   const rules = GamesBoardIsles.on(map), {territories, continents, seaLinks} = rules;
   const {tiles,outlines} = GamesBoardIsles.chart(map), size = rules.size || 1;
-  const art = map === "lost" ? RiskyIslesLostArt : null;
+  const art = map === "lost" ? RiskyIslesLostArt : map === "orbit" ? {
+    water:["#472978","#1f204e","#0a0d26"], names:[], compass:[900,500,.5],
+    sea(ctx) {
+      for (let i=1;i<=900;i++) {
+        circle(ctx,20+(i*781)%1760,20+(i*i*107+i*13)%960,i%13 ? 1 : 2.5,"#d3eaffaa");
+      }
+      ctx.save();
+      ctx.strokeStyle = "#b1dfff66";
+      ctx.lineWidth = 2;
+      for (const c of continents) {
+        const [x,y] = c.at;
+        ctx.beginPath();
+        ctx.ellipse(x,y < 500 ? y+198 : y-198,239,181,0,0,Math.PI*2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+    scenery(ctx) {
+      // Panel seams and docking lights stop short of the token and its name.
+      ctx.save();
+      for (const [i,land] of lands.entries()) {
+        ctx.save();
+        ctx.clip(land);
+        ctx.strokeStyle = "#08152e66";
+        ctx.lineWidth = 26;
+        ctx.stroke(land);
+        ctx.strokeStyle = "#a0f6ff";
+        ctx.lineWidth = 5;
+        ctx.setLineDash([20,12,6,12]);
+        ctx.stroke(land);
+        const [x,y] = centers[i];
+        ctx.translate(x,y);
+        ctx.scale(i%4 < 2 ? 1 : -1, i%4 === 0 || i%4 === 3 ? -1 : 1);
+        ctx.setLineDash([]);
+        for (let k=0;k<4;k++) {
+          ctx.fillStyle = "#08152e88";
+          ctx.fillRect(46+k*9,-21,6,42);
+          ctx.fillStyle = "#b5faff";
+          ctx.fillRect(46+k*9,12,6,6);
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+      for (const {ids} of continents) {
+        const [x,y] = centers[ids[0]], [u,v] = centers[ids[2]];
+        for (const [r,colour] of [[32,ink],[25,"#95edff"],[19,"#313067"],[10,"#fff"]])
+          circle(ctx,(x+u)/2,(y+v)/2,r,colour);
+      }
+    },
+  } : RiskyIslesWorldArt;
   const centers = territories.map(t => t.center);
   const brass = "#f7ce81", ink = "#08263e";
   function path(rings) {
@@ -43,7 +92,7 @@ function islesTable(colors, select, onLost, map = "world") {
   function ocean(ctx) {
     ctx.lineJoin = "round";
     const gradient = ctx.createRadialGradient(890,455,20,890,455,1040);
-    const water = art?.water || ["#227398","#164a6d","#0d2c4a"];
+    const water = art.water || ["#227398","#164a6d","#0d2c4a"];
     [0,.7,1].forEach((stop,i) => gradient.addColorStop(stop,water[i]));
     ctx.fillStyle = gradient;
     ctx.fillRect(0,0,1800,1000);
@@ -63,7 +112,7 @@ function islesTable(colors, select, onLost, map = "world") {
       const tick = i%60 ? 4 : 9;
       for (const y of [14,986]) line(ctx,[[i+18,y],[i+18,y+(y===14 ? tick : -tick)]],brass,1.4);
     }
-    art?.sea(ctx);
+    art.sea(ctx);
     ctx.setLineDash([8,7]);
     for (const [a,b] of seaLinks) {
       const route = rules.route(a,b);
@@ -73,7 +122,7 @@ function islesTable(colors, select, onLost, map = "world") {
     ctx.setLineDash([]);
     // Compass rose, two-tone points and minute graduations.
     ctx.save();
-    const [cx,cy,size] = art?.compass || [1260,800,1];
+    const [cx,cy,size] = art.compass || [1260,800,1];
     ctx.translate(cx,cy);
     ctx.scale(size,size);
     for (let i=0;i<72;i++) {
@@ -96,8 +145,8 @@ function islesTable(colors, select, onLost, map = "world") {
     circle(ctx,0,0,5,brass);
     text(ctx,"N",0,-103,21,brass);
     ctx.restore();
-    for (const [name,x,y] of art?.names || rules.names || [["P A C I F I C",184,504],["A T L A N T I C",666,441],["I N D I A N",1280,634]]) {
-      text(ctx,name,x,y,18,"#8ac1d8",art ? 260 : 160,"Georgia");
+    for (const [name,x,y] of art.names || rules.names || [["P A C I F I C",184,504],["A T L A N T I C",666,441],["I N D I A N",1280,634]]) {
+      text(ctx,name,x,y,18,"#8ac1d8",art.names ? 260 : 160,"Georgia");
     }
   }
   function chart(ctx) {
@@ -120,7 +169,7 @@ function islesTable(colors, select, onLost, map = "world") {
     ctx.strokeStyle = ink;
     ctx.lineWidth = 3.8;
     lands.forEach(p => ctx.stroke(p));
-    art?.scenery(ctx,lands);
+    art.scenery(ctx,lands,centers,territories.map(t => t.name));
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#ffde98";
     ctx.lineWidth = 2.6;
@@ -181,7 +230,7 @@ function islesTable(colors, select, onLost, map = "world") {
     ctx.lineJoin = "round";
     lands.forEach((p,i) => {
       if (on.has(i)) return;
-      ctx.fillStyle = "#04101cb0";
+      ctx.fillStyle = "#04101c68";
       ctx.fill(p,"evenodd");
     });
     for (const i of on) {
@@ -196,6 +245,52 @@ function islesTable(colors, select, onLost, map = "world") {
       ctx.lineWidth = 6;
       ctx.stroke(lands[i]);
       ctx.restore();
+    }
+  }
+  // A compass pointer locates the country under the remote or mouse without committing a move.
+  function pointer(ctx,i) {
+    if (!centers[i]) return;
+    const [x,y] = centers[i];
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(size,size);
+    ctx.beginPath();
+    ctx.moveTo(0,-28);
+    ctx.lineTo(-21,-68);
+    ctx.lineTo(0,-60);
+    ctx.lineTo(21,-68);
+    ctx.closePath();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 7;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.fillStyle = "#ffdb48";
+    ctx.fill();
+    ctx.restore();
+  }
+  // Something has happened to these lands: rings run out from the middle of it, and every change stands over its land in big numbers.
+  // Whether these lands are mostly in the top half, where a banner would hide them.
+  const north = ids => ids.reduce((sum,i) => sum+centers[i][1],0)/ids.length < 460;
+  function strike(ctx,changes,at,color,t) {
+    const [x,y] = centers[at], out = 1-(1-t)**3;
+    for (let k=0;k<3;k++) {
+      const grow = Math.max(0,Math.min(1,t*1.5-k*.22));
+      if (!grow || grow === 1) continue;
+      ctx.beginPath();
+      ctx.arc(x,y,20+grow*330,0,Math.PI*2);
+      ctx.globalAlpha = 1-grow;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 26*(1-grow)+4;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    const big = (changes.length > 6 ? 40 : changes.length > 1 ? 52 : 84)*size, pop = t < .25 ? .4+t*3.2 : 1.2-.2*Math.min(1,(t-.25)*3);
+    for (const { id, change, turned } of changes) {
+      const [a,b] = centers[id], label = turned ? "⚑" : (change > 0 ? "+" : "−") + Math.abs(change);
+      if (!change && !turned) continue;
+      // Beside its own army, so it is never read as the land above. Near the east edge it goes to the left.
+      const aside = (26*size+big*.72)*Math.min(1,out*1.4);
+      text(ctx,label,a+(a > 1690 ? -aside : aside),b,big*pop,color,260);
     }
   }
   function flat() {
@@ -227,16 +322,38 @@ function islesTable(colors, select, onLost, map = "world") {
       routeArrows(ctx,g,from,to);
       centers.forEach(([x,y],i) => {
         circle(ctx,x,y,23*size,ring(i,from,to,choices));
-        circle(ctx,x,y,19*size,tone(g.owners[i]));
+        circle(ctx,x,y,20*size,tone(g.owners[i]));
         circle(ctx,x,y,16*size,ink);
         text(ctx,g.armies[i] || "",x,y,24*size,"white",31*size);
       });
+      saved = null;
     }
-    return {canvas,update,dispose() {}};
+    let saved;
+    function highlight(i) {
+      if (saved) ctx.putImageData(saved.pixels,saved.x,saved.y);
+      saved = null;
+      if (!centers[i]) return;
+      const x = Math.floor(centers[i][0]-30*size), y = Math.floor(centers[i][1]-75*size);
+      saved = {x,y,pixels:ctx.getImageData(x,y,Math.ceil(60*size),Math.ceil(60*size))};
+      pointer(ctx,i);
+    }
+    let base;
+    return {canvas,north,update(...of) { base = null; update(...of); },highlight,dispose() {},strike(changes,...how) {
+      if (!changes) return;
+      if (!base) {
+        base = document.createElement("canvas");
+        base.width = 1800;
+        base.height = 1000;
+        base.getContext("2d").drawImage(canvas,0,0);
+      }
+      ctx.drawImage(base,0,0);
+      strike(ctx,changes,...how);
+    }};
   }
   function ring(i,from,to,choices) {
     return i === from || i === to ? "#ffdb48" : choices.includes(i) ? "#fffbea" : "#102e41";
   }
+  if (preview) return flat();
   let kit;
   try {
     kit = GamesBoardTable.createScene(onLost,{width:19.1,height:10.75,yaw:0,elevation:1.22,zoom:1,slack:1.03});
@@ -352,7 +469,7 @@ function islesTable(colors, select, onLost, map = "world") {
       const base = disc(stack,ink,.264,.041,0,.021,0,.25);
       const chips = mesh(stack,pile[1],colors[0],0,0,0);
       const crown = group(stack);
-      disc(crown,brass,.215,.035,0,0,0,.205);
+      const rim = disc(stack,brass,.226,.035,0,0,0,.222);
       disc(crown,ink,.193,.024,0,.026,0);
       kit.fuse(crown);
       base.castShadow = !kit.tv;
@@ -372,7 +489,8 @@ function islesTable(colors, select, onLost, map = "world") {
         base.scale.setScalar(i === from || i === to ? 1.22 : choices.includes(i) ? 1.12 : 1);
         chips.material = color;
         if (height) chips.geometry = pile[height];
-        crown.position.y = .05+height*.056;
+        rim.material = color;
+        rim.position.y = crown.position.y = .05+height*.056;
         if (previous === count) return;
         previous = count;
         const ctx = label.map.image.getContext("2d");
@@ -381,6 +499,7 @@ function islesTable(colors, select, onLost, map = "world") {
         label.map.needsUpdate = true;
       };
     });
+    let highlight;
     function update(g,from,to,choices,lit,accent) {
       const light = glow.image.getContext("2d");
       light.clearRect(0,0,1800,1000);
@@ -388,15 +507,41 @@ function islesTable(colors, select, onLost, map = "world") {
       glow.needsUpdate = true;
       models.forEach(render => render(g,from,to,choices));
       const ctx = route.image.getContext("2d");
-      ctx.clearRect(0,0,1800,1000);
-      routeArrows(ctx,g,from,to);
-      route.needsUpdate = true;
-      invalidate();
+      highlight = i => {
+        ctx.clearRect(0,0,1800,1000);
+        routeArrows(ctx,g,from,to);
+        pointer(ctx,i);
+        route.needsUpdate = true;
+        invalidate();
+      };
+      highlight(null);
     }
     function zoom(id) {
       const point = centers[id];
       kit.view(point ? {x:point[0]/100-9,z:point[1]/100-5} : null);
     }
-    return {canvas:kit.canvas,dispose:kit.dispose,update,zoom,flat};
+    return {canvas:kit.canvas,north,dispose:kit.dispose,update,zoom,flat,strike(changes,...how) {
+      const ctx = route.image.getContext("2d");
+      ctx.clearRect(0,0,1800,1000);
+      if (changes) strike(ctx,changes,...how);
+      route.needsUpdate = true;
+      invalidate();
+    },highlight:i => highlight(i)};
   }
+}
+
+// A sample position, independent of the match RNG and saved games.
+function islesPreview() {
+  const map = islesMap(strategyPreferences(4));
+  if (map === "world" || map === "routes") return null;
+  const rules = GamesBoardIsles.on(map);
+  const board = islesTable(["#28c6bc","#f27059","#ab84e9","#f2bd48"],null,null,map,true);
+  board.update({
+    owners:rules.territories.map(t => (t.continent + (t.id%4 === 2 ? 1 : 0)) % 4),
+    armies:rules.territories.map(t => 1 + (t.id*7 % 5)),
+  },null,null,[],[],null);
+  board.canvas.className = "preview-atlas";
+  if (map === "orbit") board.canvas.dataset.tint = "#42285e";
+  board.canvas.onclick = null;
+  return board.canvas;
 }

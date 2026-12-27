@@ -2,7 +2,7 @@
 // phones and players who come and go. Nobody who has joined may be left out of a match.
 const { spawn } = require("node:child_process");
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const part = process.argv[2];
 // A silent phone counts as asleep after 7 seconds here instead of 30, to keep this quick.
 const server = spawn("python", ["-u", "-c", `import server

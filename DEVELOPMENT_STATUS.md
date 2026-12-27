@@ -6,15 +6,15 @@ Seven of the nine games run on a shared Three.js tabletop (src/core/table3d) wit
 
 | Game | Table | Modes | Computer |
 |---|---|---|---|
-| Oligopoly | 40-space capital-city board, dice, houses and hotels, card decks | 2–4 teams, multi-deed trades, last solvent or 12/24 rounds | 1–3 opponents, 4 levels |
-| Trivial Chase | Question show with topic cards and a gem wheel, over a six-spoke board | 1–6 teams, three or six gems, optional timer | — |
-| Risky Isles | Natural Earth world map with 42 territories and optional extra sea routes, or the invented Lost Isles with 48, dice tray | 2–4 teams plus a neutral army for two teams | 4 levels |
-| Codewords | 5×5 word cards, key stand, spies behind the cards, ten themes | Two teams, optional co-op, own words | — |
+| Oligopoly | 40-space capital-city board, dice, houses and hotels, card decks | 2–4 teams, multi-deed trades, last solvent or 6/12/24 rounds, adjustable starting cash and landing rewards | 1–3 opponents, 4 levels |
+| Trivial Chase | Quiz show on the big screen (show.js), or the six-spoke gem wheel board | 1–6 players, short or long show, or three or six gems on the board | — |
+| Risky Isles | Natural Earth world map with 42 territories and optional extra sea routes, the Lost Isles with 48 lands or Starfall with 24 docks, dice tray, optional surprise events | 2–4 teams plus a neutral army for two teams | 4 levels |
+| Codewords | 5×5 word cards, key stand, spies behind the cards, 13 themes | Two teams, optional co-op, mixed boards, own words | — |
 | The Road of Life | 111-space road through eleven themed places, spinner, peg cars, follow camera | 2–4 teams | 4 levels |
-| Guess Which | A wall of 24 flip-up faces and a question box | Typed questions, own photos, solo or two teams, best of 1/3/5 | 3 levels |
-| Battlefleet | Upright shot board and flat fleet board, ships and pegs | Solo or two teams, optional salvo | 3 levels |
-| You Know | Card table with a hand at every seat, deck, pile and direction ring | 2–6 people and computers, one round or first to 200/500, optional house rules and a 16-card Mischief Pack | 3 levels |
-| Mafia | A town with a house for every player, lights, arrows and graves | 5–10 people and computers, optional Jester, clock and narrator | 1 level |
+| Guess Which | A wall of 24 flip-up faces and a question box | Questions answered by the other player, wacky or classic faces, own photos, solo or two teams, best of 1/3/5 | 3 levels |
+| Battlefleet | Upright shot board and flat fleet board, ships and pegs | Solo or two teams, optional salvo and special bombs | 3 levels |
+| You Know | Card table with a hand at every seat, deck, pile and direction ring | 2–6 people and computers, one round or first to 200/500, optional house rules with 16-card Mischief and 8-card Carnival packs | 3 levels |
+| Mafia | A town with a house for every player, lights, arrows and graves | 5–10 people and computers, optional Jester, extra and home-made roles, clock and narrator | 1 level |
 
 Every game saves at version 2, except Oligopoly and Guess Which at 3 and You Know and Mafia, which are on their first. Saves from the earlier flat versions show a "previous version" message instead of loading. Phones receive private information (Codewords key, Guess Which mystery face, Battlefleet fleet) through the existing relay and can hide it.
 
@@ -28,7 +28,7 @@ Every game saves at version 2, except Oligopoly and Guess Which at 3 and You Kno
 
 ## Verification
 
-The rule suite (181 tests) and relay suite (21 tests) pass alongside the Edge browser checks: smoke across all nine games, phone controllers, Mafia on seven phones, four phones pressing random buttons in every game, game-night drama checks, Oligopoly takeover/table checks, per-game 3D checks (WebGL, resume, previous-version save and flat fallback), and monkey testing.
+The rule suite (246 tests) and relay suite (31 tests) pass alongside the Edge browser checks: smoke across all nine games, phone controllers, Mafia on seven phones, four phones pressing random buttons in every game, game-night drama checks, Oligopoly takeover/table checks, per-game 3D checks (WebGL, resume, previous-version save and flat fallback), and monkey testing.
 
 Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 
@@ -43,9 +43,13 @@ Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080
 
 Next: the painted Colab backdrops (src/art/oligopoly/<index>.webp appear behind a takeover when present). Original landmark design: docs/superpowers/specs/2026-12-21-oligopoly-landmarks-design.md.
 
+## Pace
+
+`src/core/beat.js` holds the match after a move while the TV and phones say what happened. Each game calls `GamesBoardBeat.play` before it draws and checks `GamesBoardBeat.holding(s)` before it accepts a move or starts a timer. Races stay open: You Know's jump in, call and catch, and trade offers in Oligopoly. The quiz show has its own rests. Browser tests turn the pauses off through `tests/browser.cjs`; `npm run beat` tests them in all nine games.
+
 ## Known limitations
 
-- Guess Which understands questions with word rules, not a language model. A question it does not know goes to the other team, or gets a hint when playing alone.
+- Guess Which understands questions with word rules, not a language model. That only matters when playing alone, where a question it does not know gets a hint. Between two teams the other player answers.
 - Codewords teams follow the seat numbers. To change team, change seat with Edit. A team with one phone passes it round, so its clue-giver taps for everyone.
 - Codewords rejects clues matching any visible word, hyphenated/punctuated word part, diacritic variant, or simple singular/plural form; trickier morphological variations are left to the table.
 - Battlefleet teams place at the same time on phones, and one after the other on a shared screen. Salvo results show shot by shot.

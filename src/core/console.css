@@ -358,3 +358,5 @@ dialog.settings-overlay {
 #history-list {max-height:34vh;overflow:auto;padding:.3em 1em}
 #history-list:focus,.settings-grid input:focus {outline:.16em solid #ffdb82}
 @media(max-width:700px){dialog.settings-overlay{width:96vw;padding:1em}.settings-grid{grid-template-columns:1fr}}
+.join-how ol { max-width: 26em; margin: 1em auto; padding-left: 1.4em; text-align: left; line-height: 1.5; }
+.join-how li { margin: .5em 0; }

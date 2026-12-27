@@ -1,6 +1,6 @@
 // Run with node tests/oligopoly-table.cjs. Checks the board layout, trade table, auction room,
 // matches against several computers, the way out for a bankrupt player and the result screen.
-const {chromium} = require("playwright");
+const {chromium} = require("./browser.cjs");
 const {pathToFileURL} = require("node:url");
 const assert = require("node:assert/strict");
 
@@ -77,6 +77,14 @@ function watch() {
         Math.abs(a.x - b.x) < (a.w + b.w) / 2 - .001 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - .001 ? [[i, i + 1 + k]] : []));
     });
     assert.deepEqual(clash, []);
+    await button("Up ahead").click();
+    const stops = page.locator(".op-stop");
+    assert.equal(await stops.count(), 11);
+    assert.match(await stops.nth(5).innerText(), /Fortune[\s\S]*6\/36/);
+    await stops.nth(1).click();
+    assert.match(await page.locator(".op-peek").innerText(), /Sofia/i);
+    await stops.nth(1).click();
+    await button("Back").click();
     await button("Overview").click();
     // Count once the whole board is drawn. A slow runner is still setting out the table, with one thing on it.
     await page.waitForFunction(() => {
@@ -159,7 +167,7 @@ function watch() {
     await page.evaluate(() => { window.drawn = null; });
     await button("Roll dice").click();
     const drawn = await (await page.waitForFunction(() => window.drawn, null, {timeout:WAIT})).jsonValue();
-    assert.match(drawn[0], /mural/);
+    assert.match(drawn[0], /French office/);
     assert.match(drawn[1], /£1,500/);
     await button("End turn").waitFor({timeout:WAIT});
     assert.match(await page.locator(".op-player").first().innerText(), /£1,575[\s\S]*\+£75/);

@@ -14,16 +14,37 @@
 .road .list {grid-template-columns:1fr}
 .road .list .life-card {grid-template-columns:52px minmax(0,1fr);justify-items:start;align-items:center;min-height:76px;padding:8px 14px;border-top:0;border-left:9px solid var(--tint,#8aa4ab);text-align:left}
 .road .list i {grid-row:span 2;font-size:36px}
-.road .spin {justify-self:center;display:grid;place-items:center;width:min(230px,60vw);min-height:0;aspect-ratio:1;padding:0;border:8px solid #fff3cf;border-radius:50%;background:conic-gradient(#e4572e 0 10%,#f2c230 0 20%,#4cb86a 0 30%,#3b6fd6 0 40%,#8a4fd0 0 50%,#1fb5b0 0 60%,#ff6fa8 0 70%,#f58c3a 0 80%,#69c7ff 0 90%,#c4282d 0);touch-action:none}
+.road .spin {justify-self:center;display:grid;place-items:center;width:min(230px,60vw);min-height:0;aspect-ratio:1;padding:0;border:8px solid #fff3cf;border-radius:50%;background:conic-gradient(#e4572e 0 10%,#c98f00 0 20%,#4cb86a 0 30%,#3b6fd6 0 40%,#8a4fd0 0 50%,#1fb5b0 0 60%,#ff6fa8 0 70%,#f58c3a 0 80%,#69c7ff 0 90%,#c4282d 0);touch-action:none}
 .road .spin b {display:grid;place-items:center;width:46%;aspect-ratio:1;border-radius:50%;background:#14272e;color:#fff;font:24px Harbour,sans-serif}
+.road .spin {position:relative;box-shadow:0 10px 26px #0008}
+.road .spin i {position:absolute;top:0;left:calc(50% - 16px);width:32px;height:50%;padding-top:5px;transform-origin:50% 100%;font:normal 21px Harbour,sans-serif;color:#fff;text-shadow:0 1px 3px #000}
+.road .spin b {position:relative;box-shadow:0 0 0 5px #fff3cf}
 .road .spin:disabled {opacity:1}
+.road .soft {color:var(--soft)}
+/* The road ahead: one tile for every number the wheel can give */
+.road .ahead {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:10px;border-radius:18px;background:#2a3036 repeating-linear-gradient(90deg,#fff3cf66 0 14px,transparent 0 28px) 0 50%/100% 3px no-repeat}
+.road .tile {position:relative;display:grid;justify-items:center;align-content:start;min-height:78px;padding:16px 0 6px;border-radius:11px;background:#fffdf7;color:#14272e;border-bottom:7px solid var(--tint);text-align:center}
+.road .tile small {position:absolute;top:2px;left:6px;color:#3f565e;font-weight:800;font-size:13px}
+.road .tile i {font:normal 25px/1.2 system-ui,sans-serif}
+.road .tile b {font-size:10.5px;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere}
+.road .tile.stop {background:#c4282d;color:#fff;border-color:#fff}
+.road .tile.stop small {color:#fff}
+.road .hint {margin-top:-6px;font-weight:700}
+.road .car {grid-row:span 3;order:2;display:grid;grid-template-rows:1fr 1fr;grid-auto-flow:column;gap:6px 8px;align-self:center;padding:10px 24px 10px 14px;border-radius:14px 30px 30px 14px;background:var(--tint);box-shadow:inset 0 0 0 3px #0003,inset -14px 0 0 #ffffff59}
+.road .car i {width:17px;height:17px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 2px 3px #0008}
+.road .car .empty {background:#0000003d;box-shadow:none}
 .road .going {animation:road-spin .5s linear infinite}
 @keyframes road-spin {to {transform:rotate(360deg)}}
 .road .drawn {padding:14px 16px;border-radius:16px;background:#fffdf7;border-left:9px solid #2f9e6a}
 .road .drawn.bad {border-color:#c4282d}
+.road .drawn strong {display:block;margin-top:6px;color:#1f7a48;font:28px Harbour,sans-serif}
+.road .drawn.bad strong {color:#b01c22}
+.road .drawn.memory {border-color:#5d9a2a;background:#f1fae2;text-align:center}
+.road .memory i {display:block;font:normal 60px/1.2 system-ui,sans-serif}
+.road .memory strong {color:#40701a}
 .road .drawn small {color:#3f565e;font-weight:700}
 .road .drawn p {color:#14272e;font-size:18px;font-weight:650}
-.road .purse {display:grid;padding:14px 16px;border-radius:18px;background:var(--card);border-left:7px solid var(--me)}
+.road .purse {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:14px 16px;border-radius:18px;background:var(--card);border-left:7px solid var(--me)}
 .road .purse strong {font:38px/1.15 Harbour,sans-serif}
 .road .purse span {color:var(--soft)}
 .road .facts {display:grid;grid-template-columns:1fr 1fr;gap:8px}

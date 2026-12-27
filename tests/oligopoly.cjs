@@ -1,5 +1,5 @@
 // Run with node tests/oligopoly.cjs. Capture a reproducible, legally played match.
-const {chromium} = require("playwright");
+const {chromium} = require("./browser.cjs");
 const {pathToFileURL} = require("node:url");
 const assert = require("node:assert/strict");
 
@@ -87,7 +87,7 @@ const WAIT = 60000;
     });
     await click("Roll dice");
     await page.getByRole("button",{name:"End turn",exact:true}).waitFor({timeout:WAIT});
-    assert.match(await page.locator(".op-history").innerText(),/mural/);
+    assert.match(await page.locator(".op-history").innerText(),/French office/);
     await page.evaluate(() => resumeMatchSnapshot({version:2,game:2,payload:{auction:{}}}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version/);
     await page.evaluate(() => {

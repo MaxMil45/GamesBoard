@@ -205,12 +205,13 @@ function home() {
     (saved && games[saved.game] ? btn(symbol("play") + " Continue · " + games[saved.game][0], () => resumeMatchSnapshot(saved)) : "") +
     "</div>" + nightLine() + '<div class="shelf"><small role="status"></small></div></div>' +
     '<div class="lobby-join" data-tv>' + (host ? joinCode() +
-      '<div><b>Scan to play from your phone</b><small>Same Wi-Fi. No app needed.</small><div class="lobby-seats"></div></div>' :
+      '<div><b>Scan to play from your phone</b><small class="lobby-type">' + typeIt() + '</small><small class="lobby-blocked"' + (phonesStopped() ? "" : " hidden") + '>⚠ Windows may be stopping phones. Open Players to fix it.</small><div class="lobby-seats"></div></div>' :
       '<div><b>Want everyone on their own phone?</b><small>' + (location.protocol === "https:" ?
         '<a href="https://github.com/MaxMil45/GamesBoard#play-with-phones">Run GamesBoard on your own computer</a>. It shows a code to scan.' :
-        "Close this and open Play.cmd. It shows a code to scan.") + "</small></div>") + "</div></div>" +
+        "Close this and open GamesBoard from the desktop, or Play.cmd. It shows a code to scan.") + "</small></div>") + "</div></div>" +
     '<nav class="library" aria-label="Games">' + tiles + "</nav>" +
-    '<div class="tools" data-tv>' + btn(symbol("settings") + " Settings", openSettings) + "</div></section>",
+    '<div class="tools" data-tv>' + btn(symbol("settings") + " Settings", openSettings) +
+    (host ? btn("✕ Close", () => hostRequest("close", "{}").catch(() => {}), "lobby-exit") : "") + "</div></section>",
   0);
   mountShelf($.querySelector(".lobby-stage"));
   spotlight(selectedGame);
@@ -218,9 +219,43 @@ function home() {
   markFits();
   $.querySelector('.tile[data-game="' + selectedGame + '"]').focus();
 }
+// How phones reach this room. The TV page itself may be open at an address that only this laptop knows.
+let network = null, networkPick = 0;
+function phoneAddress() {
+  const here = new URL("./", location.href), ip = network?.addresses[networkPick % network.addresses.length];
+  return ip ? "http://" + ip + ":" + network.port + here.pathname : here.href;
+}
+// The short address and its code, for a phone that cannot scan.
+function shortAddress() {
+  const ip = network?.addresses[networkPick % network.addresses.length];
+  return ip ? { at:ip + (network.door ? "" : ":" + network.port), code:network.code } : null;
+}
+async function checkNetwork() {
+  try {
+    const res = await hostRequest("network");
+    if (!res.ok) return;
+    const before = JSON.stringify(network);
+    network = await res.json();
+    if (JSON.stringify(network) !== before) paintJoin();
+  } catch {}
+}
+const typeIt = () => {
+  const short = shortAddress();
+  return short ? "Or open <strong>" + short.at + "</strong> and type <strong>" + short.code + "</strong>" : "Same Wi-Fi. No app needed.";
+};
+// Once a phone has joined, Windows is clearly letting them in.
+const phonesStopped = () => !phoneNames.some(Boolean) && ["blocked", "ask"].includes(network?.firewall);
+function paintJoin() {
+  const card = $.querySelector(".lobby-join");
+  if (!card || !host) return;
+  card.querySelector("svg").outerHTML = joinCode();
+  card.querySelector(".lobby-type").innerHTML = typeIt();
+  card.querySelector(".lobby-blocked").hidden = !phonesStopped();
+  document.body.classList.toggle("in-app", !!network?.app);
+}
 function joinCode() {
   const code = qrcode(0, "M");
-  code.addData(new URL("./", location.href).href);
+  code.addData(phoneAddress());
   code.make();
   return code.createSvgTag({ scalable:true, margin:2 });
 }
@@ -271,6 +306,8 @@ function paintSeats() {
   const list = $.querySelector(".lobby-seats"), header = $.querySelector("header");
   paintCoverBar();
   if (list) list.innerHTML = seatPills() || "<small>Nobody has joined yet</small>";
+  const blocked = $.querySelector(".lobby-blocked");
+  if (blocked) blocked.hidden = !phonesStopped();
   header.querySelector(".lobby-status")?.remove();
   if (!host || list) return;
   const strip = document.createElement("div");
@@ -319,9 +356,13 @@ function roadSkill() {
   const n = raw === null ? 1 : Number(raw);
   return Number.isInteger(n) && n >= 0 && n < 4 ? n : 1;
 }
+const roadQuick = () => localStorage.getItem("strategy:3pace") === "1";
 function roadSetup() {
-  const skill = roadSkill();
-  return row(btn("Computer · " + ["Beginner", "Casual", "Experienced", "Expert"][skill], () => {
+  const skill = roadSkill(), quick = roadQuick();
+  return row(btn("Driving · " + (quick ? "Quick" : "Full"), () => {
+    localStorage.setItem("strategy:3pace", quick ? 0 : 1);
+    intro(3);
+  }) + btn("Computer · " + ["Beginner", "Casual", "Experienced", "Expert"][skill], () => {
     localStorage.setItem("strategy:3skill", (skill + 1) % 4);
     intro(3);
   }));
@@ -415,9 +456,25 @@ function intro(i) {
     '<div class="meta">' + playersLine(i) + "</div><h1>" + games[i][0] + "</h1><p>" + (typeof games[i][3] === "function" ? games[i][3]() : games[i][3]) + "</p>" +
     "<h2>Who’s playing</h2>" + html + (options ? '<h2>Options</h2><div class="options">' + options + "</div>" : "") +
     '<div class="row setup-go">' + btn("Start game", begin, "primary setup-start") +
-    btn(symbol("star") + (favourite ? " Favourite" : " Add favourite"), () => toggleFavourite(i)) + "</div></div></section>", 1);
+    btn(symbol("star") + (favourite ? " Favourite" : " Add favourite"), () => toggleFavourite(i)) + btn("⏱ Pace: " + GamesBoardBeat.names[GamesBoardBeat.pace()], () => {
+      GamesBoardBeat.choose(GamesBoardBeat.pace() + 1);
+      intro(i);
+    }, "setup-pace").replace("<button", '<button title="' + GamesBoardBeat.about[GamesBoardBeat.pace()] + '"') + "</div></div>" +
+    '<aside class="setup-steps"><h2>How it works</h2></aside></section>', 1);
+  $.querySelector(".setup-steps").append(GamesBoardParty.steps(games[i][0] + (i === 1 && localStorage.getItem("gamesboard:quiz-style") === "wheel" ? " wheel" : "")));
   paintSeats();
   (buttons()[held] || $.querySelector(".setup-start")).focus();
   // Fetch the table while people choose, after this page has been drawn. The Road of Life also starts its pictures.
-  requestAnimationFrame(() => setTimeout(() => GamesBoardLoader.prepare(i, true).then(() => { if (i === 3) roadPaintAhead(); }, () => {}), 60));
+  const setup = $.querySelector(".setup");
+  requestAnimationFrame(() => setTimeout(() => GamesBoardLoader.prepare(i, true).then(() => {
+    if (i === 3) roadPaintAhead();
+    if (!setup?.isConnected || innerWidth <= 700 || matchMedia("(max-aspect-ratio: 4/3)").matches) return;
+    const preview = i === 4 ? islesPreview() : i === 0 ? wordsPreview() : i === 7 ? knowPreview() : null;
+    if (!preview) return;
+    preview.classList.add("setup-preview");
+    preview.setAttribute("aria-hidden","true");
+    if (preview.dataset.tint) setup.style.setProperty("--box",preview.dataset.tint);
+    setup.classList.add("has-preview");
+    setup.prepend(preview);
+  }, () => {}), 60));
 }

@@ -471,3 +471,57 @@ test("targetView stays intact after winning and plain hits keep enemy ship cells
   const finalView = F.targetView(g, g.current);
   assert.equal(finalView.filter(v => v === 3).length, 17);
 });
+
+test("fair start gives a Salvo opening three shots, then every volley is full", () => {
+  const plain = F.create({ mode:"teams", salvo:true, random:seeded(3) }), fair = F.create({ mode:"teams", salvo:true, fair:true, random:seeded(3) });
+  const start = g => { for (const side of [0, 1]) { g = F.apply(g, { type:"shuffle", side, fleet:F.randomFleet(seeded(side + 5)) }).state; g = F.apply(g, { type:"ready", side }).state; } return g; };
+  assert.equal(start(plain).left, 5);
+  let g = start(fair);
+  assert.equal(g.left, 3);
+  assert.equal(F.create({ mode:"teams", fair:true, random:seeded(3) }).fair, undefined, "single shots need no help");
+});
+
+test("special bombs work once each, count as one shot and survive a save", () => {
+  let g = { ...battle(), bombs:true, used:[] };
+  const first = g.current;
+  const bombed = (kind, cell) => F.apply(g, { type:"fire", cell, bomb:kind });
+  assert.match(F.apply(battle(), { type:"fire", cell:0, bomb:"blast" }).events[0].reason, /not available/);
+  // Sonar only counts, and tells the truth.
+  const ship = g.sides[1 - first].ships[1].cells;
+  let out = bombed("sonar", ship[1]);
+  assert.equal(out.events[0].found, F.bombArea("sonar", ship[1]).filter(c => g.sides[1 - first].ships.some(s => s.cells.includes(c))).length);
+  assert.equal(out.state.history.length, 0);
+  assert.equal(out.state.current, 1 - first);
+  g = out.state;
+  assert.equal(F.valid(g, 2), true);
+  // The blast covers five squares, or fewer in a corner.
+  out = bombed("blast", 0);
+  assert.equal(out.state.history.length, 3);
+  assert.equal(F.lastBomb(out.state).cells.length, 3);
+  g = out.state;
+  assert.equal(g.current, first);
+  assert.equal(F.valid(g, 2), true);
+  assert.match(bombed("sonar", 50).events[0].reason, /not available/);
+  // A torpedo stops at the first ship in its row.
+  const row = Math.floor(ship[0] / 10), foes = g.sides[1 - first].ships.flatMap(s => s.cells);
+  const met = [...Array(10).keys()].map(c => row * 10 + c).find(c => foes.includes(c));
+  g = bombed("torpedo", row * 10 + 9).state;
+  assert.equal(g.history.at(-1)[1], met);
+  assert.equal(F.valid(g, 2), true);
+  assert.equal(F.valid({ ...g, used:g.used.filter(u => u[1] !== "blast") }, 2), false, "bombs must match the shots");
+});
+
+test("computers finish bomb battles, with and without Salvo, and every position can be saved", () => {
+  for (let seed = 1; seed <= 24; seed++) {
+    const random = seeded(seed);
+    let g = F.create({ mode:"teams", level:seed % 3, salvo:seed % 2 === 0, bombs:true, random });
+    for (const side of [0, 1]) { g = F.apply(g, { type:"shuffle", side, fleet:F.randomFleet(random) }).state; g = F.apply(g, { type:"ready", side }).state; }
+    for (let n = 0; g.phase === "battle"; n++) {
+      assert(n < 210);
+      const { state, events } = F.apply(g, F.chooseAction(g, g.current, random));
+      assert.notEqual(events[0].type, "invalid", events[0].reason);
+      g = state;
+      assert.equal(F.valid(g, 2), true);
+    }
+  }
+});

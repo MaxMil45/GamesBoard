@@ -132,3 +132,111 @@ test("Broken saves are turned away", () => {
   for (const change of [{ phase:"over" }, { night:0 }, { roles:g.roles.map(() => "villager") }, { roles:g.roles.map(() => "toString") }, { alive:g.alive.map((_, i) => i > 0) }, { picks:[1] }, { rules:null }, { winner:"town" }])
     assert.ok(!M.valid({ ...g, ...change }, 8), JSON.stringify(change));
 });
+
+// Eight seats with chosen roles, already in the first night. Everyone's role is written as an id.
+function cast(roles, extras) {
+  let g = M.create(roles.length, { extras }, seeded(3));
+  g.roles = roles;
+  for (const seat of roles.keys()) g = M.apply(g, { type:"ready", seat });
+  return g;
+}
+const night = (g, picks) => picks.reduce((state, target, seat) => state.phase === "night" && state.alive[seat] ? M.apply(state, { type:"pick", seat, target }) : state, g);
+
+test("Added roles take real places, and the number of Mafia never changes", () => {
+  const extras = M.PRESETS, random = seeded(12);
+  for (let n = 5; n <= 10; n++) for (let k = 0; k < 40; k++) {
+    const g = M.create(n, { extras, jester:k % 2 > 0 }, random);
+    assert.equal(g.roles.filter((_, i) => M.bad(g, i)).length, M.mafiaFor(n));
+    assert.equal(g.roles.filter(r => r.startsWith("extra")).length, M.fits(n, k % 2 > 0, extras));
+    assert.ok(M.valid(g, n));
+  }
+  // Without any, a match is stored just as it always was.
+  assert.deepEqual(M.create(7, {}, seeded(1)).rules, { jester:false, reveal:true });
+  for (const wrong of [[{ name:"", side:"town", power:"none" }], [{ name:"Doctor", side:"town", power:"none" }], [{ name:"A", side:"mafia", power:"seer" }], [{ name:"A".repeat(17), side:"town", power:"none" }],
+    [{ name:"Pat", side:"town", power:"none" }, { name:"pat", side:"town", power:"none" }]]) assert.throws(() => M.create(7, { extras:wrong }), RangeError);
+});
+
+test("Each added power does what it says, and tells nobody else", () => {
+  const extras = M.PRESETS.filter(e => e.name !== "Smooth Talker"), id = name => "extra" + extras.findIndex(e => e.name === name);
+  // Two Mafia, one of whom looks innocent, and a second pair of eyes.
+  let g = cast(["mafia", id("Godparent"), "detective", "doctor", id("Sheriff"), id("Tough Nut"), id("Firecracker"), id("Mayor")], extras);
+  assert.deepEqual(M.view(g, 0).known.map(Boolean), [true, true, ...Array(6).fill(false)]);
+  g = night(g, [5, 5, 1, 2, 0, 7, 0, 0]);
+  // The Tough Nut slips away once, and the news does not say why.
+  assert.deepEqual(g.last, { type:"dawn", hit:null, safe:true });
+  assert.deepEqual([M.view(g, 5).spent, M.view(g, 6).spent, M.view(g, null).spent], [true, undefined, undefined]);
+  assert.deepEqual(M.view(g, 2).checks, [{ night:1, seat:1, mafia:false }]);
+  assert.deepEqual(M.view(g, 4).checks, [{ night:1, seat:0, mafia:true, by:4 }]);
+  assert.deepEqual(M.view(g, 7).checks, []);
+  assert.ok(M.valid(g, 8));
+  g = M.apply(g, { type:"next" });
+  // Only someone with an answer may speak, and it is their own answer.
+  assert.equal(M.apply(g, { type:"claim", seat:4 }).claims[0].seat, 0);
+  assert.throws(() => M.apply(g, { type:"claim", seat:7 }), RangeError);
+  g = M.apply(g, { type:"call" });
+  // The Mayor counts for two, so three against three is no tie.
+  for (const [seat, target] of [1, 2, M.NOBODY, M.NOBODY, M.NOBODY, 2, 2, 2].entries()) g = M.apply(g, { type:"vote", seat, target:seat === target ? 3 : target });
+  assert.deepEqual([g.last.count[2], g.last.none, g.last.out], [5, 3, 2]);
+  assert.ok(M.valid(g, 8));
+  g = M.apply(g, { type:"next" });
+  // The Firecracker takes the player they chose along, and now one Mafia is left against four.
+  g = night(g, [6, 6, null, 7, 0, 7, 0, 0]);
+  assert.deepEqual([g.last.hit, g.last.also, g.alive[0], g.alive[6], g.winner], [6, 0, false, false, null]);
+  assert.ok(M.valid(g, 8));
+});
+
+test("Added roles on their own win in their own way", () => {
+  const extras = [{ name:"Drama Queen", side:"alone", power:"outed" }, { name:"Stray Cat", side:"alone", power:"last" }];
+  let g = cast(["mafia","detective","doctor","villager","villager","extra0","extra1"], extras);
+  g = night(g, [3, 0, 3, 0, 0, 0, 0]);
+  g = M.apply(M.apply(g, { type:"next" }), { type:"call" });
+  const voted = target => M.living(g).reduce((state, seat) => M.apply(state, { type:"vote", seat, target:seat === target ? M.NOBODY : target }), g);
+  assert.equal(voted(5).winner, "extra0");
+  assert.ok(M.valid(voted(5), 7));
+  assert.deepEqual(M.winners(voted(5)), [5, 6]);
+  assert.deepEqual([voted(0).winner, M.winners(voted(0))], ["town", [1, 2, 3, 4, 6]]);
+  assert.equal(voted(6).winner, null);
+  assert.deepEqual(M.winners({ ...voted(6), winner:"town" }), [1, 2, 3, 4]);
+});
+
+test("Computers finish matches with every added role", () => {
+  const random = seeded(41);
+  for (let k = 0; k < 400; k++) {
+    const n = 5 + k % 6, extras = M.PRESETS.filter(() => random() < .7);
+    let g = M.create(n, { extras, jester:k % 5 === 0, reveal:k % 3 > 0 }, random), steps = 0;
+    while (g.phase !== "over") {
+      assert.ok(++steps < 900 && M.valid(structuredClone(g), n), JSON.stringify(g));
+      const todo = M.waiting(g);
+      if (["morning","verdict"].includes(g.phase)) g = M.apply(g, { type:"next" });
+      else if (g.phase === "day") {
+        for (const p of M.living(g)) if (M.speaks(g, p)) g = M.apply(g, { type:"claim", seat:p });
+        for (const p of M.living(g)) g = M.apply(g, M.ai(g, p, random));
+        g = M.apply(g, { type:"call" });
+      } else g = M.apply(g, M.ai(g, todo[Math.floor(random() * todo.length)], random));
+    }
+    assert.ok(M.winners(g).length || !M.living(g).length, JSON.stringify(g));
+  }
+});
+
+test("a balanced town adds a Bodyguard at eight and nine, and early votes never win it for the Jester", () => {
+  for (let n = 5; n <= 10; n++) {
+    const g = M.create(n, { fair:true }, seeded(n));
+    assert.deepEqual((g.rules.extras || []).map(e => e.name), n === 8 || n === 9 ? ["Bodyguard"] : []);
+    assert.ok(M.valid(g, n));
+  }
+  const own = M.create(8, { fair:true, extras:[M.PRESETS[0]] }, seeded(1));
+  assert.equal(own.rules.extras.length, 1, "your own choice of roles is left alone");
+  const voteOut = (n, night, rules) => {
+    let g = table(n, { jester:true, ...rules });
+    const jester = g.roles.indexOf("jester");
+    Object.assign(g, { night, phase:"vote", votes:g.roles.map((_, i) => i === jester ? (jester + 1) % n : jester) });
+    const last = g.votes.pop();
+    g.votes.push(null);
+    return M.apply(g, { type:"vote", seat:n - 1, target:last });
+  };
+  assert.equal(voteOut(6, 1, {}).winner, "jester");
+  assert.notEqual(voteOut(6, 1, { fair:true }).winner, "jester");
+  assert.equal(voteOut(6, 2, { fair:true }).winner, "jester");
+  assert.notEqual(voteOut(10, 2, { fair:true }).winner, "jester");
+  assert.equal(voteOut(10, 3, { fair:true }).winner, "jester");
+});

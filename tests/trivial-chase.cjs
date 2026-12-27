@@ -1,7 +1,7 @@
 // Run with node tests/trivial-chase.cjs. Capture a reproducible, legally played mid-game match
 // and verify WebGL, gem award, reload resume, previous-version save, flat fallback and phone play.
 const { spawn } = require("node:child_process");
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 
@@ -104,6 +104,7 @@ const assert = require("node:assert/strict");
       HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
         return kind === "webgl2" ? null : original.call(this, kind, ...rest);
       };
+      localStorage.setItem("gamesboard:quiz-style", "wheel");
       intro(1);
       start(2);
     });
@@ -135,9 +136,11 @@ http.serve_forever()`], { windowsHide: true });
     await tv.waitForFunction(() => phoneNames[0] && phoneNames[1]);
     await tv.evaluate(() => {
       document.body.classList.add("reduced-motion");
+      localStorage.setItem("gamesboard:quiz-style", "wheel");
       intro(1);
       start(2);
       // Put Team 1 one step from Hub with all 6 gems so phone 2 chooses the final category and phone 1 wins!
+      s.match.current = 0;
       s.match.players[0].pos = 37;
       s.match.players[0].tokens = [0, 1, 2, 3, 4, 5];
       s.match.phase = "choose";

@@ -9,7 +9,7 @@
 .tv-level .cw-banner em, .tv-level .cw-label, .tv-level .cw-meta-row, .tv-level .cw-key-note, .tv-level .cw-key-warn, .tv-level .cw-guesses-left,
 .tv-level .cw-prompt, .tv-level .cw-error, .tv-level .cw-scene .cw-num-grid button, .tv-level .cw-scene button, .tv-level .cw-history,
 .tv-level .cw-result-summary, .tv-level .cw-result-cell,
-.tv-level .rl-label, .tv-level .rl-player span, .tv-level .rl-bank, .tv-level .rl-inspect span, .tv-level .rl-crew em, .tv-level .rl-place,
+.tv-level .rl-label, .tv-level .rl-player span, .tv-level .rl-bank, .tv-level .rl-inspect span, .tv-level .rl-crew em, .tv-level .rl-stars, .tv-level .rl-place,
 .tv-level .rl-scene .rl-grid button, .tv-level .rl-history, .tv-level .rl-prompt,
 .tv-level .op-label, .tv-level .op-player span, .tv-level .op-inspect span, .tv-level .op-scene .op-grid button, .tv-level .op-history, .tv-level .op-prompt,
 .tv-level .op-deed header small, .tv-level .op-deed footer, .tv-level .op-deed p, .tv-level .op-fee, .tv-level .op-calls, .tv-level .op-tip,
@@ -28,6 +28,9 @@
 /* The rules fit on one screen, because a remote cannot scroll a page it is not on. */
 .tv-level dialog.how:not(.yk-gallery) { width: 84vw; max-height: 94vh; }
 .tv-level dialog.how:not(.yk-gallery) dl { display: block; columns: 2; column-gap: 2.4em; }
+.tv-level dialog.how .steps-at-a-glance { gap: .6em .9em; margin-bottom: .8em; }
+.tv-level dialog.how .steps-at-a-glance li { padding: .35em .5em .4em; }
+.tv-level dialog.how .steps-at-a-glance i { font-size: 1.7em; }
 .tv-level dialog.how dt { break-after: avoid; }
 .tv-level dialog.how dd { break-inside: avoid; }
 
@@ -39,7 +42,7 @@ body.tv-level main[data-table]:not([data-table=""]) > header, body.tv-level main
 
 /* Room for the larger print. */
 .tv-level .cw-label, .tv-level .op-label, .tv-level .rl-label, .tv-level .bf-label, .tv-level .ri-kicker { letter-spacing: .02em; }
-.tv-level .setup[data-game="7"] h1 { font-size: 2.8em; }
+.tv-level .setup[data-game="4"] h1, .tv-level .setup[data-game="7"] h1, .tv-level .setup[data-game="8"] h1 { font-size: 2.8em; }
 .tv-level .setup[data-game="7"] h2 { margin-top: .7em; }
 .tv-level .setup[data-game="7"] .setup-go { margin-top: .9em !important; }
 .tv-level .setup button small { line-height: 1.25; }

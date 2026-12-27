@@ -227,6 +227,7 @@
   <script>if (location.pathname.endsWith("/tv")) document.write('<script src="src/vendor/qrcode.js"><\/script>');</script>
   <script src="src/core/voice.js"></script>
   <script src="src/core/party.js"></script>
+  <script src="src/core/beat.js"></script>
   <script src="src/core/quality.js"></script>
   <script src="src/core/loader.js"></script>
   <script src="src/core/box-art/shelf.js"></script>
@@ -234,6 +235,7 @@
   <script src="src/core/cover.js"></script>
   <script src="src/core/home.js"></script>
   <script src="src/core/settings.js"></script>
+  <script src="src/core/music.js"></script>
   <script>
     const $ = document.querySelector("main"),
       gameRandom = () => Number.isInteger(s.step) ? nextGameRandom(s) : Math.random(),
@@ -302,9 +304,9 @@
       ],
       [
         "Trivial Chase",
-        "Trivia wheel · 1–6 teams",
+        "Quiz show · 1–6 players",
         "#ffbe63",
-        "A quiz show with a board behind it. Roll, pick from up to three topics and answer to keep your turn. Win gems in different topics, then face one last question that the others choose.",
+        "A fast quiz show for everyone at once. Race to answer, snatch the right answers off a board, steal points off your friends, and be the first to six gems. Over 1,500 questions, and they get harder when you’re on a streak.",
       ],
       [
         "Oligopoly",
@@ -329,7 +331,7 @@
         "Guess Which",
         "Face deduction · 1–2 sides",
         "#f1a6d4",
-        "Someone in the crowd is the mystery face. Type any yes or no question you like and watch the faces fall, then name them before the other side names yours. Play with 24 characters or your own photos.",
+        "One of the 24 is the mystery face. Ask any yes or no question, get your answer from the other player and watch the faces fall, then name them first. Play with the wacky crowd, the classic faces or your own photos.",
       ],
     ];
     const gameTitle = (i) => games[i][0];
@@ -370,7 +372,10 @@
     }
     new MutationObserver(dress).observe($, { childList:true, subtree:true });
     function show(html, index = 0) {
-      if ($.dataset.game !== String(game) || s.completed) GamesBoardParty.hush();
+      if ($.dataset.game !== String(game) || s.completed) {
+        GamesBoardParty.hush();
+        GamesBoardBeat.stop();
+      }
       $.dataset.game = game;
       $.dataset.table = Number.isInteger(s.step) && !s.completed ? tables[game] : "";
       document.body.style.setProperty("--back", GamesBoardBoxArt[game] ? "url(" + GamesBoardBoxArt[game] + ")" : "none");
@@ -461,6 +466,11 @@
       const runnerIdx = others.filter((i) => score[i] === runnerVal);
       const runnerNames = runnerIdx.flatMap(people);
       const gap = best - runnerVal;
+      if (game === 1 && s.match?.show) {
+        const [first, second] = [w, runnerIdx[0]].map((i) => s.match.players[i]), steps = first.step - second.step;
+        if (steps < 2) return { winners:winnerNames, runnerUp:runnerNames, ratio:.1, detail:steps ? "1 step" : (first.score - second.score) + " points" };
+        return null;
+      }
       if (game === 1) {
         const goal = GamesBoardTrivial.goal(s.match || {});
         if (runnerVal === goal - 1) return { winners:winnerNames, runnerUp:runnerNames, ratio:1 / goal, detail:"1 gem" };
@@ -629,7 +639,7 @@
               '">' +
               player(i) +
               " · " +
-              (game === 3 ? "£" + x.toLocaleString("en-GB") : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > gGoal ? "Champion · " + gGoal + "/" + gGoal + " gems" : x + "/" + gGoal + " gems") : x) +
+              (game === 1 && s.match?.show ? x.toLocaleString("en-GB") + " points" : game === 3 ? "£" + x.toLocaleString("en-GB") : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > gGoal ? "Champion · " + gGoal + "/" + gGoal + " gems" : x + "/" + gGoal + " gems") : x) +
               "</b>",
           )
           .join(""),
@@ -1011,7 +1021,7 @@
             b.getAttribute("aria-label") ||
             "Face " + (i - 3)
           ).slice(0, 300),
-          off: b.disabled,
+          off: b.disabled || GamesBoardBeat.holding(s),
           style: b.className,
         });
       });
@@ -1019,9 +1029,11 @@
         id,
         title: game < 0 ? (s.awards ? "Tonight’s Awards" : "GamesBoard") : games[game][0],
         seat: teams > 1 && $.querySelector("h2+.active") ? turn + 1 : 0,
-        seats: game >= 0 && !s.completed ? teams : 0,
+        // Before the match every phone at the table is waiting, not watching.
+        seats: game >= 0 && Number.isInteger(s.step) && !s.completed ? teams : 0,
         controls,
         completed: !!s.completed,
+        ...(GamesBoardBeat.holding(s) ? { beat: GamesBoardBeat.view(s) } : {}),
         headline: s.completed ? headline : "",
         noCheer: mutedSeats(),
         covered: s.completed ? [] : GamesBoardCover.covered().map((i) => i + 1),
@@ -1094,7 +1106,7 @@
             if (m.id >= since && m.id <= rev) {
               const at = rev;
               let b = $.querySelectorAll("button")[m.i];
-              if (b && !b.disabled) b.click();
+              if (b && !b.disabled && !GamesBoardBeat.holding(s)) b.click();
               if (rev === at) broadcast();
               await pending;
               continue;
@@ -1192,7 +1204,13 @@
       return false;
     }
     async function watchLobby() {
+      let looked = 0;
       while (host) {
+        // The laptop can join another Wi-Fi, and Windows takes a moment to say whether phones are let in.
+        if (game < 0 && Date.now() - looked > (network?.firewall ? 15000 : 3000)) {
+          looked = Date.now();
+          checkNetwork();
+        }
         try {
           let response = await fetch("lobby", { cache: "no-store" });
           if (!response.ok)

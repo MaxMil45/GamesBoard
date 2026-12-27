@@ -1,3 +1,4 @@
+import http.client
 import json
 import threading
 import unittest
@@ -292,6 +293,19 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(self.get("state?seat=0")[1]["night"], [["Ana", 2], ["Ben", 0]])
         for bad in ("Ana", [["Ana"]], [["Ana", "2"]], [["Ana", -1]], [["x" * 41, 1]], [["Ana", 1]] * 13):
             self.rejected(400, self.post, "state", dict(view, id=2, night=bad), self.host)
+
+    def test_news_of_the_last_move_reaches_everyone(self):
+        self.post("lobby", self.join, self.player)
+        beat = dict(who="Ana", color="#fff", icon="", next="Ben, your turn!", nextColor="", lines=["Ana drew a card."], total=4200, left=4000)
+        view = dict(id=1, title="GamesBoard", seat=0, controls=[], beat=beat)
+        self.post("state", view, self.host)
+        self.assertEqual(self.get("state?seat=1", self.player)[1]["beat"], beat)
+        self.assertEqual(self.get("state?seat=0")[1]["beat"], beat)
+        for bad in ("Ana", dict(beat, lines="Ana"), dict(beat, lines=["a"] * 4), dict(beat, lines=[1]), dict(beat, left=-1), dict(beat, total=True), dict(beat, who=1)):
+            self.rejected(400, self.post, "state", dict(view, id=2, beat=bad), self.host)
+        del view["beat"]
+        self.post("state", dict(view, id=2), self.host)
+        self.assertNotIn("beat", self.get("state?seat=0")[1])
 
     def test_blocked_seats_reported_in_lobby(self):
         self.post("lobby", self.join, self.player)
@@ -596,6 +610,51 @@ class RelayTests(unittest.TestCase):
             sc2, hc2 = post_headers("state", dict(id=3, title="Over", seat=0, controls=[], completed=True), self.host)
             self.assertEqual((sc2, hc2.get("X-Save-Ok")), (204, "1"))
             self.assertFalse(server.save_path.exists())
+
+    def knock(self, path):
+        """Asks for an address outside the room, as a phone that typed the short address does."""
+        connection = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
+        try:
+            connection.request("GET", path)
+            answer = connection.getresponse()
+            return answer.status, answer.getheader("Location"), answer.read().decode()
+        finally:
+            connection.close()
+
+    def test_short_address_needs_the_code_from_the_tv(self):
+        server.wrong_codes.clear()
+        status, _, page = self.knock("/")
+        self.assertEqual(status, 200)
+        self.assertNotIn(server.CODE, page)
+        self.assertNotIn(server.ROOM.strip("/"), page)
+        wrong = "0000"  # Never a real code: they start at 1000.
+        status, place, page = self.knock("/join?code=" + wrong)
+        self.assertEqual((status, place), (403, None))
+        self.assertNotIn(server.ROOM.strip("/"), page)
+        status, place, _ = self.knock("/join?code=" + server.CODE)
+        self.assertEqual((status, place), (303, self.base))
+        # Guessing is slow: after a few wrong codes even the right one has to wait.
+        for _ in range(server.CODE_TRIES):
+            self.assertEqual(self.knock("/join?code=" + wrong)[0], 403)
+        self.assertEqual(self.knock("/join?code=" + server.CODE)[:2], (429, None))
+        server.wrong_codes.clear()
+
+    def test_only_the_tv_sees_the_network_or_changes_it(self):
+        for headers in ({}, self.player):
+            self.rejected(403, self.get, "network", headers)
+            self.rejected(403, self.post, "firewall", {}, headers)
+            self.rejected(403, self.post, "close", {}, headers)
+        network = self.get("network", self.host)[1]
+        self.assertEqual((network["code"], network["port"]), (server.CODE, self.httpd.server_port))
+        self.assertEqual(network["addresses"], [])  # This room listens to one computer only.
+
+    def test_two_rooms_never_share_a_port(self):
+        first = server.RoomServer(("127.0.0.1", 0), server.Relay)
+        try:
+            with self.assertRaises(OSError):
+                server.RoomServer(("127.0.0.1", first.server_port), server.Relay)
+        finally:
+            first.server_close()
 
 
 if __name__ == "__main__":

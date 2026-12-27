@@ -1,6 +1,6 @@
 const {spawn} = require('node:child_process');
 const assert = require('node:assert/strict');
-const {chromium}=require('playwright');
+const {chromium}=require('./browser.cjs');
 const capture = async (page, name) => {
   if(process.env.GAMESBOARD_CAPTURES)
     await page.screenshot({path:require('node:path').join(process.env.GAMESBOARD_CAPTURES,name+'.png')});
@@ -178,6 +178,22 @@ server.stderr.pipe(process.stderr);
     await phones[1].getByText('Claim a country').waitFor();
     await land(1,'Deal out the rest');
     await phones[1].getByText('Place your armies').waitFor();
+    // The phone switches to the compact orbital map and orders an attack between stations.
+    await tv.evaluate(()=>{
+      const match=GamesBoardIsles.on("orbit").create(2,0,undefined,undefined,{quick:true});
+      match.reserve.fill(0);
+      match.phase="attack";
+      match.owners[0]=0;
+      match.owners[7]=1;
+      match.armies[0]=20;
+      s={match,settings:strategyPreferences(4),step:4,randomState:27};
+      isles();
+    });
+    await phones[0].locator(".lands").getByRole("button",{name:/^Frost/}).click();
+    await phones[0].locator(".lands").getByRole("button",{name:/^Quasar/}).click();
+    await phones[0].getByRole("button",{name:/Auto-attack/}).click();
+    await tv.waitForFunction(()=>s.match.last?.to===7);
+    console.log("Starfall station crossing passed");
     // The Lost Isles bring their own map to the phone, and a whirlpool attack crosses it.
     await tv.evaluate(()=>{const match=GamesBoardIsles.on('lost').create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';match.owners[22]=0;match.owners[39]=1;match.armies[22]=20;s={match,settings:strategyPreferences(4),step:4,randomState:27};isles();});
     await phones[0].locator('.lands').getByRole('button',{name:/^Fernhollow/}).click();
@@ -196,7 +212,7 @@ server.stderr.pipe(process.stderr);
     console.log('Risky Isles extra sea routes on a phone passed');
     await tv.evaluate(()=>{const match=GamesBoardIsles.create(2,0,undefined,undefined,{quick:true});match.reserve.fill(0);match.phase='attack';match.armies[0]=30;s={match,settings:strategyPreferences(4),step:4,randomState:27};isles();});
     // The screen before this one lists the same lands, so wait for the attack to reach the phone.
-    await phones[0].getByText('Tap a land to attack from.').waitFor();
+    await phones[0].getByText(/^Tap an enemy next to your land/).waitFor();
     await land(0,/^Yukon/);
     await land(0,/^Prairies/);
     await capture(phones[0],'isles-attack');
@@ -235,9 +251,9 @@ server.stderr.pipe(process.stderr);
     assert.equal(await tv.evaluate(()=>s.match.current),0);
     await road(0,'End turn').click();
     await road(1,/College/).waitFor();
-    // Tuition is three loans. The card drawn on the way is random and can cost a fourth, so ask the TV.
+    // Tuition is five loans. A card drawn on the way is random and can cost another, so ask the TV.
     const loans = await tv.evaluate(()=>s.match.players[0].loans);
-    assert(loans>=3);
+    assert(loans>=5);
     await phones[0].locator('.road .fact').filter({hasText:loans+' loans'}).waitFor();
     assert.deepEqual(await tv.evaluate(()=>[s.match.current,s.match.players[0].pos>0]),[1,true]);
     // A flick spins the wheel too, and every other choice has its own cards.
@@ -265,8 +281,8 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(()=>s.match.players[0].career===10);
     await at('lawsuit',{});
     await road(0,/Ben/).click();
-    await tv.waitForFunction(()=>s.match.players[0].cash===60000);
-    await tv.locator('.rl-history').getByText('Ana won £50,000 from Ben').waitFor();
+    await tv.waitForFunction(()=>s.match.players[0].cash===30000);
+    await tv.locator('.rl-history').getByText('Ana won £20,000 from Ben').waitFor();
     console.log('Road of Life phone choices, spin, flick and turn handoff passed');
     // Codewords: seats 1, 3 and 5 against 2, 4 and 6. One phone on each team takes the key, and no other phone is sent it.
     await tv.evaluate(()=>{
@@ -350,9 +366,13 @@ server.stderr.pipe(process.stderr);
     await phones[0].getByRole('button',{name:'Hide your mystery face'}).click();
     assert.equal(await phones[0].locator('.faces .secret b').innerText(),'Hidden');
     await phones[0].getByLabel('Your question').fill('Do they have a hat or glasses?');
-    await phones[0].getByText('The board can answer that').waitFor();
+    await phones[0].getByText(/will answer/).waitFor();
     if (process.env.GAMESBOARD_CAPTURES) await phones[0].screenshot({path:process.env.GAMESBOARD_CAPTURES+'/guess-which-phone.png',fullPage:true});
     await phones[0].getByRole('button',{name:'Ask',exact:true}).click();
+    // The TV says nothing until the other player answers.
+    await phones[1].getByRole('button',{name:'Yes',exact:true}).waitFor();
+    assert.equal(await tv.evaluate(()=>s.match.phase),'answer');
+    await phones[1].getByRole('button',{name:await tv.evaluate(()=>GamesBoardOdd.ai(s.match).yes?'Yes':'No'),exact:true}).click();
     await tv.waitForFunction(()=>s.match.current===1);
     assert.equal(await tv.evaluate(()=>s.match.sides[0].asked[0].text),'Do they have a hat or glasses?');
     // Something no picture can tell goes to the other team, whose phone answers it.
@@ -368,7 +388,14 @@ server.stderr.pipe(process.stderr);
     await phones[0].getByLabel('Your question').fill('is it '+gwSecrets[1]+'?');
     await phones[0].getByRole('button',{name:'Ask',exact:true}).click();
     await phones[0].getByRole('button',{name:'Guess '+gwSecrets[1],exact:true}).click();
+    // The first player got it right, so the second has one last guess on their phone, and it can only be a guess.
+    await phones[1].getByRole('heading',{name:'One last guess!'}).waitFor();
+    assert.equal(await phones[1].getByLabel('Your question').count(),0);
+    const missed=await tv.evaluate(()=>s.match.sides[1].flipped.findIndex((down,id)=>!down&&id!==s.match.sides[0].secret));
+    await phones[1].locator('.crowd button').nth(missed).click();
+    await phones[1].getByRole('button',{name:/^Guess /}).click();
     await tv.waitForFunction(()=>s.completed);
+    assert.equal(await tv.evaluate(()=>s.match.winner),0);
     assert.match(await tv.locator('main').innerText(),/wins!/);
     console.log('Guess Which phone questions, answers, private faces and guesses passed');
     // Battlefleet: each team places and sees only its own fleet; the TV keeps fleets hidden.
@@ -507,6 +534,19 @@ server.stderr.pipe(process.stderr);
     await phones[1].locator('.know-flash').getByText('+1').waitFor();
     await tv.waitForFunction(()=>s.match.hands[1].length===3);
     console.log('You Know Mischief cards passed');
+    await houseDeal([[124,28,55],[5,30]],1,{carnival:true});
+    await inHand(0,"Red Spotlight").click();
+    await inHand(0,"Play Red Spotlight").click();
+    await tv.waitForFunction(()=>s.match.hands[1].length===4);
+    await houseDeal([[128,28,55],[5,30]],1,{carnival:true});
+    await inHand(0,"Wild Gust").click();
+    await inHand(0,"Blue").click();
+    await tv.waitForFunction(()=>s.match.event.gust && s.match.color===3);
+    assert.ok(await tv.evaluate(()=>[0,1].every(i=>{
+      const e=companion.view(i).event;
+      return s.match.hands[i].includes(e.passed) && e.gust===true && !s.match.hands[1-i].includes(e.passed);
+    })));
+    console.log("Carnival cards and private gusts passed");
     // The rules are a press away on the phone, and the winner's phone says so.
     await phones[0].locator('#rules').click();
     await phones[0].getByRole('heading',{name:'How to play You Know'}).waitFor();

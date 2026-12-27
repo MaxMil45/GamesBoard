@@ -3,7 +3,7 @@
 // The TV and the phones share this file. Colours are words, so players can ask about them.
 globalThis.GuessWhichFaces = (() => {
   // skin 1–5 is light to dark. hair is "colour style"; hat, glasses, scarf, tie and bowtie are "colour kind" or a colour.
-  const people = [
+  const crowd = [
     { name:"Ada", who:"woman", skin:1, hair:"ginger curls", eyes:"green", mouth:"smile", freckles:1, earrings:"yellow", top:"green", back:"pink" },
     { name:"Mei", who:"woman", skin:2, hair:"black bob", eyes:"brown", hat:"red beret", mouth:"plain", scarf:"yellow", top:"purple", back:"green" },
     { name:"Iris", who:"woman", skin:1, hair:"grey bun", eyes:"blue", glasses:"yellow round", mouth:"plain", necklace:1, top:"blue", back:"orange", old:1 },
@@ -29,6 +29,13 @@ globalThis.GuessWhichFaces = (() => {
     { name:"Pablo", who:"man", skin:3, hair:"brown long", eyes:"brown", beard:"goatee", mouth:"grin", earrings:"yellow", necklace:1, top:"purple", back:"orange" },
     { name:"Cody", who:"man", skin:5, hair:"blue mohawk", eyes:"brown", mouth:"tongue", earrings:"red", top:"black", back:"yellow" },
   ];
+  // Two packs share one board. `people` always holds the pack in play, so everyone who reads it sees the same faces.
+  const packs = { crowd, wacky:GuessWhichCreatures.people }, people = [...crowd];
+  let pack = "crowd";
+  function use(name) {
+    const next = packs[name] ? name : "crowd";
+    if (next !== pack) people.splice(0, people.length, ...packs[pack = next]);
+  }
   const inks = { red:"#d8383f", blue:"#2f6fd6", green:"#2f9a5a", yellow:"#f6bf2c", purple:"#8347c4", pink:"#f07cb4", orange:"#f0792a", black:"#2c2a3a", white:"#fbf8f0", brown:"#8b5833" };
   const hairs = { black:["#2b2635","#4d4560"], brown:["#6e4026","#95603b"], blonde:["#efba42","#ffdd85"], ginger:["#d65a24","#f58c4b"],
     grey:["#9ea4b1","#c8cdd8"], white:["#e6e8ee","#ffffff"], pink:["#ec5f9f","#ff98c6"], blue:["#2f74dc","#6fa8ff"], purple:["#7c46c4","#aa7bea"] };
@@ -42,7 +49,7 @@ globalThis.GuessWhichFaces = (() => {
     // The person goes on a sheet of their own first, so the light can fall on them and not on the wall behind.
     const sheet = () => Object.assign(document.createElement("canvas"), { width:size, height:size });
     const figure = sheet(), ctx = figure.getContext("2d");
-    const p = people[id], [skin, shade] = skins[p.skin], [hairColour, style] = (p.hair || " ").split(/ (.*)/);
+    const p = people[id], [skin, shade] = p.is ? [] : skins[p.skin], [hairColour, style] = (p.hair || " ").split(/ (.*)/);
     const [hair, shine] = hairs[hairColour] || [], [beardInk, beardShine] = hairs[p.beardColour || hairColour] || [];
     const [hatColour, hat] = (p.hat || " ").split(/ (.*)/), cloth = inks[p.top];
     ctx.save();
@@ -57,6 +64,9 @@ globalThis.GuessWhichFaces = (() => {
     const stroke = (color, width, text) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(path(text)); };
     const both = draw => { draw(1); ctx.save(); ctx.translate(200, 0); ctx.scale(-1, 1); draw(-1); ctx.restore(); };
 
+    if (p.is) GuessWhichCreatures.figure({ ctx, p, dot, shape, stroke, both, line, darker, path, inks, hairs });
+    else person();
+    function person() {
     // Hair behind the head.
     if (style === "long") {
       shape(hair, "M52 100C40 40 160 40 148 100C150 130 160 150 158 178C140 190 60 190 42 178C40 150 50 130 52 100Z");
@@ -283,6 +293,7 @@ globalThis.GuessWhichFaces = (() => {
       stroke(darker(ink, .78), 3, "M64 92C68 70 84 62 100 62C116 62 132 70 136 92M58 150C80 176 118 176 146 158M54 166C80 188 120 186 148 170");
       stroke("#ffffff55", 4, "M66 64C74 54 86 49 98 48");
     }
+    }
     ctx.restore();
 
     // One lamp from the left: the far side falls into cool shadow with a hard edge, as in a printed poster.
@@ -322,16 +333,17 @@ globalThis.GuessWhichFaces = (() => {
     page.globalAlpha = 1;
   }
 
-  const pictures = [];
+  const pictures = {};
   // A picture address for a page. Each face is only drawn once.
   function picture(id) {
-    if (!pictures[id]) {
+    const key = pack + id;
+    if (!pictures[key]) {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 320;
       paint(canvas.getContext("2d"), id, 320);
-      pictures[id] = canvas.toDataURL("image/png");
+      pictures[key] = canvas.toDataURL("image/png");
     }
-    return pictures[id];
+    return pictures[key];
   }
-  return { people, paint, picture, count:people.length };
+  return { people, paint, picture, use, get pack() { return pack; }, count:people.length };
 })();

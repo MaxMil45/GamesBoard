@@ -144,6 +144,8 @@ const KnowCards = (() => {
     storm:["M12 -48L-24 6H2L-12 48L26 -8H0Z"],
     trade:["M-42 -18H36M18 -38L40 -18L18 2", "M42 20H-36M-18 0L-40 20L-18 40"],
     whirl:["M4 0C14 -10 24 8 8 18C-14 30 -36 6 -20 -16C-2 -42 42 -30 42 6C42 32 18 48 -8 44"],
+    spotlight:["M0 -44L11 -15L42 -14L18 5L26 35L0 18L-26 35L-18 5L-42 -14L-11 -15Z"],
+    gust:["M-44 -20H12C34 -20 34 -48 14 -44", "M-44 2H30C52 2 50 34 28 30", "M-44 24H-8C10 24 10 46 -6 44"],
   };
   function sign(ctx, face, x, y, k, big = false) {
     ctx.save();
@@ -191,9 +193,51 @@ const KnowCards = (() => {
     ctx.stroke();
     ctx.restore();
   }
+  // The Carnival cards have scenery of their own: crossed stage beams, confetti and streamers on the wind.
+  function carnival(ctx, face, tints) {
+    ctx.save();
+    if (face === "spotlight") {
+      for (const x of [-10, W + 10]) {
+        const beam = ctx.createLinearGradient(x, 0, CX, CY + 70);
+        beam.addColorStop(0, "#fffbe0e0");
+        beam.addColorStop(1, "#fffbe018");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(x, -10);
+        ctx.lineTo(CX - 76, CY + 80);
+        ctx.lineTo(CX + 76, CY + 80);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#fffbe060";
+      ctx.beginPath();
+      ctx.ellipse(CX, CY + 80, 78, 20, 0, 0, 7);
+      ctx.fill();
+    } else {
+      ctx.lineCap = "round";
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 7; i++) {
+        const y = 34 + i * 47;
+        ctx.strokeStyle = tints[i % tints.length] + "b0";
+        ctx.beginPath();
+        ctx.moveTo(-10, y + 26);
+        ctx.bezierCurveTo(70, y - 44, 150, y + 58, W + 10, y - 30);
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < 46; i++) {
+      ctx.save();
+      ctx.translate(14 + i * 83 % (W - 28), 14 + i * 137 % (H - 28));
+      ctx.rotate(i * 2.4);
+      ctx.fillStyle = tints[i % tints.length];
+      ctx.fillRect(-5, -2.5, 10, 5);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   // On the pile, only the colour that was picked for a wild stays lit.
   function wild(ctx, face, picked) {
     aurora(ctx, picked);
+    if (face === "gust") carnival(ctx, face, picked === null ? inks : [bright[picked], paper]);
     if (face === "wild4") {
       [0, 1, 2, 3].forEach(c => slip(ctx, c, CX + (c - 1.5) * 34, CY + Math.abs(c - 1.5) * 9 - 6, (c - 1.5) * .22, .95));
       bold(ctx, "+4", CX, CY + 4, 104);
@@ -237,6 +281,7 @@ const KnowCards = (() => {
     else {
       const { color, face } = card, order = Object.keys(signs).indexOf(face);
       field(ctx, color, typeof face === "number" ? face : 10 + order);
+      if (face === "spotlight") carnival(ctx, face, [paper, bright[color], "#ffd98a"]);
       if (face === "draw2") {
         slip(ctx, color, CX - 26, CY - 4, -.2, 1.35);
         slip(ctx, color, CX + 26, CY + 4, .12, 1.35);

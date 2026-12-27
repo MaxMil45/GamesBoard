@@ -12,6 +12,9 @@
 //   current   side firing now, starter the side that fired first, left shots still to fire this turn
 //   sides     [{ships:[null | {cells:[...]}]}, ...] in the fleet order of BattlefleetData.ships
 //   history   [[side, cell], ...] every shot in order; shots are never stored twice
+//   bombs     optional true: special bombs are on
+//   used      with bombs: [[side, kind, cell, at, count], ...] where `at` is the history length before
+//             the bomb and `count` how many shots it added (for sonar 0; its answer is worked out again)
 //   winner    -1 until the battle is over
 // Cells are row * 10 + column. Rows are letters A-J down the grid, columns are numbers 1-10 across.
 globalThis.GamesBoardFleet = (() => {
@@ -127,6 +130,41 @@ globalThis.GamesBoardFleet = (() => {
     };
   }
 
+  // ---- Special bombs -----------------------------------------------------------------------
+
+  const BOMBS = D.bombs.map(bomb => bomb.id);
+  const around = (cell, spots) => spots.map(([r, c]) => [row(cell) + r, col(cell) + c])
+    .filter(([r, c]) => inside(r, c)).map(([r, c]) => r * SIZE + c);
+  const PLUS = [[0, 0], [-1, 0], [0, -1], [0, 1], [1, 0]];
+  const NINE = [-1, 0, 1].flatMap(r => [-1, 0, 1].map(c => [r, c]));
+  // Every square a bomb aimed at `cell` might touch. A torpedo stops at the first ship it meets.
+  const bombArea = (kind, cell) => kind === "blast" ? around(cell, PLUS) : kind === "sonar" ? around(cell, NINE) :
+    kind === "torpedo" ? Array.from({ length: SIZE }, (_, c) => row(cell) * SIZE + c) : [cell];
+  const bombsLeft = (state, side) => state.bombs ? BOMBS.filter(kind => !state.used.some(u => u[0] === side && u[1] === kind)) : [];
+  // Turns and shots so far. Phones send it back so that a late tap cannot count twice.
+  const moves = state => state.history.length + (state.used ? state.used.length : 0);
+
+  function sonar(state, side, cell) {
+    const enemy = occupancy(state.sides[other(side)].ships);
+    return bombArea("sonar", cell).filter(c => enemy[c] >= 0).length;
+  }
+  const scans = (state, side) => (state.used || []).filter(u => u[0] === side && u[1] === "sonar")
+    .map(u => ({ cell: u[2], found: sonar(state, side, u[2]) }));
+
+  // The bomb that made the latest news, or null if that was an ordinary shot.
+  function lastBomb(state) {
+    const u = state.used?.[state.used.length - 1];
+    if (!u || u[3] + u[4] !== state.history.length) return null;
+    const [side, kind, cell, at, count] = u;
+    if (kind === "sonar") return { side, kind, cell, found: sonar(state, side, cell), cells: bombArea(kind, cell), hits: 0, sunk: [] };
+    const cells = state.history.slice(at, at + count).map(entry => entry[1]);
+    const before = state.history.slice(0, at).filter(entry => entry[0] === side).map(entry => entry[1]);
+    const results = cells.map(c => { const r = resolve(state, side, c, before); before.push(c); return r; });
+    return { side, kind, cell, cells, hits: results.filter(r => r.result !== "miss").length,
+      struck: [...new Set(results.filter(r => r.result !== "miss").map(r => r.name))],
+      sunk: results.filter(r => r.result === "sunk").map(r => r.name) };
+  }
+
   // Per ship: how many times it has been hit and whether it has sunk (by shots from the other side).
   function fleetStatus(state, side) {
     const incoming = new Set(shotsOf(state, other(side)));
@@ -194,6 +232,8 @@ globalThis.GamesBoardFleet = (() => {
     return label(event.cell) + " · " + (event.result === "hit" ? "Hit!" : "Miss");
   }
 
+  const OPENING = 3; // shots in the opening salvo of a fair start
+
   // ---- Game flow ---------------------------------------------------------------------------
 
   function create(options = {}) {
@@ -204,6 +244,8 @@ globalThis.GamesBoardFleet = (() => {
       mode,
       level,
       salvo: Boolean(options.salvo),
+      // fair: the first salvo of the battle is a short one, because firing first is worth so much.
+      ...(options.salvo && options.fair ? { fair: true } : {}),
       phase: "place",
       placing: 0,
       current: 0,
@@ -211,6 +253,7 @@ globalThis.GamesBoardFleet = (() => {
       left: 0,
       sides: [{ ships: emptyFleet() }, { ships: mode === "ai" ? randomFleet(random) : emptyFleet() }],
       history: [],
+      ...(options.bombs ? { bombs: true, used: [] } : {}),
       winner: -1,
     };
   }
@@ -255,7 +298,7 @@ globalThis.GamesBoardFleet = (() => {
         } else {
           g.phase = "battle";
           g.current = g.starter;
-          g.left = volleySize(g, g.current);
+          g.left = g.fair ? Math.min(OPENING, volleySize(g, g.current)) : volleySize(g, g.current);
           events.push({ type: "start", side: g.current, shots: g.left });
         }
       }
@@ -267,11 +310,31 @@ globalThis.GamesBoardFleet = (() => {
       if (!isCell(action.cell)) return reject("That is not a square on the grid");
       const side = g.current;
       const fired = shotsOf(g, side);
-      if (fired.includes(action.cell)) return reject(label(action.cell) + " has already been fired at");
-      const res = resolve(g, side, action.cell, fired);
-      g.history.push([side, action.cell]);
-      events.push({ type: "shot", side, cell: action.cell, result: res.result, ship: res.ship, name: res.name, cells: res.cells });
-      if (res.result === "sunk" && defeated(g, other(side))) {
+      const kind = action.bomb;
+      let targets = [action.cell];
+      if (kind) {
+        if (!bombsLeft(g, side).includes(kind)) return reject("That bomb is not available");
+        const area = bombArea(kind, action.cell);
+        targets = kind === "sonar" ? [] : area.filter(cell => !fired.includes(cell));
+        if (kind !== "sonar" && !targets.length) return reject("Everything there has already been fired at");
+        if (kind === "sonar" && area.every(cell => fired.includes(cell))) return reject("Everything there has already been fired at");
+        if (kind === "torpedo") {
+          const enemy = occupancy(g.sides[other(side)].ships);
+          const stop = targets.findIndex(cell => enemy[cell] >= 0);
+          if (stop >= 0) targets = targets.slice(0, stop + 1);
+        }
+        g.used.push([side, kind, action.cell, g.history.length, targets.length]);
+        events.push({ type: "bomb", side, kind, cell: action.cell, found: kind === "sonar" ? sonar(g, side, action.cell) : 0 });
+      } else if (fired.includes(action.cell)) return reject(label(action.cell) + " has already been fired at");
+      let sank = false;
+      for (const cell of targets) {
+        const res = resolve(g, side, cell, shotsOf(g, side));
+        g.history.push([side, cell]);
+        events.push({ type: "shot", side, cell, result: res.result, ship: res.ship, name: res.name, cells: res.cells });
+        sank ||= res.result === "sunk";
+      }
+      g.left = Math.min(g.left, CELLS - shotsOf(g, side).length + 1);
+      if (sank && defeated(g, other(side))) {
         g.phase = "over";
         g.winner = side;
         g.left = 0;
@@ -378,6 +441,46 @@ globalThis.GamesBoardFleet = (() => {
     return probability(view, lengths, open, hits, random);
   }
 
+  // What the computer does with its turn: usually chooseShot, now and then a special bomb.
+  // Like chooseShot it only uses the tracking grid (and its own sonar answers).
+  function chooseAction(state, side, random = Math.random, level = state.level) {
+    const cell = chooseShot(state, side, random, level);
+    const ready = bombsLeft(state, side);
+    if (cell < 0 || !ready.length || random() > 0.22) return { type: "fire", cell };
+    const view = targetView(state, side);
+    // A wounded ship is finished off with plain shots, unless the blast can help.
+    const kind = view.includes(2) ? (ready.includes("blast") ? "blast" : "") : pick(ready, random);
+    if (!kind) return { type: "fire", cell };
+    const fresh = at => bombArea(kind, at).filter(c => view[c] === 0).length;
+    let aim = cell;
+    if (kind !== "blast" && level > 0) for (let c = 0; c < CELLS; c++) if (fresh(c) > fresh(aim)) aim = c;
+    return { type: "fire", cell: aim, bomb: kind };
+  }
+
+  // Bombs used so far must match the shots they left behind.
+  function bombsOk(state) {
+    const { bombs, used, history } = state;
+    if (bombs === undefined) return used === undefined;
+    if (bombs !== true || !Array.isArray(used) || used.length > 2 * BOMBS.length) return false;
+    const seen = new Set();
+    let from = 0;
+    for (const u of used) {
+      if (!Array.isArray(u) || u.length !== 5) return false;
+      const [side, kind, cell, at, count] = u;
+      if (side !== 0 && side !== 1 || !BOMBS.includes(kind) || !isCell(cell) || seen.has(side + kind)) return false;
+      if (!Number.isInteger(at) || !Number.isInteger(count) || at < from || at + count > history.length) return false;
+      if (kind === "sonar" ? count !== 0 : count < 1) return false;
+      const area = bombArea(kind, cell);
+      if (history.slice(at, at + count).some(entry => entry[0] !== side || !area.includes(entry[1]))) return false;
+      seen.add(side + kind);
+      from = at + count;
+    }
+    return true;
+  }
+  // How many times a side has fired, counting a bomb once however many squares it hit.
+  const turnsOf = (state, side) => shotsOf(state, side).length +
+    (state.used || []).filter(u => u[0] === side).reduce((sum, u) => sum + 1 - u[4], 0);
+
   // ---- Saves -------------------------------------------------------------------------------
 
   function valid(state, teams) {
@@ -397,12 +500,13 @@ globalThis.GamesBoardFleet = (() => {
       if (seen.has(key)) return false;
       seen.add(key);
     }
+    if (!bombsOk(state)) return false;
     const complete = sides.map(side => fleetComplete(side.ships));
     const { ready } = state;
     if (ready !== undefined && (!Array.isArray(ready) || ready.length !== 2 ||
         !ready.every((done, side) => typeof done === "boolean" && (!done || complete[side])))) return false;
     if (phase === "place") {
-      if (history.length || winner !== -1 || left !== 0) return false;
+      if (history.length || state.used?.length || winner !== -1 || left !== 0) return false;
       if (mode === "ai") return placing === 0 && complete[1];
       return ready ? !ready[placing] && ready[other(placing)] : placing === 0 || complete[0];
     }
@@ -411,8 +515,8 @@ globalThis.GamesBoardFleet = (() => {
     if (phase === "battle") {
       if (winner !== -1 || beaten[0] || beaten[1] || left < 1 || left > volleySize(state, current)) return false;
       if (!salvo) {
-        const first = shotsOf(state, starter).length;
-        const second = shotsOf(state, other(starter)).length;
+        const first = turnsOf(state, starter);
+        const second = turnsOf(state, other(starter));
         if (first !== second + (current === starter ? 0 : 1)) return false;
       }
       return true;
@@ -448,6 +552,12 @@ globalThis.GamesBoardFleet = (() => {
     create,
     apply,
     chooseShot,
+    chooseAction,
+    bombArea,
+    bombsLeft,
+    lastBomb,
+    scans,
+    moves,
     valid,
   };
 })();

@@ -138,3 +138,15 @@ main.has-gw-scene > .row + .row, main.has-gw-scene > footer { display: none; }
 }
 .reduced-motion .gw-flip, .low-power .gw-flip { transition: none; }
 @media (prefers-reduced-motion: reduce) { .gw-flip { transition: none; } .gw-think i { animation: none; } }
+/* The other player's answer: two big buttons, or their own words, which then show under the stamp. */
+.gw-reply p { display: grid; gap: .1em; text-align: right; }
+.gw-reply p small { font: 600 .62em system-ui, sans-serif; opacity: .85; }
+.gw-reply p b { font-size: 1.25em; }
+.gw-line.gw-reply button { min-width: 6em; font-size: 2em; }
+.gw-say { width: 100%; max-width: 62em; margin: 0 auto; }
+.gw-scene .gw-say + .gw-hint { text-align: center; }
+.gw-scene .gw-said { opacity: 0; padding: .3em 1.2em; border-radius: 1.2em; background: #fff; color: #0d0f1c; font: 2.6em/1.2 Harbour, sans-serif; }
+.gw-said small { font: 700 .5em system-ui, sans-serif; color: #5a5180; }
+.told .gw-said { opacity: 1; transition: opacity .3s .35s; }
+.gw-says { margin: .6em 0 0; font-size: 1.35em; color: #ffe06b; }
+.gw-says small { color: #fff; opacity: .8; }

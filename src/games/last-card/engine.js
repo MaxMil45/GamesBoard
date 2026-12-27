@@ -10,10 +10,14 @@ globalThis.GamesBoardKnow = (() => {
   });
   // The Mischief Pack: 16 more cards that a house rule shuffles in. They come last, so the classic deck is always 0 to 107.
   const CLASSIC = cards.length;
-  for (const face of ["clear","encore","potato"]) for (const color of [0,1,2,3]) cards.push({ id:cards.length, color, face, points:20 });
-  for (const face of ["storm","storm","trade","whirl"]) cards.push({ id:cards.length, color:null, face, points:50 });
+  for (const face of ["clear","encore","potato"]) for (const color of [0,1,2,3]) cards.push({ id:cards.length, color, face, points:20, pack:"mischief" });
+  for (const face of ["storm","storm","trade","whirl"]) cards.push({ id:cards.length, color:null, face, points:50, pack:"mischief" });
+  // The Carnival Pack: 8 more, with a house rule of its own. New cards only ever go on the end, so saved ids keep their meaning.
+  for (const color of [0,1,2,3]) cards.push({ id:cards.length, color, face:"spotlight", points:20, pack:"carnival" });
+  for (let i = 0; i < 4; i++) cards.push({ id:cards.length, color:null, face:"gust", points:50, pack:"carnival" });
+  const packs = { mischief:"Mischief Pack", carnival:"Carnival Pack" };
   const faces = { skip:"Skip", reverse:"Reverse", draw2:"Draw Two", wild:"Wild", wild4:"Wild Draw Four",
-    clear:"Clear Out", encore:"Encore", potato:"Hot Potato", storm:"Wild Storm", trade:"Wild Trade", whirl:"Wild Whirl" };
+    clear:"Clear Out", encore:"Encore", potato:"Hot Potato", storm:"Wild Storm", trade:"Wild Trade", whirl:"Wild Whirl", spotlight:"Spotlight", gust:"Wild Gust" };
   const about = {
     clear:"Every other card you hold in this colour goes down with it.",
     encore:"Take another turn straight away.",
@@ -21,18 +25,26 @@ globalThis.GamesBoardKnow = (() => {
     storm:"Pick a colour. Everyone else draws a card.",
     trade:"Pick a colour, then swap hands with anyone.",
     whirl:"Pick a colour. Every hand is shuffled together and dealt out again.",
+    spotlight:"The rival with the fewest cards draws two.",
+    gust:"Pick a colour. One random card blows from every hand to the next player.",
   };
   const label = id => {
     const { color, face } = cards[id];
     return (color === null ? "" : colors[color] + " ") + (faces[face] ?? face);
   };
+  function matchHint(g, playableCount) {
+    if (!playableCount) return rules(g).drawMatch ? "No match. Draw until you can play." : "No match. Draw a card.";
+    const { color, face } = cards[top(g)];
+    const other = color === null ? "" : " or " + (faces[face] ?? face);
+    return "Match " + colors[g.color].toLowerCase() + other + " · " + playableCount + " playable";
+  }
   const MAX = 6;
   // House rules. All are off in the classic game. A match keeps the ones it was started with.
-  const RULES = { stack:false, sevenZero:false, drawMatch:false, force:false, jumpIn:false, mischief:false, hand:7 };
+  const RULES = { same:false, stack:false, sevenZero:false, drawMatch:false, force:false, jumpIn:false, mischief:false, carnival:false, hand:7 };
   const HANDS = [5,7,10];
   const rules = g => g.rules || RULES;
   // The cards a match is played with.
-  const pack = house => cards.slice(0, house?.mischief ? cards.length : CLASSIC).map(c => c.id);
+  const pack = house => cards.filter(c => !c.pack || house?.[c.pack]).map(c => c.id);
   const check = ok => { if (!ok) throw new RangeError("That is not allowed now"); };
   const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
@@ -58,6 +70,9 @@ globalThis.GamesBoardKnow = (() => {
     return g.phase === "drawn" ? [g.drawn] : g.hands[p].filter(id => fits(g, id));
   }
 
+  // With the same-numbers rule, every other card of that number in the hand may go down along with it.
+  const mates = (g, id, p = g.current) => rules(g).same && typeof cards[id].face === "number" ? g.hands[p].filter(i => i !== id && cards[i].face === cards[id].face) : [];
+
   // Cards that may be slapped down out of turn: the exact twin of the top card.
   function jumps(g, p) {
     const on = cards[top(g)];
@@ -82,7 +97,7 @@ globalThis.GamesBoardKnow = (() => {
     const n = g.hands.length;
     g.deck = shuffle(pack(rules(g)), random);
     g.hands = g.hands.map(() => g.deck.splice(-rules(g).hand));
-    // The first card may not be a Wild Draw Four or a Mischief card.
+    // The first card may not be a Wild Draw Four or a card from an extra pack.
     while (cards[g.deck.at(-1)].face === "wild4" || g.deck.at(-1) >= CLASSIC) shuffle(g.deck, random);
     g.pile = [g.deck.pop()];
     const { face, color } = cards[top(g)];
@@ -171,25 +186,31 @@ globalThis.GamesBoardKnow = (() => {
       g.event = { type, seat:p, color:g.color };
     } else if (type === "play") {
       const { card, color, swap } = action, hand = g.hands[p], { stack, sevenZero } = rules(g);
-      check(playable(g).includes(card));
+      // More of the same number, in the order they go down. The last one sets the colour.
+      const also = action.also || [];
+      check(Array.isArray(also) && new Set(also).size === also.length && (!also.length || !jumped));
+      check(playable(g).includes(card) && also.every(id => mates(g, card, p).includes(id)));
+      const size = hand.length - also.length;
       const { face, color:own } = cards[card];
       check(own !== null || whole(color, 0, 3));
       // With sevens and zeros, hands move unless this was the last card.
-      const swapping = (sevenZero && face === 7 || face === "trade") && hand.length > 1, rotating = sevenZero && face === 0 && hand.length > 1;
+      const swapping = (sevenZero && face === 7 || face === "trade") && size > 1, rotating = sevenZero && face === 0 && size > 1;
       const passing = face === "potato" && hand.length > 2, whirling = face === "whirl" && hand.length > 1;
+      const gusting = face === "gust" && hand.length > 1;
       check(!passing || action.pass !== card && hand.includes(action.pass));
       check(!swapping || whole(swap, 0, g.hands.length - 1) && swap !== p);
       g.exposed = null;
       const bluffing = bluff(g, card, hand);
       hand.splice(hand.indexOf(card), 1);
       // Cards that leave along with this one: a whole colour swept out, or one handed on.
-      const swept = face === "clear" ? hand.filter(id => cards[id].color === own) : [], gone = passing ? [action.pass] : swept;
+      const swept = face === "clear" ? hand.filter(id => cards[id].color === own) : [], gone = passing ? [action.pass] : also.length ? also : swept;
       gone.forEach(id => hand.splice(hand.indexOf(id), 1));
       // Nobody had the chance to call when several cards go at once, so nobody can be caught for it.
       if (hand.length === 1 && g.called !== p && !action.call && !gone.length) g.exposed = p;
       g.called = g.drawn = null;
       g.event = { type, seat:p, card, call:hand.length === 1 && g.exposed === null && !swapping && !rotating && !whirling };
       if (jumped) g.event.jump = true;
+      if (also.length) g.event.also = also.length;
       // Nobody can be caught for a hand they were handed.
       if (swapping) {
         [g.hands[p], g.hands[swap]] = [g.hands[swap], g.hands[p]];
@@ -205,14 +226,23 @@ globalThis.GamesBoardKnow = (() => {
         all.forEach((id, i) => g.hands[after(g, p, i % g.hands.length + 1)].push(id));
         g.event.whirl = true;
         g.exposed = null;
+      } else if (gusting) {
+        // Every card is picked before any arrives, so none is blown twice.
+        const blown = g.hands.map(held => held.splice(Math.floor(random() * held.length), 1)[0]);
+        g.event.gust = [];
+        blown.forEach((id, i) => {
+          const to = after(g, i);
+          g.hands[to].push(id);
+          g.event.gust[to] = id;
+        });
       } else if (passing) {
         g.event.to = after(g, p);
         g.event.passed = action.pass;
         g.hands[g.event.to].push(action.pass);
       } else if (face === "clear") g.event.swept = swept.length;
       const old = g.color;
-      g.pile.push(...swept, card);
-      g.color = own ?? color;
+      g.pile.push(...swept, card, ...also);
+      g.color = also.length ? cards[top(g)].color : own ?? color;
       const next = after(g, p);
       if (stack && (face === "draw2" || face === "wild4")) {
         g.pending = (g.pending || 0) + (face === "draw2" ? 2 : 4);
@@ -244,6 +274,13 @@ globalThis.GamesBoardKnow = (() => {
         if (g.hands.length === 2) g.event.hit = next;
         pass(g, p, g.hands.length === 2 ? 2 : 1);
       } else if (face === "encore") pass(g, p, 0);
+      else if (face === "spotlight") {
+        // On a tie it falls on whoever plays soonest.
+        const rivals = Array.from({ length:g.hands.length - 1 }, (_, k) => after(g, p, k + 1));
+        g.event.hit = rivals.reduce((best, i) => g.hands[i].length < g.hands[best].length ? i : best);
+        g.event.count = take(g, g.event.hit, 2, random).length;
+        pass(g, p, 1);
+      }
       else {
         if (face === "storm") g.event.storm = g.hands.map((_, i) => i === p ? 0 : take(g, i, 1, random).length);
         pass(g, p, 1);
@@ -316,7 +353,10 @@ globalThis.GamesBoardKnow = (() => {
       const left = hand.filter(i => i !== id);
       const others = g.hands.map((h, i) => i).filter(i => i !== p);
       const swap = !level ? others[Math.floor(random() * others.length)] : others.sort((a, b) => g.hands[a].length - g.hands[b].length)[0];
-      return { type:"play", card:id, call, ...(cards[id].color === null && { color:favourite(left, random) }),
+      // Get rid of the lot, and finish on the colour there is most of in what is left.
+      const held = c => left.filter(i => cards[i].color === c && cards[i].face !== cards[id].face).length;
+      const also = mates(g, id, p).sort((a, b) => held(cards[a].color) - held(cards[b].color));
+      return { type:"play", card:id, call, ...(also.length && { also }), ...(cards[id].color === null && { color:favourite(left, random) }),
         ...((rules(g).sevenZero && cards[id].face === 7 || cards[id].face === "trade") && { swap }),
         ...(cards[id].face === "potato" && hand.length > 2 && { pass:unwanted(left) }) };
     };
@@ -335,6 +375,7 @@ globalThis.GamesBoardKnow = (() => {
       let value = stay * 3 + random();
       if (face === "trade" || face === "whirl") value += gain(id) * 5 - 4;
       else if (face === "clear") value += stay * 6 - 2;
+      else if (face === "spotlight") value += danger ? 14 : 3;
       else if (color === null) value += danger || hand.length <= 3 ? 4 : face === "storm" ? -4 : -12;
       else if (action) value += nextLow ? 14 : level === 2 ? 1 : 3;
       // Late in the round, get rid of cards that would score for somebody else.
@@ -356,8 +397,8 @@ globalThis.GamesBoardKnow = (() => {
     if (!g || !Array.isArray(g.hands) || g.hands.length !== players || !whole(players, 2, MAX)) return false;
     const piles = [...g.hands, g.deck, g.pile];
     if (!piles.every(Array.isArray) || !g.pile.length) return false;
-    const all = piles.flat(), size = pack(g.rules).length;
-    return all.length === size && new Set(all).size === size && all.every(id => whole(id, 0, size - 1)) &&
+    const all = piles.flat(), used = new Set(pack(g.rules)), size = used.size;
+    return all.length === size && new Set(all).size === size && all.every(id => used.has(id)) &&
       Array.isArray(g.scores) && g.scores.length === players && g.scores.every(n => whole(n, 0, 1e6)) &&
       ["color","play","drawn","challenge","stack","round","over"].includes(g.phase) &&
       (g.rules === undefined || HANDS.includes(g.rules?.hand) && Object.keys(RULES).every(key => typeof (g.rules[key] ?? RULES[key]) === typeof RULES[key])) &&
@@ -367,9 +408,9 @@ globalThis.GamesBoardKnow = (() => {
       maybe(g.exposed, n => seat(n) && g.hands[n].length === 1) && maybe(g.called, n => n === g.current) &&
       (g.phase === "drawn" ? g.hands[g.current].includes(g.drawn) : g.drawn === null) &&
       (g.phase === "challenge" ? seat(g.bluff?.from) && typeof g.bluff.guilty === "boolean" && whole(g.bluff.color, 0, 3) : g.bluff === null) &&
-      maybe(g.shown, x => seat(x.to) && seat(x.from) && Array.isArray(x.cards) && x.cards.every(id => whole(id, 0, size - 1))) &&
+      maybe(g.shown, x => seat(x.to) && seat(x.from) && Array.isArray(x.cards) && x.cards.every(id => used.has(id))) &&
       (["round","over"].includes(g.phase) ? seat(g.result?.winner) && whole(g.result.points, 0, 1e5) : g.result === null) &&
       !!g.event && seat(g.event.seat);
   }
-  return { cards, colors, faces, about, pack, label, MAX, RULES, HANDS, rules, create, apply, playable, jumps, mayKeep, fits, bluff, after, top, ai, valid };
+  return { cards, packs, colors, faces, about, matchHint, pack, label, MAX, RULES, HANDS, rules, create, apply, playable, mates, jumps, mayKeep, fits, bluff, after, top, ai, valid };
 })();

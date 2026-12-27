@@ -253,7 +253,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
   });
   const board = GamesBoardTable.createBoard({
     colors, onLost, onDice, onEvent, pace, tile, token, tokenPoint, follow, close:true,
-    heading:({side}) => [0,-Math.PI/2,Math.PI,Math.PI/2][side], diceView:3, hopHeight:.85,
+    heading:({side}) => [0,-Math.PI/2,Math.PI,Math.PI/2][side], diceView:3, hopHeight:.85, cardTime:4200,
     decorate:kit => {
       const centre = kit.group(kit.scene);
       centre.scale.setScalar(CENTRE);
@@ -654,14 +654,15 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
       ctx.textAlign = "center";
       ctx.font = "bold 36px Atlas, Georgia, serif";
       ctx.fillText(H.deckNames[deck],128,54);
-      ctx.font = "bold 24px Arial";
-      const words = H.decks[deck][id].text.split(" ");
-      let line = "", y = 110;
+      // Longer stories are set smaller, so the whole joke fits.
+      const text = H.decks[deck][id].text, words = text.split(" "), tight = text.length > 80;
+      ctx.font = "bold " + (tight ? 21 : 24) + "px Arial";
+      let line = "", y = tight ? 96 : 110;
       for (const word of words) {
         if (ctx.measureText(line + word).width > 225) {
           ctx.fillText(line.trim(),128,y);
           line = "";
-          y += 31;
+          y += tight ? 27 : 31;
         }
         line += word + " ";
       }

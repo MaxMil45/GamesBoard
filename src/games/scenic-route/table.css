@@ -95,9 +95,9 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 }
 .rl-player {
   background: #00132177;
-  margin-top: .68em;
+  margin-top: .5em;
   border-radius: .5em;
-  padding: .6em .72em;
+  padding: .45em .72em;
   border-left: .24em solid var(--team);
 }
 .rl-player.rl-active {
@@ -124,7 +124,7 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
   border-radius: .11em;
   background: var(--band);
 }
-.rl-bank { margin-top: 1em; }
+.rl-bank { margin-top: .5em; }
 .rl-action { border-top: .36em solid var(--band); }
 .rl-action h2 {
   font: 2em/1.05 Atlas,Georgia,serif;
@@ -188,6 +188,7 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 .rl-controls button { text-align: left; padding: .8em .9em; }
 
 .rl-crew em { font-style: normal; font-size: .8em; color: #c0d9dc; margin-right: .4em; align-self: center; }
+.rl-stars { margin-left: auto; color: #ffe3a0; font-size: .81em; }
 .rl-left { justify-content: flex-start; }
 .rl-left .rl-panel { overflow: visible; }
 .rl-player { font-size: .93em; }
@@ -214,6 +215,9 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 .rl-card p { margin: 0; font-size: 1.3em; line-height: 1.35; font-weight: 650; }
 .rl-card strong { margin-top: auto; padding: .2em .8em; border-radius: 2em; font-size: 1.8em; color: #fff; background: #1f8a4d; }
 .rl-card.rl-bad strong { background: #b8282d; }
+.rl-card.rl-memory article { border-color: #5d9a2a; background: linear-gradient(#fbfff4,#dcf2bd); }
+.rl-card.rl-memory em { color: #40701a; }
+.rl-card.rl-memory strong { background: #40701a; }
 .rl-moment div { display: grid; justify-items: center; padding: 1.4em 3em; border-radius: 2em; background: radial-gradient(#fff8dc,#ffd98a); color: #3a1d06; border: .4em solid #fff; box-shadow: 0 1.2em 3em #000a; animation: rl-pop .6s cubic-bezier(.2,1.6,.4,1) both; }
 .rl-moment i { font-size: 7em; line-height: 1.2; }
 .rl-moment b { font: 3em/1.1 Atlas, Georgia, serif; }

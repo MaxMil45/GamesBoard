@@ -9,6 +9,7 @@ function codewordsTheme() {
 }
 
 function orbitSettings() {
+  const mix = localStorage.getItem("gamesboard:cw-mix") === "yes";
   const now = codewordsTheme(), confirming = Boolean(localStorage.getItem("gamesboard:confirm"));
   const choose = id => () => {
     localStorage.setItem("gamesboard:cw-theme", id);
@@ -32,7 +33,10 @@ function orbitSettings() {
     CodewordsThemes.ids.map(id => { const t = CodewordsThemes.themes[id]; return tile(id, t.icon, t.name); }).join("") +
     tile("surprise", "🎲", "Surprise me") +
     btn("<b><i>✏️</i>Your own" + (own ? " · " + own : "") + "</b>", writeOwn, "tv-only" + (now === "custom" ? " on" : "")) + "</div><p class=\"cw-about\">" + about + "</p>" +
-    row(btn("Confirm guesses · " + (confirming ? "On" : "Off"), () => {
+    row((now !== "classic" && now !== "custom" ? btn("Mix in classic words · " + (mix ? "On" : "Off"), () => {
+      localStorage.setItem("gamesboard:cw-mix", mix ? "no" : "yes");
+      intro(0);
+    }) : "") + btn("Confirm guesses · " + (confirming ? "On" : "Off"), () => {
       if (confirming) localStorage.removeItem("gamesboard:confirm");
       else localStorage.setItem("gamesboard:confirm", "yes");
       intro(0);
@@ -47,8 +51,15 @@ function words() {
   if (!s.match) {
     const choice = codewordsTheme(), ids = CodewordsThemes.ids;
     const theme = choice === "surprise" ? ids[Math.floor(gameRandom() * ids.length)] : choice === "custom" ? "classic" : choice;
-    const pack = choice === "custom" ? G.parsePack(localStorage.getItem("gamesboard:orbit-pack")) : CodewordsThemes.of(theme).words || G.source;
+    let pack = choice === "custom" ? G.parsePack(localStorage.getItem("gamesboard:orbit-pack")) : CodewordsThemes.of(theme).words || G.source;
     const previous = (localStorage.getItem("gamesboard:last-words") || "").split("|");
+    if (choice !== "custom" && theme !== "classic" && localStorage.getItem("gamesboard:cw-mix") === "yes") {
+      const old = new Set(previous.map(w => w.toLowerCase()));
+      const take = (pool,n) => shuffle(pool).sort((a,b) => Number(old.has(a.toLowerCase())) - Number(old.has(b.toLowerCase()))).slice(0,n);
+      const topic = take(pack,13);
+      const used = new Set(pack.map(w => w.toLowerCase()));
+      pack = topic.concat(take(G.source.filter(w => !used.has(w.toLowerCase())),12));
+    }
     let starter = 0;
     if (teams === 2) {
       starter = localStorage.getItem("gamesboard:codewords-starter") === "1" ? 1 : 0;
@@ -97,7 +108,7 @@ function words() {
     members,
     together: () => false,
     open(i) {
-      if (busy || g.phase === "over") return [];
+      if (busy || GamesBoardBeat.holding(s) || g.phase === "over") return [];
       const team = teamOf(i), giver = giverOf(team), kinds = giver < 0 ? ["lead"] : [];
       if (team !== g.current) return kinds;
       if (g.phase === "clue") return giver === i ? ["clue"] : kinds;
@@ -200,7 +211,7 @@ function words() {
   }
 
   function onCardPick(index) {
-    if (busy || s !== session || g.phase !== "guess" || s.peek) return;
+    if (busy || GamesBoardBeat.holding(s) || s !== session || g.phase !== "guess" || s.peek) return;
     if (g.revealed[index]) return;
     if (s.confirm) {
       s.pendingIndex = index;
@@ -211,7 +222,7 @@ function words() {
   }
 
   function act(action) {
-    if (busy || s !== session) return;
+    if (busy || GamesBoardBeat.holding(s) || s !== session) return;
     const res = G.apply(g, action);
     past = g;
     g = s.match = res.state;
@@ -241,7 +252,9 @@ function words() {
         const show = () => {
           endTimer = 0;
           busy = false;
-          if (s === session && !s.completed) render();
+          if (s !== session || s.completed) return;
+          tell(res.events);
+          render();
         };
         if (g.phase === "over" && !calm) {
           clearTimeout(endTimer);
@@ -252,8 +265,19 @@ function words() {
       });
     } else {
       if (revealEv) turned();
+      tell(res.events);
       render();
     }
+  }
+
+  // The clue, the card or the stop, in words, before anyone carries on.
+  function tell(events) {
+    if (g.phase === "over") return;
+    const team = past.current, card = events.find(e => e.type === "reveal"), clue = events.find(e => e.type === "clue"), turned = g.phase === "clue", to = G.teamRemaining(g, team);
+    const lines = clue ? ["The clue is " + clue.word + ", " + G.numberText(clue.number) + "."] : !card ? ["They stop there. " + to + " still to find."] :
+      [player(team) + " picked " + card.word + ".", card.outcome === "own" ? "That’s one of theirs! " + to + " to go." : card.outcome === "opponent" ? "It belongs to " + player(1 - team) + ". A free point!" : "Nobody’s agent. The turn is over."];
+    GamesBoardBeat.play({ session, size:card && card.outcome !== "own" ? "turn" : "short", who:player(team), color:D.teams[team].light, icon:clue ? "💬" : !card ? "✋" : { own:"✅", opponent:"🎁" }[card.outcome] || "🤷", lines,
+      next:clue ? player(team) + ", start guessing!" : turned ? g.teams === 1 ? "On to the next clue!" : player(g.current) + ", give a clue!" : "", nextColor:D.teams[g.current].light, done:render });
   }
 
   function teamScoreCard(teamId) {
@@ -355,6 +379,8 @@ function words() {
     }
 
     // Guess phase
+    // With a guesser on a phone, the small word buttons make way for what was just found.
+    const onPhones = !s.pickHere && members(g.current).some(i => i !== giverOf(g.current)), found = g.lastReveal;
     const pendingWord = s.pendingIndex >= 0 ? g.board[s.pendingIndex] : null;
     const confirmControls = pendingWord
       ? `<div class="cw-controls">
@@ -382,9 +408,11 @@ function words() {
         <span class="cw-clue-num">${G.numberText(g.clue.number)}</span>
       </div>
       <div class="cw-guesses-left" aria-live="polite">${G.noLimit(g.clue.number) ? "No limit on guesses this turn" : `${left(g)} (up to ${g.clue.number}+1)`}</div>
-      <div class="cw-prompt">${pendingWord ? `Confirm revealing <b>${safeText(pendingWord)}</b>?` : "Tap a card on the table or pick a word below."}</div>
+      <div class="cw-prompt">${pendingWord ? `Confirm revealing <b>${safeText(pendingWord)}</b>?` : onPhones ? "Tap the words on your phone, or on the table." : "Tap a card on the table or pick a word below."}</div>
       ${confirmControls}
-      <div class="cw-card-picker" aria-label="Word cards">${cardButtons}</div>
+      ${onPhones ? `${found ? `<div class="cw-found cw-rev-${found.role}"><small>Last card</small><b>${safeText(found.word)}</b><span>${found.role === "neutral" ? "Nobody’s agent" : found.role === "loss" ? "Blackout!" : safeText(player(+found.role)) + "’s agent"}</span></div>` : ""}
+        <div class="cw-controls">${btn("Pick words here instead", () => { s.pickHere = true; render(); })}</div>` :
+      `<div class="cw-card-picker" aria-label="Word cards">${cardButtons}</div>`}
     </section>`;
   }
 
@@ -526,6 +554,20 @@ function words() {
     } else {
       stage.append(codewordsFlat(g, Boolean(s.peek), s.pendingIndex, onCardPick));
     }
+    // Mirror remote focus on the table without selecting a guess or showing a role.
+    const board = table || stage.querySelector("canvas");
+    const picker = $.querySelector(".cw-card-picker");
+    if (picker && !busy && !s.peek && s.pendingIndex < 0) {
+      const buttons = [...picker.querySelectorAll("button")];
+      const mark = button => board.highlight(buttons.indexOf(button));
+      for (const button of buttons) {
+        if (button.disabled) continue;
+        button.onfocus = button.onpointerenter = () => mark(button);
+        button.onblur = () => mark(null);
+        button.onpointerleave = () => mark(document.activeElement);
+      }
+      mark(document.activeElement);
+    }
   }
 
   render();
@@ -545,8 +587,9 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
   // Draw top-left Key Card & top-center Clue Placard on the flat mat.
   ctx.save();
   ctx.translate(105, 58);
-  if (peek) codewordsKeyGrid(ctx, state, 210, 210);
-  else codewordsKeyCover(ctx, state.starter, state.teams, 210, 210);
+  ctx.scale(210 / 320, 210 / 320);
+  if (peek) codewordsKeyGrid(ctx, state, 320, 320);
+  else codewordsKeyCover(ctx, state.starter, state.teams, 320, 320);
   ctx.restore();
 
   ctx.save();
@@ -559,26 +602,37 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
   const cardW = (1800 - gridLeft * 2 - gapX * 4) / 5;
   const cardH = (1320 - gridTop - 88 - gapY * 4) / 5;
 
-  const rects = [];
-  for (let i = 0; i < D.size; i++) {
+  // Artwork shares the 3D textures' coordinate system, including fixed-size portraits.
+  function paintCard(i, highlighted) {
     const r = Math.floor(i / 5), c = i % 5;
     const x = gridLeft + c * (cardW + gapX);
     const y = gridTop + r * (cardH + gapY);
-    rects.push({ x, y, w: cardW, h: cardH });
-
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(cardW / 512, cardH / 300);
+    ctx.beginPath();
+    ctx.rect(0, 0, 512, 300);
+    ctx.clip();
     if (state.revealed[i]) {
-      codewordsRevealedCard(ctx, state.board[i], state.key[i], cardW, cardH);
+      codewordsRevealedCard(ctx, state.board[i], state.key[i], 512, 300);
     } else {
-      codewordsWordCard(ctx, state.board[i], cols[c] + (r + 1), cardW, cardH, {
+      codewordsWordCard(ctx, state.board[i], cols[c] + (r + 1), 512, 300, {
         peekRole: peek ? state.key[i] : null,
-        pending: pendingIndex === i,
+        pending: highlighted || pendingIndex === i,
         theme: state.theme,
       });
     }
     ctx.restore();
+    return { x, y, w: cardW, h: cardH };
   }
+  const rects = Array.from({length:D.size}, (_,i) => paintCard(i, false));
+  let marked = -1;
+  canvas.highlight = i => {
+    if (marked === i) return;
+    if (marked >= 0) paintCard(marked, false);
+    if (i >= 0) paintCard(i, true);
+    marked = i;
+  };
 
   canvas.onclick = e => {
     const bounds = canvas.getBoundingClientRect();

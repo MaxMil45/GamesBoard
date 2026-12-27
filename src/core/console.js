@@ -1,11 +1,11 @@
-﻿const minutes = ["5–10", "5–15", "25–90", "5–10", "10–25", "2–5", "10–25", "5–15", "10–25"];
+﻿const minutes = ["5–10", "10–20", "25–90", "5–10", "10–25", "2–5", "10–25", "5–15", "10–25"];
 const pitches = [
   "Give a one-word clue and a number across a 5×5 grid. Uncover all your team's agents first and dodge the Blackout card.",
-  "Roll the die around the six-spoke trivia wheel, slot all six gems into your mover and win the final question at the hub.",
+  "Race to answer, snatch, rank and steal your way to six gems. Everyone plays at once, and a hot streak brings harder questions.",
   "Buy world capitals, trade for a complete colour set and build hotels. Can you afford the next rent bill?",
   "Spin and drive one winding road: college or career, Pay Days, a wedding, a house, children, a risky fork and a retirement gamble. Most wealth wins.",
   "Lead your armies across six continents. Trade cards, defend your borders and take the world.",
-  "A wall of 24 characters. Type any yes/no question, flip down ruled-out faces and name the mystery face first.",
+  "A wall of 24 wacky characters. Ask any yes/no question, flip down ruled-out faces and name the mystery face first.",
   "Place five ships on a 10×10 grid and trade shots. A red peg is a hit, white is a miss. Sink the whole enemy fleet to win.",
   "Match colours and numbers, spring a Draw Four and empty your hand first. Forget to shout on your last card and somebody will catch you.",
   "Somebody at this table is in the Mafia. Choose in secret at night, argue by day and vote them out before the town is empty.",
@@ -78,6 +78,7 @@ const foley = {
   bid: [[0, .05, 1400, 700, .3, "noise"], [.02, .16, 740, 1110, .22, "triangle"]],
   // Battlefleet: a gun and a falling whistle, then water or fire, and a ship going down.
   shell: [[0, .16, 260, 60, .6, "noise"], [0, .14, 130, 45, .5, "triangle"], [.12, .72, 1750, 420, .09, "sine"]],
+  sonar: [[0, .9, 1180, 1160, .3, "sine"], [.5, .9, 1180, 1160, .16, "sine"], [1, .8, 1180, 1160, .08, "sine"]],
   splash: [[0, .1, 900, 300, .4, "noise"], [.05, .5, 2600, 700, .28, "noise"]],
   boom: [[0, .5, 420, 60, .8, "noise"], [0, .42, 120, 36, .7, "triangle"], [.08, .3, 1800, 300, .25, "noise"]],
   sink: [[0, .6, 420, 50, .8, "noise"], [0, .5, 110, 32, .7, "triangle"], [.35, .6, 300, 70, .45, "noise"],
@@ -138,23 +139,61 @@ document.addEventListener(
   true,
 );
 function joinRoom() {
-  const url = new URL("./", location.href).href;
   const dialog = document.createElement("dialog");
   dialog.className = "join";
   dialog.innerHTML =
-    "<h2>Players</h2>Connect to the same Wi-Fi and scan with your camera." +
-    joinCode() +
-    "<b>" +
-    safeText(url) +
-    '</b><p>Type your name and tap Join.</p><button class="primary">Back to board</button>';
+    '<h2>Players</h2><div class="join-how"></div><p>Type your name and tap Join.</p><button class="primary">Back to board</button>' +
+    '<button class="join-help">A phone won’t connect?</button>';
+  const how = dialog.querySelector(".join-how");
+  let helping = false;
+  const paintHow = () => {
+    const short = shortAddress(), many = network?.addresses.length > 1;
+    how.innerHTML = helping ?
+      "<ol><li>Put the phone on the <b>same Wi-Fi</b> as this laptop. A guest network will not work.</li>" +
+      "<li>Turn off <b>mobile data</b> and any <b>VPN</b> on the phone.</li>" +
+      "<li>" + (network?.firewall === "ok" ? "Windows is letting phones in. ✓" : "Windows may be stopping phones. Press the button, then Yes on the laptop.") + "</li>" +
+      (many ? "<li>This laptop has " + network.addresses.length + " addresses. Try the next one.</li>" : "") + "</ol>" :
+      "Connect to the same Wi-Fi and scan with your camera." + joinCode() +
+      (short ? "No camera? Open <b>" + short.at + "</b> and type <b>" + short.code + "</b>" : "<b>" + safeText(phoneAddress()) + "</b>");
+    if (!helping) return;
+    const add = (text, action) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.onclick = () => action(b);
+      how.append(b);
+    };
+    if (network && network.firewall !== "ok") add("Let phones in", async b => {
+      b.disabled = true;
+      b.textContent = "Look for the question on the laptop…";
+      await hostRequest("firewall", "{}").catch(() => {});
+      await checkNetwork();
+      paintHow();
+      dialog.querySelector(".join-help").focus();
+    });
+    if (many) add("Try the next address", () => {
+      networkPick++;
+      helping = false;
+      dialog.querySelector(".join-help").textContent = "A phone won’t connect?";
+      paintHow();
+      paintJoin();
+    });
+  };
+  paintHow();
+  checkNetwork().then(paintHow);
+  dialog.querySelector(".join-help").onclick = e => {
+    helping = !helping;
+    e.target.textContent = helping ? "Show the code" : "A phone won’t connect?";
+    paintHow();
+  };
   document.body.append(dialog);
   let refreshTimer = 0, lastSeats = "";
   dialog.onclose = () => {
     clearInterval(refreshTimer);
     dialog.remove();
   };
-  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.querySelector(".primary").onclick = () => dialog.close();
   dialog.showModal();
+  dialog.querySelector(".primary").focus();
   const roster = document.createElement("div");
   roster.className = "seat-list";
   dialog.append(roster);
@@ -210,7 +249,7 @@ function joinRoom() {
             const response = await hostRequest("release", JSON.stringify(playerEntry));
             if (!response.ok && response.status !== 409) throw Error();
             await refresh(true);
-            dialog.querySelector("button").focus();
+            dialog.querySelector(".primary").focus();
           } catch {
             release.disabled = false;
             release.textContent = "Retry";
@@ -237,7 +276,7 @@ function joinRoom() {
           try {
             if (!(await hostRequest("allow", JSON.stringify({ id }))).ok) throw Error();
             await refresh(true);
-            dialog.querySelector("button").focus();
+            dialog.querySelector(".primary").focus();
           } catch {
             allow.disabled = false;
             allow.textContent = "Retry";

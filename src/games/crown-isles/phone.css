@@ -4,8 +4,16 @@
 .isles.alarm {margin:-10px -16px 0;padding:10px 16px 0;background:linear-gradient(#7d2f2a,#7d2f2a00 340px)}
 .isles.alarm .hint {color:#ffd9cf}
 .world {position:relative;margin:0 -16px}
-.world canvas {display:block;width:100%;height:min(300px,40vh);touch-action:none}
+.world canvas {display:block;width:100%;height:min(360px,42vh);touch-action:none}
 .world button {position:absolute;right:10px;top:10px;min-height:38px;padding:4px 12px;font-size:14px;background:#0b1d25dd}
+.bubble {position:absolute;left:12px;right:12px;bottom:10px;margin:0;padding:9px 14px;border-radius:12px;background:#fff3d6;color:#0b1d25;font-weight:700;text-align:center;pointer-events:none}
+.turnsteps {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.turnsteps div {display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 4px;border-radius:12px;background:var(--card);color:var(--soft);font-weight:700;font-size:15px}
+.turnsteps b {display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#ffffff1f;font-size:14px}
+.turnsteps + .label {margin:8px 0 0}
+.turnsteps .now {background:var(--tint);color:#0b1d25}
+.turnsteps .now b {background:#0b1d25;color:var(--tint)}
+.turnsteps .done b {background:var(--tint);color:#0b1d25}
 .orders {display:grid;gap:10px;margin-top:12px}
 .orders .big {min-height:72px;font-size:23px}
 .orders .two {grid-template-columns:1fr 1fr}

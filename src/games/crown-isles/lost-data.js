@@ -92,5 +92,5 @@ globalThis.RiskyIslesLost = (() => {
   return { id:"lost", title:"The Lost Isles", realm:"Realm", continents, territories, seaLinks, whirlpools, cards,
     // Armies and names are drawn a little smaller to fit. A few more lands need a few more armies.
     size:.84,
-    tradeValues:[4,6,8,10,12,15], tradeIncrement:5, startingArmies:[0,0,45,39,33] };
+    tradeValues:[4,6,8,10,12,15], tradeIncrement:5, startingArmies:[0,0,45,39,33], evenStart:{ 2:[0,4], 3:[0,2,6], 4:[0,3,5,3] } };
 })();

@@ -689,3 +689,22 @@ test("pre-change mid-auction saves remain valid and advance to numbered auctions
     assert.equal(H.valid({ ...next, auction: { ...next.auction, id: badId } }, 3), false);
   }
 });
+
+test("Optional landing rewards and budgets survive a save and leave passing Start unchanged", () => {
+  const g = H.create(2,6,{}, {startingCash:2000,doubleStart:true,bonus:true});
+  assert.ok(H.valid(JSON.parse(JSON.stringify(g)),2));
+  assert.equal(g.players[0].cash,2000);
+  g.players[0].pos = 35;
+  assert.equal(roll(g,2,3).players[0].cash,2400);
+  assert.equal(roll(g,3,3).players[0].cash,2200);
+  g.players[0].pos = 15;
+  assert.equal(roll(g,2,3).players[0].cash,2250);
+  assert.ok(!H.valid({...g,bonus:"yes"},2));
+  const legacy = H.create(2);
+  delete legacy.startingCash;
+  delete legacy.doubleStart;
+  delete legacy.bonus;
+  legacy.players[0].pos = 15;
+  assert.ok(H.valid(legacy,2));
+  assert.equal(roll(legacy,2,3).players[0].cash,1500);
+});

@@ -50,10 +50,12 @@ globalThis.GamesBoardHarbour = (() => {
   }
   function create(count, limit = 0, order = {}, opts = {}) {
     check(Number.isInteger(count) && count >= 2 && count <= 4 && Number.isInteger(limit) && limit >= 0);
-    const players = Array.from({length:count}, () => ({ cash:1500, pos:0, cell:0, cards:[], out:false }));
+    const startingCash = opts.startingCash ?? 1500;
+    check([1500,2000,2500].includes(startingCash));
+    const players = Array.from({length:count}, () => ({ cash:startingCash, pos:0, cell:0, cards:[], out:false }));
     const decksInPlay = {};
     for (const key of Object.keys(decks)) decksInPlay[key] = order[key]?.slice() ?? decks[key].map((_, i) => i);
-    const g = { players, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
+    const g = { players, startingCash, doubleStart:!!opts.doubleStart, bonus:!!opts.bonus, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
       dice:[1,1], deeds:board.map(() => ({ owner:-1, level:0, mortgaged:false })),
       log:[], traded:false, history:[], earned:{}, snubs:{} };
     if (opts.quick) {
@@ -215,13 +217,18 @@ globalThis.GamesBoardHarbour = (() => {
       p.pos = (p.pos + direction + 40) % 40;
       events.push({ hop:p.pos });
       if (!p.pos && direction > 0) {
-        p.cash += salary;
-        log(g, board[0].name + " · Collected £" + salary);
+        const pay = g.doubleStart && i === steps-1 ? salary*2 : salary;
+        p.cash += pay;
+        log(g, board[0].name + " · Collected £" + pay);
       }
     }
     const b = board[p.pos], d = g.deeds[p.pos];
     if (b.kind === "arrest") return lock(g, events);
     if (b.kind === "event") return drawCard(g, b.deck, events);
+    if (b.kind === "rest" && g.bonus) {
+      p.cash += 250;
+      log(g, "Rest Stop · Won £250");
+    }
     if (b.tax) charge(g, b.tax);
     if (b.price && d.owner < 0) g.phase = "buy";
     else if (d.owner >= 0 && d.owner !== g.current && !d.mortgaged) {
@@ -548,7 +555,9 @@ globalThis.GamesBoardHarbour = (() => {
     const list = (xs, n, fn) => Array.isArray(xs) && xs.length === n && xs.every(fn);
     const seat = n => integer(n, count);
     const live = n => seat(n) && !g.players[n].out;
-    if (count < 2 || !seat(g?.current) || !integer(g.limit) || !integer(g.round) || !g.round ||
+    if (count < 2 || !seat(g?.current) ||
+        ![undefined,1500,2000,2500].includes(g.startingCash) ||
+        ![g.bonus,g.doubleStart].every(v => v === undefined || typeof v === "boolean") || !integer(g.limit) || !integer(g.round) || !g.round ||
         !integer(g.doubles,3) || !["roll","buy","auction","end"].includes(g.phase) ||
         !list(g.dice,2,n => integer(n,7) && n > 0) || !Array.isArray(g.log) || !g.log.every(x => typeof x === "string") ||
         !list(g.players,count,p => integer(p?.pos,40) && integer(p.cash) && integer(p.cell,4) &&

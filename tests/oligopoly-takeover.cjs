@@ -1,6 +1,6 @@
 // Run with node tests/oligopoly-takeover.cjs. Checks the full-screen city takeover on landmark cities.
 // Set GAMESBOARD_CAPTURES to a directory to save one takeover per pilot landmark at 0, 2 and 5 houses.
-const {chromium} = require("playwright");
+const {chromium} = require("./browser.cjs");
 const {pathToFileURL} = require("node:url");
 const path = require("node:path");
 const assert = require("node:assert/strict");

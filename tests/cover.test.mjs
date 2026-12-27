@@ -14,6 +14,7 @@ load("src/games/scenic-route/board-data.js");
 load("src/games/scenic-route/engine.js");
 load("src/games/crown-isles/board-data.js");
 load("src/games/crown-isles/lost-data.js");
+load("src/games/crown-isles/orbit.js");
 load("src/games/crown-isles/engine.js");
 load("src/games/sonar-sweep/board-data.js");
 load("src/games/sonar-sweep/engine.js");

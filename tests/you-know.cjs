@@ -1,6 +1,6 @@
 // Run with node tests/you-know.cjs. Plays You Know in Edge on one screen: against computers, passed between
 // two people, resumed after a reload and without WebGL. Refreshes docs/screens/you-know.png and you-know-mischief.png.
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 

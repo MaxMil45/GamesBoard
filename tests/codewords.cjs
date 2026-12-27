@@ -1,7 +1,7 @@
 // Run with node tests/codewords.cjs. Capture a reproducible, legally played mid-game 1920x1080 screenshot
 // and verify WebGL2 3D tabletop, card flip reveal, offline key peek confirm step, reload resume,
 // previous-version v1 save message, and flat 2D fallback.
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 

@@ -39,6 +39,14 @@ function roadGlyph(ctx, kind, cx, cy, r, ink) {
     case "payday": text("£", r * 2.1, 3); break;
     case "action": text("?", r * 2.1, 3); break;
     case "risky": text("!", r * 2.3, 3); break;
+    case "moment":
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5 - Math.PI / 2, far = i % 2 ? r * .5 : r * 1.15;
+        ctx.lineTo(cx + Math.cos(a) * far, cy + Math.sin(a) * far);
+      }
+      ctx.fill();
+      break;
     case "baby": heart(cx, cy, r * .72); break;
     case "twins": heart(cx - r * .5, cy, r * .5); heart(cx + r * .5, cy, r * .5); break;
     case "house": case "home": roof(); break;
@@ -419,9 +427,10 @@ function roadTable(colors, onPick, onLost, onSpin) {
     }
 
     // One clock drives spin, hops, cards and moments so frames cannot overtake each other.
+    // `pace` shortens the spin, drive and moments, never the time to read a card.
     // onEvent hears { spin }, { hop }, { deck, id }, { moment } and { clear } as each one happens.
     const moments = ["baby", "twins", "marriage", "grad"];
-    function play(events, active, done, onEvent = () => {}) {
+    function play(events, active, done, onEvent = () => {}, pace = 1) {
       const { piece } = cars[active], path = [];
       let time = 0, from = { x:piece.position.x, y:piece.position.y - .24, z:piece.position.z };
       const say = (event, start) => path.push({ start, run:() => onEvent(event) });
@@ -429,10 +438,10 @@ function roadTable(colors, onPick, onLost, onSpin) {
         if (event.spin) {
           path.push({ start:time, run:() => {
             look({ x:wheelX, z:wheelZ }, 4.6);
-            spinWheel(event.spin, 1500);
+            spinWheel(event.spin, 1500 * pace);
           } });
-          say({ spin:event.spin }, time + 1450);
-          time += 2100;
+          say({ spin:event.spin }, time + 1450 * pace);
+          time += 2100 * pace;
         } else if (event.deck) {
           say(event, time);
           time += 2600;
@@ -441,16 +450,16 @@ function roadTable(colors, onPick, onLost, onSpin) {
           const to = layout[event.hop], origin = from, turn = -Math.atan2(to.z - origin.z, to.x - origin.x);
           const pitch = Math.atan2(to.y - origin.y, Math.hypot(to.x - origin.x, to.z - origin.z));
           say({ hop:event.hop }, time);
-          path.push({ start:time, duration:230, tick:(t, gap) => {
+          path.push({ start:time, duration:230 * pace, tick:(t, gap) => {
             piece.position.set(origin.x + (to.x - origin.x) * t, origin.y + (to.y - origin.y) * t + .24 + .5 * Math.sin(Math.PI * t), origin.z + (to.z - origin.z) * t);
             piece.rotation.set(0, turn, pitch);
             kit.track(inside({ x:piece.position.x, y:origin.y + (to.y - origin.y) * t, z:piece.position.z }), CLOSE, 1 - Math.exp(-gap / 160));
           } });
           from = { x:to.x, y:to.y, z:to.z };
-          time += 230;
+          time += 230 * pace;
           if (event === events.findLast(e => e.hop !== undefined) && moments.includes(spaces[event.hop].kind)) {
             say({ moment:event.hop }, time);
-            time += 1900;
+            time += 1900 * pace;
             say({ clear:true }, time);
           }
         }

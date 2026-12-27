@@ -1,4 +1,4 @@
-﻿const { chromium } = require("playwright"),
+﻿const { chromium } = require("./tests/browser.cjs"),
   assert = require("node:assert/strict");
 (async () => {
   const browser = await chromium.launch({ channel: "msedge" });
@@ -32,7 +32,7 @@
     assert.equal(await focused(), "quality");
     assert.ok(await page.locator(".settings-overlay").evaluate(el =>
       el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1));
-    for (const key of ["ArrowDown","ArrowDown","ArrowRight","Enter"])
+    for (const key of ["ArrowDown","ArrowDown","ArrowDown","Enter"])
       await page.keyboard.press(key);
     assert.equal(await focused(), "mix-effects");
     assert.equal(await page.locator("#mix-effects").innerText(), "Effects · 0%");
@@ -62,6 +62,8 @@
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
         if (i === 3) document.body.classList.add("reduced-motion");
         if (i === 8) localStorage.setItem("gamesboard:mf-talk", "0");
+        // The last guess can end level by luck, so tests/guess-which plays that rule.
+        if (i === 5) localStorage.setItem("gamesboard:gw-fair", "0");
         start(i > 0 && i < 5 ? 4 : i === 8 ? 5 : i === 7 ? 3 : i === 6 ? 2 : 1);
         let height = document
           .querySelector("footer")
@@ -104,7 +106,7 @@
               (b.find(x => x.innerText === targetWord) || b[0]).click();
             }
           }
-          else if (i === 1 && j === 6) {
+          else if (i === 1 && j === 6 && !s.match.show) {
             s.match.players[s.match.current].tokens = [0,1,2,3,4,5];
             s.match.players[s.match.current].pos = 37;
             s.match.phase = "choose";
@@ -129,9 +131,11 @@
           else if (i === 7) ($.querySelector(".yk-colors button") || $.querySelector(".yk-card:enabled") || b[0]).click();
           else if (i === 2 && s.match.auction) (b.find(x => x.innerText === "Pass") || b[0]).click();
           else if (i === 5) {
-            if (j === 0) $.querySelector(".gw-ideas button").click();
+            const { phase, sides, current } = s.match;
+            if (phase === "answer") $.querySelector(GamesBoardOdd.ai(s.match).yes ? ".gw-yes" : ".gw-no").click();
+            else if (j === 0) $.querySelector(".gw-ideas button").click();
             else {
-              b.filter(x => x.matches(".gw-card"))[s.match.sides[1 - s.match.current].secret].click();
+              b.filter(x => x.matches(".gw-card"))[sides[1 - current].secret].click();
               $.querySelector(".gw-final button").click();
             }
           }
@@ -166,6 +170,7 @@
     assert.match(await page.locator("main").innerText(), /Loans [3-9]/);
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
+      localStorage.setItem("gamesboard:quiz-style", "wheel");
       intro(1);
       start(2);
     });
@@ -180,6 +185,7 @@
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
       localStorage.setItem("gamesboard:gw-bestof", "1");
+      localStorage.setItem("gamesboard:gw-fair", "0");
       localStorage.setItem("gamesboard:gw-autoflip", "1");
       localStorage.setItem("gamesboard:gw-pickmode", "deal");
       intro(5);
@@ -197,6 +203,11 @@
     assert.match(await page.locator(".gw-asked").innerText(), /Is there a hat on their head\?\s+(Yes|No)/);
     await page.evaluate(() => document.body.classList.add("reduced-motion"));
     const aiSecretName = await page.evaluate(() => GuessWhichFaces.people[s.match.sides[1].secret].name);
+    // The computer asks a question of its own, and it needs a true answer before the next turn.
+    const answer = await page.evaluate(() => GamesBoardOdd.ai(s.match)?.yes);
+    const reply = page.locator(answer ? ".gw-yes" : ".gw-no");
+    await reply.or(page.getByLabel("Your question", { exact: true })).first().waitFor();
+    if (await reply.count()) await reply.click();
     await askFace("Is it " + aiSecretName + "?");
     await page.getByRole("button", { name: "Guess " + aiSecretName, exact: true }).click();
     assert.match(await page.locator("main").innerText(), /You win!/);
@@ -231,6 +242,7 @@
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
       localStorage.setItem("gamesboard:gw-bestof", "3");
+      localStorage.setItem("gamesboard:gw-fair", "1");
       localStorage.setItem("gamesboard:gw-autoflip", "1");
       localStorage.setItem("gamesboard:gw-pickmode", "deal");
       intro(5);
@@ -238,6 +250,7 @@
     await page.getByRole("button", { name: "2 players" }).click();
     await page.getByRole("button", { name: "Start game" }).click();
     await askFace("glasses");
+    await page.getByRole("button", { name: await page.evaluate(() => GamesBoardOdd.ai(s.match).yes ? "Yes" : "No"), exact: true }).click();
     await page.reload();
     await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: /Continue · Guess Which/ }).click();
@@ -254,6 +267,12 @@
       });
       await askFace(targetName);
       await page.getByRole("button", { name: "Guess " + targetName, exact: true }).click();
+      // Round 2 is Team 2's to start, so Team 1 has one last guess. It misses.
+      if (r === 1) {
+        const missed = await page.evaluate(() => s.match.sides[0].flipped.findIndex((down, id) => !down && id !== s.match.sides[1].secret));
+        await page.locator(".gw-card").nth(missed).click();
+        await page.getByRole("button", { name: /^Guess / }).click();
+      }
     }
     assert.equal(await page.getByText("Play again",{exact:true}).count(),1);
     if (process.argv[2]) {

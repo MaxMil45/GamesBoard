@@ -85,6 +85,21 @@ function fleetBoardArt(ctx, ox, oy, u, spec = {}) {
   ctx.restore();
 
   const at = cell => ({ x: gx + ((cell % 10) + 0.5) * cs, y: gy + (Math.floor(cell / 10) + 0.5) * cs });
+  // Sonar answers: a green box with the number of ship squares found in it.
+  for (const scan of spec.scans || []) {
+    const p = at(scan.cell), r0 = Math.max(0, Math.floor(scan.cell / 10) - 1), c0 = Math.max(0, scan.cell % 10 - 1);
+    const r1 = Math.min(9, Math.floor(scan.cell / 10) + 1), c1 = Math.min(9, scan.cell % 10 + 1);
+    ctx.fillStyle = "#45ffb52e";
+    ctx.fillRect(gx + c0 * cs, gy + r0 * cs, (c1 - c0 + 1) * cs, (r1 - r0 + 1) * cs);
+    ctx.strokeStyle = "#7dffc8";
+    ctx.lineWidth = Math.max(3, cs * 0.07);
+    ctx.strokeRect(gx + c0 * cs, gy + r0 * cs, (c1 - c0 + 1) * cs, (r1 - r0 + 1) * cs);
+    ctx.fillStyle = "#d8fff0";
+    ctx.font = `900 ${cs * 0.8}px "Segoe UI", Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(scan.found), p.x, p.y + 2);
+  }
   if (spec.ghost) {
     ctx.fillStyle = spec.ghost.ok ? "#5dff9a99" : "#ff5d5d99";
     for (const cell of spec.ghost.cells) {
@@ -386,6 +401,8 @@ function battlefleetTable(mode, onCell, onLost) {
     const glow = (color, emissive, opacity = 0) =>
       new T.MeshStandardMaterial({ color, emissive, emissiveIntensity: 1.8, transparent: true, opacity, roughness: 0.4 });
 
+    const fxParts = fx => [fx.flash, fx.ring, ...fx.drops, ...fx.sparks, ...fx.blasts, ...fx.smoke];
+
     // ---- Boards ----
     // Lid boards stand upright facing the camera; the fleet board lies flat.
     const tilt = 1.3;
@@ -458,6 +475,7 @@ function battlefleetTable(mode, onCell, onLost) {
       const ringMat = glow("#e9f6ff", "#7fb8e8");
       const dropMat = glow("#dff1ff", "#7fb8e8");
       const sparkMat = glow("#ffb347", "#ff6a00");
+      const smokeMat = new T.MeshStandardMaterial({ color: "#2b2f36", transparent: true, opacity: 0, roughness: 1 });
       const shell = group(pivot);
       disc(shell, "#d4a84f", 0.055, 0.28, 0, 0.22, 0, 0.055, 12);
       disc(shell, "#5a636e", 0.015, 0.14, 0, 0.03, 0, 0.055, 12);
@@ -468,13 +486,24 @@ function battlefleetTable(mode, onCell, onLost) {
         flash: mesh(pivot, new T.DodecahedronGeometry(0.3, 0), flashMat, 0, 0.2, 0),
         ring: mesh(pivot, new T.CylinderGeometry(0.5, 0.5, 0.02, 32), ringMat, 0, 0.04, 0),
         drops: Array.from({ length: 7 }, () => mesh(pivot, new T.DodecahedronGeometry(0.05, 0), dropMat, 0, 0, 0)),
-        sparks: Array.from({ length: 7 }, () => mesh(pivot, new T.BoxGeometry(0.06, 0.06, 0.06), sparkMat, 0, 0, 0)),
-        mats: { flashMat, ringMat, dropMat, sparkMat },
+        blasts: Array.from({ length: 5 }, () => mesh(pivot, new T.DodecahedronGeometry(0.3, 1), glow("#ffb84d", "#ff4a00"), 0, 0, 0)),
+        smoke: Array.from({ length: 9 }, () => mesh(pivot, new T.DodecahedronGeometry(0.22, 1), smokeMat, 0, 0, 0)),
+        sparks: Array.from({ length: 18 }, () => mesh(pivot, new T.BoxGeometry(0.06, 0.06, 0.06), sparkMat, 0, 0, 0)),
+        mats: { flashMat, ringMat, dropMat, sparkMat, smokeMat },
       };
-      for (const m of [board.fx.flash, board.fx.ring, ...board.fx.drops, ...board.fx.sparks]) {
+      for (const m of fxParts(board.fx)) {
         m.visible = false;
         m.castShadow = false;
       }
+      const frame = glow("#ffffff", "#ffffff", 0.95);
+      board.struck = group(pivot);
+      for (const side of [-0.47, 0.47]) {
+        box(board.struck, frame, 1.04, 0.07, 0.1, 0, 0, side);
+        box(board.struck, frame, 0.1, 0.07, 1.04, side, 0, 0);
+      }
+      board.struck.traverse(o => { o.castShadow = false; });
+      board.struck.frame = frame;
+      board.struck.visible = false;
       boards.push(board);
     });
 
@@ -558,7 +587,7 @@ function battlefleetTable(mode, onCell, onLost) {
     }
 
     function paintArt(board, spec) {
-      const key = JSON.stringify([spec.title, spec.right, spec.color, spec.active]);
+      const key = JSON.stringify([spec.title, spec.right, spec.color, spec.active, spec.scans]);
       if (board.artKey === key) return;
       board.artKey = key;
       const canvas = board.art.map.image;
@@ -593,7 +622,8 @@ function battlefleetTable(mode, onCell, onLost) {
 
     // Neutral shell drop, peg reveal + splash or flash on impact, then (for a sinking) the ship goes under.
     // `landed` is called once, at the moment the shell comes down.
-    function playShot(event, finalState, landed, done) {
+    function playShot(event, finalState, landed, done, quick = false) {
+      boards.forEach(b => { animate("struck" + boards.indexOf(b), 0, () => {}); b.struck.visible = false; });
       const board = boards[mode === "ai" ? (event.side === 0 ? 0 : 1) : event.side];
       const kind = event.result === "miss" ? "miss" : "hit";
       const p = cellPos(event.cell);
@@ -610,11 +640,11 @@ function battlefleetTable(mode, onCell, onLost) {
         entry.animating = true;
         if (board.kind === "lid") entry.model.root.visible = false;
       }
-      const drop = 850;
-      const impact = 520;
-      const total = drop + impact + (sunk ? 1100 : 0);
+      const drop = quick ? 220 : 850;
+      const impact = kind === "hit" ? (quick ? 620 : 950) : quick ? 240 : 520;
+      const total = drop + impact + (sunk ? 1700 : 0);
       fx.shell.visible = false;
-      for (const m of [fx.flash, fx.ring, ...fx.drops, ...fx.sparks]) m.visible = false;
+      for (const m of fxParts(fx)) m.visible = false;
       const seeds = fx.drops.map((_, i) => ({ a: (i / fx.drops.length) * Math.PI * 2 + 0.4, v: 1.6 + (i % 3) * 0.5 }));
       animate(board, total, t => {
         const ms = t * total;
@@ -635,7 +665,7 @@ function battlefleetTable(mode, onCell, onLost) {
             down = true;
             fx.ring.visible = false;
             landed();
-            if (kind === "hit") shake(sunk ? 0.3 : 0.14, sunk ? 700 : 380);
+            if (kind === "hit") shake(sunk ? 0.55 : 0.28, sunk ? 1300 : 560);
           }
         }
         if (ms >= drop && ms < drop + impact) {
@@ -643,14 +673,27 @@ function battlefleetTable(mode, onCell, onLost) {
           if (kind === "hit") {
             fx.flash.visible = true;
             fx.flash.position.set(p.x, 0.25, p.z);
-            fx.flash.scale.setScalar(0.4 + 1.6 * k);
+            fx.flash.scale.setScalar(0.6 + 4.2 * Math.sqrt(k));
             fx.mats.flashMat.opacity = 1 - k;
             fx.sparks.forEach((s, i) => {
               s.visible = true;
               const a = (i / fx.sparks.length) * Math.PI * 2;
-              s.position.set(p.x + Math.cos(a) * 0.7 * k, 0.25 + 0.9 * Math.sin(Math.PI * k), p.z + Math.sin(a) * 0.7 * k);
-              s.scale.setScalar(1 - k * 0.8);
+              const far = 1.3 + (i % 4) * 0.45;
+              s.position.set(p.x + Math.cos(a) * far * k, 0.25 + (1.2 + (i % 3) * 0.6) * Math.sin(Math.PI * k), p.z + Math.sin(a) * far * k);
+              s.scale.setScalar(2.4 - k * 2);
             });
+            // Smoke rolls up out of the fire and a shockwave runs across the water.
+            fx.smoke.forEach((m, i) => {
+              m.visible = true;
+              const a = i * 2.4;
+              m.position.set(p.x + Math.cos(a) * 0.55 * k, 0.3 + (1.1 + (i % 3) * 0.4) * k, p.z + Math.sin(a) * 0.55 * k);
+              m.scale.setScalar(0.5 + 2.2 * k);
+            });
+            fx.mats.smokeMat.opacity = 0.75 * Math.sin(Math.PI * k);
+            fx.ring.visible = true;
+            fx.ring.position.set(p.x, 0.05, p.z);
+            fx.ring.scale.set(0.4 + 5 * k, 1, 0.4 + 5 * k);
+            fx.mats.ringMat.opacity = 0.55 * (1 - k);
             fx.mats.sparkMat.opacity = 1 - k;
           } else {
             fx.ring.visible = true;
@@ -666,10 +709,19 @@ function battlefleetTable(mode, onCell, onLost) {
             fx.mats.dropMat.opacity = 1 - 0.7 * k;
           }
         } else if (ms >= drop + impact) {
-          for (const m of [fx.flash, fx.ring, ...fx.drops, ...fx.sparks]) m.visible = false;
+          for (const m of fxParts(fx)) m.visible = false;
         }
         if (sunk && ms >= drop + 250) {
           const k = Math.min(1, (ms - drop - 250) / (total - drop - 250));
+          // One explosion after another along the hull, then she goes down.
+          event.cells.forEach((cell, i) => {
+            const blast = fx.blasts[i], at = cellPos(cell), b = (ms - drop - 300 - i * 230) / 650;
+            blast.visible = b > 0 && b < 1;
+            if (!blast.visible) return;
+            blast.position.set(at.x, 0.3 + 0.5 * b, at.z);
+            blast.scale.setScalar(0.4 + 2.6 * Math.sqrt(b));
+            blast.material.opacity = 1 - b;
+          });
           entry.model.root.visible = true;
           sinkPose(entry, k);
         }
@@ -677,15 +729,37 @@ function battlefleetTable(mode, onCell, onLost) {
           fx.shell.visible = false;
           peg.peg.visible = true;
           peg.peg.position.y = 0;
-          for (const m of [fx.flash, fx.ring, ...fx.drops, ...fx.sparks]) m.visible = false;
+          for (const m of fxParts(fx)) m.visible = false;
           if (entry) {
             entry.animating = false;
             entry.sunk = true;
             entry.model.root.visible = true;
             sinkPose(entry, 1);
           }
+          // The square stays ringed until the next shot, so nobody has to ask where it landed.
+          const at = kind === "hit" ? "#ff5a3c" : "#e9f6ff";
+          board.struck.position.set(p.x, 0.12, p.z);
+          board.struck.frame.color.set(at);
+          board.struck.frame.emissive.set(at);
+          board.struck.visible = true;
+          animate("struck" + boards.indexOf(board), 2600, k => board.struck.scale.setScalar(1 + 0.3 * Math.abs(Math.sin(k * Math.PI * 4)) * (1 - k)));
           done();
         }
+      });
+    }
+
+    // Sonar: three rings spread over the area, then the answer.
+    function playPing(event, landed, done) {
+      const board = boards[mode === "ai" ? (event.side === 0 ? 0 : 1) : event.side], fx = board.fx, p = cellPos(event.cell);
+      let heard = false;
+      animate(board, 1500, t => {
+        const k = (t * 3) % 1;
+        fx.ring.visible = t < 1;
+        fx.ring.position.set(p.x, 0.05, p.z);
+        fx.ring.scale.set(0.3 + 3.4 * k, 1, 0.3 + 3.4 * k);
+        fx.mats.ringMat.opacity = 0.7 * (1 - k);
+        if (!heard) { heard = true; landed(); }
+        if (t === 1) done();
       });
     }
 
@@ -695,6 +769,6 @@ function battlefleetTable(mode, onCell, onLost) {
       shipGeos.clear();
     }
 
-    return { canvas: kit.canvas, dispose, update, playShot };
+    return { canvas: kit.canvas, dispose, update, playShot, playPing };
   }
 }

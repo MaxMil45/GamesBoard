@@ -7,7 +7,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -148,7 +148,7 @@ httpd.serve_forever()
         localStorage.setItem("gamesboard:reduced-motion", "1");
         document.body.classList.add("reduced-motion");
         if (id === 0) localStorage.removeItem("gamesboard:confirm");
-        if (id === 1) localStorage.removeItem("gamesboard:timer");
+        if (id === 1) { localStorage.setItem("gamesboard:quiz-style", "wheel"); localStorage.removeItem("gamesboard:timer"); }
         if (id === 2) { localStorage.setItem("strategy:2length", "0"); localStorage.setItem("strategy:2quick", "0"); }
         if (id === 4) { localStorage.setItem("strategy:4length", "0"); localStorage.setItem("strategy:4draft", "1"); localStorage.setItem("strategy:4deploy", "0"); }
         if (id === 6) { localStorage.setItem("battlefleet:salvo", "0"); localStorage.setItem("battlefleet:confirm", "0"); }
@@ -251,6 +251,8 @@ httpd.serve_forever()
     {
       const p1 = await openPhone(1, "Sam");
       const p2 = await openPhone(2, "Ben");
+      // Any team can start, so this check picks the first.
+      await tv.evaluate(() => { const { create } = GamesBoardTrivial; GamesBoardTrivial.create = (n, options) => create(n, { ...options, starter:0 }); });
       await startGame(1, 2);
 
       // Roll die
