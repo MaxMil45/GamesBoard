@@ -1,6 +1,6 @@
 // Run with node tests/phone-monkey.cjs [presses] [game…]. Four phones on a real relay press random buttons in every game.
 // Reports any page error, a page that could not be drawn, sideways scrolling, and a match that stops moving.
-const { spawn } = require("node:child_process"), { chromium } = require("playwright");
+const { spawn } = require("node:child_process"), { chromium } = require("./browser.cjs");
 const presses = Number(process.argv[2] || 150), wanted = process.argv.slice(3).map(Number);
 (async () => {
   const browser = await chromium.launch({ channel:"msedge" });

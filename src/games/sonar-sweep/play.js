@@ -6,6 +6,8 @@ function seaPreferences() {
   return {
     level: [0, 1, 2].includes(level) ? level : 1,
     salvo: localStorage.getItem("battlefleet:salvo") === "1",
+    bombs: localStorage.getItem("battlefleet:bombs") === "1",
+    fair: localStorage.getItem("battlefleet:fair") !== "0",
     confirm: localStorage.getItem("battlefleet:confirm") === "1",
   };
 }
@@ -22,11 +24,15 @@ function seaSetup() {
     row(
       btn("Computer · " + D.levels[prefs.level].name, () => change("level", (prefs.level + 1) % 3)) +
         btn("Salvo · " + (prefs.salvo ? "On" : "Off"), () => change("salvo", prefs.salvo ? "0" : "1")) +
+        (prefs.salvo ? btn("Fair start · " + (prefs.fair ? "On" : "Off"), () => change("fair", prefs.fair ? "0" : "1")) : "") +
+        btn("Special bombs · " + (prefs.bombs ? "On" : "Off"), () => change("bombs", prefs.bombs ? "0" : "1")) +
         btn("Confirm shots · " + (prefs.confirm ? "On" : "Off"), () => change("confirm", prefs.confirm ? "0" : "1"))
     ) +
     "<small>" +
     safeText(D.levels[prefs.level].note) +
     ". Salvo: each turn fires one shot per ship you still have afloat. " +
+    (prefs.salvo && prefs.fair ? "Fair start: whoever fires first gets only three shots in their opening turn. " : "") +
+    (prefs.bombs ? "Special bombs: each side gets one big blast, one torpedo and one sonar. " : "") +
     "In two-team games each team places its fleet on its own phone (or privately on this screen) and the TV only shows the shot boards.</small>"
   );
 }
@@ -39,7 +45,7 @@ function sea() {
   const prefs = seaPreferences();
 
   if (!s.match) {
-    s.match = F.create({ mode: ai ? "ai" : "teams", level: prefs.level, salvo: prefs.salvo, random: gameRandom });
+    s.match = F.create({ mode: ai ? "ai" : "teams", level: prefs.level, salvo: prefs.salvo, fair: prefs.fair, bombs: prefs.bombs, random: gameRandom });
   }
 
   let g = s.match;
@@ -57,6 +63,7 @@ function sea() {
   let peekSide = -1;
   let flat = null;
   let past = g; // what every screen may show while a shell is still in the air
+  let bomb = ""; // the special bomb picked on this screen, if any
   let incoming = null; // that shell: who fired it and where
   let here = false; // a team with a phone has asked for the controls on this screen instead
 
@@ -111,20 +118,21 @@ function sea() {
     session,
     together: () => !ai && g.phase === "place",
     open(side) {
-      if (busy || side > (ai ? 0 : 1) || playsAsBot(side)) return [];
+      if (busy || GamesBoardBeat.holding(s) || side > (ai ? 0 : 1) || playsAsBot(side)) return [];
       if (g.phase === "battle") return side === g.current ? ["fire"] : [];
       if (g.phase !== "place" || isReady(side)) return [];
       return F.fleetComplete(g.sides[side].ships) ? ["place", "shuffle", "ready"] : ["place", "shuffle"];
     },
     // place: ship * 1000 + square * 10 + 1 if it lies across. fire: shots so far * 100 + square,
-    // so a late tap from an earlier turn is ignored.
+    // so a late tap from an earlier turn is ignored. A special bomb adds its number (from 1) * 100000.
     act(side, kind, value) {
       if (!this.open(side).includes(kind)) return;
       if (kind === "fire") {
-        if (Math.floor(value / 100) === g.history.length && !F.shotsOf(g, side).includes(value % 100)) {
-          cursor = value % 100;
-          act({ type: "fire", cell: cursor });
-        }
+        const kind = D.bombs[Math.floor(value / 100000) - 1]?.id, at = value % 100;
+        if (Math.floor(value % 100000 / 100) !== F.moves(g) || value >= 100000 && !F.bombsLeft(g, side).includes(kind)) return;
+        if (!kind && F.shotsOf(g, side).includes(at)) return;
+        cursor = at;
+        act({ type: "fire", cell: at, ...(kind ? { bomb: kind } : {}) });
         return;
       }
       if (kind === "place") {
@@ -136,16 +144,21 @@ function sea() {
       else act({ type: "ready", side });
     },
     view(side) {
-      const at = busy ? past : g, foe = 1 - side, shot = !busy && lastShot();
+      const at = busy ? past : g, foe = 1 - side, shot = !busy && lastShot(), special = !busy && F.lastBomb(at);
       return {
         kind: "fleet", phase: at.phase, mine: this.open(side).length > 0, busy, ready: isReady(side), foeReady: isReady(foe),
         me: { name: name(side), color: D.sides[side].color }, foe: { name: ai ? D.aiName : name(foe), color: D.sides[foe].color },
-        rows: F.fleetRows(at, side), target: F.targetView(at, side).join(""), shots: at.history.length,
+        rows: F.fleetRows(at, side), target: F.targetView(at, side).join(""), shots: F.moves(at),
+        bombs: at.bombs ? D.bombs.map((b, k) => ({ value: k + 1, id: b.id, name: b.name, icon: b.icon, note: b.note, left: F.bombsLeft(at, side).includes(b.id) })) : [],
+        scans: F.scans(at, side),
         ships: F.fleetStatus(at, side).map(({ name, length, cells, sunk }) =>
           ({ name, length, sunk, cell: cells[0] ?? -1, across: cells.length ? cells[1] - cells[0] === 1 : true })),
         foes: F.fleetStatus(at, foe).map(({ name, length, sunk }) => ({ name, length, sunk })),
         left: at.salvo && at.phase === "battle" && at.current === side ? at.left : 0,
-        last: shot ? { mine: shot.side === side, cell: shot.cell, square: F.label(shot.cell), result: shot.result,
+        last: special ? { mine: special.side === side, cell: special.cell, square: F.label(special.cell), cells: special.cells,
+          bomb: D.bombs.find(b => b.id === special.kind).name, sonar: special.kind === "sonar", found: special.found || 0, hits: special.hits,
+          result: special.sunk.length ? "sunk" : special.hits ? "hit" : "miss",
+          ship: special.sunk.length ? special.sunk.join(" and ") : special.side === side ? "" : (special.struck || []).join(" and ") } : shot ? { mine: shot.side === side, cell: shot.cell, square: F.label(shot.cell), result: shot.result,
           ship: shot.side === side ? (shot.result === "sunk" ? shot.name : "") : at.sides[side].ships.map((ship, k) => ship?.cells.includes(shot.cell) ? D.ships[k].name : "").join("") } : null,
       };
     },
@@ -168,23 +181,31 @@ function sea() {
     s.step++;
     message = "";
     pending = -1;
-    const shot = res.events.find(e => e.type === "shot");
+    const shots = res.events.filter(e => e.type === "shot");
+    const special = res.events.find(e => e.type === "bomb");
+    if (special) bomb = "";
     // The gun fires now. Whether it hit is only heard, and shown, when the shell comes down.
-    const land = () => {
+    const land = shot => {
       sfx(shot.result === "miss" ? "splash" : shot.result === "sunk" ? "sink" : "boom");
       if (shot.result === "miss" || s !== session) return;
-      const color = D.sides[shot.side].color;
-      if (shot.result === "sunk") GamesBoardParty.callout("Sunk!", (ai ? (shot.side ? "The Computer got your " : "You got the ") : name(shot.side) + " got the ") + shot.name, color, { ms: 1700, after: 550 });
-      else GamesBoardParty.callout("Hit!", F.label(shot.cell), color, { ms: 1000, minor: true });
+      const color = D.sides[shot.side].color, sunk = shot.result === "sunk";
+      fireball(sunk);
+      if (sunk) GamesBoardParty.callout("Sunk!", (ai ? (shot.side ? "The Computer got your " : "You got the ") : name(shot.side) + " got the ") + shot.name, color, { ms: 2300, after: 450 });
+      else GamesBoardParty.callout("Hit!", F.label(shot.cell), "#ffb347", { ms: 1300 });
     };
-    if (shot && table) sfx("shell");
-    if (shot && table) {
+    const ping = () => {
+      sfx("sonar");
+      GamesBoardParty.callout(String(special.found), "Sonar at " + F.label(special.cell) + " · " + (special.found === 1 ? "ship square" : "ship squares") + " nearby", "#7dffc8", { ms: 2300 });
+    };
+    if (table && (shots.length || special)) {
       busy = true;
       GamesBoardCover.setBusy(true);
-      incoming = shot;
+      incoming = special || shots[0];
+      if (shots.length) sfx("shell");
+      if (special && shots.length) GamesBoardParty.callout(D.bombs.find(b => b.id === special.kind).name + "!", name(special.side), D.sides[special.side].color, { ms: 900, minor: true });
       render();
       const started = performance.now();
-      table.playShot(shot, g, land, () => {
+      const finish = () => {
         busy = false;
         GamesBoardCover.setBusy(false);
         if (s !== session) return;
@@ -197,22 +218,66 @@ function sea() {
             if (s === session) render();
           }, 1100);
           render();
-        } else render();
-      });
+        } else {
+          tell(shots, special, action);
+          render();
+        }
+      };
+      // A bomb lands square by square, quicker after the first.
+      const next = k => {
+        if (s !== session) return;
+        if (k >= shots.length) return finish();
+        table.playShot(shots[k], g, () => land(shots[k]), () => (k + 1 < shots.length ? setTimeout(next, 0, k + 1) : finish()), k > 0);
+      };
+      if (shots.length) next(0);
+      else table.playPing(special, ping, finish);
     } else {
-      if (shot) land();
+      if (shots.length) land(shots.find(shot => shot.result === "sunk") || shots.find(shot => shot.result === "hit") || shots[0]);
+      else if (special) ping();
       if (g.phase === "over") resultReady = true;
+      else tell(shots, special, action);
       render();
     }
+  }
+  // What the shot did, in words, before the other side answers.
+  let volley = [];
+  function tell(shots, special, action) {
+    if (g.phase !== "battle" || !shots.length && !special) return;
+    const side = past.current, foe = 1 - side, sunk = shots.filter(shot => shot.result === "sunk"), who = name(side), them = ai && foe ? D.aiName : name(foe);
+    volley.push(...shots);
+    const turned = g.current !== side, afloat = F.fleetStatus(g, foe).filter(ship => !ship.sunk).length;
+    const hits = volley.filter(shot => shot.result !== "miss").length;
+    if (!turned && !sunk.length) return;
+    const first = special ? who + " used the " + D.bombs.find(b => b.id === special.kind).name + " on " + F.label(special.cell) + "." :
+      volley.length > 1 ? who + " fired " + volley.length + " shots." : who + " fired at " + F.label(volley[0].cell) + ".";
+    const last = sunk.length ? "Sunk! " + them + " lost the " + sunk.map(shot => shot.name).join(" and the ") + ". " + afloat + (afloat === 1 ? " ship" : " ships") + " left." :
+      special?.kind === "sonar" ? special.found + (special.found === 1 ? " ship square" : " ship squares") + " nearby." :
+      hits ? (volley.length > 1 ? hits + (hits === 1 ? " hit!" : " hits!") : "It’s a hit!") : "Splash! Nothing but water.";
+    if (turned) volley = [];
+    GamesBoardBeat.play({ session, size:sunk.length ? "big" : hits || special ? "turn" : "short", icon:sunk.length ? "🌊" : hits ? "💥" : special?.kind === "sonar" ? "📡" : "💦", who, color:D.sides[side].color,
+      lines:[first, last], next:!turned ? "" : (ai && g.current ? D.aiName : name(g.current)) + ", take aim!", nextColor:D.sides[g.current].color, done:render });
+  }
+
+  // The whole TV lights up: a flash, a shockwave and flying fire. A sinking is bigger and lasts longer.
+  function fireball(sunk) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    document.querySelector(".bf-fireball")?.remove();
+    const layer = document.createElement("div");
+    layer.className = "bf-fireball" + (sunk ? " sunk" : "");
+    layer.setAttribute("aria-hidden", "true");
+    layer.innerHTML = "<b></b><i></i><i></i>" + Array.from({ length: sunk ? 22 : 12 }, (_, k) =>
+      `<u style="--a:${Math.round(k * 360 / (sunk ? 22 : 12))}deg;--far:${22 + k * 7 % 26}vw;--wait:${k % 4 * 40}ms"></u>`).join("");
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), sunk ? 2200 : 1100);
   }
 
   function aiShot() {
     timer = 0;
     if (s !== session || s.completed || busy || !automated()) return;
-    const cell = F.chooseShot(g, g.current, gameRandom);
-    if (cell >= 0) {
-      cursor = cell;
-      act({ type: "fire", cell });
+    const action = F.chooseAction(g, g.current, gameRandom);
+    if (action.cell >= 0) {
+      cursor = action.cell;
+      act(action);
     }
   }
   function aiPlace() {
@@ -247,7 +312,7 @@ function sea() {
 
   function fire(cell) {
     if (busy || g.phase !== "battle" || automated() || s.completed) return;
-    act({ type: "fire", cell });
+    act({ type: "fire", cell, ...(bomb ? { bomb } : {}) });
   }
 
   function onCell(boardIndex, cell) {
@@ -302,6 +367,7 @@ function sea() {
         right: c.shots ? c.hits + "/" + c.shots + " hit" : "",
         color: D.sides[side].color,
         active: g.phase === "battle" && g.current === side,
+        scans: F.scans(g, side),
       };
     };
     if (ai) {
@@ -392,6 +458,13 @@ function sea() {
 
   function resultLine(event) {
     if (busy) return `<div class="bf-shot"><small>${safeText(name(incoming.side))} fired</small><b>${safeText(F.label(incoming.cell))} …</b></div>`;
+    const special = F.lastBomb(g);
+    if (special) {
+      const what = D.bombs.find(b => b.id === special.kind);
+      const text = special.kind === "sonar" ? special.found + (special.found === 1 ? " ship square" : " ship squares") + " near " + F.label(special.cell) :
+        special.sunk.length ? "Sunk the " + special.sunk.join(" and the ") + "!" : special.hits ? special.hits + (special.hits === 1 ? " hit!" : " hits!") : "No hits";
+      return `<div class="bf-shot bf-${special.sunk.length ? "sunk" : special.hits ? "hit" : "miss"}"><small>${safeText(name(special.side))} · ${what.icon} ${what.name}</small><b>${safeText(text)}</b></div>`;
+    }
     if (!event) return "";
     const text = event.result === "sunk" ? `${safeText(F.label(event.cell))} · Sunk the ${safeText(event.name)}!` :
       `${safeText(F.label(event.cell))} · ${event.result === "hit" ? "Hit!" : "Miss"}`;
@@ -473,8 +546,9 @@ function sea() {
           const v = view[i];
           if (v) {
             cls += v === 1 ? " miss" : v === 2 ? " hit" : " hit sunk";
-            off = true;
+            off = !bomb;
           }
+          if (bomb && cursor >= 0 && F.bombArea(bomb, cursor).includes(i)) cls += " bf-area";
           if (pending === i) cls += " bf-pending";
         } else if (taken && taken[i] >= 0) cls += " bf-ship";
         cells.push(
@@ -483,6 +557,16 @@ function sea() {
       }
     }
     return `<div class="bf-pad">${cells.join("")}</div>`;
+  }
+
+  function bombButtons() {
+    if (!g.bombs || g.phase !== "battle") return "";
+    const ready = F.bombsLeft(g, g.current);
+    return `<div class="bf-ships bf-bombs">` + D.bombs.map(b => btn(b.icon + " " + b.name + (ready.includes(b.id) ? "" : " ✓"), () => {
+      bomb = bomb === b.id ? "" : b.id;
+      message = bomb ? b.note + "." : "";
+      render();
+    }, bomb === b.id ? "primary" : "", busy || !ready.includes(b.id))).join("") + "</div>";
   }
 
   const left = n => n + (n === 1 ? " shot" : " shots") + " left this turn";
@@ -533,12 +617,12 @@ function sea() {
     const who = automated() ? "Computer is firing…" : ai ? "Your shot" : name(side) + " fires";
     const volley = g.salvo ? "Salvo · " + left(g.left) : "One shot per turn";
     const confirm = confirmShots
-      ? btn(pending >= 0 ? "Fire at " + F.label(pending) : "Choose a square", () => fire(pending), "primary", pending < 0 || busy)
+      ? btn(pending >= 0 ? (bomb ? D.bombs.find(b => b.id === bomb).name : "Fire") + " at " + F.label(pending) : "Choose a square", () => fire(pending), "primary", pending < 0 || busy)
       : "";
     return `<section class="bf-panel bf-action" style="--team:${color}">
       <div class="bf-label"><span>${D.sides[side].symbol} ${safeText(who)}</span><span>${safeText(volley)}</span></div>
       <div class="bf-prompt">${busy ? "Shell in the air…" : automated() ? "Wait for the Computer's shot." : "Tap a square on the grid, or use the arrow keys and Enter."}</div>
-      ${notice}${confirm}
+      ${notice}${automated() ? "" : bombButtons()}${confirm}
       ${pad()}
       ${peekControls()}
     </section>`;
@@ -618,7 +702,7 @@ function sea() {
     score = ai ? [F.afloat(g, 0)] : [F.afloat(g, 0), F.afloat(g, 1)];
     if (g.phase === "battle" && cursor < 0) cursor = 44;
 
-    const toss = g.phase === "battle" && !g.history.length
+    const toss = g.phase === "battle" && !F.moves(g)
       ? `<div class="bf-note">Coin toss: ${name(g.starter) === "You" ? "You fire" : safeText(name(g.starter)) + " fires"} first.</div>` : "";
     const last = lastShot();
     const both = [0, 1].map(fleetPanel).join("");
@@ -650,13 +734,14 @@ function sea() {
         const cell = Number(button.dataset.cell);
         if (cursor === cell) return;
         cursor = cell;
+        if (bomb) $.querySelectorAll(".bf-pad button[data-cell]").forEach(b => b.classList.toggle("bf-area", F.bombArea(bomb, cell).includes(Number(b.dataset.cell))));
         if (table && !busy) table.update({ state: g, boards: boardSpecs(), ghost: ghostFor(), cursor: cursorFor() });
         else if (!table && flat) fleetFlat(flatSpec(), (board, c) => onCell(board, c), flat);
       };
     });
     if (g.phase === "battle" || onPad) focusPad();
-    const hold = busy || g.phase !== "battle" ? 0 : coverWait(g.current);
-    if (automated() && !busy && !timer) timer = setTimeout(aiShot, hold + 850);
+    const waiting = busy || GamesBoardBeat.holding(s), hold = waiting || g.phase !== "battle" ? 0 : coverWait(g.current);
+    if (automated() && !waiting && !timer) timer = setTimeout(aiShot, hold + GamesBoardBeat.think(850));
     else if (coverPlace() >= 0 && !busy && !timer) timer = setTimeout(aiPlace, 850);
   }
 

@@ -1,6 +1,6 @@
 // Run with node tests/monkey.cjs [presses] [game…]. Presses random buttons in every game and reports
 // errors, dead ends (nothing to press and nothing happening) and matches whose save no longer loads.
-const { chromium } = require("playwright"), { pathToFileURL } = require("node:url");
+const { chromium } = require("./browser.cjs"), { pathToFileURL } = require("node:url");
 (async () => {
   const presses = Number(process.argv[2] || 600), wanted = process.argv.slice(3).map(Number);
   const b = await chromium.launch({ channel:"msedge" });

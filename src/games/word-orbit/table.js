@@ -510,6 +510,23 @@ function codewordsTable(onPick, onLost, theme = "classic") {
       };
     });
 
+    let marked = null;
+    function highlight(index) {
+      const next = cards[index];
+      if (marked === next) return;
+      if (marked) {
+        marked.root.position.y = baseY;
+        marked.halo.visible = false;
+      }
+      marked = next;
+      if (marked) {
+        marked.root.position.y = baseY + .09;
+        marked.halo.material = paint("#ffd859");
+        marked.halo.visible = true;
+      }
+      invalidate();
+    }
+
     let close = false;
     let focus = { x: 0, z: 0.6 };
     let lastPeek = false;
@@ -538,6 +555,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     }
 
     function update({ state, peek = false, pendingIndex = -1 }) {
+      marked = null;
       paintKeyStand(state, peek);
       paintPlacard(state);
 
@@ -625,6 +643,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
 
     // `turned` is called once, as the hidden side comes up.
     function playReveal(revealEvent, finalState, turned, done) {
+      highlight(null);
       const card = cards[revealEvent.index];
       if (!card) {
         turned();
@@ -681,6 +700,27 @@ function codewordsTable(onPick, onLost, theme = "classic") {
       });
     }
 
-    return { canvas: kit.canvas, dispose: kit.dispose, preset, update, playReveal };
+    return { canvas: kit.canvas, dispose: kit.dispose, preset, update, highlight, playReveal };
   }
+}
+
+// Only show examples from a published pack. Custom words stay off the shared setup screen.
+function wordsPreview() {
+  const theme = codewordsTheme(), pack = CodewordsThemes.of(theme);
+  if (!pack.words) return null;
+  const tray = document.createElement("div");
+  tray.className = "preview-words";
+  tray.dataset.tint = pack.mat[0];
+  tray.style.background = "radial-gradient(ellipse," + pack.mat.join(",") + ")";
+  for (let i=0;i<9;i++) {
+    const card = document.createElement("canvas");
+    card.width = 512;
+    card.height = 300;
+    const classic = i%2 && localStorage.getItem("gamesboard:cw-mix") === "yes";
+    const words = classic ? GamesBoardOrbit.source : pack.words;
+    const word = words[Math.floor(i*words.length/9)];
+    codewordsWordCard(card.getContext("2d"),word,"ABC"[i%3]+(Math.floor(i/3)+1),512,300,{theme});
+    tray.append(card);
+  }
+  return tray;
 }

@@ -20,7 +20,7 @@ const careerIndex = name => R.careers.findIndex(c => c.name === name);
 test("board has 100–150 spaces, one winding road, three real forks and the required stops", () => {
   assert.ok(R.spaces.length >= 100 && R.spaces.length <= 150);
   assert.deepEqual(R.spaces.filter(s => s.next.length === 2).map(s => s.kind), ["start","fork","retire"]);
-  for (const kind of ["grad","marriage","house","fork","retire","payday","action","baby","twins","lawsuit","trade","risky"])
+  for (const kind of ["grad","marriage","house","fork","retire","payday","action","moment","baby","twins","lawsuit","trade","risky"])
     assert.ok(ids(kind).length >= 1, kind);
   // Order of the mandatory stops on the main road.
   assert.ok(first("grad") < first("marriage") && first("marriage") < first("house") && first("house") < first("fork") && first("fork") < first("retire"));
@@ -71,7 +71,7 @@ test("the spinner counts 1–10 spaces, one hop each, along the chosen start roa
   let g = step(R.create(2), { type:"start", lane:"college" });
   let result = spin(g, 4);
   assert.deepEqual(result.events.slice(0, 5), [{spin:4},{hop:1},{hop:2},{hop:3},{hop:4}]);
-  assert.equal(R.spaces[4].kind, "action");
+  assert.equal(R.spaces[4].kind, "moment");
   assert.deepEqual(result.events.slice(5).map(e => Object.keys(e).join()), ["deck,id"]);
   assert.equal(result.state.players[0].pos, 4);
   assert.equal(result.state.phase, "end");
@@ -101,7 +101,7 @@ test("Pay Day pays the salary when passed or landed on, once per space, and noth
   const teacher = careerIndex("Teacher"), salary = R.careers[teacher].salary;
   const days = ids("payday").filter(i => R.spaces[i].lane === "road1");
   const g = at(R.create(2), days[0] - 1, { career:teacher, choice:"college" });
-  const passed = spin(g, days[1] - days[0] + 2).state;  // passes the first and lands on the second ... then one more
+  const passed = spin(g, days[1] - days[0] + 1).state;  // passes the first and lands on the second
   assert.equal(passed.players[0].cash, 10000 + 2 * salary);
   const landed = spin(g, 1).state;
   assert.equal(landed.players[0].cash, 10000 + salary);
@@ -150,18 +150,18 @@ test("college graduates choose a degree career; the other card goes to the botto
 
 test("getting married adds a spouse and collects a gift from every other team", () => {
   const stop = first("marriage"), g = at(R.create(4), stop - 2, { career:careerIndex("Teacher") });
-  g.players[3].cash = 4000;   // short: borrows a bank loan for the gift
+  g.players[3].cash = 2000;   // short: borrows a bank loan for the gift
   const r = spin(g, 6).state;
   assert.equal(r.players[0].spouse, true);
   assert.equal(r.players[0].cash, 10000 + 3 * R.giftPerTeam);
-  assert.deepEqual(r.players.slice(1).map(p => p.cash), [0, 0, 4000 + R.loanUnit - R.giftPerTeam]);
+  assert.deepEqual(r.players.slice(1).map(p => p.cash), [7000, 7000, 2000 + R.loanUnit - R.giftPerTeam]);
   assert.equal(r.players[3].loans, 1);
   assert.equal(R.passengers(r.players[0]), 1);
   assert.equal(r.phase, "end");
 });
 
 test("buying a house: choose one of three, borrow when short, sale value counts at the end", () => {
-  const stop = first("house"), g = at(R.create(2), stop - 1, { career:0, cash:100000 });
+  const stop = first("house"), g = at(R.create(2), stop - 1, { career:0, cash:30000 });
   const offer = spin(g, 4).state;
   assert.equal(offer.phase, "house");
   assert.equal(offer.offer.cards.length, 3);
@@ -171,16 +171,16 @@ test("buying a house: choose one of three, borrow when short, sale value counts 
   const bought = step(offer, { type:"house", card:x });
   const p = bought.players[0];
   assert.equal(p.house, x);
-  const blocks = Math.ceil(Math.max(0, house.price - 100000) / R.loanUnit);
+  const blocks = Math.ceil(Math.max(0, house.price - 30000) / R.loanUnit);
   assert.equal(p.loans, blocks);
-  assert.equal(p.cash, 100000 + blocks * R.loanUnit - house.price);
+  assert.equal(p.cash, 30000 + blocks * R.loanUnit - house.price);
   assert.deepEqual(bought.decks.house.slice(-2), [y, z]);
   assert.equal(bought.phase, "end");
   assert.equal(R.sale(p), house.sale);
   assert.equal(R.breakdown(bought, 0).house, house.sale);
   // Sale value rises or falls with action cards, never below zero.
   const upgrade = R.actions.findIndex(c => c.house > 0), storm = R.actions.findIndex(c => c.house < 0);
-  const living = at(structuredClone(bought), R.laneEnd.risky, { career:0 }, 0);
+  const living = at(structuredClone(bought), R.laneStart.road4, { career:0 }, 0);
   living.decks.action = [upgrade, ...living.decks.action.filter(c => c !== upgrade)];
   const better = spin(living, 1).state.players[0];
   assert.equal(R.spaces[better.pos].kind, "action");
@@ -189,16 +189,16 @@ test("buying a house: choose one of three, borrow when short, sale value counts 
   assert.equal(R.sale(spin(living, 1).state.players[0]), house.sale + R.actions[storm].house);
 });
 
-test("a team that cannot pay borrows £20,000 loans and repays £25,000 each at the end", () => {
+test("a team that cannot pay borrows £10,000 loans and repays £12,500 each at the end", () => {
   const g = at(R.create(2), first("action") - 1);
-  const costly = R.actions.findIndex(c => c.cash === -15000);
+  const costly = R.actions.findIndex(c => c.cash === -8000);
   const idx = R.spaces.findIndex(s => s.kind === "action");
   g.players[0].pos = idx - 1;
   g.players[0].cash = 4000;
   g.decks.action = [costly, ...g.decks.action.filter(c => c !== costly)];
   const r = spin(g, 1).state.players[0];
   assert.equal(r.loans, 1);
-  assert.equal(r.cash, 4000 + R.loanUnit - 15000);
+  assert.equal(r.cash, 4000 + R.loanUnit - 8000);
   const state = spin(g, 1).state;
   assert.equal(R.breakdown(state, 0).loans, -R.loanRepay);
   assert.equal(R.worth(state, 0), r.cash - R.loanRepay);
@@ -213,12 +213,12 @@ test("a team that cannot pay borrows £20,000 loans and repays £25,000 each at 
   assert.equal(suing.phase, "lawsuit");
   const paid = step(suing, { type:"sue", target:1 }).players;
   assert.equal(paid[0].cash, 10000 + R.lawsuit);
-  assert.equal(paid[1].loans, 3);
-  assert.equal(paid[1].cash, 1000 + 3 * R.loanUnit - R.lawsuit);
+  assert.equal(paid[1].loans, 2);
+  assert.equal(paid[1].cash, 1000 + 2 * R.loanUnit - R.lawsuit);
   assert.throws(() => step(suing, { type:"sue", target:0 }));
 });
 
-test("babies and twins add children and peg seats; each child is worth £30,000", () => {
+test("babies and twins add children and peg seats; each child is worth £10,000", () => {
   const baby = first("baby"), twins = first("twins");
   const one = spin(at(R.create(2), baby - 1), 1).state.players[0];
   assert.equal(one.kids, 1);
@@ -257,10 +257,10 @@ test("retirement: safe Meadow Cottage or a Summit Estate spin, with first-home b
   assert.throws(() => step(g, { type:"retire", dest:1 }), "the estate needs its spin");
   const safe = act(g, { type:"retire", dest:0 });
   assert.deepEqual(safe.events, [{ hop:R.laneStart.meadow }]);
-  assert.deepEqual(safe.state.players[0].home, { dest:0, order:0, bonus:150000, arrival:60000 });
+  assert.deepEqual(safe.state.players[0].home, { dest:0, order:0, bonus:50000, arrival:30000 });
   assert.equal(R.spaces[safe.state.players[0].pos].kind, "home");
   assert.equal(safe.state.retired, 1);
-  for (const [n, bonus] of [[1,20000],[4,20000],[5,250000],[9,250000],[10,500000]]) {
+  for (const [n, bonus] of [[1,10000],[4,10000],[5,75000],[9,75000],[10,200000]]) {
     const r = act(g, { type:"retire", dest:1, spin:n });
     assert.equal(r.state.players[0].home.bonus, bonus, "spin " + n);
     assert.deepEqual(r.events, [{spin:n},{hop:R.laneStart.summit}]);
@@ -269,26 +269,26 @@ test("retirement: safe Meadow Cottage or a Summit Estate spin, with first-home b
   let line = step(safe.state, { type:"end" });
   assert.equal(line.current, 1);
   line = step(arrive(line, 1), { type:"retire", dest:0 });
-  assert.equal(line.players[1].home.arrival, 40000);
+  assert.equal(line.players[1].home.arrival, 20000);
   line = step(line, { type:"end" });
   assert.equal(line.current, 2);
   line = step(arrive(line, 2), { type:"retire", dest:0 });
-  assert.equal(line.players[2].home.arrival, 20000);
+  assert.equal(line.players[2].home.arrival, 10000);
   line = step(line, { type:"end" });
   assert.equal(line.phase, "over");
   assert.throws(() => step(line, { type:"end" }));
 });
 
-test("final tally: cash + house sale + £30,000 per child + retirement bonus − repayments", () => {
+test("final tally: cash + house sale + £10,000 per child + life moments + retirement bonus − repayments", () => {
   const g = R.create(2);
-  Object.assign(g.players[0], { cash:123000, loans:2, house:3, houseMod:-5000, kids:3, spouse:true,
+  Object.assign(g.players[0], { cash:123000, loans:2, house:3, houseMod:-5000, kids:3, spouse:true, moments:[0, 3],
     home:{ dest:0, order:0, bonus:150000, arrival:60000 } });
   Object.assign(g.players[1], { cash:900000, loans:0, kids:0, home:{ dest:1, order:1, bonus:20000, arrival:40000 } });
   const sale = R.houses[3].sale - 5000;
-  assert.deepEqual(R.breakdown(g, 0), { cash:123000, house:sale, children:90000, retirement:210000,
-    loans:-2 * R.loanRepay, total:123000 + sale + 90000 + 210000 - 2 * R.loanRepay });
+  assert.deepEqual(R.breakdown(g, 0), { cash:123000, house:sale, children:30000, moments:17000, retirement:210000,
+    loans:-2 * R.loanRepay, total:123000 + sale + 30000 + 17000 + 210000 - 2 * R.loanRepay });
   assert.deepEqual(R.finalScores(g), [R.worth(g, 0), 960000]);
-  assert.equal(R.loanRepay - R.loanUnit, 5000, "loans carry 25% interest");
+  assert.equal(R.loanRepay - R.loanUnit, 2500, "loans carry 25% interest");
 });
 
 test("action cards collect, pay, charge every team and change houses or salary", () => {
@@ -299,28 +299,55 @@ test("action cards collect, pay, charge every team and change houses or salary",
     g.players[0].pos = R.spaces.findIndex(s => s.kind === "action") - 1;
     return spin(g, 1);
   };
-  const gain = index(c => c.cash === 25000), result = run(gain).state;
-  assert.equal(result.players[0].cash, 35000);
+  const gain = index(c => c.cash === 12000), result = run(gain).state;
+  assert.equal(result.players[0].cash, 22000);
   assert.deepEqual(result.card, { deck:"action", id:gain });
   assert.deepEqual(run(gain).events.at(-1), { deck:"action", id:gain });
-  const party = index(c => c.each === 3000), shared = run(party).state.players;
-  assert.deepEqual(shared.map(p => p.cash), [16000, 7000, 7000]);
-  const dinner = index(c => c.each === -2000), dined = run(dinner).state.players;
-  assert.deepEqual(dined.map(p => p.cash), [6000, 12000, 12000]);
-  const raise = index(c => c.raise === 3000);
-  assert.equal(run(raise, { career:0 }).state.players[0].raise, 3000);
+  const party = index(c => c.each === 1000), shared = run(party).state.players;
+  assert.deepEqual(shared.map(p => p.cash), [12000, 9000, 9000]);
+  const dinner = index(c => c.each === -1000), dined = run(dinner).state.players;
+  assert.deepEqual(dined.map(p => p.cash), [8000, 11000, 11000]);
+  const raise = index(c => c.raise === 2000);
+  assert.equal(run(raise, { career:0 }).state.players[0].raise, 2000);
   assert.equal(run(raise).state.players[0].raise, 0, "no career, no raise");
   // The deck cycles and every card is reachable.
   const g = R.create(2), before = g.decks.action.length;
   assert.equal(before, R.actions.length);
 });
 
+test("a life moment is kept, and its value only counts in the final tally", () => {
+  const space = ids("moment")[0], g = at(R.create(2), space - 1);
+  const { state, events } = spin(g, 1);
+  assert.deepEqual(state.players[0].moments, [0]);
+  assert.deepEqual(events.at(-1), { deck:"moment", id:0 });
+  assert.equal(state.players[0].cash, R.startCash, "no money changes hands");
+  assert.equal(R.breakdown(state, 0).moments, R.moments[0].value);
+  assert.ok(R.valid(state, 2));
+  assert.ok(R.moments.every(m => !m.text.includes("£")), "the story never gives the value away");
+  g.decks.moment = [];
+  assert.equal(spin(g, 1).state.phase, "end", "an empty pile is only a quiet day");
+});
+
+test("money arrives slowly: nobody is paid in the first three spaces, and Pay Days are spread out", () => {
+  for (const lane of ["college","career"]) {
+    const near = R.spaces.filter(s => s.lane === lane).slice(0, 3);
+    assert.ok(near.every(s => s.kind !== "payday"), lane);
+  }
+  const route = (id, choice) => {
+    const next = R.spaces[id].next;
+    if (!next.length) return [id];
+    return [id, ...route(next.find(n => R.spaces[n].lane === choice[R.spaces[id].kind]) ?? next[0], choice)];
+  };
+  const path = route(0, { start:"career", fork:"family", retire:"meadow" });
+  assert.ok(path.filter(i => R.spaces[i].kind === "payday").length * 6 < path.length);
+});
+
 test("risky road cards are bigger and cycle through their own deck", () => {
   const g = at(R.create(2), first("fork"), { choice:"risky" });
-  const win = R.risky.findIndex(c => c.cash === 120000);
+  const win = R.risky.findIndex(c => c.cash === 48000);
   g.decks.risky = [win, ...g.decks.risky.filter(c => c !== win)];
   const r = spin(g, 1);
-  assert.equal(r.state.players[0].cash, 130000);
+  assert.equal(r.state.players[0].cash, 58000);
   assert.deepEqual(r.events.at(-1), { deck:"risky", id:win });
   assert.equal(r.state.decks.risky.at(-1), win);
   assert.ok(Math.max(...R.risky.map(c => Math.abs(c.cash ?? 0))) > 2 * Math.max(...R.actions.map(c => Math.abs(c.cash ?? 0))) * .9);
@@ -347,7 +374,7 @@ test("the computer finishes complete 2, 3 and 4-team games with only valid state
     assert.equal(g.phase, "over", count + " teams after " + n);
     assert.ok(g.players.every(p => p.home && p.started));
     const scores = R.finalScores(g);
-    assert.ok(scores.every(Number.isFinite) && scores.some(s => s > 400000));
+    assert.ok(scores.every(Number.isFinite) && scores.some(s => s > 200000));
     assert.equal(R.worth(g, 0), scores[0]);
     assert.ok(g.round < 60);
   }
@@ -374,6 +401,8 @@ test("save validation accepts live games and rejects damaged ones", () => {
   assert.equal(bad(c => c.offer.cards[0] = c.offer.cards[1]), false);
   assert.equal(bad(c => c.decks.plain.pop()), false);
   assert.equal(bad(c => c.decks.action.pop()), false);
+  assert.equal(bad(c => c.players[0].moments = [0]), false, "a held moment cannot also be in the pile");
+  assert.equal(bad(c => delete c.players[0].moments), false, "a match saved before life moments starts again");
   assert.equal(bad(c => c.players[1].career = 0), false, "a held card cannot also be in the deck");
   assert.equal(bad(c => { c.players[1].career = 0; c.players[1].started = true; c.decks.degree.splice(c.decks.degree.indexOf(0), 1); }), true);
   assert.equal(bad(c => { c.players[1].career = 0; c.players[2].career = 0; }), false);
@@ -428,4 +457,21 @@ test("The log uses the right article for each career", () => {
     const next = GamesBoardRoad.apply(GamesBoardRoad.apply(g, { type:"start", lane:"career" }).state, { type:"career", card:id }).state;
     assert.ok(next.log.at(-1).includes(words));
   }
+});
+
+test("college and a career at once are worth about the same", () => {
+  let seed = 11;
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32);
+  const mix = list => { for (let i = list.length; i > 1;) { const j = Math.floor(random() * i--); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+  const deal = list => mix(list.map((_, i) => i));
+  let college = 0, played = 600;
+  for (let m = 0; m < played; m++) {
+    const lanes = m % 2 ? ["college","career"] : ["career","college"];
+    let g = R.create(2, { action:deal(R.actions), risky:deal(R.risky), house:deal(R.houses),
+      degree:mix(R.careers.flatMap((c, i) => c.degree ? [i] : [])), plain:mix(R.careers.flatMap((c, i) => c.degree ? [] : [i])) });
+    while (g.phase !== "over") g = step(g, g.phase === "fork" ? { type:"start", lane:lanes[g.current] } : { spin:1 + Math.floor(random() * 10), ...R.ai(g, 2, random) });
+    const [a, b] = R.finalScores(g);
+    college += lanes[a > b ? 0 : 1] === "college";
+  }
+  assert.ok(college > played * .41 && college < played * .59, college + " of " + played);
 });

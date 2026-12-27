@@ -1,6 +1,6 @@
 // Run with node tests/guess-which.cjs. Plays Guess Which in a real browser: typed questions, flipping, guesses, photos,
 // saves and small screens. Also captures docs/screens/guess-which.png.
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 
@@ -30,6 +30,14 @@ const assert = require("node:assert/strict");
     await page.locator(".gw-show").waitFor();
     assert.equal(await down(), 0);
     await page.locator(".gw-stamp.no").waitFor();
+    // The computer asks back, and waits for a person to answer it. A wrong answer is queried, not accepted.
+    await page.locator(".gw-reply").waitFor({ timeout: 15000 });
+    const truth = await page.evaluate(() => GamesBoardOdd.slipped(s.match, false));
+    await button(truth ? "No" : "Yes").click();
+    assert.match(await page.locator(".gw-hint").innerText(), /another look/i);
+    await page.getByLabel("Your answer").fill(truth ? "Yep, guilty!" : "Nope, not at all");
+    await page.keyboard.press("Enter");
+    await page.locator(".told .gw-said").waitFor();
     await page.waitForFunction(() => s.match.current === 0 && $.querySelector("#gw-question"), null, { timeout: 15000 });
     assert.equal(await down(), await page.evaluate(() => s.match.sides[0].flipped.filter(Boolean).length));
     assert.ok(await down() > 0);
@@ -58,6 +66,12 @@ const assert = require("node:assert/strict");
     assert.ok(await page.evaluate(() => validSave(matchSnapshot())));
     await button("Done").click();
     assert.equal(await page.evaluate(() => s.match.current), 1);
+    // Said across the room: the other team only has to press a button.
+    await button("I’ll say it").click();
+    assert.match(await page.locator(".gw-reply").innerText(), /asked out loud/);
+    await button("No").click();
+    await button("Done").click();
+    await page.evaluate(() => { s.match.current = 1; faces(); });
     // The mystery face is only shown after a warning.
     const secret = await page.evaluate(() => GuessWhichFaces.people[s.match.sides[1].secret].name);
     await button("Look here").click();

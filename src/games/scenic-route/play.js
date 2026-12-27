@@ -4,7 +4,7 @@ function life() {
   const R = GamesBoardRoad, session = s;
   const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c"].slice(0, teams);
   if (!s.match) {
-    s.match = R.create(teams, { action:shuffle(R.actions.map((_, i) => i)), risky:shuffle(R.risky.map((_, i) => i)),
+    s.match = R.create(teams, { moment:shuffle(R.moments.map((_, i) => i)), action:shuffle(R.actions.map((_, i) => i)), risky:shuffle(R.risky.map((_, i) => i)),
       degree:shuffle(R.careers.flatMap((c, i) => c.degree ? [i] : [])),
       plain:shuffle(R.careers.flatMap((c, i) => c.degree ? [] : [i])),
       house:shuffle(R.houses.map((_, i) => i)) });
@@ -17,6 +17,7 @@ function life() {
     start:"Choose college, with a tuition loan and better careers later, or start working now.",
     payday:"Collect your salary when you pass or land here.",
     action:"Draw an action card. You might collect or pay.",
+    moment:"Collect a life moment. What it is worth stays secret until the end.",
     risky:"Draw a risky card: bigger wins and bigger losses.",
     baby:"A baby joins your car. Each child is worth " + money(R.childBonus) + " at the end.",
     twins:"Twins join your car. That is two children.",
@@ -67,7 +68,7 @@ function life() {
   companion = {
     session,
     together:() => false,
-    open:i => busy || g.phase === "over" || i !== g.current || playsAsBot(i) ? [] : ["go"],
+    open:i => busy || GamesBoardBeat.holding(s) || g.phase === "over" || i !== g.current || playsAsBot(i) ? [] : ["go"],
     act(i, kind, value) {
       if (!this.open(i).includes(kind) || !Array.isArray(value) || value[0] !== s.step) return broadcast();
       const n = value[1];
@@ -82,16 +83,16 @@ function life() {
     },
     view(i) {
       const state = busy ? prior : g;
-      return { kind:"road", step:s.step, seat:i, busy, current:state.current, phase:state.phase, round:state.round, bot:playsAsBot(state.current),
+      return { kind:"road", step:s.step, seat:i, busy:busy || GamesBoardBeat.holding(s), current:state.current, phase:state.phase, round:state.round, bot:playsAsBot(state.current),
         offer:state.current === i ? state.offer?.cards || [] : [], card:!busy && drawn?.seat === i && state.current === i ? drawn : null,
-        news:named(state.log.at(-1) || ""), players:state.players.map((p, k) => ({ ...p, name:player(k), color:colors[k], worth:R.worth(state, k) })) };
+        news:named(state.log.at(-1) || ""), players:state.players.map((p, k) => ({ ...p, moments:p.moments.length, name:player(k), color:colors[k], worth:R.worth(state, k) - R.memories(p) })) };
     },
   };
   // The rules call everyone Team 1 to Team 4. Show the names the table uses.
   const named = text => text.replace(/\bTeam ([1-4])\b/g, (_, n) => player(n - 1));
 
   function act(action) {
-    if (busy || s !== session) return;
+    if (busy || GamesBoardBeat.holding(s) || s !== session) return;
     clearTimeout(bannerTimer);
     if (action.type === "spin" || (action.type === "retire" && action.dest === 1)) action.spin = rand(10) + 1;
     const mover = g.current, result = R.apply(g, action);
@@ -112,15 +113,35 @@ function life() {
         busy = false;
         s.match = g;
         GamesBoardCover.setBusy(false);
-        if (s === session) render();
+        if (s !== session) return;
+        tell(action, mover);
+        render();
       }, event => {
         if (s === session) show(event, mover);
-      });
+      }, roadQuick() ? .5 : 1);
     } else {
       s.match = g;
+      tell(action, mover);
       render();
       if (result.events.length && s === session && g.phase !== "over") showStill(result.events, mover);
     }
+  }
+  // The turn in words, once the car has stopped and again as the next team takes over.
+  let turnLines = [];
+  function tell(action, mover) {
+    const fresh = GamesBoardBeat.fresh(prior.log, g.log).map(named);
+    turnLines.push(...fresh);
+    if (g.phase === "over") return;
+    const color = colors[mover], who = player(mover) + " · " + money(g.players[mover].cash);
+    if (g.current !== mover) {
+      GamesBoardBeat.play({ session, size:"short", who, color, lines:turnLines.slice(-2), next:player(g.current) + ", " + (g.phase === "fork" ? "choose your road!" : "spin the wheel!"), nextColor:colors[g.current], done:render });
+      turnLines = [];
+      return;
+    }
+    const news = fresh.filter(line => !/ spun \d+$/.test(line));
+    if (!news.length) return;
+    const p = g.players[mover], place = R.spaces[p.pos], big = ["career","house","retire","swap"].includes(action.type) || action.type === "spin" && ["marriage","baby","twins"].includes(place.kind);
+    GamesBoardBeat.play({ session, size:big ? "turn" : "short", who, color, icon:place.icon, lines:news, done:render });
   }
   function showStill(events, mover) {
     const spinEv = events.find(e => e.spin);
@@ -167,6 +188,10 @@ function life() {
     if (event.spin) {
       put("rl-number", `<b>${event.spin}</b>`);
       sfx("knock");
+    } else if (event.deck === "moment") {
+      const memory = R.moments[event.id];
+      put("rl-card rl-memory", `<article><em>Life moment</em><i>${memory.icon}</i><p>${safeText(memory.text)}</p><strong>£ ? ? ?</strong></article>`);
+      sfx("set");
     } else if (event.deck) {
       const card = (event.deck === "risky" ? R.risky : R.actions)[event.id], good = [card.cash, card.each, card.house, card.raise].find(n => n) > 0;
       const place = R.spaces[g.players[mover].pos];
@@ -230,7 +255,7 @@ function life() {
       <span>${p.home ? "Retired · " + R.retirement[p.home.dest].name : careerLine(p)}</span>
       <span>${p.house === null ? "No house" : R.houses[p.house].icon + " " + R.houses[p.house].name + " · sells " + money(R.sale(p))}</span>
       <span>${p.loans ? "Loans " + p.loans + " · owe " + money(p.loans * R.loanRepay) : "No loans"}</span>
-      <div class="rl-crew"><em>${R.passengers(p) + 1} in car</em>${crew}</div></div>`;
+      <div class="rl-crew"><em>${R.passengers(p) + 1} in car</em>${crew}${p.moments.length ? `<b class="rl-stars">⭐ ${p.moments.length} life moment${p.moments.length === 1 ? "" : "s"}</b>` : ""}</div></div>`;
   }
 
   function panelContent() {
@@ -284,7 +309,7 @@ function life() {
       score = R.finalScores(g);
       return finish(g.players.map((p, i) => {
         const t = R.breakdown(g, i);
-        return `<small><b>${player(i)}</b> · cash ${money(t.cash)} + house ${money(t.house)} + children ${money(t.children)} + retirement ${money(t.retirement)} − loans ${money(-t.loans)} = <b>${money(t.total)}</b></small><br>`;
+        return `<small><b>${player(i)}</b> · cash ${money(t.cash)} + house ${money(t.house)} + children ${money(t.children)} + ${p.moments.length} life moments ${money(t.moments)} + retirement ${money(t.retirement)} − loans ${money(-t.loans)} = <b>${money(t.total)}</b></small><br>`;
       }).join(""));
     }
     const [title, prompt, controls] = panelContent(), told = busy ? prior : g, p = told.players[g.current], b = R.spaces[p.pos];
@@ -329,10 +354,10 @@ function life() {
       stage.append(table.canvas);
       if (!busy) table.update(view());
     } else stage.append(roadFlat(g, colors, inspect, picked));
-    const hold = busy ? 0 : coverWait(g.current);
-    if (!busy && automated()) timeout = setTimeout(() => {
+    const waiting = busy || GamesBoardBeat.holding(s), hold = waiting ? 0 : coverWait(g.current);
+    if (!waiting && automated()) timeout = setTimeout(() => {
       if (s === session) act(R.ai(g, s.settings?.skill ?? 1));
-    }, hold + 650);
+    }, hold + GamesBoardBeat.think(650));
   }
   render();
 }

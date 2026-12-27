@@ -2,7 +2,7 @@
 // no phone is ever sent another player's secret. Then a match on one shared screen, a resume and a lost phone.
 const { spawn } = require("node:child_process");
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const server = spawn("python", ["-u", "-c", `import server
 http = server.RoomServer(('127.0.0.1',0),server.Relay)
 print(f'http://127.0.0.1:{http.server_port}{server.ROOM}tv#{server.HOST_KEY}')

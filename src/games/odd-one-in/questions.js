@@ -12,7 +12,7 @@ globalThis.GuessWhichQuestions = (() => {
   const alike = { ginger:["orange"], blonde:["yellow"], dark:["black","brown"], light:["white","yellow"] };
 
   const [hatKind, hatColour] = [p => p.hat?.split(/ (.*)/)[1], p => p.hat?.split(" ")[0]];
-  const isHat = p => p.hat && !["headband","headscarf"].includes(hatKind(p));
+  const isHat = p => p.hat && !["headband","headscarf","crown","helmet"].includes(hatKind(p));
   const hairColour = p => p.hair?.split(" ")[0], beardColour = p => p.beardColour || hairColour(p);
   const glassesColour = p => p.glasses?.split(" ")[0];
   const style = p => p.hair?.split(" ")[1], glasses = kind => p => (p.glasses || "").includes(kind);
@@ -22,7 +22,43 @@ globalThis.GuessWhichQuestions = (() => {
 
   // Subjects are matched greedily in order (exact things before general ones), and all matches in a clause are ANDed.
   // Each has a test, and a colour getter when it makes sense to ask about one.
+  // The wacky pack is asked about first: what somebody is, then the parts no ordinary face has.
+  const tag = name => p => p.tags.split(" ").includes(name), eyeCount = p => p.eyeCount || 2;
+  const oddities = [
+    ...GuessWhichCreatures.people.map(one => ["(?:" + one.is + ")s?", p => p === one]),
+    ["humans?|(?:a )?person|human being", tag("human")],
+    ["animals?|creatures?|beast", tag("animal")],
+    ["dead|undead|died|spooky|haunt(?:s|ed|ing)?", tag("dead")],
+    ["alive|living", p => !tag("dead")(p)],
+    ["magic(?:al)?|spells?", tag("magic")],
+    ["(?:from |in )?(?:outer )?space", tag("space")],
+    ["sea|ocean|water|swim|swims", tag("sea")],
+    ["metal|metallic|armou?r|steel", tag("metal")],
+    ["eat them|food|edible|tasty|eat", tag("food")],
+    ["furry|fur|fluffy", tag("furry")],
+    ["horns?|horned", p => !!p.horns],
+    ["antennae?|antennas|aerials?", p => !!p.antennae],
+    ["pointy ears|pointed ears", p => !!p.pointy],
+    ["fangs?|(?:sharp|pointy) teeth", p => !!p.fangs],
+    ["eye ?-?patch", p => !!p.patch],
+    ["masks?|masked", p => !!p.mask],
+    ["crowns?|tiara", p => hatKind(p) === "crown", hatColour],
+    ["helmets?", p => hatKind(p) === "helmet", hatColour],
+    ["(?:witch(?:'s)?|wizard(?:'s)?|pointy|pointed) hat", p => hatKind(p) === "wizard hat", hatColour],
+    ["pirate(?:'s)? hat", p => hatKind(p) === "pirate hat", hatColour],
+    ["red nose|clown nose", p => !!p.redNose],
+    ["stitches|scars?", p => !!p.stitches],
+    ["bandages?|bandaged", p => !!p.bandages],
+    ["starfish", p => !!p.starfish],
+    ["wart", p => !!p.mole],
+    ["(?:one|1|a single|only one) eyes?|one-eyed", p => eyeCount(p) === 1],
+    ["(?:two|2|both) eyes", p => eyeCount(p) === 2],
+    ["(?:three|3|more than two) eyes", p => eyeCount(p) === 3],
+    ["see (?:their|his|her|a|the) mouth", p => p.mouth !== "hidden"],
+    ["skin|face|bod(?:y|ies)|coloured", () => true, p => p.skin],
+  ];
   const subjects = [
+    ...oddities.map(([text, test, ...rest]) => [text, test, rest[0], undefined, true]),
     ["wom[ae]n|girls?|lady|ladies|female", p => p.who === "woman"],
     ["m[ae]n|boys?|male|guy|bloke|gentlem[ae]n|fella", p => p.who === "man"],
     ["bald|baldy", p => !!p.bald],
@@ -75,13 +111,14 @@ globalThis.GuessWhichQuestions = (() => {
     ["old|older|elderly|wrinkles|wrinkly|pensioner|gran(?:d(?:ma|pa|dad))?(?:ny)?|retired", p => !!p.old],
     ["young|younger", p => !p.old],
     ["tongue", p => p.mouth === "tongue"],
-    ["teeth", p => ["smile","grin"].includes(p.mouth)],
+    ["teeth", p => p.is ? p.mouth === "grin" || !!p.fangs : ["smile","grin"].includes(p.mouth)],
     ["smil(?:e|es|ing|ey)|happy|grin(?:ning)?|cheerful|laugh(?:ing)?|jolly", smiling],
     ["sad|frown(?:ing)?|unhappy|miserable|grumpy|upset|cross", p => p.mouth === "sad"],
     ["shocked|surprised|gasping|open mouth|mouth (?:is )?open", p => p.mouth === "shocked"],
     ["background|backdrop|behind (?:them|him|her)", () => true, p => p.back],
     ["top|shirt|t ?-?shirt|jumper|sweater|dress|clothes|clothing|jacket|outfit", () => true, p => p.top],
-  ].map(([text, test, colour, names]) => ({ match:words(text), test, colour, names:names || alike }));
+  ].map(([text, test, colour, names, wacky]) => ({ match:words(text), test, colour, names:names || alike, wacky }));
+  const skinColour = subjects.find(subject => subject.wacky && subject.colour && subject.match.test("skin"));
   const wears = { match:words("wear(?:s|ing)?|dressed|got on|anything|something"), test:() => null, colour:null, clothes:true };
   const negPattern = /\b(?:no|not|without|never|lack|lacks|lacking|un-?covered)\b|n't\b/;
   const unrecognizedMod = words("big|large|huge|giant|tall|tiny|small|little|thin|thick|wide|narrow|slim|fat|heavy|bushy|pointy|pointed|messy|neat|wavy|oval|rectangular|triangular|flat|long|short|round|square|striped|spotted|checked|plaid|patterned|floral");
@@ -117,6 +154,7 @@ globalThis.GuessWhichQuestions = (() => {
     let remaining = part;
     const found = [];
     for (const subject of subjects) {
+      if (subject.wacky && GuessWhichFaces.pack !== "wacky") continue;
       const re = new RegExp(subject.match.source, "g");
       const m = re.exec(remaining);
       if (!m) continue;
@@ -203,6 +241,10 @@ globalThis.GuessWhichQuestions = (() => {
         part.found = [{ subject:wears, start:-1, end:-1 }];
       }
     });
+    // "Are they green?" means all over, in the wacky pack.
+    if (GuessWhichFaces.pack === "wacky") parts.forEach(part => {
+      if (!part.test && !part.found.length && part.shades.length && /^(?:(?:are|is) (?:they|it|he|she) )?(?:all |mostly |not )?\w+$/.test(part.raw)) part.found = [{ subject:skinColour, start:-1, end:-1 }];
+    });
     // "Don't have blonde or ginger hair" / "aren't wearing a hat or glasses": a leading negation covers bare "or" items.
     const bareVerb = /\b(?:do|does|did|is|are|have|has|got|wear|wears|wearing)\b/;
     const sharedOrNeg = !all && parts.length > 1 && parts[0].not && parts.slice(1).every(p => !p.not && !bareVerb.test(p.raw));
@@ -213,7 +255,7 @@ globalThis.GuessWhichQuestions = (() => {
   }
 
   // Ideas for anyone stuck, and everything the computer knows how to ask.
-  const ideas = ["Are they a woman?", "Are they smiling?", "Are they wearing a hat?", "Do they wear glasses?", "Do they have a beard?", "Do they have facial hair?", "Are they bald?",
+  const crowdIdeas = ["Are they a woman?", "Are they smiling?", "Are they wearing a hat?", "Do they wear glasses?", "Do they have a beard?", "Do they have facial hair?", "Are they bald?",
     "Is their hair black?", "Is their hair brown?", "Is their hair ginger or blonde?", "Do they have long hair?", "Is their hair curly?", "Do they have blue eyes?", "Do they have brown eyes?",
     "Do they have green eyes?", "Are they wearing earrings?", "Are they wearing something red?", "Is their top blue?", "Is their top purple?", "Do they have freckles?", "Are they sad?",
     "Are they wearing a bow tie?", "Is anything round their neck?", "Is their background yellow?", "Is their background pink or purple?", "Are they old?", "Can you see their teeth?",
@@ -226,5 +268,13 @@ globalThis.GuessWhichQuestions = (() => {
     if (whole >= 0 || !said) return said ? whole : -1;
     return names.indexOf(said.replace(/^(?:(?:is|it's|its|are)(?: |$))?(?:(?:it|they|he|she|your person|the person)(?: |$))?(?:called(?: |$))?/, ""));
   }
-  return { understand, ideas, named };
+  // Answers in a player's own words: "Yeah, loads of it" is a yes, "Nope!" is a no, and "hmm" is neither yet.
+  function meant(text) {
+    const said = plain(text);
+    if (/^(?:no|nope|nah|naw|never|not|negative|n|no way|absolutely not|definitely not|(?:they|he|she|it) (?:do not|don't|doesn't|does not|isn't|aren't|hasn't|haven't))(?: |$)/.test(said)) return false;
+    if (/^(?:yes|yep|yeah|yeh|ye|yup|aye|sure|y|ok|correct|true|right|affirmative|of course|absolutely|definitely|indeed|(?:they|he|she|it) (?:do|does|is|are|has|have))(?: |$)/.test(said)) return /^(?:they|he|she|it) \w+ (?:not|no)\b/.test(said) ? false : true;
+    return null;
+  }
+  const ALOUD = "Asked out loud"; // the player says their question across the room instead of typing it
+  return { understand, get ideas() { return GuessWhichFaces.pack === "wacky" ? GuessWhichCreatures.ideas : crowdIdeas; }, named, meant, ALOUD };
 })();

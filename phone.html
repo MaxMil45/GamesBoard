@@ -11,9 +11,11 @@
 <link rel="stylesheet" href="src/games/word-orbit/phone.css">
 <link rel="stylesheet" href="src/games/scenic-route/phone.css">
 <link rel="stylesheet" href="src/games/mafia/phone.css">
+<link rel="stylesheet" href="src/games/bright-sparks/phone.css">
 <link rel="stylesheet" href="src/core/party.css">
 <script src="src/core/voice.js"></script>
 <script src="src/core/party.js"></script>
+<script src="src/core/beat.js"></script>
 <script src="src/games/harbour-street/flags.js"></script>
 <style>
   @font-face {font-family:Atlas;src:url(src/fonts/fraunces.woff2)}
@@ -36,7 +38,7 @@
   #profile h1 {font-size:40px}
   #profile p {margin:0;color:var(--soft)}
   #name {width:100%;font-size:22px;min-height:62px;background:#08161c;border:2px solid #35606f}
-  #badges,#seats {display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  #badges,#seats {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
   #badges button {padding:0;font-size:27px;aspect-ratio:1}
   #seats {grid-template-columns:repeat(3,1fr)}
   #seats button {border-bottom:5px solid var(--seat);line-height:1.2}
@@ -61,6 +63,16 @@
   #night li {display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card)}
   #night li + li {margin-top:6px}
   #night .top {background:var(--me);color:#0b1d25;font-weight:800}
+  #pad .box {display:grid;justify-items:center;align-content:center;gap:4px;min-height:104px;font-size:17px;font-weight:800;box-shadow:inset 0 -6px 0 #0004}
+  #pad .box i {font:38px/1.15 "Segoe UI Emoji","Apple Color Emoji",sans-serif}
+  #pad.shelf .box:last-child:nth-child(odd) {grid-column:1/-1}
+  /* Before a match: how the game works, one big button, and the options tucked away */
+  .waiting {margin:6px 0 4px}
+  #pad details {grid-column:1/-1}
+  #pad summary {padding:14px;border-radius:14px;background:var(--card);font-weight:650;cursor:pointer}
+  #pad .options {display:grid;gap:8px;margin-top:10px}
+  #pad .options button {text-align:left;min-height:56px}
+  #pad .options small {display:block;font-weight:500}
   .spectator {padding:18px;border-radius:18px;background:var(--card)}
   main > h2 {font-size:32px}
   #turn {margin:6px 0 12px;color:var(--soft)}
@@ -143,19 +155,50 @@
   .frame .across,.frame .down {display:grid;font-size:12px;color:#9fd6f7;text-align:center}
   .frame .across {grid-column:2;grid-template-columns:repeat(10,1fr)}
   .frame .down {grid-template-rows:repeat(10,1fr);align-items:center}
-  .ship {position:absolute;z-index:1;padding:0;min-height:0;border-radius:999px;background:#c3ced8;box-shadow:inset 0 0 0 3px #6d7f8f,0 2px 5px #0008;touch-action:none}
+  .ship {position:absolute;z-index:1;padding:0;min-height:0;border-radius:8px;background:none center/100% 100% no-repeat;filter:drop-shadow(0 3px 3px #0009);touch-action:none}
   .ship:active {transform:none}
-  .ship.held {z-index:2;background:#ffd977;box-shadow:inset 0 0 0 3px #a37210,0 8px 18px #000a}
-  .ship.bad {background:#d8453b;box-shadow:inset 0 0 0 3px #6d1511}
-  .mini .ship {box-shadow:none}
+  .ship.held {z-index:2;background-color:#ffd97755;filter:drop-shadow(0 10px 8px #000b)}
+  .ship.picked {background-color:#ffd97740;outline:3px solid #ffd977;outline-offset:-1px}
+  .ship.bad {background-color:#ff3b2ecc}
+  .mini .ship {filter:none}
   .mini > i.miss,.mini > i.hit,.mini > i.down {position:relative;z-index:2}
   .mini > i.miss {background:radial-gradient(#e8f1f8 42%,#0000 46%)}
-  .mini .ship.sunk {background:#7d2f2a}
-  .tray {display:flex;flex-wrap:wrap;gap:10px;min-height:44px;margin:14px 0}
-  .tray .ship {position:static;height:34px}
+  .mini .ship.sunk {filter:brightness(.45) sepia(1) saturate(4) hue-rotate(-25deg)}
+  .tray {display:flex;flex-wrap:wrap;gap:6px 10px;margin:12px 0}
+  .tray .ship {position:static;height:40px}
   .foes {display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0;color:var(--soft);font-size:14px}
   .foes s {color:#ff9c90}
   .fire {width:100%;min-height:76px;font-size:26px}
+  /* Special bombs, chosen before aiming */
+  .ammo {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 0}
+  .ammo button {display:grid;justify-items:center;gap:2px;min-height:68px;padding:8px 2px;font-size:13px;line-height:1.15}
+  .ammo button b {font-size:25px;line-height:1}
+  .ammo button.on {background:#ffd977;color:#1d1503;box-shadow:0 0 0 3px #fff}
+  .ammo button:disabled {opacity:.35}
+  .hint {min-height:1.3em;margin:8px 0;color:var(--soft);font-size:15px;text-align:center}
+  .chart > i.area {background-color:#ff9a3ccc}
+  .chart > i.area.ping {background-color:#45ffb588}
+  .chart > i.scan {box-shadow:inset 0 0 0 99px #45ffb52e}
+  .chart > i.scan[data-found] {position:relative}
+  .chart > i.scan[data-found]::after {content:attr(data-found);position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;color:#d8fff0;font:900 20px/1 system-ui;font-style:normal;text-shadow:0 1px 3px #000}
+  #rotate {width:100%;min-height:62px;margin:0 0 10px;font-size:20px}
+
+  /* A hit or a sinking fills the whole phone */
+  .strike {position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:10px;overflow:hidden;pointer-events:none;text-align:center;animation:strike-bg var(--ms) ease-out both}
+  .strike i {position:absolute;top:50%;left:50%;width:120vw;height:120vw;margin:-60vw 0 0 -60vw;border-radius:50%;background:radial-gradient(closest-side,#fffbe0,#ffd25a 26%,#ff7a18 54%,#c4210c99 76%,transparent);animation:strike-burst var(--ms) cubic-bezier(.1,.8,.3,1) both}
+  .strike u {position:absolute;top:50%;left:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(#fff3b0,#ff8a1c 60%,#c4210c);animation:strike-ember calc(var(--ms)*.85) cubic-bezier(.1,.7,.4,1) both}
+  .strike strong {position:relative;font-size:min(27vw,150px);line-height:.9;color:#fff;letter-spacing:-.02em;text-shadow:0 5px 0 #7c1206,0 0 34px #000;animation:strike-word var(--ms) cubic-bezier(.2,1.6,.4,1) both}
+  .strike span {position:relative;padding:8px 18px;border-radius:99px;background:#1a0503d9;color:#ffe9c4;font-size:21px;font-weight:800;animation:strike-word var(--ms) cubic-bezier(.2,1.6,.4,1) .08s both}
+  .strike.ours i {filter:hue-rotate(-18deg) saturate(1.4)}
+  @keyframes strike-bg {0% {background:#fff} 12% {background:#ff6a10e6} 65% {background:#3a0a04e6} 100% {background:transparent}}
+  @keyframes strike-burst {0% {transform:scale(.05);opacity:1} 70% {opacity:.7} 100% {transform:scale(1.7);opacity:0}}
+  @keyframes strike-ember {0% {transform:rotate(var(--a)) translateX(0)} 100% {transform:rotate(var(--a)) translateX(var(--far)) scale(.2);opacity:0}}
+  @keyframes strike-word {0% {transform:scale(.1) rotate(-14deg);opacity:0} 22% {transform:scale(1.15) rotate(-5deg);opacity:1} 34%,78% {transform:scale(1) rotate(-5deg);opacity:1} 100% {transform:scale(1.25) rotate(-5deg);opacity:0}}
+  @media (prefers-reduced-motion:reduce) {
+    .strike i,.strike u {display:none}
+    .strike,.strike strong,.strike span {animation:none}
+    .strike {background:#3a0a04e6}
+  }
   .two {display:grid;grid-template-columns:1fr 2fr;gap:10px}
   .two button {min-height:66px;font-size:19px}
 
@@ -237,6 +280,7 @@
 </div>
 <section id="deal" hidden aria-label="Trade"></section>
 <section id="sale" hidden aria-label="Auction"></section>
+<aside id="beat" role="status" hidden></aside>
 <script>
   const el = id => document.getElementById(id);
   const box = el("pad"), msg = el("turn"), nameInput = el("name"), profile = el("profile");
@@ -408,6 +452,7 @@
       el("connection").textContent = "●";
       el("connection").setAttribute("aria-label", "Connected");
       el("connection").title = "Connected";
+      for (const note of [el("call"), statusNote]) if (note?.textContent === LOST) note.textContent = "";
       if (eager && wanted) el("join").click();
     }).catch(() => {
       el("connection").textContent = "Reconnecting…";
@@ -432,12 +477,13 @@
   }
   const money = n => "£" + n.toLocaleString("en-GB");
   const actionId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(v => v.toString(16).padStart(2, "0")).join("");
+  const LOST = "Connection lost. Watch the TV.";
   async function send(kind, value) {
     try {
       const res = await request("acts", {seat:mySeat, kind, value, id:actionId()});
       if (!res.ok && res.status !== 409 && kind !== "cheer") (el("call") || statusNote).textContent = "Not sent. Try again.";
     } catch {
-      (el("call") || statusNote).textContent = "Connection lost. Watch the TV.";
+      (el("call") || statusNote).textContent = LOST;
     }
   }
   // Table talk: a cheer or a tease that floats across the TV, whoever's turn it is.
@@ -594,8 +640,57 @@
       return line;
     }));
   }
-  let aim = -1, dragging = false, waiting = null, shotsSeen = -1;
+  let aim = -1, dragging = false, waiting = null, shotsSeen = -1, ammo = 0, picked = -1;
+  // The five ships seen from above, bow to the right, drawn on squares of 100. Same order as the fleet.
+  const hull = (d, fill, line) => `<path d="${d}" fill="${fill}" stroke="${line}" stroke-width="5" stroke-linejoin="round"/>`;
+  const gun = (x, size, dir = 1) => `<g stroke="#26323e" stroke-width="4"><path d="M${x} 43h${dir * size * 1.6}M${x} 57h${dir * size * 1.6}" stroke-width="7"/><circle cx="${x}" cy="50" r="${size}" fill="#8495a6"/></g>`;
+  const jet = (x, y) => `<path d="M${x} ${y}l-20 -4 -9 -11h-7l4 11h-8l-5 -5h-4l3 9 -3 9h4l5 -5h8l-4 11h7l9 -11z" fill="#f4f8fb" stroke="#33414e" stroke-width="2"/>`;
+  const blueprints = [
+    // Carrier: a wide flat deck, a slanted runway, parked jets and the island to one side.
+    hull("M10 22L70 10H400L488 34V62L410 90H60L10 78Z", "#59646f", "#1f2830") +
+      `<path d="M26 74L470 40" stroke="#ffd44d" stroke-width="5"/><path d="M30 62L300 41" stroke="#fff" stroke-width="4" stroke-dasharray="22 14"/>` +
+      `<rect x="250" y="66" width="86" height="21" rx="5" fill="#cbd6df" stroke="#26323e" stroke-width="4"/><rect x="270" y="70" width="30" height="11" fill="#5db7e8"/><circle cx="322" cy="76" r="6" fill="#d8453b"/>` +
+      jet(150, 30) + jet(205, 28) + jet(430, 58) + jet(110, 84) + `<text x="370" y="38" font-family="Arial" font-weight="900" font-size="30" fill="#fff">01</text>`,
+    // Battleship: a long armoured hull with three big gun turrets and two funnels.
+    hull("M8 34Q8 18 30 17H270Q350 18 392 50Q350 82 270 83H30Q8 82 8 66Z", "#8fa0b0", "#26323e") + `<path d="M24 30H272Q325 32 358 50Q325 68 272 70H24Z" fill="#b98d57"/>` +
+      `<rect x="140" y="28" width="92" height="44" rx="10" fill="#dbe4ea" stroke="#26323e" stroke-width="4"/><circle cx="162" cy="50" r="10" fill="#26323e"/><circle cx="188" cy="50" r="10" fill="#26323e"/><rect x="204" y="36" width="18" height="28" rx="4" fill="#5db7e8"/>` +
+      gun(62, 17, -1) + gun(256, 16) + gun(302, 15),
+    // Cruiser: slim and quick, a red stripe, missile hatches and a helicopter pad.
+    hull("M8 36Q8 24 24 23H196Q250 26 292 50Q250 74 196 77H24Q8 76 8 64Z", "#b9c7d2", "#26323e") + `<circle cx="44" cy="50" r="21" fill="#3f6f55" stroke="#fff" stroke-width="4"/><path d="M36 40v20M52 40v20M36 50h16" stroke="#fff" stroke-width="5"/>` +
+      `<rect x="80" y="32" width="68" height="36" rx="8" fill="#eef3f6" stroke="#26323e" stroke-width="4"/><rect x="126" y="38" width="13" height="24" fill="#5db7e8"/><circle cx="99" cy="50" r="9" fill="#d8453b"/>` +
+      `<g fill="#6d7f8f" stroke="#26323e" stroke-width="3"><rect x="160" y="37" width="12" height="12"/><rect x="160" y="52" width="12" height="12"/><rect x="176" y="37" width="12" height="12"/><rect x="176" y="52" width="12" height="12"/></g><path d="M208 28L222 72" stroke="#d8453b" stroke-width="10"/>` + gun(238, 11),
+    // Submarine: a dark rounded body with fins, a conning tower and a propeller.
+    `<path d="M40 16L62 40V60L40 84Z M150 24H180V76H150Z" fill="#1c3b45" stroke="#0a1a20" stroke-width="4"/>` + hull("M22 50Q40 26 90 26H236Q290 28 292 50Q290 72 236 74H90Q40 74 22 50Z", "#2f6472", "#0a1a20") +
+      `<path d="M70 38H240" stroke="#7fc3cf" stroke-width="5" stroke-linecap="round" opacity=".6"/><rect x="136" y="37" width="66" height="26" rx="13" fill="#18323b" stroke="#0a1a20" stroke-width="4"/><circle cx="184" cy="50" r="6" fill="#ffd44d"/><circle cx="160" cy="50" r="5" fill="#7fc3cf"/>` +
+      `<path d="M12 28V72" stroke="#d7a441" stroke-width="9" stroke-linecap="round"/><circle cx="252" cy="50" r="8" fill="none" stroke="#7fc3cf" stroke-width="4"/>`,
+    // Destroyer: small and sharp, one gun, a radar dish and depth charges at the stern.
+    hull("M8 36Q8 27 20 26H112Q160 30 193 50Q160 70 112 74H20Q8 73 8 64Z", "#7f97a8", "#26323e") + `<rect x="58" y="34" width="52" height="32" rx="8" fill="#e4ecf1" stroke="#26323e" stroke-width="4"/><rect x="94" y="39" width="11" height="22" fill="#5db7e8"/>` +
+      `<path d="M68 42Q80 50 68 58" fill="none" stroke="#d8453b" stroke-width="5"/><g fill="#d7a441" stroke="#26323e" stroke-width="3"><circle cx="24" cy="40" r="6"/><circle cx="24" cy="60" r="6"/><circle cx="40" cy="50" r="6"/></g>` + gun(134, 12),
+  ];
+  const drawings = {};
+  const paintShip = (node, ship) => {
+    const across = ship.across !== false, long = ship.length * 100, key = ship.kind + (across ? "a" : "d");
+    drawings[key] ||= "url('data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 ${across ? long + " 100" : "100 " + long}">` +
+      (across ? blueprints[ship.kind] : `<g transform="translate(100 0) rotate(90)">${blueprints[ship.kind]}</g>`) + "</svg>").replace(/'/g, "%27") + "')";
+    node.style.backgroundImage = drawings[key];
+  };
+  // Everything stops for a hit: the phone fills with fire and says what happened.
+  function strike(word, note, ours, big) {
+    document.querySelector(".strike")?.remove();
+    const layer = make("div", "strike" + (ours ? " ours" : ""), make("i"), ...Array.from({ length:big ? 18 : 10 }, (_, k) => {
+      const ember = make("u");
+      ember.style.setProperty("--a", k * 360 / (big ? 18 : 10) + "deg");
+      ember.style.setProperty("--far", 45 + k * 13 % 40 + "vmax");
+      return ember;
+    }), make("strong", "", word), make("span", "", note));
+    const ms = big ? 2400 : 1400;
+    layer.style.setProperty("--ms", ms + "ms");
+    layer.setAttribute("aria-hidden", "true");
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), ms);
+  }
   const place = (node, ship) => {
+    paintShip(node, ship);
     node.style.left = ship.cell % 10 * 10 + "%";
     node.style.top = Math.floor(ship.cell / 10) * 10 + "%";
     node.style.width = (ship.across ? ship.length : 1) * 10 + "%";
@@ -625,32 +720,70 @@
     waiting = null;
     document.querySelector("main > h2").hidden = msg.hidden = true;
     el("more").replaceChildren();
-    if (d.phase === "place") { shotsSeen = 0; aim = -1; return drawHarbour(d); }
+    d.ships.forEach((ship, k) => { ship.kind = k; });
+    if (d.phase === "place") { shotsSeen = 0; aim = -1; ammo = 0; return drawHarbour(d); }
     if (d.last && shotsSeen !== d.shots && !d.busy) {
-      if (shotsSeen >= 0) buzz(d.last.result === "miss" ? 25 : d.last.mine ? [50,40,50] : [260,60,260]);
+      if (shotsSeen >= 0) {
+        const l = d.last, sunk = l.result === "sunk";
+        buzz(l.result === "miss" ? 25 : sunk ? [400,80,200,80,500] : l.mine ? [90,40,140] : [260,60,260]);
+        if (l.result !== "miss") strike(sunk ? "SUNK!" : l.hits > 1 ? l.hits + " HITS!" : "HIT!", l.mine ? (sunk ? "You sank the " + l.ship : "Direct hit at " + l.square) : (sunk ? "Your " + l.ship + " went down" : "Your " + l.ship + " is burning"), !l.mine, sunk);
+      }
       shotsSeen = d.shots;
     }
     const last = d.last, now = Boolean(last);
-    const own = d.rows.join("").split("").map((c, i) => ({ M:"miss", H:"hit", K:"down" }[c] || "") + (now && !last.mine && last.cell === i ? " new" : ""));
-    const theirs = [...d.target].map((v, i) => ["", "miss", "hit", "down"][v] + (now && last.mine && last.cell === i ? " new" : ""));
-    const news = d.busy ? "Shell in the air…" : !last ? "First shot of the battle" : last.mine ?
+    const own = d.rows.join("").split("").map((c, i) => ({ M:"miss", H:"hit", K:"down" }[c] || "") + (now && !last.mine && (last.cells || [last.cell]).includes(i) ? " new" : ""));
+    const theirs = [...d.target].map((v, i) => ["", "miss", "hit", "down"][v] + (now && last.mine && (last.cells || [last.cell]).includes(i) ? " new" : ""));
+    const news = d.busy ? "Shell in the air…" : !last ? "First shot of the battle" :
+      last.sonar ? (last.mine ? "Sonar near " + last.square + ": " + last.found + (last.found === 1 ? " ship square" : " ship squares") : "They used sonar near " + last.square) :
+      last.bomb ? (last.mine ? "Your " : "Their ") + last.bomb.toLowerCase() + (last.result === "sunk" ? " sank " + (last.mine ? "the " : "your ") + last.ship + "!" : last.hits ? " hit " + last.hits + (last.hits === 1 ? " square" : " squares") : " hit nothing") : last.mine ?
       (last.result === "miss" ? "You missed at " : last.result === "hit" ? "You hit something at " : "You sank the " + last.ship + " at ") + last.square :
       (last.result === "miss" ? "They missed at " : last.result === "hit" ? "Your " + last.ship + " is hit at " : "They sank your " + last.ship + " at ") + last.square;
     const title = d.mine ? "Your shot" : d.busy ? "Watch the TV" : d.foe.name + " is aiming";
-    if (aim >= 0 && d.target[aim] !== "0") aim = -1;
+    const arms = d.bombs || [];
+    if (ammo && !arms.some(b => b.value === ammo && b.left)) ammo = 0;
+    const weapon = () => arms.find(b => b.value === ammo);
+    // Where the chosen weapon can touch. The TV works out what really happens.
+    const area = cell => {
+      const kind = weapon()?.id, row = Math.floor(cell / 10), col = cell % 10;
+      return Array.from({ length:100 }, (_, i) => i).filter(i => {
+        const dr = Math.abs(Math.floor(i / 10) - row), dc = Math.abs(i % 10 - col);
+        return kind === "torpedo" ? !dr : kind === "sonar" ? dr < 2 && dc < 2 : kind === "blast" ? dr + dc < 2 : i === cell;
+      });
+    };
+    const open = cell => area(cell).some(i => d.target[i] === "0");
+    if (aim >= 0 && !open(aim)) aim = -1;
     const grid = chart(theirs, [], d.mine ? "" : "wait"), fire = make("button", "primary fire");
+    const hint = make("p", "hint"), rack = make("div", "ammo");
+    for (const scan of d.scans || []) [...grid.children].forEach((sq, i) => {
+      if (Math.abs(Math.floor(i / 10) - Math.floor(scan.cell / 10)) > 1 || Math.abs(i % 10 - scan.cell % 10) > 1) return;
+      sq.classList.add("scan");
+      if (i === scan.cell) sq.dataset.found = scan.found;
+    });
+    if (arms.length) for (const b of [{ value:0, name:"Shell", icon:"🎯", left:true }, ...arms]) {
+      const pick = make("button", "", make("b", "", b.icon), b.name);
+      pick.dataset.ammo = b.value;
+      pick.disabled = !b.left;
+      pick.onclick = () => { ammo = b.value; if (aim >= 0 && !open(aim)) aim = -1; buzz(12); paint(); };
+      rack.append(pick);
+    }
     const paint = () => {
+      const target = aim >= 0 && ammo ? area(aim) : [];
+      for (const b of rack.children) b.classList.toggle("on", Number(b.dataset.ammo) === ammo);
+      hint.textContent = weapon()?.note || (arms.length ? "One ordinary shot. Each special works once." : "Slide or tap to aim, then fire.");
       [...grid.children].forEach((sq, i) => {
-        sq.classList.toggle("aim", i === aim);
+        sq.classList.toggle("aim", i === aim && !ammo);
+        sq.classList.toggle("area", target.includes(i));
+        sq.classList.toggle("ping", weapon()?.id === "sonar");
         sq.classList.toggle("line", aim >= 0 && i !== aim && (i % 10 === aim % 10 || Math.floor(i / 10) === Math.floor(aim / 10)));
       });
       fire.disabled = !d.mine || aim < 0;
-      fire.textContent = aim < 0 ? (d.mine ? "Pick a square" : "Pick your next square") : d.mine ? "Fire at " + square(aim) : "Next: " + square(aim);
+      const special = weapon();
+      fire.textContent = special && aim >= 0 && d.mine ? special.icon + " " + special.name + (special.id === "torpedo" ? " along row " + square(aim)[0] : " at " + square(aim)) : aim < 0 ? (d.mine ? "Pick a square" : "Pick your next square") : d.mine ? "Fire at " + square(aim) : "Next: " + square(aim);
     };
     // Slide a finger over the chart to move the crosshair. Nothing is fired until the button is pressed.
     const track = e => {
       const at = squareAt(grid, e), cell = at.row * 10 + at.col;
-      if (at.inside && cell !== aim && d.target[cell] === "0") { aim = cell; buzz(8); paint(); }
+      if (at.inside && cell !== aim && open(cell)) { aim = cell; buzz(8); paint(); }
     };
     grid.onpointerdown = e => { grid.setPointerCapture(e.pointerId); track(e); };
     grid.onpointermove = e => { if (grid.hasPointerCapture(e.pointerId)) track(e); };
@@ -658,13 +791,13 @@
       fire.disabled = true;
       fire.textContent = "Fired";
       buzz(40);
-      send("fire", d.shots * 100 + aim);
+      send("fire", ammo * 100000 + d.shots * 100 + aim);
       setTimeout(() => { if (fire.isConnected) paint(); }, 2500);
     };
     paint();
     const foes = make("div", "foes", make("span", "", d.foe.name + ":"), ...d.foes.map(ship => make(ship.sunk ? "s" : "span", "", ship.name + " " + ship.length)));
     el("game").replaceChildren(make("div", "bridge", chart(own, d.ships, "mini"), make("div", "", make("h2", "", title), make("p", "", news), d.left ? make("p", "", d.left + (d.left === 1 ? " shot left" : " shots left")) : null)),
-      framed(grid), foes, fire);
+      framed(grid), ...(arms.length ? [rack] : []), hint, fire, foes);
   }
   // Placing the fleet: drag a ship to move it, tap it to turn it.
   function drawHarbour(d) {
@@ -676,17 +809,28 @@
       return !cells(ship, cell, across).some(c => used.has(c));
     };
     const settle = (ship, k) => send("place", k * 1000 + ship.cell * 10 + (ship.across ? 1 : 0));
-    const note = make("p", "", d.ready ? (d.foeReady ? "" : "Waiting for " + d.foe.name + ".") : "Drag to move. Tap to turn.");
+    const note = make("p", "", d.ready ? (d.foeReady ? "" : "Waiting for " + d.foe.name + ".") : "Drag to move. Tap a ship to turn it.");
+    // Turn around the first square. If that spot is taken or off the chart, use the nearest one that fits.
+    const turned = ship => {
+      const across = !ship.across, r0 = Math.floor(ship.cell / 10), c0 = ship.cell % 10;
+      const spots = [...Array(100).keys()].filter(c => free(ship, c, across))
+        .sort((a, b) => Math.abs(Math.floor(a / 10) - r0) + Math.abs(a % 10 - c0) - Math.abs(Math.floor(b / 10) - r0) - Math.abs(b % 10 - c0));
+      if (!spots.length) return false;
+      ship.across = across;
+      ship.cell = spots[0];
+      return true;
+    };
     ships.forEach((ship, k) => {
-      const node = make("button", "ship");
+      const node = make("button", "ship" + (k === picked && ship.cell >= 0 && !d.ready ? " picked" : ""));
       node.setAttribute("aria-label", ship.name + ", " + ship.length + " squares");
       node.disabled = d.ready;
       node.style.opacity = 1;
       if (ship.cell >= 0) { place(node, ship); grid.append(node); }
-      else { node.style.width = ship.length * 34 + "px"; tray.append(node); }
+      else { node.style.width = ship.length * 40 + "px"; paintShip(node, { ...ship, across:true }); tray.append(node); }
       node.onpointerdown = e => {
         e.preventDefault();
         dragging = true;
+        picked = k;
         node.setPointerCapture(e.pointerId);
         const start = { ...ship }, x = e.clientX, y = e.clientY, box = node.getBoundingClientRect();
         const grip = Math.max(0, Math.min(ship.length - 1, Math.floor((ship.across ? (x - box.left) / box.width : (y - box.top) / box.height) * ship.length)));
@@ -702,7 +846,7 @@
           }
           if (at.row < -1) return;
           // The finger stays on the ship in the tray, so a copy is laid on the chart instead of moving it.
-          if (shown === node && start.cell < 0) { shown = make("div", "ship"); grid.append(shown); node.style.opacity = 0; }
+          if (shown === node && start.cell < 0) { shown = make("div", "ship"); paintShip(shown, ship); grid.append(shown); node.style.opacity = 0; }
           shown.classList.add("held");
           const clamp = (n, max) => Math.max(0, Math.min(max, n));
           const col = clamp(at.col - (ship.across ? grip : 0), 10 - (ship.across ? ship.length : 1));
@@ -717,12 +861,7 @@
           if (!node.isConnected) return;
           let ok = !cancelled;
           const putBack = moved && start.cell < 0 && ship.cell < 0;
-          if (ok && !moved && start.cell >= 0) {
-            // Turn around the first square, sliding back onto the chart if the ship would hang off it.
-            ship.across = !ship.across;
-            const row = Math.min(Math.floor(ship.cell / 10), 10 - (ship.across ? 1 : ship.length)), col = Math.min(ship.cell % 10, 10 - (ship.across ? ship.length : 1));
-            ship.cell = row * 10 + col;
-          } else if (ok && !moved) {
+          if (ok && !moved && start.cell >= 0) turned(ship); else if (ok && !moved) {
             ship.cell = -1;
             for (const across of [true, false]) {
               const slot = [...Array(100).keys()].find(c => free(ship, c, across));
@@ -747,7 +886,17 @@
     ready.onclick = () => { ready.disabled = true; send("ready"); setTimeout(() => { ready.disabled = false; }, 2500); };
     const head = make("div", "say", make("h2", "", d.ready ? "Fleet hidden" : "Hide your fleet"), note);
     head.style.margin = "0 0 14px";
-    el("game").replaceChildren(head, framed(grid), ...(d.ready ? [] : [tray, make("div", "two", mix, ready)]));
+    const chosen = ships[picked]?.cell >= 0 ? picked : -1, turn = make("button", "", chosen < 0 ? "↻ Pick a ship to rotate" : "↻ Rotate " + ships[chosen].name);
+    turn.id = "rotate";
+    turn.disabled = chosen < 0;
+    turn.onclick = () => {
+      const ship = ships[chosen];
+      if (!turned(ship)) { note.textContent = "No room to turn there."; return buzz(120); }
+      buzz(15);
+      settle(ship, chosen);
+      drawFleet({ ...d, ships });
+    };
+    el("game").replaceChildren(head, framed(grid), ...(d.ready ? [] : [...(tray.children.length ? [tray] : []), turn, make("div", "two", mix, ready)]));
   }
   // Offers can be put together at any time, whoever's turn it is.
   let deal = null, dealSeen = "";
@@ -817,11 +966,12 @@
   }
   // These games bring their own rules and art to the phone, fetched once a match needs them.
   const screens = {
-    isles:{ folder:"crown-isles", files:["board-data","lost-data","engine","map","lost-map","phone"], ready:() => islesPhone },
+    isles:{ folder:"crown-isles", files:["board-data","lost-data","orbit","engine","map","lost-map","phone"], ready:() => islesPhone },
     know:{ folder:"last-card", files:["engine","cards","phone"], ready:() => KnowCards.ready.then(() => knowPhone) },
-    faces:{ folder:"odd-one-in", files:["faces","questions","phone"], ready:() => facesPhone },
+    faces:{ folder:"odd-one-in", files:["creatures","faces","questions","phone"], ready:() => facesPhone },
     codewords:{ folder:"word-orbit", files:["board-data","phone"], ready:() => wordsPhone },
     mafia:{ folder:"mafia", files:["engine","phone"], ready:() => mafiaPhone },
+    quiz:{ folder:"bright-sparks", files:["show-phone"], ready:() => quizPhone },
     road:{ folder:"scenic-route", files:["board-data","engine","phone"], ready:() => roadPhone },
   };
   let screenNow = null;
@@ -907,8 +1057,25 @@
     page.replaceChildren(make("div", "label", "Tonight"), make("ol", "", ...list.map(([name, wins]) =>
       make("li", best && wins === best ? "top" : "", make("span", "", (best && wins === best ? "👑 " : "") + name), make("b", "", wins + (wins === 1 ? " win" : " wins"))))));
   }
+  let optionsOpen = false, beatTimer;
+  // The TV is telling everyone what just happened. The phone says it too, over buttons that are not in use yet.
+  function drawBeat(news, age) {
+    clearTimeout(beatTimer);
+    const sheet = el("beat"), left = news ? news.left - age : 0;
+    if (left <= 0) {
+      sheet.hidden = true;
+      sheet.replaceChildren();
+      return;
+    }
+    const told = JSON.stringify([news.who, news.lines, news.next]);
+    if (sheet.hidden || sheet.dataset.told !== told) sheet.replaceChildren(GamesBoardBeat.card(news));
+    sheet.dataset.told = told;
+    sheet.hidden = false;
+    beatTimer = setTimeout(() => { sheet.hidden = true; }, left);
+  }
   function render(data, n) {
-    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road","mafia"].includes(data.dashboard?.kind)) buzz(35);
+    drawBeat(data.beat, data.age || 0);
+    if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road","mafia","quiz"].includes(data.dashboard?.kind)) buzz(35);
     last = data.id;
     sides = Array.isArray(data.sides) ? data.sides : [];
     identity();
@@ -1022,14 +1189,36 @@
     if (!profile.hidden) el("sale").hidden = el("deal").hidden = true;
     statusNote.textContent = "";
     drawNight(data);
-    box.className = data.title === "Trivial Chase" ? "quiz" : data.controls.length > 10 && data.title !== "Oligopoly" ? "words" : "";
+    // The TV is on a game's setup page: explain the game here and keep the TV's options out of the way.
+    const setup = data.controls.some(c => (c.style || "").split(" ").includes("setup-start"));
+    box.className = data.title === "Trivial Chase" && !setup ? "quiz" : data.controls.length > 10 && data.title !== "Oligopoly" && !setup ? "words" : data.title === "GamesBoard" ? "shelf" : "";
+    const options = make("div", "options");
+    if (setup) {
+      msg.textContent = "Up next. Follow the TV, or start from here.";
+      const page = make("div", "waiting");
+      page.append(GamesBoardParty.steps(data.title + (data.controls.some(c => c.label.startsWith("Style · Gem wheel")) ? " wheel" : "")));
+      el("game").replaceChildren(page);
+      const more = make("details", "", make("summary", "", "Change players or options"), options);
+      more.open = optionsOpen;
+      more.ontoggle = () => { optionsOpen = more.open; };
+      box.append(more);
+    } else if (data.controls.length) optionsOpen = false;
     for (const c of trivial || fleet || world ? [] : data.controls) {
       // Deeds and trades have their own place on the phone, so the TV's buttons for them are not needed here.
       if (data.dashboard?.kind === "oligopoly" && (data.dashboard.offer || ["My deeds","Trade"].includes(c.label))) continue;
       const b = document.createElement("button");
-      b.textContent = c.label;
+      const [label, ...about] = setup ? c.label.split("\n").filter(Boolean) : [c.label];
+      // A seat's picture goes on the same line as its name.
+      b.textContent = about.length && !/[a-z]/i.test(label) ? label + " " + about.shift() : label;
+      if (about.length) b.append(make("small", "", about.join(" ")));
       b.disabled = c.off;
       b.className = c.style;
+      const badge = data.title === "GamesBoard" && GamesBoardParty.badges[label];
+      if (badge) {
+        b.classList.add("box");
+        b.style.background = badge[1];
+        b.prepend(make("i", "", badge[0]));
+      }
       const sendMove = async () => {
         if (busy || joined !== n || data.id !== last) return;
         busy = true;
@@ -1043,7 +1232,9 @@
         }
       };
       b.onclick = sendMove;
-      box.append(b);
+      if (setup && !(c.style || "").includes("setup-start")) options.append(b);
+      else if (setup) box.prepend(b);
+      else box.append(b);
     }
   }
   // The page never changes under a finger: a button swapped out mid-tap would swallow the tap.

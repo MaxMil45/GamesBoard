@@ -1,7 +1,7 @@
 // State contains only plain data. The caller supplies shuffled orders and rolls.
 // The rules read everything about the map from its data, so each map gets its own set. See the end of this file.
 globalThis.RiskyIslesRules = data => {
-  const { territories, continents, seaLinks, cards, startingArmies, tradeValues, tradeIncrement } = data;
+  const { territories, continents, seaLinks, cards, startingArmies, evenStart, tradeValues, tradeIncrement } = data;
   const ids = territories.map(t => t.id);
   const between = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
   const site = x => between(x,0,ids.length-1);
@@ -24,11 +24,13 @@ globalThis.RiskyIslesRules = data => {
     if (!ok) throw new RangeError("Illegal Risky Isles action");
   }
   // rules.draft: teams pick their lands in turns instead of being dealt them.
+  // rules.wild: now and then the world itself takes a hand. See surprise().
+  // rules.even: later teams start with a few more armies, because moving first is worth so much.
   // rules.quick: defenders always roll every die they may, so an attack never waits for them.
-  function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i), { draft = false, quick = false } = {}) {
+  function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i), { draft = false, quick = false, wild = false, even = false } = {}) {
     check(between(count,2,4) && between(limit,0,1000) && permutation(deal,ids.length) &&
       permutation(deck,cards.length));
-    const seats = count === 2 ? 3 : count, owners = [], reserve = Array(count).fill(startingArmies[count]);
+    const seats = count === 2 ? 3 : count, owners = [], reserve = Array.from({length:count},(_,i) => startingArmies[count] + (even ? evenStart[count][i] : 0));
     const armies = ids.map(() => 1);
     deal.forEach((id,i) => {
       const seat = i % seats;
@@ -42,7 +44,7 @@ globalThis.RiskyIslesRules = data => {
       armies[id] = Math.floor(startingArmies[2]/list.length) + (k < startingArmies[2] % list.length ? 1 : 0));
     return { map:data.id, current:0, phase:draft ? "claim" : "setup", quick, round:1, limit, owners, armies, reserve,
       hands:reserve.map(() => []), deck:deck.slice(), discard:[], trades:0, pool:0,
-      conquered:false, forced:false, battle:null, last:null, log:[] };
+      conquered:false, forced:false, battle:null, last:null, log:[], ...(wild ? { wild:{ calm:0 } } : {}), ...(even ? { even:true } : {}) };
   }
 
   function reinforcements(g,p = g.current) {
@@ -216,6 +218,55 @@ globalThis.RiskyIslesRules = data => {
     if (g.armies[from] > 1) g.phase = "advance";
     else if (g.forced) g.phase = "reinforce";
   }
+  // Surprises, for a match that asked for them. They come between actions, never in a battle, and nobody is ever knocked out by one.
+  const CALM = 12, CHANCE = .06;
+  const TALES = {
+    world:{ storm:["Volcano!","Great storm!","Earthquake!"], aid:"Help arrives!", harvest:"Golden harvest!", desert:"Deserters!", revolt:"Uprising!" },
+    lost:{ storm:["Kraken!","Cursed fog!","Volcano!"], aid:"The lost fleet returns!", harvest:"Treasure tide!", desert:"Mutiny!", revolt:"Uprising!" },
+    orbit:{ storm:["Meteor strike!","Solar flare!","Rogue comet!"], aid:"Supply ship!", harvest:"Power surge!", desert:"Crew walkout!", revolt:"Docks rebel!" },
+  };
+  const teamsLeft = g => g.hands.flatMap((_,i) => g.owners.includes(i) ? [i] : []);
+  const inOrder = g => teamsLeft(g).sort((a,b) => owned(g,a).length - owned(g,b).length || a-b);
+  // What an event would do, as the lands it changes: [land, armies, owner]. Null when it cannot happen now.
+  function effect(g,e) {
+    if (!g.wild || !["reinforce","attack","fortify"].includes(g.phase)) return null;
+    const keep = (i,armies) => [i,armies,g.owners[i]], [weakest] = inOrder(g), leader = inOrder(g).at(-1);
+    if (e.kind === "storm" && site(e.at)) {
+      const hit = [e.at,...territories[e.at].neighbours].filter(i => g.armies[i] > 1).map(i => keep(i,Math.ceil(g.armies[i]/2)));
+      return hit.reduce((sum,[i,n]) => sum + g.armies[i]-n,0) > 2 ? hit : null;
+    }
+    if (e.kind === "aid" && site(e.at) && g.owners[e.at] === weakest && border(g,e.at) && owned(g,weakest).length < owned(g,leader).length)
+      return [keep(e.at,g.armies[e.at] + Math.min(8,3+Math.floor(g.round/2)))];
+    if (e.kind === "harvest" && between(e.at,0,continents.length-1)) return continents[e.at].ids.map(i => keep(i,g.armies[i]+1));
+    if (e.kind === "desert" && site(e.at) && g.owners[e.at] < g.hands.length && g.armies[e.at] > 5 && g.armies[e.at] === Math.max(...g.armies.filter((_,i) => !neutral(g,i))))
+      return [keep(e.at,g.armies[e.at]-Math.floor(g.armies[e.at]/3))];
+    if (e.kind === "revolt" && site(e.at) && g.owners[e.at] === leader && owned(g,leader).length > owned(g,weakest).length+2 &&
+        territories[e.at].neighbours.some(i => g.owners[i] === weakest)) return [[e.at,Math.ceil(g.armies[e.at]/2),weakest]];
+    return null;
+  }
+  // The words that go with an event. Teams are T1 to T4, as they are in the log.
+  function tale(g,e) {
+    const words = TALES[data.id === "routes" ? "world" : data.id], [first] = effect(g,e) || [], team = i => neutral(g,i) ? "The neutral army" : "T" + (g.owners[i]+1);
+    const place = e.kind === "harvest" ? continents[e.at].name : territories[e.at].name;
+    return { title:e.kind === "storm" ? words.storm[e.at%3] : words[e.kind], text:{
+      storm:() => place + " and its neighbours lose half their armies",
+      aid:() => team(e.at) + " gets " + (first[1]-g.armies[e.at]) + " new armies in " + place,
+      harvest:() => "One more army for every land in " + place,
+      desert:() => team(e.at) + " loses " + (g.armies[e.at]-first[1]) + " armies in " + place,
+      revolt:() => place + " leaves " + team(e.at) + " and joins T" + (first[2]+1),
+    }[e.kind]() };
+  }
+  // Perhaps something happens. Quiet at first, then a small chance after every action.
+  function surprise(g,random) {
+    if (!g.wild || g.wild.calm < CALM || random() >= CHANCE) return null;
+    const kinds = ["storm","storm","aid","harvest","desert","revolt"];
+    while (kinds.length) {
+      const kind = kinds.splice(Math.floor(random()*kinds.length),1)[0];
+      const list = (kind === "harvest" ? continents.map((_,i) => i) : ids).map(at => ({ type:"event",kind,at })).filter(e => effect(g,e));
+      if (list.length) return list[Math.floor(random()*list.length)];
+    }
+    return null;
+  }
   const open = g => ids.filter(i => g.owners[i] === -1);
   function settle(g,i) {
     g.owners[i] = g.current;
@@ -342,8 +393,21 @@ globalThis.RiskyIslesRules = data => {
         check(g.phase === "fortify");
         endTurn(g);
         break;
+      case "event": {
+        const changes = effect(g,action);
+        check(changes);
+        const { title, text } = tale(g,action);
+        for (const [i,n,owner] of changes) {
+          g.armies[i] = n;
+          g.owners[i] = owner;
+        }
+        g.log.unshift(title + " " + text);
+        g.wild.calm = -1;
+        break;
+      }
       default: check(false);
     }
+    if (g.wild && !["claim","claimAll","deploy"].includes(type)) g.wild.calm++;
     g.log.length = Math.min(g.log.length,4);
     return g;
   }
@@ -744,6 +808,7 @@ globalThis.RiskyIslesRules = data => {
         !["claim","setup","reinforce","attack","defend","advance","fortify"].includes(g.phase) ||
         !between(g.limit,0,1000) || !between(g.round,1,g.limit || 1000000) ||
         g.quick !== undefined && typeof g.quick !== "boolean" || g.matched !== undefined && g.matched !== true ||
+        g.wild !== undefined && !integer(g.wild?.calm) || g.even !== undefined && g.even !== true ||
         !list(g.owners,ids.length,x => between(x,g.phase === "claim" ? -1 : 0,n === 2 ? 2 : n-1)) ||
         g.phase !== "claim" && !g.owners.includes(g.current) || new Set(g.owners).size < 2 && g.phase !== "claim" ||
         !list(g.armies,ids.length,(x,i) => integer(x) && (x>0) === (g.owners[i] >= 0)) ||
@@ -753,7 +818,7 @@ globalThis.RiskyIslesRules = data => {
         !integer(g.trades) || !integer(g.pool) || typeof g.conquered !== "boolean" ||
         typeof g.forced !== "boolean" || !Array.isArray(g.log) || g.log.length > 4 ||
         !g.log.every(line => typeof line === "string" && line.length < 160)) return false;
-    const b = g.battle, r = g.last;
+    const b = g.battle, r = g.last, start = i => startingArmies[n] + (g.even ? evenStart[n][i] : 0);
     if (g.phase === "defend" ? (!b || !legalAttack(g,b.from,b.to,b.count) ||
         g.armies[b.to] < 2) : b !== null) return false;
     if (r !== null && (!site(r?.from) || !territories[r.from].neighbours.includes(r.to) ||
@@ -761,21 +826,21 @@ globalThis.RiskyIslesRules = data => {
     if (g.phase === "advance" && (!r || !g.conquered || g.owners[r.from] !== g.current ||
         g.owners[r.to] !== g.current || g.armies[r.from] < 2)) return false;
     if (g.phase === "claim") return open(g).length > 0 && !g.pool && !g.last && g.owners.every((p,i) => p < 0 || p === n || g.armies[i] === 1) &&
-      g.reserve.every((x,i) => x + owned(g,i).length === startingArmies[n]) &&
+      g.reserve.every((x,i) => x + owned(g,i).length === start(i)) &&
       owned(g,0).length - owned(g,g.current).length === (g.current ? 1 : 0);
     if (g.phase === "setup") return g.reserve[g.current] > 0 && !g.pool && !g.last &&
-      g.reserve.every((x,i) => owned(g,i).reduce((sum,j) => sum+g.armies[j],x) === startingArmies[n]);
+      g.reserve.every((x,i) => owned(g,i).reduce((sum,j) => sum+g.armies[j],x) === start(i));
     return !g.reserve.some(Boolean) && (g.phase === "reinforce" ?
       g.pool > 0 || g.hands[g.current].length >= 5 : g.pool === 0);
   }
   return { ...data, route, create, apply, prepare, ai, valid, actor, connected, owned, enemies,
-    reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, conquest, canBlitz, attackDice, defenceDice, open };
+    reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, conquest, canBlitz, attackDice, defenceDice, open, effect, tale, surprise };
 };
 // Every map with its rules. A match remembers its map, and one saved before there was a choice is on the world map.
 globalThis.GamesBoardIsles = (() => {
-  const maps = { world:RiskyIslesRules(RiskyIslesData), routes:RiskyIslesRules(RiskyIslesRoutes), lost:RiskyIslesRules(RiskyIslesLost) };
+  const maps = { world:RiskyIslesRules(RiskyIslesData), routes:RiskyIslesRules(RiskyIslesRoutes), lost:RiskyIslesRules(RiskyIslesLost), orbit:RiskyIslesRules(RiskyIslesOrbit) };
   const on = map => maps[map ?? "world"];
   // The outlines are separate files, loaded after the rules and only where a map is drawn.
-  const chart = map => ({ world:"RiskyIslesMap", routes:"RiskyIslesMap", lost:"RiskyIslesLostMap" })[map];
+  const chart = map => ({ world:"RiskyIslesMap", routes:"RiskyIslesMap", lost:"RiskyIslesLostMap", orbit:"RiskyIslesOrbitMap" })[map];
   return { ...maps.world, maps, on, chart:map => globalThis[chart(map ?? "world")], valid:(g,n) => Object.hasOwn(maps,g?.map ?? "world") && on(g.map).valid(g,n) };
 })();

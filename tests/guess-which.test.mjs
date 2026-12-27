@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import "../src/games/odd-one-in/creatures.js";
 import "../src/games/odd-one-in/faces.js";
 import "../src/games/odd-one-in/questions.js";
 import "../src/games/odd-one-in/engine.js";
@@ -55,17 +56,19 @@ test("not, or, and, and borrowed words change the answer the way they do in spee
   for (const text of ideas) assert.ok(understand(text).yes.length > 0 && understand(text).yes.length < 24, text);
 });
 
-test("the rules answer truthfully, flip the right faces and pass the turn", () => {
+test("the other player answers in their own words, the right faces flip and pass the turn", () => {
   let g = G.create({ random:() => 0 });
   g.sides[0].secret = id("Ada");
   g.sides[1].secret = id("Otis");
-  const { state, events } = G.apply(g, { type:"ask", text:"Do they wear   glasses? <b>" });
-  assert.equal(events[0].answer, true);
+  g = step(g, "ask", { text:"Do they wear   glasses? <b>" });
+  assert.deepEqual([g.phase, G.actor(g), g.last], ["answer", 1, null], "nobody is told the answer until the other player gives it");
+  const { state, events } = G.apply(g, { type:"answer", yes:true, said:"Yep, <big> ones" });
+  assert.deepEqual([events[0].answer, events[0].said, state.last.said], [true, "Yep, big ones", "Yep, big ones"]);
   assert.equal(events[0].text, "Do they wear glasses? b");
   assert.equal(G.standing(state, 0).length, 7);
   assert.equal(G.standing(state, 1).length, 24);
   assert.equal(state.current, 1);
-  g = step(state, "ask", { text:"Are they a man?" });
+  g = step(step(state, "ask", { text:"Are they a man?" }), "answer", { yes:false });
   assert.equal(g.last.answer, false);
   assert.equal(G.standing(g, 1).length, 12);
   assert.throws(() => G.apply(g, { type:"ask", text:"Is it Otis?" }), RangeError);
@@ -75,6 +78,7 @@ test("the rules answer truthfully, flip the right faces and pass the turn", () =
 test("with flipping by hand, the asker turns faces down and decides when to finish", () => {
   let g = G.create({ autoFlip:false, random:() => .2 });
   g = step(g, "ask", { text:"hat" });
+  g = step(g, "answer", G.ai(g));
   assert.equal(g.phase, "flip");
   assert.equal(G.standing(g, 0).length, 24);
   g = step(g, "toggle", { face:3 });
@@ -97,6 +101,30 @@ test("anything the picture cannot answer goes to the rival, and photos always do
   assert.equal(G.nameOf(g, 2), people[2].name);
   assert.equal(step(g, "ask", { text:"Do they have a hat?" }).phase, "answer");
   assert.throws(() => G.apply(G.create({ mode:"solo" }), { type:"ask", text:"Do they like cheese?" }), RangeError);
+});
+
+test("a slip is noticed, the computer insists on the truth, and an insisted answer never knocks faces down", () => {
+  let g = G.create();
+  g.sides[1].secret = id("Otis");
+  g = step(g, "ask", { text:"Do they have a beard?" });
+  assert.deepEqual([G.slipped(g, false), G.slipped(g, true)], [true, false]);
+  const odd = step(g, "answer", { yes:false });
+  assert.deepEqual([odd.phase, G.standing(odd, 0).length, odd.last.answer], ["flip", 24, false]);
+  let solo = G.create({ mode:"solo", starter:1 });
+  solo.sides[0].secret = id("Otis");
+  solo = step(solo, "ask", { text:"Do they have a beard?" });
+  assert.deepEqual([solo.phase, G.actor(solo)], ["answer", 0], "you answer the computer yourself");
+  assert.throws(() => G.apply(solo, { type:"answer", yes:false }), RangeError);
+  solo = step(solo, "answer", { yes:true });
+  assert.deepEqual([solo.phase, solo.current, G.standing(solo, 1).length], ["ask", 0, 6]);
+});
+
+test("answers typed in any words are read as yes or no, or left for a button", () => {
+  const { meant, ALOUD } = GuessWhichQuestions;
+  for (const text of ["yes", "Yep!", "yeah, loads of it", "Y", "they do", "She has"]) assert.equal(meant(text), true, text);
+  for (const text of ["no", "Nope, not a whisker", "nah", "they don't", "he does not", "not really", "She is not"]) assert.equal(meant(text), false, text);
+  for (const text of ["", "hmm", "maybe", "nose", "yesterday"]) assert.equal(meant(text), null, text);
+  assert.equal(understand(ALOUD), null);
 });
 
 test("a right guess wins, a wrong one loses, and longer matches swap the starter", () => {
@@ -129,9 +157,9 @@ test("the computer always finishes, and plays better when it is harder", () => {
     for (let n = 0; n < 60; n++) {
       let g = G.create({ mode:"solo", difficulty, starter:1, random });
       while (g.phase !== "over") {
-        g = G.apply(g, g.current === 1 ? G.ai(g, random) : { type:"ask", text:"hat" }, random).state;
+        g = G.apply(g, g.current === 1 || g.phase === "answer" ? G.ai(g, random) : { type:"ask", text:"hat" }, random).state;
         assert.ok(G.valid(g, 1));
-        assert.ok(++turns < 5000);
+        assert.ok((turns += g.phase !== "answer") < 5000);
       }
       right += g.guess.right;
     }
@@ -142,7 +170,7 @@ test("the computer always finishes, and plays better when it is harder", () => {
 });
 
 test("damaged and older saves are refused", () => {
-  const good = step(G.create({ random:() => .3 }), "ask", { text:"glasses" });
+  const asked = step(G.create({ random:() => .3 }), "ask", { text:"glasses" }), good = step(asked, "answer", G.ai(asked));
   for (const spoil of [g => { g.sides[0].asked[0].answer = !g.sides[0].asked[0].answer; }, g => { g.sides[0].secret = 24; }, g => { g.phase = "answer"; }, g => { g.winner = 1; },
     g => { g.photos = ["<img>"]; }, g => { delete g.sides; }, g => { g.sides[1].flipped.pop(); }]) {
     const bad = structuredClone(good);
@@ -218,4 +246,87 @@ test("names from your own photos are understood, accents and all", () => {
   const { named } = GuessWhichQuestions, crew = ["Isla", "Isabel", "Zoë", "José", "Itziar", "Mary-Jane", "Al"];
   for (const [text, at] of [["Isla", 0], ["is it Isla?", 0], ["Is Isabel?", 1], ["zoë", 2], ["Is it Zoë?", 2], ["Are they called José?", 3], ["itziar", 4],
     ["Is your person Mary-Jane?", 5], ["it's Al!", 6], ["Is it?", -1], ["", -1], ["Do they have a hat?", -1]]) assert.equal(named(text, crew), at, text);
+});
+
+test("fair start: the second player answers the first player's right guess, and a shoot-out settles a level round", () => {
+  const right = g => G.apply(g, { type:"guess", face:g.sides[1 - g.current].secret }, () => .4).state;
+  const wrong = g => { const s = g.sides[1 - g.current].secret; return step(g, "guess", { face:(g.lineup || people.map((_, i) => i)).find(i => i !== s) }); };
+  const begin = () => G.create({ fair:true, random:() => .4 });
+  let g = right(begin());
+  assert.deepEqual([g.phase, g.current, g.reply.side], ["ask", 1, 0]);
+  assert.throws(() => G.apply(g, { type:"ask", text:ideas[0] }), "the last turn is for guessing");
+  assert.equal(wrong(g).winner, 0, "a wrong answer loses the round");
+  g = right(g);
+  assert.equal(g.phase, "level");
+  assert.ok(G.valid(g));
+  g = step(g, "next");
+  assert.equal(g.lineup.length, 4);
+  assert.equal(g.current, 1, "the other side starts the shoot-out");
+  assert.throws(() => right(g), "a question comes first");
+  const ask = g => { let n = step(g, "ask", { text:ideas[0] }); n = step(n, "answer", G.ai(n)); return n.phase === "flip" ? step(n, "done") : n; };
+  g = ask(ask(g));
+  assert.equal(right(wrong(g)).winner, 0, "only one side right wins it");
+  assert.equal(wrong(right(g)).winner, 1);
+  assert.equal(wrong(wrong(g)).phase, "level", "both wrong plays another");
+  // The second player got there first, after the same number of turns.
+  g = begin();
+  g.current = 1;
+  assert.equal(right(g).winner, 1);
+});
+
+test("fair start: whole matches between computers finish, stay savable and do not favour the first player", () => {
+  let seed = 7, first = 0, turns = 0;
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32), matches = 300;
+  for (let m = 0; m < matches; m++) {
+    let g = G.create({ fair:true, difficulty:"hard", random });
+    for (; g.phase !== "over"; turns++) {
+      g = G.apply(g, g.phase === "level" ? { type:"next" } : G.ai(g, random), random).state;
+      assert.ok(G.valid(g));
+    }
+    first += g.winner === 0;
+  }
+  assert.ok(first > matches * .35 && first < matches * .62, first + " of " + matches);
+  assert.ok(turns / matches < 30, "rounds stay short");
+});
+
+test("the wacky pack has 24 oddballs who can all be told apart, and answers questions about itself", t => {
+  t.after(() => GuessWhichFaces.use("crowd"));
+  GuessWhichFaces.use("wacky");
+  const ideas = GuessWhichQuestions.ideas;
+  assert.equal(people.length, 24);
+  assert.equal(new Set(people.map(p => p.name)).size, 24);
+  assert.ok(people.every(p => p.says && !/[<>]/.test(p.says)));
+  for (const text of ideas) {
+    const found = understand(text)?.yes.length;
+    assert.ok(found > 0 && found < 24, text + " splits the pack");
+  }
+  const looks = people.map((_, i) => ideas.map(text => +understand(text).yes.includes(i)).join(""));
+  assert.equal(new Set(looks).size, 24, "the ideas alone can tell everyone apart");
+  assert.equal(yes("Is it a robot?"), "Bolt");
+  assert.equal(yes("are they green"), names("Zib", "Hexa", "Ribbit", "Scorch", "Morris").replace("Scorch ", ""));
+  assert.equal(yes("Is their skin green?"), yes("Are they green?"));
+  assert.equal(yes("Do they have horns?"), names("Scorch", "Brian", "Sparkle"));
+  assert.equal(yes("Do they have three eyes?"), "Zib");
+  assert.equal(yes("Are they wearing a crown?"), names("Ribbit", "Maud"));
+  assert.equal(yes("Do they not have two eyes?"), names("Zib", "Barney", "Tutti", "Gloop"));
+  assert.equal(yes("Are they red or blue?"), names("Scorch", "Brian", "Coral"));
+  assert.deepEqual(understand("Is it Crumbs?"), { guess:id("Crumbs") });
+});
+
+test("a match keeps its own pack, and the computer can finish a game with it", () => {
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const difficulty of ["easy", "normal", "hard"]) {
+    let g = G.create({ mode:"solo", difficulty, pack:"wacky", random }), moves = 0;
+    assert.equal(g.pack, "wacky");
+    while (g.phase !== "over" && moves++ < 200) {
+      GuessWhichFaces.use("crowd"); // another match may have been looked at in between
+      g = G.apply(g, G.ai(g, random), random).state;
+      assert.ok(G.valid(JSON.parse(JSON.stringify(g))));
+    }
+    assert.equal(g.phase, "over");
+  }
+  assert.ok(!("pack" in G.create({ photos:["Sam"], pack:"wacky" })), "photos bring the classic crowd with them");
+  assert.ok(!G.valid({ ...G.create({ pack:"wacky" }), pack:"other" }));
+  GuessWhichFaces.use("crowd");
 });

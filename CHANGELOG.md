@@ -1,5 +1,37 @@
 # Changelog
 
+## After the first game night
+
+- **GamesBoard is an app.** It opens full screen with its own desktop icon. The TV shows how to join, and says what is wrong when phones cannot connect.
+- **Music** in every game, with its own volume.
+- **Trivial Chase is a quiz show.** Everyone plays at once on their phones. Win points in Quick Fire, Snatch!, Top of the List, Call the Topic and Stop, Thief!, then survive the Gem Final. Six gems win. Over 1,200 new questions, all with a level, and a hot streak brings harder ones. The board game is still there as **Style · Gem wheel**.
+- **Guess Which:** the other player now answers your questions. A new wacky crowd of 24 original characters.
+- **The Road of Life:** pay, houses, bonuses and loans are smaller, with fewer Pay Days, so money matters. Star spaces give life moments with a secret value. New phone screens. Older saved matches of this game start again.
+- **Battlefleet:** redrawn ships, bigger hits and sinkings, easier turning, and optional **Special bombs**.
+- **Risky Isles:** a more detailed world map, lands that are easier to tap, and a clear step-by-step guide on each turn.
+- **Oligopoly:** the cards now joke about countries and the people you meet there.
+- **You Know:** the new house rule **Same numbers** puts down all your cards of one number in one turn.
+- **A slower game.** After each move, every screen shows what happened and who is next before play goes on. The host can pause it or continue. Choose Relaxed, Normal or Quick beside Start or in Settings.
+- **Clearer tables.** Battlefleet rings the last square hit, Oligopoly shows your cash before and after buying, Mafia counts who is pointing at whom, and Codewords shows the last card found.
+- **How to play** starts with pictures, on the TV and on phones.
+
+## A fair start for everyone
+
+- **Guess Which:** if the side that went first guesses right, the other side has one last guess. If both are right, a shoot-out with four faces decides it. Tapping a face you have already ruled out now warns you first.
+- **Risky Isles:** teams that move later start with a few extra armies, set for each map and number of teams. Surprises come about half as often.
+- **Battlefleet, Salvo:** the very first turn fires three shots instead of five.
+- **Mafia:** a Bodyguard joins towns of eight or nine, unless you pick your own extra roles. Early votes no longer win the game for a Jester.
+- **The Road of Life:** jobs without a degree pay £13,000 more, so college and a career at once are worth about the same. **Driving · Quick** halves the spin and the drive.
+- **Trivial Chase:** a random team starts, and three gems are now enough to win unless you choose all six.
+- **Oligopoly:** a match now ends after 12 rounds unless you choose otherwise.
+- Phones no longer keep saying the connection is lost after they are back.
+- Every fair start can be switched off before a match.
+
+## Anything can happen
+
+- **Mafia, extra roles:** pick from nine ready-made roles, or make your own with a name, a side and a power. Off until you add one, and remembered on this computer.
+- **Risky Isles, Surprises:** switch them on and earthquakes, reinforcements, harvests, desertions and uprisings can strike after any move, with a name right across the map. Each map has its own. They never knock a team out.
+
 ## A seat for everyone
 
 - **Nobody who joined is left out.** A match now has room for every seat taken in the room, also when a seat in between is empty or a phone is asleep. The computer plays an empty seat until somebody sits down. Trivial Chase and Guess Which have no computer player, so there the players move down to fill the gap and each phone follows.

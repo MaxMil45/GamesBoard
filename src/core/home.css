@@ -16,6 +16,7 @@ main.has-lobby > footer, main.has-setup > footer { display: none; }
 .lobby-info .meta { color: #ffd98a; font-size: 1em; }
 .lobby-info p { margin: .3em 0 .9em; font-size: 1.12em; line-height: 1.4; min-height: 2.8em; text-wrap: pretty; }
 .lobby-info .row { justify-content: flex-start; }
+.lobby-info .row [data-tv] > * + * { margin-left: .8em; }
 .lobby .shelf { margin: 0; }
 .lobby .shelf small:not(:empty) { display: block; margin-top: .8em; color: #ffc9b8; }
 .lobby-play { font-size: 1.25em; padding: .6em 1.3em; font-weight: 800; }
@@ -93,3 +94,31 @@ main.has-op-scene header .lobby-status, main[data-table]:not([data-table=""]) he
 .table-loading.failed { background: #ffc9b8; }
 @keyframes loading-in { from { opacity: 0; } }
 .lobby-stage canvas { animation: loading-in .45s both; }
+
+/* Four pictures that tell the whole game, over the art on the right. */
+.setup-steps { position: absolute; top: 12vh; right: 3vw; bottom: 4vh; left: auto; width: 27vw; display: flex; flex-direction: column; justify-content: center; z-index: 2; pointer-events: none; }
+.setup-steps h2 { align-self: flex-start; margin: 0 0 .7em; padding: .25em .9em; border-radius: 99px; background: #0a1418d9; color: #ffd98a; }
+.setup-steps .steps-at-a-glance { grid-template-columns: none; margin: 0; gap: 1em; }
+.setup-steps .steps-at-a-glance li { grid-template-columns: 3.6em 1fr; justify-items: start; column-gap: .7em; padding: .7em 1em .7em .7em; text-align: left; box-shadow: 0 .4em 1.4em #000a; }
+.setup-steps .steps-at-a-glance i { grid-row: 1 / 3; align-self: center; justify-self: center; font-size: 2.7em; }
+.setup-steps .steps-at-a-glance b { align-self: end; font-size: 1.25em; }
+@media (max-width: 700px), (max-aspect-ratio: 4/3) {
+  .setup-steps { position: static; width: auto; padding: 0 1.2em 2em; }
+}
+/* A tilted sample table for the chosen map or pack. Keep the controls on their own plane. */
+.setup-preview { display: none; pointer-events: none; }
+@media (min-width: 701px) and (aspect-ratio > 4/3) {
+  .setup.has-preview { overflow: hidden; background: radial-gradient(ellipse at 85% 50%, var(--box), #0a1418 56%); }
+  .setup .setup-preview { position: absolute; display: block; right: 2vw; top: 51%; width: 40vw; transform: translateY(-50%) perspective(80vw) rotateX(13deg) rotateZ(6deg); }
+  .setup .preview-atlas, .setup .preview-words { border: .45vw solid #bd8348; border-radius: .8vw; box-shadow: 0 .55vw #543321, 0 2vw 4vw #0009, 0 0 0 .12vw #ffdb97; }
+  .setup .preview-words { display: grid; grid-template-columns: repeat(3,1fr); gap: .75vw; padding: 1.4vw; }
+  .preview-words canvas { width: 100%; border-radius: .3vw; box-shadow: 0 .18vw #bda876,0 .4vw .6vw #0009; }
+  .setup .preview-hand { right: 2.4vw; display: flex; justify-content: center; transform: translateY(-50%) rotate(-7deg); }
+  .preview-hand img { width: 14vw; flex: none; margin: 0 -3.1vw; transform-origin: center bottom; filter: drop-shadow(-.6vw 1vw 1vw #0009); }
+  .preview-hand img:first-child { transform: rotate(-17deg) translateY(1vw); }
+  .preview-hand img:last-child { transform: rotate(17deg) translateY(1vw); }
+}
+.lobby-type strong { color: #14272e; font-size: 1.15em; white-space: nowrap; }
+.lobby-join .lobby-blocked { display: block; margin-top: .3em; color: #9b2c10; font-weight: 700; }
+.lobby-join [hidden], body:not(.in-app) .lobby-exit { display: none; }
+body.in-app main.has-lobby > header { right: 17em; }

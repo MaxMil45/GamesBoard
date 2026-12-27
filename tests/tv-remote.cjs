@@ -2,7 +2,7 @@
 // arrows, OK and Back. Each button must be reachable by arrows and show that it is chosen, words must be big
 // enough, and nothing may sit in the outer 2% that some TVs cut off.
 //   --report   list what is small or near the edge instead of stopping at it
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path"), assert = require("node:assert/strict");
 const report = process.argv.includes("--report");

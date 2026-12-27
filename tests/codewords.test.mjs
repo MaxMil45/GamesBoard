@@ -314,3 +314,66 @@ test("a clue of 0 or ∞ lets the team guess until they stop or miss", () => {
     assert.deepEqual([miss.current, miss.phase], [1, "clue"]);
   }
 });
+
+test("extra topical packs (scifi, folklore, crafts) have 80+ short unique words and distinct palettes", () => {
+  const extraIds = ["scifi", "folklore", "crafts"];
+  for (const id of extraIds) {
+    assert.ok(CodewordsThemes.ids.includes(id), `Missing pack ${id}`);
+    const theme = CodewordsThemes.themes[id];
+    assert.ok(theme.words.length >= 80, `${id} expected >= 80 words, got ${theme.words.length}`);
+    assert.equal(new Set(theme.words.map(w => w.toLowerCase())).size, theme.words.length, `${id} has duplicate words`);
+    for (const word of theme.words) {
+      assert.ok(word.length > 0 && word.length <= 22, `${id} word out of length limit: ${word}`);
+      assert.ok(!/[<>]/.test(word), `${id} word has markup chars: ${word}`);
+    }
+    const match = G.create({ theme: id, pool: theme.words, randomise: copy });
+    assert.ok(G.valid(match, 2), `${id} failed state validation`);
+    assert.equal(CodewordsThemes.of(id), theme);
+  }
+
+  // Every theme must satisfy engine theme-id validation and have distinct icons and palettes.
+  const hex = /^#[0-9a-f]{6}$/i;
+  const icons = new Set();
+  const palettes = new Set();
+  for (const id of CodewordsThemes.ids) {
+    const t = CodewordsThemes.themes[id];
+    assert.match(id, /^[a-z]{1,20}$/, `Invalid theme id ${id}`);
+    assert.match(t.cloth, hex, `${id} cloth`);
+    assert.match(t.strip, hex, `${id} strip`);
+    assert.match(t.ink, hex, `${id} ink`);
+    assert.equal(t.mat.length, 2, `${id} mat`);
+    assert.match(t.mat[0], hex, `${id} mat[0]`);
+    assert.match(t.mat[1], hex, `${id} mat[1]`);
+    assert.equal(t.icons.length, 3, `${id} icons`);
+    assert.ok(!icons.has(t.icon), `Duplicate theme icon ${t.icon} on ${id}`);
+    icons.add(t.icon);
+    const sig = `${t.cloth}|${t.strip}|${t.ink}`.toLowerCase();
+    assert.ok(!palettes.has(sig), `Duplicate palette ${sig} on ${id}`);
+    palettes.add(sig);
+  }
+
+  // Multi-word and hyphenated entries in new packs block partial clues properly.
+  const scifiGame = G.create({
+    theme: "scifi",
+    pool: ["Black Hole", ...CodewordsThemes.themes.scifi.words.filter(w => w !== "Black Hole")],
+    randomise: copy,
+  });
+  assert.equal(G.validateClue(scifiGame, "black", 2).ok, false);
+  assert.equal(G.validateClue(scifiGame, "hole", 2).ok, false);
+
+  const folkGame = G.create({
+    theme: "folklore",
+    pool: ["Will-o-Wisp", "Stone Circle", ...CodewordsThemes.themes.folklore.words.filter(w => w !== "Will-o-Wisp" && w !== "Stone Circle")],
+    randomise: copy,
+  });
+  assert.equal(G.validateClue(folkGame, "wisp", 2).ok, false);
+  assert.equal(G.validateClue(folkGame, "circle", 2).ok, false);
+
+  const craftGame = G.create({
+    theme: "crafts",
+    pool: ["Stained Glass", ...CodewordsThemes.themes.crafts.words.filter(w => w !== "Stained Glass")],
+    randomise: copy,
+  });
+  assert.equal(G.validateClue(craftGame, "glass", 2).ok, false);
+  assert.equal(G.validateClue(craftGame, "studio", 2).ok, true);
+});

@@ -102,7 +102,7 @@ GamesBoardTable.createBoard = function (options) {
     function play(events, active, done) {
       const piece = tokens[active].piece;
       const path = [], pace = options.pace?.() || 1;
-      const ROLL = 950 * pace, READ = 420 * pace, HOP = 165 * pace, CARD = 2700 * pace;
+      const ROLL = 950 * pace, READ = 420 * pace, HOP = 165 * pace, CARD = (options.cardTime || 2700) * pace;
       const tell = (event, ms) => options.onEvent?.(event, ms);
       let start = 0, from = piece.position.clone(), landed = null;
       for (const event of events) {

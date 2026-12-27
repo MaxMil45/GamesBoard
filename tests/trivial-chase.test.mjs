@@ -315,3 +315,10 @@ test("Turn 1 from the Hub breaks equal-value category ties fairly across all 6 t
   }
   assert.equal(seen.size, 6, "Expected all 6 categories to appear across Turn-1 Hub rolls, got " + [...seen]);
 });
+
+test("any team can start a match", () => {
+  const g = T.create(3, { starter:2 });
+  assert.equal(g.current, 2);
+  assert.ok(T.valid(g, 3));
+  assert.throws(() => T.create(3, { starter:3 }));
+});

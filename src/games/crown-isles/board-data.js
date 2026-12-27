@@ -7,8 +7,8 @@ globalThis.RiskyIslesAtlas = extraRoutes => {
   const spot = (lon,lat) => [900+lon*4.8,584-lat*6.1]; // degrees to the 1800 x 1000 chart
   const continents = [
     ["North America", 5, 0, -139, 82],
-    ["South America", 2, 8, -35, -52],
-    ["Europe", 5, 13, -9, 82],
+    ["South America", 2, 8, -28, -52],
+    ["Europe", 5, 13, 3, 83],
     ["Africa", 3, 20, -13, -32],
     ["Asia", 7, 26, 80, 85],
     ["Oceania", 2, 38, 140, -49],
@@ -90,7 +90,7 @@ globalThis.RiskyIslesAtlas = extraRoutes => {
   const cards = territories.map(t => ({ territory:t.id, suit:suits[t.id%3] }));
   cards.push({ suit:"Wild" }, { suit:"Wild" });
   return { id:extraRoutes ? "routes" : "world", title:"The whole world", realm:"Continent", continents, territories, seaLinks, cards,
-    tradeValues:[4,6,8,10,12,15], tradeIncrement:5, startingArmies:[0,0,40,35,30] };
+    tradeValues:[4,6,8,10,12,15], tradeIncrement:5, startingArmies:[0,0,40,35,30], evenStart:{ 2:[0,4], 3:[0,2,4], 4:[0,2,4,2] } };
 };
 globalThis.RiskyIslesData = RiskyIslesAtlas(false);
 globalThis.RiskyIslesRoutes = RiskyIslesAtlas(true);

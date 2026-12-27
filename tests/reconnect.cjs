@@ -5,7 +5,7 @@
 const { spawn } = require("node:child_process");
 const http = require("node:http");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const part = process.argv[2], shots = process.env.SHOTS;
 const pause = ms => new Promise(done => setTimeout(done, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -348,6 +348,8 @@ relay.stderr.pipe(process.stderr);
       await sam.page.getByRole("button", { name:"Done", exact:true }).click();
       await phase("ask", 1);
       await question(ben, "Do they wear glasses?");
+      await phase("answer", 1);
+      await sam.page.getByRole("button", { name:await tv.evaluate(() => GamesBoardOdd.ai(s.match).yes ? "Yes" : "No"), exact:true }).click();
       await phase("ask", 0);
       check("the interrupted question counted once", await count("ask") === 1 && await tv.evaluate(() => s.match.sides[0].asked.length) === 1, await count("ask"));
       // The last move of the match is cut off too. The phone comes back to a finished match.
@@ -356,6 +358,11 @@ relay.stderr.pipe(process.stderr);
       await sam.page.getByRole("button", { name:"Guess " + names[secrets[1]] }).click();
       const guess = await accepted;
       await sam.page.context().setOffline(true);
+      // Sam started, so Ben has one last guess, which misses.
+      await tv.waitForFunction(() => s.match.reply && s.match.current === 1);
+      await ben.page.getByRole("heading", { name:"One last guess!" }).waitFor();
+      await ben.page.locator(".crowd button").nth(await tv.evaluate(() => s.match.sides[1].flipped.findIndex((down, id) => !down && id !== s.match.sides[0].secret))).click();
+      await ben.page.getByRole("button", { name:/^Guess / }).click();
       await tv.waitForFunction(() => s.completed);
       await sam.back(false);
       await resend(guess);
@@ -365,7 +372,7 @@ relay.stderr.pipe(process.stderr);
       await oneOwner("after the match", claims);
       await picture(tv, "wait-5-finished-tv");
       const views = onlyOwn("Guess Which", all, (mine, seat) => {
-        const extra = Object.keys(mine).filter(k => !["kind","mark","busy","solo","phase","seat","current","actor","names","round","bestOf","scores","secret","photos","flipped","left","asked","ideas","pending","last","hint","guess"].includes(k));
+        const extra = Object.keys(mine).filter(k => !["kind","mark","busy","pack","solo","phase","seat","current","actor","names","round","bestOf","scores","secret","photos","flipped","left","asked","ideas","pending","last","hint","guess","reply","finish"].includes(k));
         if (extra.length) return extra;
         return mine.secret !== secrets[seat] && "a mystery face" || mine.guess && "the answer before the end";
       });

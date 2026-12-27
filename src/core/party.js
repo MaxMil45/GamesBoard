@@ -12,56 +12,106 @@ const GamesBoardParty = (() => {
       ["0 and ∞", "A clue can be for 0 words, meaning none of yours fit it, or for ∞. Both let the team guess as often as they dare."],
       ["Phones", "Seats 1, 3 and 5 play together against seats 2, 4 and 6. Everyone but the clue-giver can tap the words."],
       ["Careful", "Pick the Blackout card and your team loses at once."],
-      ["Themes", "Before a match, choose movies, celebrities, music, food and more, or type your own words."]],
+      ["Themes", "Before a match, choose a topic or type your own words. Turn on Mix in classic words for 13 topic cards and 12 everyday words."]],
     "Trivial Chase": [
-      ["Goal", "Collect your gems, get back to the hub and answer one last question."],
-      ["Turn", "Roll, choose one of up to three topics, then answer. Get it right and you roll again."],
-      ["Gems", "A topic with a gem on it is worth that colour’s gem. A quick game needs three."],
-      ["Phones", "Answer on your phone. Everyone else can guess along for fun."]],
+      ["Goal", "Collect six gems, one for each topic. Points win the first few, and the final hands out the rest."],
+      ["Quick Fire", "One question, four answers. Everyone answers at once, and faster is worth more. A run of right answers brings harder questions worth more points."],
+      ["Snatch!", "Grab the right answers off the board before anyone else. One wrong pick and you’re out of that board."],
+      ["Top of the List", "Oldest, biggest, made the most money? Tap one answer each. The nearer the top of the list, the more points."],
+      ["Call the Topic", "Take turns to choose the topic. Everybody answers, and it’s worth double to whoever chose."],
+      ["Stop, Thief!", "The fastest right answer steals up to 150 points from a player of their choice."],
+      ["The Gem Final", "Six topics, each with a gem to win. Pick the right one of two. One wrong answer and you’re out until the next topic. The last one standing takes the gem, or everyone who gets through four questions."],
+      ["Winning", "Six gems wins on the spot. If nobody gets there, most gems wins, and points settle a tie."],
+      ["Gem wheel", "The board game is still here. Before a match, change Style to Gem wheel."]],
     "Oligopoly": [
       ["Goal", "Be the last team with money, or the richest when the rounds run out."],
       ["Turn", "Roll two dice. Buy the city you land on or auction it to everyone. Doubles roll again."],
       ["Build", "Own a whole colour set to double its rent, then add houses and a hotel."],
       ["Deals", "Offer a trade from your phone at any time. Mortgage a deed when you are short."],
-      ["Quick start", "Turn on Quick start before a match to deal each team an equal handful of deeds, paid from starting cash. Nobody starts below £300 or with a complete set."]],
+      ["Quick start", "Turn on Quick start before a match to deal each team an equal handful of deeds, paid from starting cash. Nobody starts below £300 or with a complete set. You can also change starting cash, double pay for landing exactly on Start or win £250 at Rest Stop."]],
     "The Road of Life": [
       ["Goal", "Retire with the most money."],
-      ["Start", "College costs a loan but leads to better jobs. A career starts paying straight away."],
-      ["Turn", "Spin and drive. You are paid every time you pass a Pay Day."],
-      ["At the end", "Cash, your house and your children count for you. Loans count against you."]],
+      ["Start", "College costs a loan but leads to better jobs. A career starts paying straight away. Over a whole game they are worth about the same."],
+      ["Turn", "Spin and drive. You are paid only when you reach or pass a Pay Day. Red spaces make every car stop."],
+      ["Life moments", "Star spaces give you a memory to keep. What each one is worth stays secret until the end."],
+      ["At the end", "Cash, your house, your children and your life moments count for you. Loans count against you."]],
     "Risky Isles": [
       ["Goal", "Take over the world, or hold the most when the rounds run out."],
       ["Reinforce", "You get armies for the lands you hold, with a bonus for a whole continent."],
       ["Attack", "Roll against a neighbour, or attack until it is settled. The highest dice are compared and ties go to the defender."],
-      ["Fortify", "Finish by moving armies once along your own lands."],
+      ["Move", "Finish by moving armies once along your own lands."],
       ["Cards", "Conquer at least one land to earn a card. Trade sets of three for more armies."],
-      ["Maps", "Before a match, choose the whole world, with extra sea routes if you like, or the Lost Isles: 48 lands and two whirlpools."]],
+      ["Maps", "Before a match, choose the world with optional extra crossings, the Lost Isles with whirlpools, or Starfall with 24 docks across six stations."],
+      ["Fair start", "Teams that move later begin with a few extra armies. You can switch this off."],
+      ["Surprises", "Switch them on before a match and storms, uprisings or lucky breaks can strike at any time. They never knock a team out."]],
     "Guess Which": [
       ["Goal", "Name the other side’s mystery face first."],
-      ["Turn", "Type any yes or no question. The faces it rules out flip down."],
-      ["Answers", "The board answers what it can see. Anything else goes to the other team, so tell the truth."],
-      ["Guess", "Instead of asking, tap a face or type a name to guess. Right wins, wrong loses."]],
+      ["Turn", "Type a yes or no question, or say it out loud. The faces it rules out flip down."],
+      ["Answers", "The other player answers: tap Yes or No, or type it in your own words. Tell the truth!"],
+      ["Guess", "Instead of asking, tap a face or type a name to guess. Right wins, wrong loses."],
+      ["Fair start", "If the side that went first gets it right, the other has one last guess. If both are right, a four-face shoot-out decides it. You can switch this off."]],
     "Battlefleet": [
       ["Goal", "Sink all five enemy ships."],
       ["Set up", "Place your fleet where nobody can see it: on your phone, drag to move and tap to turn."],
       ["Turn", "Fire at one square. Red is a hit, white is a miss."],
-      ["Salvo", "With Salvo on, you fire one shot for each ship you still have."]],
+      ["Salvo", "With Salvo on, you fire one shot for each ship you still have. With Fair start, the very first turn has only three shots."],
+      ["Special bombs", "When switched on, each side gets a Big blast (five squares), a Torpedo (runs along a row until it hits) and a Sonar (counts ship squares nearby), once each. Using one takes the place of a shot."]],
     "You Know": [
       ["Goal", "Get rid of all your cards first."],
       ["Turn", "Match the colour, number or symbol on the pile, or draw a card."],
       ["One card left", "Press You know! before the next player starts, or anyone can catch you."],
       ["Wild Draw Four", "Only allowed without a card in the current colour. The next player may challenge."],
+      ["Same numbers", "Switch this house rule on to put down every card you hold of one number in a single turn. The last one sets the colour."],
       ["House rules", "Stacking, sevens and zeros, jump in and more can be switched on before a match."],
-      ["Mischief Pack", "16 extra cards you can shuffle in. Lift one on your phone to read what it does."]],
+      ["Extra packs", "Mischief adds 16 cards. Carnival adds eight more. Spotlight targets the rival with fewest cards. Wild Gust passes one random card from each hand to the next."]],
     "Mafia": [
       ["Goal", "The town must vote out the Mafia. The Mafia win when they are as many as everyone else."],
       ["Night", "Everyone chooses someone on their phone at the same time, so nobody can tell who has a power."],
       ["Roles", "The Mafia pick a victim. The Doctor protects one player. The Detective learns whether one player is Mafia."],
+      ["Extra roles", "Switch on more roles before a match, or make up your own with any name. Off to begin with."],
       ["Day", "See who did not wake up, then talk. Lie if you have to. Tap a name to point at them on the TV."],
       ["Vote", "Votes stay secret until everyone has voted. The most votes leaves town, and a tie sends nobody away."],
       ["Ghosts", "Once you are out you see every role. Guess who the Mafia will visit next, and tell nobody."],
-      ["Players", "Five to ten, best with a phone each. There is one Mafia player up to seven and two from eight."]],
+      ["Players", "Five to ten, best with a phone each. There is one Mafia player up to seven and two from eight."],
+      ["Balanced town", "A Bodyguard joins towns of eight or nine unless you pick your own extra roles, and early votes never win it for the Jester. You can switch this off."]],
   };
+
+  // The same rules at a glance: a picture and a few words. Shown before a match on the TV and phones, and on top of the full rules.
+  const pictures = {
+    "Codewords": [["🕵️", "One clue", "Your clue-giver says one word and a number."], ["👆", "Tap your agents", "Find the words that fit the clue."],
+      ["💀", "Dodge the Blackout", "Pick that card and you lose at once."], ["🏁", "Find them all", "First team to uncover every agent wins."]],
+    "Trivial Chase": [["⚡", "Quick Fire", "Everyone answers at once. Faster scores more."], ["🫳", "Snatch!", "Grab right answers off the board before the others."],
+      ["🥇", "Top of the List", "Which is oldest? Biggest? Pick the best one."], ["💎", "Win six gems", "Points win gems. Then survive the final to take the rest."]],
+    "Trivial Chase wheel": [["🎲", "Roll", "Move round the wheel and pick your topic."], ["❓", "Answer", "Get it right and you roll again."],
+      ["💎", "Collect gems", "Answer on a big space to win its gem."], ["🏆", "Final question", "Fill your gems, then answer one last question."]],
+    "Oligopoly": [["🎲", "Roll", "Move round the world and collect pay at Start."], ["🏙️", "Buy", "Buy the city you land on, or it goes to auction."],
+      ["🏨", "Build", "Own a whole colour, add houses and charge more rent."], ["💸", "Bankrupt them", "The last team with money wins."]],
+    "The Road of Life": [["🎓", "College or career", "Borrow and study, or start earning now."], ["🎡", "Spin and drive", "Move your car as far as the wheel says."],
+      ["💷", "Pay Day", "Pass one to collect your salary."], ["🌴", "Retire rich", "The most money at the end wins."]],
+    "Risky Isles": [["➕", "Reinforce", "Place your new armies on your lands."], ["⚔️", "Attack", "Roll against a neighbour. Ties go to the defender."],
+      ["🚚", "Move", "Shift armies once, then end your turn."], ["🌍", "Conquer", "Take over the world, or hold the most at the end."]],
+    "Guess Which": [["🤫", "Secret face", "Each side has a mystery face. Keep it hidden!"], ["🙋", "Ask", "“Do they have a hat?” The other player says yes or no."],
+      ["👇", "Flip", "Faces that don’t fit go down."], ["🎯", "Guess", "Name their face first to win. Wrong loses!"]],
+    "Battlefleet": [["🚢", "Hide your fleet", "Drag your ships. Tap one to turn it."], ["🎯", "Fire", "Pick a square and hope for a ship."],
+      ["💥", "Hit or miss", "Red is a hit, white is a miss."], ["🌊", "Sink all five", "First to sink the whole enemy fleet wins."]],
+    "You Know": [["🃏", "Match", "Play the same colour, number or symbol."], ["➕", "Can’t play?", "Draw a card from the deck."],
+      ["📣", "One card left?", "Shout “You know!” or get caught."], ["🏆", "Empty your hand", "First with no cards wins."]],
+    "Mafia": [["🎭", "Secret roles", "Look at your phone and tell nobody."], ["🌙", "Night", "The Mafia choose someone in secret."],
+      ["🗣️", "Day", "Talk, accuse and lie. Who did it?"], ["🗳️", "Vote", "Send someone away. Catch all the Mafia to win."]],
+  };
+  // One picture for each box.
+  const badges = { "Codewords":["🕵️","#a5283c"], "Trivial Chase":["🧠","#6a3fc0"], "Oligopoly":["🏙️","#2c4fae"], "The Road of Life":["🚗","#a34590"], "Risky Isles":["🌍","#1f7a9c"], "Guess Which":["🤔","#b9551c"], "Battlefleet":["🚢","#1d6296"], "You Know":["🃏","#b3322b"], "Mafia":["🎭","#5b2a6e"] };
+  function steps(title) {
+    const list = document.createElement("ol");
+    list.className = "steps-at-a-glance";
+    for (const [picture, name, about] of pictures[title] || []) {
+      const step = document.createElement("li");
+      for (const [tag, text] of [["i", picture], ["b", name], ["span", about]]) step.append(Object.assign(document.createElement(tag), { textContent:text }));
+      step.firstChild.setAttribute("aria-hidden", "true");
+      list.append(step);
+    }
+    return list;
+  }
 
   function howTo(title) {
     if (!rules[title] || document.querySelector("dialog[open]")) return;
@@ -93,10 +143,12 @@ const GamesBoardParty = (() => {
     };
     foot.className = "how-foot";
     foot.append(close, listen);
-    dialog.append(heading, list, foot);
+    dialog.append(heading, steps(title), list, foot);
     document.body.append(dialog);
     dialog.showModal();
-    close.focus();
+    // The buttons stay in view at the bottom, and reading starts at the top.
+    close.focus({ preventScroll:true });
+    dialog.scrollTop = 0;
   }
 
   // Paper rains down over the whole screen for a few seconds.
@@ -531,5 +583,5 @@ const GamesBoardParty = (() => {
 
     return { games:n.games, players:playerCount, items:pickAwards(candidates, 5), note:"" };
   }
-  return { seats, rules, howTo, confetti, callout, hush, cheers, cheer, night, tally, standing, resetNight, awards };
+  return { seats, rules, badges, steps, howTo, confetti, callout, hush, cheers, cheer, night, tally, standing, resetNight, awards };
 })();

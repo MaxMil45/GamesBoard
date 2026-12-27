@@ -2,6 +2,7 @@
 // - Each lane below is a string, one letter per space, in travel order. Keep the order
 //   for saved matches: a save only stores positions, never names.
 //     S start    P pay day   A action card   R risky-road action card
+//     O life moment (a secret tile, opened at the end)
 //     B baby     T twins     L lawsuit       X trade careers
 //     G graduation (stop)    M marriage (stop)    H buy a house (stop)
 //     F fork in the road (stop)    E retirement choice (stop)    D retirement home
@@ -12,21 +13,22 @@
 // - Careers, houses, action cards and money amounts follow. Amounts are whole pounds.
 // All wording is original to this game.
 globalThis.RoadOfLifeData = (() => {
-  const startCash = 10000, loanUnit = 20000, loanRepay = 25000;
-  const tuitionLoans = 3, giftPerTeam = 10000, lawsuit = 50000, childBonus = 30000;
+  const startCash = 10000, loanUnit = 10000, loanRepay = 12500;
+  const tuitionLoans = 5, giftPerTeam = 3000, lawsuit = 20000, childBonus = 10000;
   // First, second, third and later teams home collect these bonuses.
-  const arrivalBonus = [60000, 40000, 20000, 0];
+  const arrivalBonus = [30000, 20000, 10000, 0];
   // The safe home pays a fixed amount. The grand estate depends on the spinner (1–10).
   const retirement = [
-    { name:"Meadow Cottage", note:"Safe · £150,000", bonus:150000 },
-    { name:"Summit Estate", note:"Spin · £20,000 to £500,000",
-      spin:[[4,20000],[9,250000],[10,500000]] },
+    { name:"Meadow Cottage", note:"Safe · £50,000", bonus:50000 },
+    { name:"Summit Estate", note:"Spin · £10,000 to £200,000",
+      spin:[[4,10000],[9,75000],[10,200000]] },
   ];
 
   const kinds = {
     start:{ name:"Start", color:"#2f9e6a", stop:true },
     payday:{ name:"Pay Day", color:"#f2c230" },
     action:{ name:"Action card", color:"#f58c3a" },
+    moment:{ name:"Life moment", color:"#9bd45a" },
     risky:{ name:"Risky card", color:"#c4282d" },
     baby:{ name:"Baby", color:"#69c7ff" },
     twins:{ name:"Twins", color:"#ff86c8" },
@@ -39,20 +41,20 @@ globalThis.RoadOfLifeData = (() => {
     retire:{ name:"Retirement choice", color:"#17a398", stop:true },
     home:{ name:"Retirement home", color:"#17a398" },
   };
-  const letters = { S:"start", P:"payday", A:"action", R:"risky", B:"baby", T:"twins",
+  const letters = { S:"start", P:"payday", A:"action", O:"moment", R:"risky", B:"baby", T:"twins",
     L:"lawsuit", X:"trade", G:"grad", M:"marriage", H:"house", F:"fork", E:"retire", D:"home" };
 
   // `next` names the lane(s) that follow. Two names means the road splits.
   const lanes = {
     start:   { spaces:"S", next:["college","career"], title:"Start" },
-    college: { spaces:"AAAAAAAAAG", next:["road1"], title:"College road" },
-    career:  { spaces:"APAAPA", next:["road1"], title:"Career road" },
-    road1:   { spaces:"APAAPLAAPAXAAPAM", next:["road2"], title:"High street" },
-    road2:   { spaces:"AAPABAAPAAH", next:["road3"], title:"Rolling hills" },
-    road3:   { spaces:"APAAPALF", next:["family","risky"], title:"Hill road" },
-    family:  { spaces:"BAPATAAPABAPAAPA", next:["road4"], title:"Family road" },
-    risky:   { spaces:"RPRLRPRXRPRRPR", next:["road4"], title:"Risky road" },
-    road4:   { spaces:"APAABAPAAXAPAAPAALAPABAPAAE", next:["meadow","summit"], title:"Homeward road" },
+    college: { spaces:"OAAOAOAAOG", next:["road1"], title:"College road" },
+    career:  { spaces:"AOAPOA", next:["road1"], title:"Career road" },
+    road1:   { spaces:"AOAPALOAOAXPAOAM", next:["road2"], title:"High street" },
+    road2:   { spaces:"OAPABOAOAAH", next:["road3"], title:"Rolling hills" },
+    road3:   { spaces:"OAAPAOLF", next:["family","risky"], title:"Hill road" },
+    family:  { spaces:"BOAPTOAOABPOAOPA", next:["road4"], title:"Family road" },
+    risky:   { spaces:"RORLPORXRRPROR", next:["road4"], title:"Risky road" },
+    road4:   { spaces:"OAPABOAAOXPAOAOAPLAOABAPOAE", next:["meadow","summit"], title:"Homeward road" },
     meadow:  { spaces:"D", next:[], title:"Meadow Cottage", dest:0 },
     summit:  { spaces:"D", next:[], title:"Summit Estate", dest:1 },
   };
@@ -93,14 +95,14 @@ globalThis.RoadOfLifeData = (() => {
   const pay = "💷|Pay Day";
   const scenes = {
     start:   ["🏁|Start"],
-    college: ["🎉|Freshers’ week","🛏️|Halls","📚|Library","🧪|Science lab","☕|Union café","🏃|Sports day","🎨|Art studio","🎸|Open mic","📝|Exam hall","🎓|Graduation"],
-    career:  ["👔|Interview",pay,"🧰|Tool shop","⏰|Early shift",pay,"🥾|New boots"],
-    road1:   ["🔑|Flat hunt",pay,"🧺|Market","🏋️|City gym",pay,"⚖️|Courthouse","🎬|Cinema","🌮|Food trucks",pay,"🎤|Concert","💼|Job fair","🐕|Dog park","🍝|First date",pay,"💍|Ring shop","💒|Wedding"],
-    road2:   ["✈️|Honeymoon","🚐|Road trip",pay,"🐑|Sheep farm","👶|New baby","🌾|Windmill","🧀|Picnic",pay,"🎪|Village fête","☔|Muddy walk","🏡|Buy a house"],
-    road3:   ["🚡|Cable car",pay,"⛷️|Ski lesson","☕|Hot cocoa",pay,"⛄|Snowball fight","⚖️|Ski-slope row","🔀|The fork"],
-    family:  ["👶|New baby","🤸|Playground",pay,"🚸|School run","👯|Twins","🦒|Zoo trip","⚽|Football club",pay,"🎂|Birthday","🍼|New baby","🎡|Big wheel",pay,"🍦|Ice creams","🐶|New puppy",pay,"🏰|Bouncy castle"],
-    risky:   ["🎰|Casino",pay,"🪂|Skydive","⚖️|Contract row","🃏|Poker night",pay,"⛏️|Gold rush","💼|Headhunter","🚀|Rocket launch",pay,"🏎️|Race day","🌋|Volcano tour",pay,"📈|Stock tip"],
-    road4:   ["⛵|Harbour",pay,"🌊|Lighthouse","🐟|Fish supper","👶|New baby","🏖️|Beach hut",pay,"🎨|Art class","🥕|Allotment","💼|New career","🏅|Half marathon",pay,"🍇|Vineyard","⛳|Golf club",pay,"🏺|Antiques fair","🥂|Reunion","⚖️|Fence dispute","🛳️|Cruise",pay,"📖|Book club","🧸|Adoption day","🎺|Bandstand",pay,"🎈|Balloon ride","🎁|Leaving party","🌅|Retire"],
+    college: ["🎉|Freshers’ week","🛏️|Halls","📚|Library","🧪|Science lab","☕|Union café","🏃|Sports day","🎨|Art studio","📝|Exam hall","🎸|Open mic","🎓|Graduation"],
+    career:  ["👔|Interview","🚌|First commute","🧰|Tool shop",pay,"🥇|First big job","🥾|New boots"],
+    road1:   ["🔑|Flat hunt","🎬|Cinema","🧺|Market",pay,"🏋️|City gym","⚖️|Courthouse","🎤|Concert","🌮|Food trucks","🐕|Dog park","🚇|Rush hour","💼|Job fair",pay,"🛋️|Flat-pack sofa","🍝|First date","💍|Ring shop","💒|Wedding"],
+    road2:   ["✈️|Honeymoon","🚐|Road trip",pay,"🐑|Sheep farm","👶|New baby","🌾|Windmill","🧀|Picnic","🎪|Village fête","☔|Muddy walk","📦|Moving day","🏡|Buy a house"],
+    road3:   ["🚡|Cable car","⛷️|Ski lesson","☕|Hot cocoa",pay,"⛄|Snowball fight","🌌|Northern lights","⚖️|Ski-slope row","🔀|The fork"],
+    family:  ["👶|New baby","🤸|Playground","🚸|School run",pay,"👯|Twins","🦒|Zoo trip","⚽|Football club","🎭|School play","🎂|Birthday","🍼|New baby",pay,"🎡|Big wheel","🍦|Ice creams","🐶|New puppy",pay,"🏰|Bouncy castle"],
+    risky:   ["🎰|Casino","🪂|Skydive","🃏|Poker night","⚖️|Contract row",pay,"🐪|Camel trek","⛏️|Gold rush","💼|Headhunter","🚀|Rocket launch","🏎️|Race day",pay,"🎲|Lucky dice","🌋|Volcano tour","📈|Stock tip"],
+    road4:   ["⛵|Harbour","🐟|Fish supper",pay,"🏖️|Beach hut","👶|New baby","🌊|Lighthouse","🎨|Art class","🥕|Allotment","🏅|Half marathon","💼|New career",pay,"⛳|Golf club","🍇|Vineyard","🏺|Antiques fair","🥂|Reunion","🚲|Bike ride",pay,"⚖️|Fence dispute","🧳|Lost luggage","🛳️|Cruise","📖|Book club","🧸|Adoption day","🎺|Bandstand",pay,"🎈|Balloon ride","🎁|Leaving party","🌅|Retire"],
     meadow:  ["🏡|Meadow Cottage"],
     summit:  ["🏰|Summit Estate"],
   };
@@ -121,21 +123,21 @@ globalThis.RoadOfLifeData = (() => {
 
   // Salary is paid on every Pay Day passed or landed on. A degree is needed for the first deck.
   const careers = [
-    { name:"Surgeon", icon:"🩺", salary:90000, degree:true }, { name:"Barrister", icon:"⚖️", salary:80000, degree:true },
-    { name:"Pilot", icon:"✈️", salary:75000, degree:true }, { name:"Engineer", icon:"🏗️", salary:70000, degree:true },
-    { name:"Architect", icon:"📐", salary:65000, degree:true }, { name:"Accountant", icon:"🧮", salary:60000, degree:true },
+    { name:"Surgeon", icon:"🩺", salary:29000, degree:true }, { name:"Barrister", icon:"⚖️", salary:45000, degree:true },
+    { name:"Pilot", icon:"✈️", salary:26000, degree:true }, { name:"Engineer", icon:"🏗️", salary:39000, degree:true },
+    { name:"Architect", icon:"📐", salary:36000, degree:true }, { name:"Accountant", icon:"🧮", salary:33000, degree:true },
     { name:"Teacher", icon:"🍎", salary:50000, degree:true }, { name:"Librarian", icon:"📚", salary:42000, degree:true },
-    { name:"Electrician", icon:"💡", salary:55000, degree:false }, { name:"Plumber", icon:"🔧", salary:52000, degree:false },
-    { name:"Chef", icon:"🍳", salary:46000, degree:false }, { name:"Carpenter", icon:"🪚", salary:44000, degree:false },
-    { name:"Mechanic", icon:"🚗", salary:42000, degree:false }, { name:"Farmer", icon:"🚜", salary:38000, degree:false },
-    { name:"Postal worker", icon:"📮", salary:34000, degree:false }, { name:"Shop assistant", icon:"🛍️", salary:30000, degree:false },
+    { name:"Electrician", icon:"💡", salary:30000, degree:false }, { name:"Plumber", icon:"🔧", salary:29000, degree:false },
+    { name:"Chef", icon:"🍳", salary:27000, degree:false }, { name:"Carpenter", icon:"🪚", salary:26000, degree:false },
+    { name:"Mechanic", icon:"🚗", salary:25000, degree:false }, { name:"Farmer", icon:"🚜", salary:23000, degree:false },
+    { name:"Postal worker", icon:"📮", salary:21000, degree:false }, { name:"Shop assistant", icon:"🛍️", salary:20000, degree:false },
   ];
   // House cards: what you pay now, and the sale value counted when you retire.
   const houses = [
-    { name:"Studio flat", icon:"🏢", price:60000, sale:80000 }, { name:"Terraced cottage", icon:"🏘️", price:90000, sale:120000 },
-    { name:"Garden maisonette", icon:"🌷", price:120000, sale:150000 }, { name:"Town semi", icon:"🏠", price:150000, sale:200000 },
-    { name:"Farmhouse", icon:"🐄", price:200000, sale:240000 }, { name:"Lakeside lodge", icon:"🛶", price:240000, sale:300000 },
-    { name:"Clifftop villa", icon:"🌴", price:300000, sale:350000 }, { name:"Country manor", icon:"🏛️", price:400000, sale:500000 },
+    { name:"Studio flat", icon:"🏢", price:30000, sale:40000 }, { name:"Terraced cottage", icon:"🏘️", price:45000, sale:60000 },
+    { name:"Garden maisonette", icon:"🌷", price:60000, sale:75000 }, { name:"Town semi", icon:"🏠", price:75000, sale:100000 },
+    { name:"Farmhouse", icon:"🐄", price:100000, sale:120000 }, { name:"Lakeside lodge", icon:"🛶", price:120000, sale:150000 },
+    { name:"Clifftop villa", icon:"🌴", price:150000, sale:175000 }, { name:"Country manor", icon:"🏛️", price:200000, sale:250000 },
   ];
 
   // cash: you collect (+) or pay (−). each: every other team pays you (+) or you pay each (−).
@@ -143,49 +145,69 @@ globalThis.RoadOfLifeData = (() => {
   const cash = (text, cash) => ({ text:text + (cash < 0 ? " Pay " : " Collect ") + "£" + Math.abs(cash).toLocaleString("en-GB") + ".", cash });
   const each = (text, each) => ({ text:text + (each < 0 ? " Pay each other team " : " Every other team gives you ") + "£" + Math.abs(each).toLocaleString("en-GB") + ".", each });
   const actions = [
-    cash("Your marrows win first prize at the village show.", 10000),
-    cash("A distant cousin leaves you a small inheritance.", 25000),
-    cash("A loft clear-out sells well at the car boot.", 5000),
-    cash("Your handmade candles go viral.", 15000),
-    cash("You win the pub quiz jackpot.", 8000),
-    cash("The landlord returns an old deposit.", 12000),
-    cash("Neighbours pay you to tutor their children.", 6000),
-    cash("Your photograph wins a county contest.", 10000),
-    cash("Your employer pays a surprise bonus.", 20000),
-    cash("You find a forgotten savings bond.", 15000),
-    each("It is your birthday and the party is a hit.", 3000),
-    each("Your charity quiz night is a sell-out.", 2000),
-    cash("The roof of your garden shed blows away.", -5000),
-    cash("You need new tyres before the long drive.", -5000),
-    cash("A speeding camera catches you.", -3000),
-    cash("The boiler gives up in midwinter.", -10000),
-    cash("A family day at the theme park.", -8000),
-    each("You treat everyone to a restaurant dinner.", -2000),
-    cash("Your vintage camera hobby gets expensive.", -12000),
-    cash("The taxman finds a mistake in your return.", -15000),
-    cash("A burst pipe floods the kitchen.", -7500),
-    { text:"If you own a house, a new kitchen adds £15,000 to its sale value.", house:15000 },
-    { text:"If you own a house, storm damage takes £10,000 off its sale value.", house:-10000 },
-    { text:"Your manager notices your hard work. Your salary rises by £3,000.", raise:3000 },
-    { text:"A training course pays off. Your salary rises by £2,000.", raise:2000 },
-    cash("Your sourdough stall wins a regional award.", 9000),
+    cash("Your marrows win first prize at the village show.", 5000),
+    cash("A distant cousin leaves you a small inheritance.", 12000),
+    cash("A loft clear-out sells well at the car boot.", 2000),
+    cash("Your handmade candles go viral.", 8000),
+    cash("You win the pub quiz jackpot.", 4000),
+    cash("The landlord returns an old deposit.", 6000),
+    cash("Neighbours pay you to tutor their children.", 3000),
+    cash("Your photograph wins a county contest.", 5000),
+    cash("Your employer pays a surprise bonus.", 10000),
+    cash("You find a forgotten savings bond.", 8000),
+    each("It is your birthday and the party is a hit.", 1000),
+    each("Your charity quiz night is a sell-out.", 1000),
+    cash("The roof of your garden shed blows away.", -2000),
+    cash("You need new tyres before the long drive.", -2000),
+    cash("A speeding camera catches you.", -1000),
+    cash("The boiler gives up in midwinter.", -5000),
+    cash("A family day at the theme park.", -4000),
+    each("You treat everyone to a restaurant dinner.", -1000),
+    cash("Your vintage camera hobby gets expensive.", -6000),
+    cash("The taxman finds a mistake in your return.", -8000),
+    cash("A burst pipe floods the kitchen.", -4000),
+    { text:"If you own a house, a new kitchen adds £8,000 to its sale value.", house:8000 },
+    { text:"If you own a house, storm damage takes £5,000 off its sale value.", house:-5000 },
+    { text:"Your manager notices your hard work. Your salary rises by £2,000.", raise:2000 },
+    { text:"A training course pays off. Your salary rises by £1,000.", raise:1000 },
+    cash("Your sourdough stall wins a regional award.", 4000),
   ];
   const risky = [
-    cash("A bold venture pays off handsomely.", 90000),
-    cash("Your risky investment collapses.", -50000),
-    cash("You back a start-up that soars.", 120000),
-    cash("A late night at the casino goes badly.", -40000),
-    cash("A scratch card pays out big.", 60000),
-    cash("Your insurer refuses a large claim.", -35000),
-    each("Your lottery syndicate wins a share.", 10000),
-    cash("A fraudster empties your account.", -70000),
-    cash("A vintage car you restored sells at auction.", 80000),
-    cash("A business partner vanishes with the deposit.", -60000),
-    cash("A venture capitalist buys into your idea.", 100000),
-    cash("A speculative flat flip goes wrong.", -45000),
+    cash("A bold venture pays off handsomely.", 36000),
+    cash("Your risky investment collapses.", -20000),
+    cash("You back a start-up that soars.", 48000),
+    cash("A late night at the casino goes badly.", -16000),
+    cash("A scratch card pays out big.", 24000),
+    cash("Your insurer refuses a large claim.", -14000),
+    each("Your lottery syndicate wins a share.", 4000),
+    cash("A fraudster empties your account.", -28000),
+    cash("A vintage car you restored sells at auction.", 32000),
+    cash("A business partner vanishes with the deposit.", -24000),
+    cash("A venture capitalist buys into your idea.", 40000),
+    cash("A speculative flat flip goes wrong.", -18000),
   ];
 
-  return { startCash, loanUnit, loanRepay, tuitionLoans, giftPerTeam, lawsuit, childBonus,
+  // Life moments: memories you collect face down. Everyone sees the story, and nobody sees what it is
+  // worth until the end of the match. Each one can be collected once.
+  const moments = [
+    ["🏔️","You climbed a mountain. You mention it weekly.",12000], ["🐬","You swam with dolphins. One of them winked.",8000],
+    ["📕","You wrote a novel. Your mum loved it.",14000], ["🎻","You learned the violin. The neighbours moved.",5000],
+    ["🐈","A stray cat adopted you and took your chair.",6000], ["🌍","You went around the world with one sock.",15000],
+    ["🥧","Your pie recipe became famous.",10000], ["🏆","You won the egg-and-spoon race at last.",5000],
+    ["🌳","You planted a wood. It has owls now.",12000], ["💃","You danced on a table. The table survived.",7000],
+    ["🚣","You rowed across a very large lake.",9000], ["🔭","You found a comet and named it Kevin.",15000],
+    ["🧩","You finished the 5,000-piece jigsaw.",6000], ["🎙️","Your podcast found its eleventh listener.",5000],
+    ["🐝","You keep bees. They mostly keep you.",8000], ["🚀","You touched a rocket that went to space.",13000],
+    ["🧓","You saved a stranger’s day and never told anyone.",15000], ["🍜","You ate the hottest noodles in town.",7000],
+    ["🛶","You built a canoe. It floats, mostly.",9000], ["🎨","A gallery hung your painting the right way up.",11000],
+    ["📸","You took the photograph everyone remembers.",10000], ["🦜","You taught a parrot good manners.",6000],
+    ["🏕️","You camped under a thousand stars.",8000], ["🎬","You were an extra. You still say your line.",10000],
+    ["🧁","You baked for the whole street.",7000], ["⛸️","You skated on a frozen lake at dawn.",9000],
+    ["🎹","You wrote a song people hum in shops.",13000], ["🌻","You grew the tallest sunflower in the county.",6000],
+    ["🚂","You rode the night train and saw the sunrise.",11000], ["🕊️","You ended a family feud over a trifle.",12000],
+  ].map(([icon, text, value]) => ({ icon, text, value }));
+
+  return { moments, startCash, loanUnit, loanRepay, tuitionLoans, giftPerTeam, lawsuit, childBonus,
     arrivalBonus, retirement, kinds, letters, lanes, route, places, spaces, laneStart, laneEnd,
     careers, houses, actions, risky };
 })();

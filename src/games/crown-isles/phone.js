@@ -24,8 +24,10 @@ const islesPhone = (() => {
     canvas.setAttribute("aria-label", "Map of " + C.title + ". The same lands are listed below it.");
   }
   // The same three phases as the TV, in the same colours.
-  const PHASES = { claim:["⚑ Claim","#ffd36b"], setup:["✚ Deploy","#5fd68b"], reinforce:["✚ Reinforce","#5fd68b"], attack:["⚔ Attack","#ff6a55"],
-    advance:["⚔ Attack","#ff6a55"], defend:["⛊ Defend","#ff6a55"], fortify:["⛨ Fortify","#5db4ff"] };
+  const PHASES = { claim:["⚑ Claim","#ffd36b"], setup:["✚ Deploy","#5fd68b"], reinforce:["Reinforce","#5fd68b"], attack:["Attack","#ff6a55"],
+    advance:["Attack","#ff6a55"], defend:["⛊ Defend","#ff6a55"], fortify:["Move","#5db4ff"] };
+  // A turn is three steps, numbered here and on the TV.
+  const STEPS = [["reinforce"],["attack","advance"],["fortify"]];
   const icons = { Anchor:"⚓︎", Crown:"♛", Star:"★", Wild:"✦" };
   const armies = n => n + (n === 1 ? " army" : " armies");
   const name = i => lands[i].name;
@@ -33,8 +35,8 @@ const islesPhone = (() => {
   // d is the latest news from the TV. The rest is what this player is putting together.
   let d, g, key = "", from = null, to = null, draft = [], count = null, amount = null, cards = [];
   const head = make("div"), orders = make("div", "orders"), rest = make("div");
-  const canvas = make("canvas"), whole = make("button", "", "Whole map");
-  const root = make("div", "isles", head, make("div", "world", canvas, whole), orders, rest);
+  const canvas = make("canvas"), whole = make("button", "", "Whole map"), bubble = make("p", "bubble");
+  const root = make("div", "isles", head, make("div", "world", canvas, whole, bubble), orders, rest);
 
   // ---- Map: drag to move, pinch to zoom, tap a land to choose it ----
 
@@ -94,7 +96,7 @@ const islesPhone = (() => {
       ctx.stroke();
     };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#164a6d";
+    ctx.fillStyle = C.id === "orbit" ? "#171539" : "#164a6d";
     ctx.fillRect(0, 0, W, H);
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - view.x * k), dpr * (H / 2 - view.y * k));
     ctx.lineJoin = "round";
@@ -157,8 +159,20 @@ const islesPhone = (() => {
   const spot = e => { const b = canvas.getBoundingClientRect(); return { x:e.clientX - b.left, y:e.clientY - b.top }; };
   const middle = list => ({ x:list.reduce((n, p) => n + p.x, 0) / list.length, y:list.reduce((n, p) => n + p.y, 0) / list.length });
   const spread = list => list.length > 1 ? Math.max(1, Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y)) : 1;
+  // Not every phone can buzz, so a tap that does nothing says why.
+  let hush;
+  bubble.hidden = true;
+  bubble.setAttribute("role", "status");
+  function say(text) {
+    bubble.textContent = text;
+    bubble.hidden = false;
+    clearTimeout(hush);
+    hush = setTimeout(() => bubble.hidden = true, 2600);
+  }
   canvas.onpointerdown = e => {
-    canvas.setPointerCapture(e.pointerId);
+    // A first finger means no other is down. One whose lift was never reported must not turn every later tap into a pinch.
+    if (e.isPrimary) touches.clear();
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
     cancelAnimationFrame(frame);
     touches.set(e.pointerId, spot(e));
     pressed = touches.size === 1 ? spot(e) : null;
@@ -166,7 +180,7 @@ const islesPhone = (() => {
   canvas.onpointermove = e => {
     if (!touches.has(e.pointerId)) return;
     const before = [...touches.values()], now = spot(e);
-    if (pressed && Math.hypot(now.x - pressed.x, now.y - pressed.y) < 9) return;
+    if (pressed && Math.hypot(now.x - pressed.x, now.y - pressed.y) < 15) return;
     pressed = null;
     touches.set(e.pointerId, now);
     const after = [...touches.values()], a = middle(before), b = middle(after), k = scale();
@@ -175,16 +189,22 @@ const islesPhone = (() => {
     view = clamp({ w, x:wx - (b.x - W / 2) * w / W, y:wy - (b.y - H / 2) * w / W });
     paint();
   };
-  canvas.onpointerup = canvas.onpointercancel = e => {
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => {
     touches.delete(e.pointerId);
-    if (!pressed || e.type === "pointercancel") return;
+    if (!pressed || e.type !== "pointerup") return;
     const k = scale(), wx = view.x + (pressed.x - W / 2) / k, wy = view.y + (pressed.y - H / 2) / k;
     pressed = null;
-    const near = centers.map(([x, y], i) => ({ i, far:Math.hypot(x - wx, y - wy) * k })).sort((a, b) => a.far - b.far);
-    // Where lands are packed too tightly for a finger, the first tap moves in closer.
-    if (near[0].far < 30 && near[1].far - near[0].far < 11 && view.w > 460) return travel({ x:wx, y:wy, w:Math.max(400, view.w / 2.6) });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const hit = near[0].far < 24 ? near[0].i : shapes.findIndex(p => ctx.isPointInPath(p, wx, wy, "evenodd"));
+    const near = centers.map(([x, y], i) => ({ i, far:Math.hypot(x - wx, y - wy) * k })).sort((a, b) => a.far - b.far);
+    const under = near[0].far < 13 ? near[0].i : shapes.findIndex(p => ctx.isPointInPath(p, wx, wy, "evenodd"));
+    // Lands that can be chosen now pull the finger in, so a near miss still counts.
+    const open = usable(), close = near.filter(n => n.far < 44 && open.includes(n.i));
+    // Where those are packed too tightly for a finger, the first tap moves in closer.
+    if (close.length > 1 && close[1].far < 30 && close[1].far - close[0].far < 9 && view.w > 620) {
+      say("Closer now. Tap your choice.");
+      return travel({ x:wx, y:wy, w:Math.max(430, view.w / 2.6) });
+    }
+    const hit = open.includes(under) ? under : close.length ? close[0].i : under;
     if (hit >= 0) tap(hit);
   };
   whole.onclick = () => travel(WORLD);
@@ -204,17 +224,33 @@ const islesPhone = (() => {
     if (d.phase !== "attack" && d.phase !== "fortify") return [];
     return from === null ? C.owned(g).filter(movable) : to === null ? targets(from) : [];
   }
+  // An enemy can be tapped straight away. The strongest land beside it attacks.
+  const attacker = i => g.owners[i] === d.seat ? undefined : C.owned(g).filter(n => movable(n) && targets(n).includes(i)).sort((a, b) => g.armies[b] - g.armies[a])[0];
+  // Everything a tap could mean now, which is more than what is lit.
+  function usable() {
+    if (!d.mine || d.phase !== "attack" && d.phase !== "fortify") return choices();
+    return [...new Set([...choices(), ...C.owned(g).filter(movable), ...(from === null ? [] : targets(from))])];
+  }
+  function refuse(text) {
+    buzz(60);
+    say(text);
+  }
   function tap(i) {
-    if (!d.mine) return;
-    if (d.phase === "claim") return g.owners[i] === -1 ? order("claim", i) : buzz(60);
+    if (d.busy || d.event) return;
+    if (!d.mine) return refuse(d.phase === "setup" ? "Your armies are placed." : "It is not your turn yet.");
+    if (d.phase === "claim") return g.owners[i] === -1 ? order("claim", i) : refuse(name(i) + " is taken.");
     if (placing()) {
-      if (g.owners[i] !== d.seat || !budget()) return buzz(60);
+      if (g.owners[i] !== d.seat) return refuse(name(i) + " is not yours. Tap a bright land.");
+      if (!budget()) return refuse(d.phase === "setup" ? "All placed. Press Deploy." : "All placed. Press Confirm.");
       draft.push(i);
     } else if (d.phase === "attack" || d.phase === "fortify") {
+      const attacking = d.phase === "attack", strongest = attacking ? attacker(i) : undefined;
       if (i === from) from = to = null;
       else if (from !== null && targets(from).includes(i)) to = i;
       else if (movable(i)) { from = i; to = null; }
-      else return buzz(60);
+      else if (strongest !== undefined) { from = strongest; to = i; }
+      else return refuse(g.owners[i] !== d.seat ? (attacking ? "None of your lands can reach " + name(i) + "." : name(i) + " is not yours.") :
+        g.armies[i] < 2 ? name(i) + " has one army, and it must stay." : attacking ? name(i) + " has no enemy next to it." : name(i) + " has no land of yours to move to.");
       aim();
     } else return;
     count = amount = null;
@@ -276,6 +312,7 @@ const islesPhone = (() => {
   // Each branch gives the heading, the hint, the lands to frame and the orders.
   function page() {
     if (d.out) return ["Your armies are gone", "Thanks for playing.", [], []];
+    if (d.event) return [d.event.title, d.event.text, d.event.lands, []];
     if (d.busy) return ["Dice are rolling", name(d.battle[0]) + " → " + name(d.battle[1]), d.battle, [duel(...d.battle)]];
     if (!d.mine) return waiting();
     if (d.phase === "claim") {
@@ -309,7 +346,7 @@ const islesPhone = (() => {
     const front = C.owned(g).sort((a, b) => C.enemies(g, b).length - C.enemies(g, a).length);
     const second = last !== undefined && left ? button("All to " + name(last), "", () => { draft.push(...Array(left).fill(last)); draw(); }) :
       set ? button("Place for me", "", () => order("auto")) : button("Clear", "", () => { draft = []; draw(); }, !draft.length);
-    return [set ? "Place your armies" : "Reinforce", left ? armies(left) + " left. Tap your lands to add them." : "All placed.", [], [
+    return [set ? "Place your armies" : "Reinforce", left ? armies(left) + " left. Tap your bright lands, one tap for each army." : "All placed. Press " + (set ? "Deploy." : "Confirm."), C.owned(g), [
       make("div", "two", button("Undo", "", () => { draft.pop(); draw(); }, !draft.length), second),
       button(set ? "Deploy" : "Confirm", "primary big", () => {
         if (set) order("deploy", ...draft);
@@ -318,16 +355,16 @@ const islesPhone = (() => {
   }
   function movePage() {
     const attacking = d.phase === "attack";
-    const done = attacking ? button(d.conquered ? "Finish and draw a card" : "Finish attacking", "", () => order("cease")) :
+    const done = attacking ? button(d.conquered ? "Done attacking · draw a card" : "Done attacking", "", () => order("cease")) :
       button("End turn", from === null ? "primary big" : "", () => order("end"));
     if (from === null) {
       const open = choices().sort((a, b) => g.armies[b] - g.armies[a]);
-      return [attacking ? "Attack" : "Move armies", !open.length ? "No moves left." : attacking ? "Tap a land to attack from." : "One move between your own lands, or end your turn.", [],
+      return [attacking ? "Attack" : "Move armies", !open.length ? "No moves left." : attacking ? "Tap an enemy next to your land, or one of your bright lands first. Attack as often as you like." : "Tap a land to move armies out of. You get one move, or just end your turn.", attacking ? [...new Set(open.flatMap(i => [i, ...targets(i)]))] : open,
         [rolled(), done, chooser(open)]];
     }
     if (to === null) {
       const open = targets(from).sort((a, b) => (g.armies[a] - g.armies[b]) * (attacking ? 1 : -1));
-      return [name(from) + " · " + armies(g.armies[from]), attacking ? "Tap the land to attack." : "Tap where they should go.", attacking ? [from, ...open] : [],
+      return [name(from) + " · " + armies(g.armies[from]), attacking ? "Tap the land to attack." : "Tap where they should go.", [from, ...open],
         [rolled(), chooser(open), button("Back", "", () => { from = null; aim(); draw(); })]];
     }
     const back = button("Change target", "", () => { to = null; aim(); draw(); });
@@ -376,7 +413,14 @@ const islesPhone = (() => {
     root.classList.toggle("alarm", d.mine && d.phase === "defend");
     const [phase, tint] = PHASES[d.phase] || [];
     root.style.setProperty("--tint", tint || "#fff");
-    const strip = make("div", "phase", make("b", "", phase || ""), make("span", "", d.mine ? "Your move" : d.phase === "setup" ? "Everyone" : d.names[d.current]));
+    const who = d.mine ? "Your move" : d.phase === "setup" ? "Everyone" : d.names[d.current], at = STEPS.findIndex(list => list.includes(d.phase));
+    const strip = at < 0 ? make("div", "phase", make("b", "", phase || ""), make("span", "", who)) :
+      make("div", "", make("div", "turnsteps", ...STEPS.map(([key], n) => {
+        const step = make("div", n === at ? "now" : n < at ? "done" : "", make("b", "", n < at ? "✓" : String(n + 1)), PHASES[key][0]);
+        step.style.setProperty("--tint", PHASES[key][1]);
+        if (n === at) step.setAttribute("aria-current", "step");
+        return step;
+      })), make("div", "label", who));
     head.replaceChildren(...(phase && !d.out ? [strip] : []), make("h2", "", title), make("p", "hint", hint));
     whole.disabled = false;
     orders.replaceChildren(...controls.filter(Boolean));
@@ -386,12 +430,14 @@ const islesPhone = (() => {
   }
   return {
     root,
+    // Where a land's army stands on the canvas, so the checks can tap it.
+    at:i => [(centers[i][0] - view.x) * scale() + W / 2, (centers[i][1] - view.y) * scale() + H / 2],
     show(next) {
-      const fresh = [next.step, next.phase, next.mine, next.busy].join("/");
+      const fresh = [next.step, next.phase, next.mine, next.busy, !!next.event].join("/");
       const woke = next.mine && !(d?.mine && d.phase === next.phase);
       // Other teams deploying at the same time must not wipe the armies being placed here.
       const keep = d?.phase === "setup" && next.phase === "setup" && d.reserve === next.reserve && d.mine === next.mine;
-      const changed = fresh !== key && !keep;
+      const changed = next.map !== d?.map || (fresh !== key && !keep);
       useMap(next.map);
       d = next;
       g = { ...next, hands:[] };

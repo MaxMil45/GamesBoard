@@ -29,6 +29,9 @@ main.has-mf-scene > footer { display: none; }
 .mf-name .role { font-size: 21px; fill: #ffd98a; paint-order: stroke; stroke: #0b0e18; stroke-width: 6px; }
 .mf-name.gone .who { opacity: .55; text-decoration: line-through; }
 .mf-count text { font: 28px Harbour, sans-serif; }
+.mf-count rect, .mf-count.pointing circle { display: none; }
+.mf-count.pointing rect { display: inline; }
+.mf-name .mf-count.pointing text { fill: #14272e; }
 .mf-lines path { fill: none; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 3px 2px #0009); }
 .mf-says div { position: absolute; transform: translate(-50%, -100%); max-width: 15em; padding: .5em .9em; border-radius: .9em; background: #fffdf7; color: #14272e; font-size: 1.15em; font-weight: 700; text-align: center; box-shadow: 0 .2em .8em #0008; animation: mf-say .35s both; }
 .mf-says div::after { content: ""; position: absolute; left: 50%; bottom: -.6em; border: .6em solid transparent; border-top-color: #fffdf7; border-bottom: 0; transform: translateX(-50%); }
@@ -63,7 +66,20 @@ main.has-mf-scene > footer { display: none; }
 .setup[data-game="8"] .seat i { font-size: 1.4em; }
 .setup[data-game="8"] h2 { margin-top: .6em; margin-bottom: .3em; }
 .setup[data-game="8"] .setup-go { margin-top: .9em !important; }
-.setup[data-game="8"] .yk-house { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.setup[data-game="8"] .yk-house { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 700px) { .setup[data-game="8"] .seats, .mf-cast { grid-template-columns: 1fr 1fr; } }
 .reduced-motion .mf-town * { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) { .mf-town * { transition: none; animation: none; } }
+/* Choosing who else is in town, and making somebody up. */
+.mf-maker h2 { margin-bottom: .3em; }
+.mf-maker p { margin: 0 0 .7em; line-height: 1.35; }
+.mf-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5em, 1fr)); gap: .5em; margin-bottom: 1.1em; }
+.mf-roles button { display: flex; flex-direction: column; gap: .15em; padding: .5em .7em; border-left: .3em solid #8ff0b4; text-align: left; font-size: .92em; line-height: 1.25; }
+.mf-roles button.mafia { border-left-color: #ff7a86; }
+.mf-roles button.alone { border-left-color: #ffd98a; }
+.mf-roles button.on { background: #ffd98a; color: #14272e; }
+.mf-roles button.bin { justify-content: center; border-left-color: transparent; background: none; opacity: .8; }
+.mf-roles small { font-weight: 400; opacity: .85; }
+.mf-roles button.on small { color: inherit; opacity: 1; }
+.mf-make { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; margin-bottom: .6em; }
+.mf-make input { width: 11em; margin-left: .4em; padding: .5em .7em; border: 0; border-radius: .5em; background: #fff6e0; color: #14272e; font: inherit; }

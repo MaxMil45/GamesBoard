@@ -1,11 +1,12 @@
 @echo off
 setlocal
 pushd "%~dp0"
-title GamesBoard - Home network
+title GamesBoard
 for %%P in ("py -3" python py) do (
   %%~P -c "import sys;sys.exit(sys.version_info < (3,10))" >nul 2>&1
   if not errorlevel 1 (
-    %%~P server.py --open
+    echo Opening GamesBoard...
+    %%~P app.py
     if errorlevel 1 pause
     popd
     exit /b

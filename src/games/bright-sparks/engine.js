@@ -313,7 +313,14 @@ Numbers|What is a shape with five sides called?|Pentagon|Octagon|Heptagon|Decago
     hints.set(fields.join('|'), explanation);
   }
 
-  function validate(rows, existing = []) {
+  // The big set in questions.js and more-questions.js. Each of those lines carries its own level.
+  const levels = new Map();
+  for (const { line, level, fact } of globalThis.TriviaExtra?.questions || []) {
+    hints.set(line, fact);
+    levels.set(line, level);
+  }
+
+  function validate(rows, existing = [], limit = 500) {
     const key = text => text.toLowerCase().replace(/[\s?!.,]+/g, '');
     const seen = new Set(existing.map(row => key(row.split('|')[1])));
     const result = [];
@@ -325,11 +332,11 @@ Numbers|What is a shape with five sides called?|Pentagon|Octagon|Heptagon|Decago
       if (new Set(fields.slice(2).map(key)).size !== 4 || seen.has(key(fields[1]))) continue;
       seen.add(key(fields[1]));
       result.push(fields.join('|'));
-      if (result.length === 500) break;
+      if (result.length === limit) break;
     }
     return result;
   }
-  const bank = validate([...hints.keys()]);
+  const bank = validate([...hints.keys()], [], Infinity);
   // Editorial tiers, independent of question order. Imported packs are mixed.
   const warmUp = new Set(['Badminton', 'Pride', 'Romans', 'Japan', '6', 'Neil Armstrong',
     'Oak', 'Green', 'British', 'High definition', 'Scanner', 'Frog', 'Rice', 'February', 'North-west']);
@@ -337,6 +344,7 @@ Numbers|What is a shape with five sides called?|Pentagon|Octagon|Heptagon|Decago
     'John Williams', 'Serial', 'Robert Louis Stevenson', 'Edgar Allan Poe', 'Crescendo',
     '1500 metres', 'South Africa', 'Sicily', 'Ampere']);
   function level(line) {
+    if (levels.has(line)) return levels.get(line);
     if (!hints.has(line)) return 1;
     const answer = line.split('|')[2];
     return warmUp.has(answer) ? 0 : challenge.has(answer) ? 2 : 1;
@@ -541,6 +549,8 @@ globalThis.GamesBoardTrivial = (() => {
       : buildDecks(options.extraPack, options.history);
     check(options.goal === undefined || Number.isInteger(options.goal) && options.goal >= 1 && options.goal <= categories.length);
     check(Array.isArray(decks) && decks.length === categories.length && decks.every(d => d.length > 0));
+    const current = options.starter || 0;
+    check(Number.isInteger(current) && current >= 0 && current < count);
     const players = Array.from({ length: count }, () => ({
       pos: 0,
       tokens: [],
@@ -549,7 +559,7 @@ globalThis.GamesBoardTrivial = (() => {
     }));
     return {
       players,
-      current: 0,
+      current,
       chooser: 0,
       round: 1,
       phase: "roll",
@@ -587,7 +597,12 @@ globalThis.GamesBoardTrivial = (() => {
         g.decks[category] = GamesBoardQuiz.bank.filter(line => mapCategory(line.split("|")[0]) === category).reverse();
       }
     }
-    const line = g.decks[category].pop();
+    // Someone on a run gets a harder question from the top of the deck, and everyone else an easier one.
+    const mine = g.stats.filter(e => e.team === g.current).reverse(), miss = mine.findIndex(e => !e.correct), run = miss < 0 ? mine.length : miss;
+    const deck = g.decks[category], wanted = Math.min(3, 1 + Math.floor(run / 2));
+    let at = deck.length - 1;
+    while (at >= 0 && (run >= 2 ? GamesBoardQuiz.level(deck[at]) < wanted : GamesBoardQuiz.level(deck[at]) > 1)) at--;
+    const [line] = deck.splice(at < 0 ? deck.length - 1 : at, 1);
     check(questionLine(line));
     g.used.push(line);
     const parts = line.split("|");
@@ -728,6 +743,7 @@ globalThis.GamesBoardTrivial = (() => {
   }
 
   function valid(g, count) {
+    if (g?.show) return Boolean(globalThis.GamesBoardShow?.valid(g, count));
     if (!globalThis.TrivialChaseData || !g || typeof g !== "object") return false;
     const { board, categories } = data();
     const integer = (n, max = 1e8) => Number.isInteger(n) && n >= 0 && n < max;

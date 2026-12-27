@@ -3,9 +3,11 @@ import gzip
 import argparse
 import ipaddress
 import json
+import os
 import re
 import secrets
 import socket
+import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,9 +15,13 @@ from pathlib import Path
 from threading import Condition, Lock
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import app
+
 ROOT = Path(__file__).resolve().parent
 ROOM = "/" + secrets.token_hex(4) + "/"
 HOST_KEY = secrets.token_hex(16)
+CODE = str(secrets.randbelow(9000) + 1000)  # Typed on a phone that cannot scan the QR code.
+CODE_TRIES = 6  # Wrong codes one phone may send in a minute.
 ASSETS = {
     ".js": "application/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -49,6 +55,9 @@ def remember(store, key, limit):
     while len(store) > limit:
         store.pop(next(iter(store)))
 started = time.monotonic()
+host_seen = started  # When the TV page last called.
+as_app = False
+wrong_codes = {}  # When each phone sent a wrong code, by address.
 request_count = 0
 lobby = {}
 room_save = None
@@ -148,6 +157,14 @@ def valid_state(data):
             and isinstance(row[1], list) and len(row[1]) <= 12 and all(isinstance(name, str) and len(name) <= 40 for name in row[1])
             for row in awards)):
         return False
+    # What just happened, while everybody is reading it.
+    beat = data.get("beat", {})
+    if not isinstance(beat, dict) or beat and not (
+            isinstance(beat.get("lines"), list) and len(beat["lines"]) <= 3
+            and all(isinstance(line, str) and len(line) <= 400 for line in beat["lines"])
+            and all(isinstance(beat.get(key, ""), str) and len(beat.get(key, "")) <= 200 for key in ("who", "color", "icon", "next", "nextColor"))
+            and all(type(beat.get(key)) is int and beat[key] >= 0 for key in ("total", "left"))):
+        return False
     # "open" lists what each seat may do right now, whoever's turn it is.
     allowed = data.get("open", {})
     if not isinstance(allowed, dict) or not all(
@@ -163,6 +180,77 @@ def valid_state(data):
 class RoomServer(ThreadingHTTPServer):
     # Each phone can open concurrent lobby, action and long-poll connections.
     request_queue_size = 64
+    # Windows would let two rooms share one port, and phones would then reach the wrong one.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+# What a phone shows when somebody types the short address.
+DOOR = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GamesBoard</title><style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f2730;color:#f6efdc;font:18px system-ui,sans-serif;text-align:center}
+form{padding:24px;width:100%;max-width:320px;box-sizing:border-box}h1{font-size:26px;margin:0 0 8px}p{margin:0 0 20px;min-height:1.4em}
+input{width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:14px;font:700 40px system-ui,sans-serif;letter-spacing:.3em;text-align:center;color:#14272e;background:#f6efdc}
+button{width:100%;margin-top:14px;padding:16px;border:0;border-radius:14px;font:700 20px system-ui,sans-serif;background:#ffc84a;color:#14272e}
+</style><form action="/join"><h1>Join the game</h1><p role="status">NOTE</p>
+<input name="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Code on the TV" required autofocus>
+<button>Join</button></form></html>"""
+
+
+class Door(BaseHTTPRequestHandler):
+    """The short address. It asks for the code on the TV and sends the phone on to the room."""
+    timeout = 20
+    room_port = 8765
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        knock(self, self.room_port)
+
+
+def knock(request, port):
+    url = urlsplit(request.path)
+    if url.path not in ("/", "/join"):
+        return request.send_error(404)
+    note, status = "Type the 4 numbers shown on the TV.", 200
+    phone, now = request.client_address[0], time.monotonic()
+    if url.path == "/join":
+        with count_lock:
+            tries = wrong_codes[phone] = [t for t in wrong_codes.get(phone, []) if now - t < 60]
+            typed = parse_qs(url.query).get("code", [""])[0]
+            if len(tries) >= CODE_TRIES:
+                note, status = "Too many tries. Wait a minute, then type it again.", 429
+            elif secrets.compare_digest(typed.encode(), CODE.encode()):
+                wrong_codes.pop(phone, None)
+                status = 303
+            else:
+                tries.append(now)
+                note, status = "That is not the code. Look at the TV and try again.", 403
+    body = DOOR.replace("NOTE", note).encode()
+    try:
+        request.send_response(status)
+        if status == 303:
+            # Always the same address, because a phone keeps its seat by address.
+            request.send_header("Location", f"http://{request.connection.getsockname()[0]}:{port}{ROOM}")
+        request.send_header("Content-Type", "text/html; charset=utf-8")
+        request.send_header("Content-Length", str(len(body)))
+        request.send_header("Cache-Control", "no-store")
+        request.end_headers()
+        request.wfile.write(body)
+    except (ConnectionError, TimeoutError, BrokenPipeError):
+        pass
+
+
+class DoorServer(RoomServer):
+    daemon_threads = True
+
+
+door_open = False
 
 
 # A TV on weak Wi-Fi fetches the pages, scripts and fonts here. Each is packed once and kept.
@@ -237,7 +325,11 @@ class Relay(BaseHTTPRequestHandler):
             pass
 
     def host(self):
-        return secrets.compare_digest(self.headers.get("X-Host", "").encode(), HOST_KEY.encode())
+        global host_seen
+        known = secrets.compare_digest(self.headers.get("X-Host", "").encode(), HOST_KEY.encode())
+        if known:
+            host_seen = time.monotonic()
+        return known
 
     def owns(self, seat):
         return seat in lobby and secrets.compare_digest(
@@ -256,6 +348,17 @@ class Relay(BaseHTTPRequestHandler):
             request_count += 1
             requests_seen = request_count
         url = urlsplit(self.path)
+        if url.path in ("/", "/join"):
+            return knock(self, self.server.server_port)
+        if url.path == ROOM + "network":
+            if not self.host():
+                return self.reply(status=403)
+            # A room that only this computer can reach has no address to give to phones.
+            shared = self.server.server_address[0] in ("", "0.0.0.0")
+            return self.reply({
+                "addresses": local_addresses() if shared else [], "port": self.server.server_port,
+                "door": door_open, "code": CODE, "firewall": app.firewall, "app": as_app,
+            })
         if url.path == ROOM + "health":
             return self.reply({
                 "ok": True, "room": ROOM.strip("/"), "players": 12,
@@ -386,6 +489,8 @@ class Relay(BaseHTTPRequestHandler):
                     view["controls"] = state["controls"] if owner and playing and not is_covered and state["seat"] in (0, seat) else []
                     # Tonight's score is for everyone, players and watchers alike.
                     view["night"] = state.get("night", [])
+                    if state.get("beat"):
+                        view["beat"] = state["beat"]
                     # Which team each seat is on, for phones that are choosing one.
                     view["sides"] = state.get("sides", [])
                     if "awards" in state:
@@ -404,8 +509,20 @@ class Relay(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers.get("Host", ""):
             return self.reply(status=403)
-        if self.path in (ROOM + "state", ROOM + "save", ROOM + "release", ROOM + "allow", ROOM + "seats") and not self.host():
+        if self.path in (ROOM + "state", ROOM + "save", ROOM + "release", ROOM + "allow", ROOM + "seats", ROOM + "firewall", ROOM + "close") and not self.host():
             return self.reply(status=403)
+        if self.path == ROOM + "close":
+            self.rfile.read(2)
+            if as_app:
+                app.closing.set()
+            return self.reply(status=204 if as_app else 409)
+        if self.path == ROOM + "firewall":
+            # Windows shows its question on the laptop, so only the laptop may ask for it.
+            if self.client_address[0] not in ("127.0.0.1", self.connection.getsockname()[0]):
+                return self.reply(status=403)
+            self.rfile.read(2)
+            app.open_firewall()
+            return self.reply({"firewall": app.firewall})
         save_dirty = False
         try:
             length = int(self.headers["Content-Length"])
@@ -610,14 +727,26 @@ def local_addresses():
 
 
 def main():
-    global save_path, room_save
+    global save_path, room_save, door_open, as_app
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--open", action="store_true", help="open the host display automatically")
+    parser.add_argument("--app", action="store_true", help="open a full-screen window and stop when it closes")
     args = parser.parse_args()
+    for port in range(8765, 8775):
+        try:
+            server = RoomServer(("", port), Relay)
+            break
+        except OSError as error:
+            problem = error
+    else:
+        parser.exit(1, f"Cannot open a port from 8765 to 8774.\n{problem}\n")
+    Door.room_port = port
     try:
-        server = RoomServer(("", 8765), Relay)
-    except OSError as error:
-        parser.exit(1, f"Cannot open port 8765. Check for another GamesBoard window.\n{error}\n")
+        door = DoorServer(("", 80), Door)
+        threading.Thread(target=door.serve_forever, daemon=True).start()
+        door_open = True
+    except OSError:
+        pass  # Something else answers on port 80. Phones type the longer address.
     with server:
         save_path = Path.home() / ".gamesboard" / "match.json"
         room_save = load_save(save_path)
@@ -627,12 +756,16 @@ def main():
             ips = ["127.0.0.1"]
         print("GamesBoard  |  Keep the TV link private. Press Ctrl+C to close the room.")
         for i, address in enumerate(ips):
-            base = f"http://{address}:8765{ROOM}"
+            base = f"http://{address}:{port}{ROOM}"
             tv = f"{base}tv#{HOST_KEY}"
             print(f"TV or laptop: {tv}\nPhones:       {base}", flush=True)
             if not i and args.open:
                 webbrowser.open(tv)
         try:
+            if args.app:
+                as_app = True
+                # This computer's own address keeps working when the Wi-Fi drops or changes.
+                return app.run(server, f"http://127.0.0.1:{port}{ROOM}tv#{HOST_KEY}", lambda: host_seen)
             server.serve_forever()
         except KeyboardInterrupt:
             print("Room closed.")

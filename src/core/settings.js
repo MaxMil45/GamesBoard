@@ -1,6 +1,6 @@
 ﻿function getVolume(channel) {
-  const n = Number(localStorage.getItem("gamesboard:" + channel) ?? (channel === "volume" ? 40 : 100));
-  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 40;
+  const n = Number(localStorage.getItem("gamesboard:" + channel) ?? (channel === "volume" ? 70 : channel === "music" ? 80 : 100));
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 70;
 }
 
 function openSettings() {
@@ -46,6 +46,11 @@ function openSettings() {
     button.textContent = graphics();
     resetShelf();
   });
+  const pace = () => "Game pace · " + GamesBoardBeat.names[GamesBoardBeat.pace()];
+  control("pace", pace(), button => {
+    GamesBoardBeat.choose(GamesBoardBeat.pace() + 1);
+    button.textContent = pace();
+  });
   for (const [key, label] of [["large-text","Large text"],["high-contrast","High contrast"],
       ["reduced-motion","Reduce motion"],["low-power","Low power"]]) {
     const update = button => {
@@ -59,13 +64,14 @@ function openSettings() {
       if (key === "low-power") resetShelf();
     }));
   }
-  for (const [key, label, cue] of [["volume","Master","hit"],["navigation","Navigation","focus"],
+  for (const [key, label, cue] of [["volume","Master","hit"],["music","Music",null],["navigation","Navigation","focus"],
       ["effects","Effects","hit"],["victory","Finale","result"]]) {
     const caption = () => label + " · " + getVolume(key) + "%";
     control("mix-"+key, caption(), button => {
       localStorage.setItem("gamesboard:"+key,(getVolume(key)+20)%120);
       button.textContent = caption();
-      sound(cue);
+      if (cue) sound(cue);
+      GamesBoardMusic.follow();
     });
   }
   grid = dialog.querySelector("#library-data");

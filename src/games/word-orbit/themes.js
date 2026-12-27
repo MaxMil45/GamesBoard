@@ -47,6 +47,18 @@ globalThis.CodewordsThemes = (() => {
       Snow White|Sleeping Beauty|Rapunzel|Goldilocks|Red Riding Hood|Big Bad Wolf|Three Little Pigs|Jack and Jill|Beanstalk|Gingerbread Man|Pinocchio|Peter Pan|Tinker Bell|Captain Hook|Robin Hood|King Arthur|Merlin|Excalibur|Puss in Boots|
       Pied Piper|Ugly Duckling|Frog Prince|Wicked Stepmother|Prince Charming|Fairy Godmother|Glass Slipper|Magic Mirror|Poisoned Apple|Spinning Wheel|Flying Carpet|Crystal Ball|Magic Wand|Broomstick|Cauldron|Potion|Spell|Curse|
       Invisibility Cloak|Treasure Map|Pirate Ship|Secret Door|Enchanted Forest|Castle|Tower|Moat|Knight|Throne|Crown|Three Wishes|Happily Ever After`) },
+    scifi:{ name:"Sci-Fi", icon:"🚀", about:"Starships, robots, portals and distant worlds.", cloth:"#0b141f", mat:["#1b3248","#09101a"], strip:"#102436", ink:"#63f5ff", icons:["🚀","🛸","🤖"], words:list(`
+      Starship|Nebula|Android|Cyborg|Clone|Laser|Portal|Hologram|Asteroid|Comet|Pulsar|Quasar|Eclipse|Orbit|Gravity|Vacuum|Airlock|Thruster|Starport|Warp|Beacon|Probe|Drone|Rover|Satellite|Station|Colony|Outpost|
+      Dome|Bunker|Reactor|Plasma|Photon|Ion|Antimatter|Singularity|Black Hole|Wormhole|Supernova|Galaxy|Cosmos|Void|Horizon|Exoplanet|Moonbase|Terraform|Biosphere|Cryosleep|Stasis|Teleport|Shuttle|Paradox|Timeline|Future|Dystopia|Utopia|
+      Mutant|Alien|Martian|Saucer|Abduction|Contact|Signal|Radar|Scanner|Visor|Spacesuit|Jetpack|Raygun|Shield|Turret|Mech|Exosuit|Nanobot|Microchip|Mainframe|Circuit|Sensor|Glitch|Synthetic|Spire|Monolith|Starlight|Lightyear`) },
+    folklore:{ name:"Folklore", icon:"🦊", about:"Myths, spirits, tall tales and ancient legends.", cloth:"#291711", mat:["#663322","#24120d"], strip:"#e6a874", ink:"#3a170a", icons:["🦊","🕯️","🪶"], words:list(`
+      Banshee|Kelpie|Selkie|Spriggan|Pixie|Kobold|Pooka|Dryad|Nymph|Satyr|Centaur|Minotaur|Sphinx|Chimera|Hydra|Siren|Harpy|Basilisk|Roc|Kitsune|Tengu|Kappa|Tanuki|Oni|Valkyrie|Jotun|Fenrir|Boggart|
+      Wyvern|Manticore|Anansi|Baba Yaga|Domovoi|Rusalka|Wendigo|Chupacabra|Bigfoot|Nessie|Mothman|Golem|Djinn|Ifrit|Garuda|Naga|Thunderbird|Jackalope|Imp|Changeling|Phantom|Wraith|Poltergeist|Will-o-Wisp|Crossroads|Stone Circle|Cairn|Barrow|
+      Labyrinth|Underworld|Valhalla|Olympus|Avalon|El Dorado|Shangri-La|Fountain|Relic|Talisman|Amulet|Rune|Grimoire|Oracle|Prophecy|Riddle|Fable|Ballad|Trickster|Hearth|Lantern|Raven|Stag|Silver|Mistletoe|Rowan|Solstice|Harvest`) },
+    crafts:{ name:"Art & Craft", icon:"🎨", about:"Paints, clay, textiles, tools and studio creations.", cloth:"#0e2824", mat:["#215c53","#0b211e"], strip:"#f7c2cf", ink:"#4a1224", icons:["🎨","🧶","🏺"], words:list(`
+      Canvas|Easel|Palette|Brush|Pigment|Acrylic|Gouache|Pastel|Charcoal|Inkwell|Sketch|Doodle|Portrait|Mural|Fresco|Mosaic|Collage|Stencil|Woodcut|Etching|Lithograph|Silhouette|Origami|Papercraft|Calligraphy|Pottery|Ceramics|Clay|
+      Kiln|Glaze|Enamel|Porcelain|Terracotta|Vase|Sculpture|Marble|Bronze|Chisel|Mallet|Carving|Lathe|Joinery|Veneer|Varnish|Lacquer|Gilding|Loom|Tapestry|Quilt|Patchwork|Crochet|Knitting|Macrame|Embroidery|Needle|Thimble|
+      Spool|Bobbin|Yarn|Thread|Linen|Velvet|Silk|Felt|Batik|Indigo|Ochre|Crimson|Cobalt|Ivory|Dye|Stitch|Seam|Pleat|Pattern|Motif|Beadwork|Ribbon|Stained Glass|Diorama|Filigree|Cameo|Frame|Gallery`) },
   };
   const ids = Object.keys(themes);
   return { themes, ids, of:id => themes[id] || themes.classic };

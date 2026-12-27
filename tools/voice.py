@@ -56,11 +56,14 @@ RULES = [
      "If the number is zero, or no limit, you can keep guessing for as long as you dare. "
      "Pick wrong, and your turn's over. And whatever you do, stay away from the Blackout card. Touch that one, and your team loses on the spot. "
      "Find all of your agents first, and you win!"),
-    ("trivial-chase", "This is Trivial Chase, and it's all about questions. On your turn, roll the die and choose one of the topics you're offered. "
-     "Then answer the question. Get it right, and you go again. Get it wrong, and it's the next team's turn. "
-     "Some topics have a gem on them. Answer one of those correctly, and the gem is yours. "
-     "When you've got all the gems you need, head back to the hub in the middle for one last question. Get that right, and you've won. "
-     "And if it isn't your turn, guess along on your phone anyway. It's much more fun."),
+    ("trivial-chase", "This is Trivial Chase, and it's a quiz show where everybody plays at once. Before each round, the screen tells you exactly what to do. "
+     "In Quick Fire, answer the question as fast as you can. Get a few right in a row and the questions get harder, but they're worth more. "
+     "In Snatch, grab the right answers off the board before anybody else does. Pick a wrong one, and you're out until the next board. "
+     "In Top of the List, you might be looking for the oldest, or the one that made the most money. The nearer the top you get, the more you score. "
+     "In Call the Topic, you take turns to choose, and your own topic is worth double. And in Stop, Thief, the fastest right answer gets to steal points from somebody else. "
+     "What you're really after is gems. You need six of them. Your points will win you a few, and then it's the Gem Final. "
+     "There's a gem for each topic, and only two answers to choose from. Get one wrong, and you're out until the next topic. The last one standing takes the gem. "
+     "First to six gems wins the show."),
     ("oligopoly", "Welcome to Oligopoly. You start with fifteen hundred pounds, and the idea is to end up with everybody else's. "
      "Roll the dice and move round the board. If you land on a city that nobody owns, you can buy it, or put it up for auction, and then anyone can bid. "
      "If somebody does own it, well, you'll be paying them rent. Roll a double, and you get another go. "
@@ -81,12 +84,14 @@ RULES = [
      "If you've captured anything, you also get a card. Collect a set of three, and you can swap them for even more armies. "
      "Conquer everybody, or hold the most land when the rounds run out, and you've won."),
     ("guess-which", "Here's Guess Which. The other side has a mystery face, and you've got to work out who it is before they find yours. "
-     "On your turn, ask any question with a yes or no answer. Something like, do they wear glasses? Just type it in your own words. "
+     "On your turn, ask any question with a yes or no answer. Something like, do they have a hat? Say it out loud, or type it in your own words. "
+     "The other player answers yes or no. And yes, you do have to tell the truth. "
      "All the faces that don't fit will flip down, and you'll have fewer to choose from. "
      "When you think you know who it is, make a guess instead of asking. But be careful. If you're right, you win. If you're wrong, you lose."),
     ("battlefleet", "This is Battlefleet. You've got five ships to hide, so put them wherever you like, and don't let anyone see. "
      "Then you take turns to fire at a square on the other side's grid. A red peg is a hit, and a white one is a miss. "
      "If you get a hit, try the squares next to it, because the rest of that ship has to be close by. "
+     "Want more noise? Switch on the special bombs before you start, and you each get a big blast, a torpedo and a sonar to use once. "
      "You'll be told when a ship goes down. Sink all five before they sink yours, and the sea is yours."),
     ("you-know", "This is You Know, and it's nice and simple. Get rid of all your cards before anybody else does. "
      "On your turn, play a card that matches the colour, the number, or the symbol on top of the pile. If you can't, draw one. "

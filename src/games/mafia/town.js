@@ -91,7 +91,7 @@ globalThis.mafiaTown = (names, colors) => {
     <g class="mf-moon"><circle cx="262" cy="86" r="150" fill="url(#mf-halo)"/><circle cx="262" cy="86" r="52" fill="#f6efd9"/><path d="M240 62a13 9 0 1 0 2 0ZM274 92a18 12 0 1 0 2 0ZM282 58a7 5 0 1 0 2 0Z" fill="#d9cfb4"/></g>
     ${names.map((_, i) => light(i)).join("")}${names.map((_, i) => neon(i)).join("")}${names.map((_, i) => grave(i)).join("")}<g class="mf-lines"></g>
     ${spots.map((p, i) => `<g class="mf-name" data-seat="${i}" transform="translate(${p.x} ${p.y + 26})"><rect x="-104" y="-20" width="208" height="42" rx="6" fill="#0b0e18" stroke="${colors[i]}" stroke-width="3"/><text class="who" y="9"></text><text class="role" y="46"></text>
-      <g class="mf-count" transform="translate(96 -24)"><circle r="25" fill="#d8283c" stroke="#fff" stroke-width="4"/><text y="10"></text></g></g>`).join("")}</svg><div class="mf-says"></div>`;
+      <g class="mf-count" transform="translate(96 -24)"><rect x="-46" y="-25" width="92" height="50" rx="25" fill="#ffd98a" stroke="#0b0e18" stroke-width="4"/><circle r="25" fill="#d8283c" stroke="#fff" stroke-width="4"/><text y="10"></text></g></g>`).join("")}</svg><div class="mf-says"></div>`;
   const svg = root.firstChild, each = (q, fn) => root.querySelectorAll(q).forEach(node => fn(node, +node.dataset.seat));
   const says = root.querySelector(".mf-says");
   // From one house to another, over the roofs.
@@ -105,16 +105,17 @@ globalThis.mafiaTown = (names, colors) => {
       node.querySelector(".who").textContent = called[i].length > 14 ? called[i].slice(0, 13) + "…" : called[i];
       node.querySelector(".role").textContent = v.known[i] && !v.alive[i] ? roles[v.known[i]].name : "";
       node.classList.toggle("gone", !v.alive[i]);
-      const votes = v.phase === "verdict" ? v.last.count[i] : 0;
+      const pointing = v.phase === "day", votes = v.phase === "verdict" ? v.last.count[i] : pointing ? v.points.filter((to, from) => to === i && v.alive[from]).length : 0;
       node.querySelector(".mf-count").style.display = votes ? "" : "none";
-      node.querySelector(".mf-count text").textContent = votes;
+      node.querySelector(".mf-count").classList.toggle("pointing", pointing);
+      node.querySelector(".mf-count text").textContent = pointing ? "👉 " + votes : votes;
     });
     each(".mf-house, .mf-neon", (node, i) => node.classList.toggle("gone", !v.alive[i]));
     each(".mf-grave", (node, i) => node.classList.toggle("on", !v.alive[i]));
     // A light goes out when that player has finished for the night. In the morning they come on again one by one, for everyone who woke up.
     each(".mf-light", (node, i) => {
       node.style.transitionDelay = v.waking ? .7 + i * 1.6 / n + "s" : "";
-      node.classList.toggle("on", v.alive[i] && (v.phase === "morning" ? i !== v.dark : ["night","roles"].includes(v.phase) && !v.done[i]));
+      node.classList.toggle("on", v.alive[i] && (v.phase === "morning" ? !v.dark?.includes(i) : ["night","roles"].includes(v.phase) && !v.done[i]));
     });
     const lines = v.phase === "verdict" ? v.last.votes : v.points;
     root.querySelector(".mf-lines").innerHTML = lines.map((to, from) => to === null || to >= n ? "" : arrow(from, to)).join("");

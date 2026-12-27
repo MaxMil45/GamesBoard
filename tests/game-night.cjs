@@ -1,6 +1,6 @@
 // Run with node tests/game-night.cjs. Checks in Edge that results stay secret until they land, that the big calls
 // appear, that Play again starts the same line-up at once, and that the evening's score adds up.
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const { join } = require("node:path");

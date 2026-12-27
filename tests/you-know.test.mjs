@@ -200,13 +200,34 @@ test("The exact twin of the top card can jump in", () => {
 test("Computers finish matches under every house rule", () => {
   for (let seed = 1; seed < 40; seed++) {
     const random = seeded(seed), players = 2 + seed % 5;
-    let g = K.create(players, 0, random, { stack:true, sevenZero:true, drawMatch:true, force:true, jumpIn:true, hand:[5,7,10][seed % 3] });
+    let g = K.create(players, 0, random, { stack:true, sevenZero:true, drawMatch:true, force:true, jumpIn:true, same:seed % 2 === 0, hand:[5,7,10][seed % 3] });
     for (let step = 0; g.phase !== "over"; step++) {
       assert.ok(step < 4000, "seed " + seed + " never ended");
       g = K.apply(g, K.ai(g, seed % 3, random), random);
       assert.ok(K.valid(g, players), "seed " + seed + " broke at step " + step);
     }
   }
+});
+
+test("Same numbers go down together when that house rule is on", () => {
+  const same = { rules:{ ...K.RULES, same:true } }, green7 = find("Green", 7);
+  const hands = () => [[red(4), blue(4), find("Red", 4, 1), blue(1), blue(2)], [blue(3), blue(5)]];
+  const g = table(hands(), red7, same);
+  assert.deepEqual([...K.mates(g, red(4))].sort(), [blue(4), find("Red", 4, 1)].sort());
+  const next = K.apply(g, { type:"play", card:red(4), also:[find("Red", 4, 1), blue(4)] });
+  assert.deepEqual([next.hands[0].length, K.top(next), next.color, next.current, next.event.also], [2, blue(4), 1, 1, 2].map((v, i) => i === 2 ? K.cards[blue(4)].color : v));
+  // Off by default, and never for another number, the same card twice or a card not held.
+  illegal(table(hands(), red7), { type:"play", card:red(4), also:[blue(4)] });
+  for (const also of [[blue(1)], [red(4)], [blue(4), blue(4)], [green7]]) illegal(g, { type:"play", card:red(4), also });
+  // The first card still has to match.
+  illegal(table([[blue(4), red(4), blue(1)], [blue(3), blue(5)]], red7, same), { type:"play", card:blue(4), also:[red(4)] });
+  // The whole hand can go at once.
+  const out = K.apply(table([[red(4), blue(4)], [blue(3), blue(5)]], red7, same), { type:"play", card:red(4), also:[blue(4)] });
+  assert.equal(out.hands[0].length, 0);
+  assert.notEqual(out.phase, "play");
+  // Nobody could call in time when several cards go at once, so nobody is caught.
+  const last = K.apply(table([[red(4), blue(4), blue(1)], [blue(3), blue(5)]], red7, same), { type:"play", card:red(4), also:[blue(4)] });
+  assert.deepEqual([last.hands[0].length, last.exposed], [1, null]);
 });
 
 test("2-player reverse records skipped target, catch bumps eventTick without changing tick, and swap/draw metadata are explicit", () => {
@@ -332,5 +353,77 @@ test("Computers finish Mischief rounds under every mix of rules", () => {
     }
     assert.equal(g.phase, "over", "seed " + seed);
   }
-  for (const face of Object.keys(K.about)) assert.ok(seen.has(face), face);
+  for (const face of new Set(K.cards.filter(c => c.pack === "mischief").map(c => c.face))) assert.ok(seen.has(face), face);
+});
+test("Hand hints follow the active colour, symbol and draw rule", () => {
+  const g = table([[red(1),blue(7)],[red(3)]],red7);
+  assert.equal(K.matchHint(g,K.playable(g).length),"Match red or 7 · 2 playable");
+  g.pile = [red("skip")];
+  assert.equal(K.matchHint(g,K.playable(g).length),"Match red or Skip · 1 playable");
+  g.pile = [find(null,"wild")];
+  g.color = 3;
+  assert.equal(K.matchHint(g,K.playable(g).length),"Match blue · 1 playable");
+  g.color = 2;
+  assert.equal(K.matchHint(g,K.playable(g).length),"No match. Draw a card.");
+  g.rules = {...K.RULES,drawMatch:true};
+  assert.equal(K.matchHint(g,0),"No match. Draw until you can play.");
+});
+
+// The Carnival Pack: 8 extra cards with their own house rule, after the Mischief ids.
+const carnival = { rules:{ ...K.RULES, carnival:true } };
+
+test("The Carnival Pack stands alone or with Mischief, and old ids and saves still work", () => {
+  assert.deepEqual(K.pack(), Array.from({ length:108 }, (_, id) => id));
+  assert.deepEqual(K.pack({ mischief:true }), Array.from({ length:124 }, (_, id) => id));
+  assert.deepEqual(K.pack(carnival.rules), [...K.pack(), 124, 125, 126, 127, 128, 129, 130, 131]);
+  assert.equal(K.pack({ mischief:true, carnival:true }).length, 132);
+  for (let seed = 1; seed < 80; seed++) {
+    const g = K.create(3, 0, seeded(seed), { carnival:true });
+    assert.ok(K.top(g) < 108);
+    assert.ok(K.valid(JSON.parse(JSON.stringify(g)), 3));
+  }
+  const old = K.create(2, 0, seeded(1), { mischief:true });
+  delete old.rules.carnival;
+  assert.ok(K.valid(old, 2));
+  // A Carnival card cannot stand in for one of the match's own.
+  old.deck[0] = 124;
+  assert.ok(!K.valid(old, 2));
+});
+
+test("Spotlight makes the rival with the fewest cards draw two", () => {
+  const card = find("Red", "spotlight"), hands = () => [[card, red(2), blue(3)], [blue(1), blue(2), blue(4)], [blue(6)], [blue(7)]];
+  const g = K.apply(table(hands(), red(9), carnival), { type:"play", card });
+  assert.deepEqual([size(g), g.event.hit, g.event.count, g.current], [[2, 3, 3, 1], 2, 2, 1]);
+  assert.equal(K.apply(table(hands(), red(9), { ...carnival, dir:-1 }), { type:"play", card }).event.hit, 3);
+  assert.ok(K.valid(g, 4));
+});
+
+test("Wild Gust blows one card from every hand to the next, but not after a last card", () => {
+  const card = find(null, "gust"), hands = [[card, red(2), blue(3)], [blue(1)], [blue(6), blue(7)]];
+  for (const dir of [1, -1]) {
+    const g = K.apply(table(structuredClone(hands), red(9), { ...carnival, dir }), { type:"play", card, color:2 }, seeded(4));
+    assert.deepEqual([size(g), g.color, g.current], [[2, 1, 2], 2, dir === 1 ? 1 : 2]);
+    g.event.gust.forEach((id, to) => {
+      assert.ok(g.hands[to].includes(id));
+      assert.ok(hands[(to - dir + 3) % 3].includes(id));
+    });
+    assert.ok(K.valid(g, 3));
+  }
+  const last = K.apply(table([[card], [blue(1)]], red(9), carnival), { type:"play", card, color:1 });
+  assert.deepEqual([last.result.winner, last.event.gust], [0, undefined]);
+});
+
+test("Computers finish Carnival rounds under every mix of rules", () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 90; seed++) {
+    const random = seeded(seed), players = 2 + seed % 5, on = bit => Boolean(seed >> bit & 1);
+    let g = K.create(players, 0, random, { carnival:true, stack:on(0), sevenZero:on(1), drawMatch:on(2), force:on(3), jumpIn:on(4), mischief:on(5) }), steps = 0;
+    while (g.phase !== "over" && steps++ < 3000) {
+      g = K.apply(g, K.ai(g, seed % 3, random), random);
+      if (g.event.type === "play") seen.add(K.cards[g.event.card].face);
+      assert.ok(K.valid(g, players), "seed " + seed + " " + JSON.stringify(g.event));
+    }
+    assert.equal(g.phase, "over", "seed " + seed);
+  }
+  assert.ok(seen.has("spotlight") && seen.has("gust"));
 });

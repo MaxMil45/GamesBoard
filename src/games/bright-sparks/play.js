@@ -4,15 +4,21 @@ function partyText(value) {
 }
 
 function quizSettings() {
-  const timer = localStorage.getItem("gamesboard:timer"), short = localStorage.getItem("gamesboard:quiz-goal") === "3";
+  const wheel = localStorage.getItem("gamesboard:quiz-style") === "wheel", long = localStorage.getItem("gamesboard:quiz-long"), slow = localStorage.getItem("gamesboard:quiz-slow");
+  const timer = localStorage.getItem("gamesboard:timer"), short = localStorage.getItem("gamesboard:quiz-goal") !== "6";
   const toggle = (key, value) => () => {
     if (value === null) localStorage.removeItem("gamesboard:" + key);
     else localStorage.setItem("gamesboard:" + key, value);
     intro(1);
   };
-  return '<div class="yk-house">' +
+  const style = btn("<b>Style · " + (wheel ? "Gem wheel" : "Quiz show") + "</b><small>" + (wheel ? "The board game. Roll, move round the wheel and collect gems." :
+    "Everyone plays at once. Win six gems over a mix of rounds.") + "</small>", toggle("quiz-style", wheel ? null : "wheel"), wheel ? "" : "on");
+  if (!wheel) return '<div class="yk-house">' + style +
+    btn("<b>Length · " + (long ? "Long" : "Short") + "</b><small>" + (long ? "Six rounds. About 20 minutes." : "Four rounds. About 10 minutes.") + "</small>", toggle("quiz-long", long ? null : "yes"), long ? "on" : "") +
+    btn("<b>Clock · " + (slow ? "Relaxed" : "Normal") + "</b><small>" + (slow ? "Twice as long to answer." : "20 seconds for a question, 10 in the final.") + "</small>", toggle("quiz-slow", slow ? null : "yes"), slow ? "on" : "") + "</div>";
+  return '<div class="yk-house">' + style +
     btn("<b>Gems to win · " + (short ? "Three" : "All six") + "</b><small>" + (short ? "A quick show. Any three gems, then the final question." :
-      "The full chase. One gem from every topic, then the final question.") + "</small>", toggle("quiz-goal", short ? null : "3"), short ? "on" : "") +
+      "The full chase. One gem from every topic, then the final question.") + "</small>", toggle("quiz-goal", short ? "6" : null), short ? "on" : "") +
     btn("<b>Timer · " + (timer ? "20 seconds" : "Off") + "</b><small>" + (timer ? "Answer before the bar runs out." : "Take as long as you like over each question.") + "</small>",
       toggle("timer", timer ? null : "yes"), timer ? "on" : "") + "</div>";
 }
@@ -48,6 +54,8 @@ async function importQuestionPack(event) {
 }
 
 function quiz() {
+  // The quiz show is the usual game. A saved wheel game carries on as one.
+  if (s.match ? s.match.show : localStorage.getItem("gamesboard:quiz-style") !== "wheel") return playShow();
   const G = GamesBoardTrivial, Q = GamesBoardQuiz, session = s;
   const colors = G.teamColors.slice(0, teams);
   function stored(key) {
@@ -61,7 +69,7 @@ function quiz() {
   if (!s.match) {
     const decks = G.buildDecks(stored("trivia-pack"), history, shuffle);
     s.match = G.create(teams, { timed: Boolean(localStorage.getItem("gamesboard:timer")), decks,
-      goal: localStorage.getItem("gamesboard:quiz-goal") === "3" ? 3 : 6 });
+      goal: localStorage.getItem("gamesboard:quiz-goal") === "6" ? 6 : 3, starter:Math.floor(gameRandom() * teams) });
   }
   let g = s.match, table, timerId, animTimer, busy = false;
   let deadline = null;
@@ -106,7 +114,7 @@ function quiz() {
 
   function recordQuestionHistory(line) {
     if (!line) return;
-    history = [line, ...history.filter(item => item !== line)].slice(0, 500);
+    history = [line, ...history.filter(item => item !== line)].slice(0, 1500);
     try {
       localStorage.setItem("gamesboard:quiz-history", JSON.stringify(history));
     } catch {}
@@ -126,7 +134,7 @@ function quiz() {
   }
 
   function act(action) {
-    if (busy || s !== session) return;
+    if (busy || GamesBoardBeat.holding(s) || s !== session) return;
     clearTimeout(timerId);
     clearTimeout(animTimer);
     const before = g, mover = g.current;
@@ -174,6 +182,9 @@ function quiz() {
         if (s === session) splash();
       });
     } else {
+      // The answer stays up long enough to be enjoyed before anyone can spin again.
+      if (payload.type === "answer" && g.phase === "reveal") GamesBoardBeat.play({ session, size:g.result.earnedToken ? "turn" : "short", who:player(mover), color:colors[mover], icon:g.result.earnedToken ? "💎" : g.result.hit ? "✅" : "❌",
+        lines:[verdict(g.result) + (g.result.hit ? "!" : ". It was " + g.result.right + ".")], next:g.result.hit ? "" : player(roller()) + ", you’re up!", nextColor:colors[roller()], done:render });
       render();
     }
   }
@@ -245,7 +256,7 @@ function quiz() {
     session,
     together: () => false,
     open(i) {
-      if (busy || locked !== null || g.phase === "over") return [];
+      if (busy || GamesBoardBeat.holding(s) || locked !== null || g.phase === "over") return [];
       if (g.phase === "question") return i === g.current ? ["answer"] : i in guesses ? [] : ["guess"];
       if (g.phase === "roll" || g.phase === "reveal") return i === roller() ? ["roll"] : [];
       return i === G.actor(g) ? [g.phase === "choose" ? "move" : "pick"] : [];

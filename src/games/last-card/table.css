@@ -10,7 +10,7 @@ main.has-yk-scene > .row + .row, main.has-yk-scene > footer { display: none; }
 .yk-stage { position: absolute; top: 5%; right: 0; bottom: 0; left: 0; }
 .yk-shared .yk-stage { bottom: 31%; }
 .yk-stage canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-.yk-news { position: absolute; top: 2.2%; left: 50%; transform: translateX(-50%); width: min(46em, 60%); text-align: center; z-index: 2; pointer-events: none; }
+.yk-news { position: absolute; top: 2.2%; left: 50%; transform: translateX(-50%); width: min(46em, 60%); text-align: center; z-index: 5; pointer-events: none; }
 .yk-news p { margin: 0; font: 1.75em/1.2 Harbour, sans-serif; color: #fff6e0; text-wrap: balance; text-shadow: 0 .1em .4em #000a; }
 .yk-news b { display: inline-flex; align-items: center; gap: .4em; margin-top: .5em; padding: .35em .9em; border-radius: .5em; background: #11131d; font-size: 1.15em; }
 .yk-news i { width: .85em; height: .85em; border-radius: .2em; background: var(--ink); }
@@ -24,6 +24,19 @@ main.has-yk-scene > .row + .row, main.has-yk-scene > footer { display: none; }
 .yk-fx u { position: absolute; left: 50%; top: 50%; width: 1.8vmin; height: 3.4vmin; margin: -1.7vmin -.9vmin; border-radius: .5vmin; background: var(--bit); animation: yk-spark 1.3s var(--d) cubic-bezier(.1,.7,.3,1) both; }
 .yk-fx-two, .yk-fx-four, .yk-fx-hit { background: radial-gradient(circle, transparent 30%, color-mix(in srgb, var(--fx) 55%, transparent)); }
 @supports not (color: color-mix(in srgb, red, red)) { .yk-fx-two, .yk-fx-four, .yk-fx-hit { background: radial-gradient(circle, transparent 30%, var(--fx-55-transparent)); } }
+/* Keep the celebration clear of the hand and the colour controls. */
+.yk-shared .yk-fx { bottom: 38%; animation-duration: 1.25s; mask-image: linear-gradient(transparent, black 25% 78%, transparent); }
+.yk-fx-spotlight { background: radial-gradient(ellipse at 50% 70%, #ffc45d52, transparent 46%); }
+.yk-fx-spotlight i { border: 0; border-radius: 0; top: -10%; width: 44%; height: 110%; margin: 0 0 0 -22%; background: linear-gradient(#fffbe9cf, #ffda7255 65%, transparent); clip-path: polygon(48% 0,52% 0,100% 100%,0 100%); transform-origin: 50% 70%; animation: yk-beam 1.3s ease-in-out both; }
+.yk-fx-spotlight i:nth-child(2) { animation-direction: reverse; }
+.yk-fx-spotlight i:nth-child(3) { display: none; }
+@keyframes yk-beam { from { transform: rotate(-52deg); } to { transform: rotate(52deg); } }
+.yk-fx-gust i { width: 70%; height: .9em; border: none; border-radius: 100%; background: linear-gradient(90deg, transparent, #e1ffff99, transparent); animation: yk-breeze 1.05s ease-out both; }
+.yk-fx-gust i:nth-child(2) { top: 65%; animation-delay: .1s; }
+.yk-fx-gust i:nth-child(3) { top: 80%; animation-delay: .2s; }
+@keyframes yk-breeze { from { transform: translateX(-150%) rotate(-8deg); } to { transform: translateX(100%) rotate(-8deg); } }
+.yk-shared .yk-fx strong { font-size: min(7em, 10vw); }
+.yk-shared .yk-fx em { font-size: 1.65em; }
 .yk-fx-four strong { font-size: 15em; }
 .yk-fx-four i { border-width: 3.5vmin; border-color: #2f6bee; }
 .yk-fx-four i:nth-child(1) { border-color: #e2383f; }
@@ -74,6 +87,12 @@ main.has-yk-scene > .row + .row, main.has-yk-scene > footer { display: none; }
 .yk-cards .yk-card:last-child { flex-shrink: 0; }
 .yk-cards .yk-card img { display: block; width: 7em; height: auto; filter: drop-shadow(-.15em .15em .3em #0008); }
 .yk-cards .yk-card:disabled img { filter: brightness(.5); }
+/* A lifted card may overlap its neighbour. Keep each button's hit area independent. */
+.yk-cards button.yk-card img { pointer-events: none; }
+.yk-cards button.yk-card:enabled:is(:focus, :hover) { z-index: 1; }
+.yk-cards button.yk-card:enabled:hover { transform: translateY(-.8em); }
+.yk-cards .yk-card.up { transform: translateY(-1.3em); }
+.yk-cards .yk-card.up img { outline: .22em solid #fff; border-radius: .65em; }
 .yk-cards .yk-card:focus { transform: translateY(-.8em); outline: none; }
 .yk-cards .yk-card:focus img { outline: .22em solid #ffd98a; outline-offset: .1em; border-radius: .65em; }
 .yk-flat { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5em; }
@@ -83,12 +102,19 @@ main.has-yk-scene > .row + .row, main.has-yk-scene > footer { display: none; }
 .yk-flat div { display: flex; align-items: center; gap: 2em; height: 45%; }
 .yk-flat img { height: 100%; }
 .yk-flat img:last-child { padding: .5em; border-radius: 1.2em; background: var(--ink); }
-.setup[data-game="7"] .setup-card { padding-top: 9vh; }
+@media (min-width: 701px) {
+  .setup[data-game="7"] .setup-card { padding-top: 8vh; }
+  .setup[data-game="7"] .yk-house { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .setup[data-game="7"] .seats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .setup[data-game="7"] .seat { min-width: 0; padding: .5em; }
+}
 .setup[data-game="7"] h1 { font-size: 3.6em; }
+/* The pictures beside it say the same thing, and the house rules need the room. */
+@media (min-width: 701px) and (min-aspect-ratio: 4/3) { .setup[data-game="7"] .setup-card > p { display: none; } }
 .setup[data-game="7"] .setup-go { margin-top: .8em !important; }
 
 /* The Mischief Pack on show */
-dialog.yk-gallery { max-width: min(62em, 94vw); width: auto; }
-.yk-gallery ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr)); gap: 1em; margin: 0 0 1.2em; padding: 0; list-style: none; }
+dialog.yk-gallery { max-width: min(80em, 96vw); width: auto; }
+.yk-gallery ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr)); gap: 1em; margin: 0 0 1.2em; padding: 0; list-style: none; }
 .yk-gallery li { display: flex; flex-direction: column; gap: .25em; font-size: .92em; line-height: 1.3; }
 .yk-gallery img { width: 100%; max-width: 11em; margin-bottom: .3em; }

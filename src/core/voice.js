@@ -9,6 +9,8 @@ globalThis.GamesBoardVoice = (() => {
   let audio = null, next = null, timer;
   // Phones have no volume settings of their own.
   const volume = () => typeof getVolume === "function" ? Math.min(1, getVolume("volume") * getVolume("effects") / 5000) : 1;
+  // The music steps back while somebody speaks. Phones have no music.
+  const hush = on => globalThis.GamesBoardMusic?.hush(on);
   function stop() {
     clearTimeout(timer);
     next = null;
@@ -16,6 +18,7 @@ globalThis.GamesBoardVoice = (() => {
     audio = null;
     if (!old) return;
     old.pause();
+    hush(false);
     old.finished?.();
   }
   function play(clip, finished) {
@@ -23,9 +26,11 @@ globalThis.GamesBoardVoice = (() => {
     const mine = audio = new Audio("src/voice/" + clip + ".mp3");
     mine.volume = volume();
     mine.finished = finished;
+    hush(true);
     const over = () => {
       if (audio !== mine) return;
       audio = null;
+      hush(false);
       finished?.();
       if (next) {
         const line = next;

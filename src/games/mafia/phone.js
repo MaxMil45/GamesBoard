@@ -1,9 +1,10 @@
 // The Mafia phone screen: a secret role to peek at, a choice for every night, a finger to point and a vote.
 // The TV sends each phone only what its own player may know.
 const mafiaPhone = (() => {
-  const { ROLES, NOBODY } = GamesBoardMafia;
+  const { NOBODY, role:look } = GamesBoardMafia;
   const root = make("div", "mafia");
   let d, key = "", target = null, sent = false, seen = false, peeking = false, clock;
+  const role = id => look(d.rules, id), mine = () => role(d.role), evil = () => mine().side === "mafia";
   const name = i => i === d.seat ? "You" : d.names[i];
   const list = who => who.length < 2 ? who.join("") : who.slice(0, -1).join(", ") + " and " + who.at(-1);
   function order(kind, to = 0) {
@@ -23,10 +24,10 @@ const mafiaPhone = (() => {
   }
   // Only while a finger is on it. Nobody can read it by picking the phone up off the table.
   function peek() {
-    const role = ROLES[d.role], b = make("button", "peek"), partners = d.known.flatMap((r, i) => r === "mafia" && i !== d.seat && d.role === "mafia" ? [d.names[i]] : []);
+    const own = mine(), b = make("button", "peek"), partners = d.known.flatMap((r, i) => r && i !== d.seat && evil() && role(r).side === "mafia" ? [d.names[i]] : []);
     const paint = () => {
       b.classList.toggle("open", peeking);
-      b.replaceChildren(...(peeking ? [make("b", "", role.name), make("span", "", role.about + (partners.length ? " With you: " + list(partners) + "." : "")), ...answers()] :
+      b.replaceChildren(...(peeking ? [make("b", "", own.name), make("span", "", own.about + (d.spent ? " You have already got away once." : "") + (partners.length ? " With you: " + list(partners) + "." : "")), ...answers()] :
         [make("b", "", "Hold to see your role"), make("span", "", d.checks.length ? "Your answers are on it too. It hides again when you let go." : "It hides again when you let go.")]));
     };
     const open = on => {
@@ -58,7 +59,7 @@ const mafiaPhone = (() => {
     }));
   }
   const cast = () => make("div", "people", ...d.names.map((_, i) => {
-    const line = make("div", d.alive[i] ? "" : "gone", name(i), make("small", "", d.known[i] ? ROLES[d.known[i]].name : d.alive[i] ? "In town" : "Gone"));
+    const line = make("div", d.alive[i] ? "" : "gone", name(i), make("small", "", d.known[i] ? role(d.known[i]).name : d.alive[i] ? "In town" : "Gone"));
     line.style.setProperty("--seat", d.colors[i]);
     return line;
   }));
@@ -67,14 +68,14 @@ const mafiaPhone = (() => {
   const say = (title, text) => [make("h2", "", title), ...(text ? [make("p", "", text)] : [])];
 
   function night() {
-    const alive = d.alive[d.seat], mine = d.pick !== null, may = d.pick === null || alive && d.role === "mafia";
-    if (!alive) return [...say("You are a ghost", mine ? "You think it will be " + d.names[d.pick] + "." : "You see everything now. Who will the Mafia visit tonight?"),
-      ...(mine ? [] : [people(d.targets, target, i => { target = i; draw(); }), button(target === null ? "Pick someone" : "Guess " + name(target), "primary", () => order("pick", target), target === null)]), cast()];
-    const ask = { mafia:"Who should not wake up?", detective:"Who will you look into?", doctor:"Who will you protect?" }[d.role] || "Who do you suspect?";
-    const last = d.checks.at(-1), answer = d.role === "detective" && mine ? [make("div", "answer" + (last.mafia ? " bad" : ""), name(last.seat) + (last.mafia ? " is in the Mafia." : " is not in the Mafia."))] : [];
+    const alive = d.alive[d.seat], chose = d.pick !== null, may = d.pick === null || alive && evil(), power = mine().power;
+    if (!alive) return [...say("You are a ghost", chose ? "You think it will be " + d.names[d.pick] + "." : "You see everything now. Who will the Mafia visit tonight?"),
+      ...(chose ? [] : [people(d.targets, target, i => { target = i; draw(); }), button(target === null ? "Pick someone" : "Guess " + name(target), "primary", () => order("pick", target), target === null)]), cast()];
+    const ask = evil() ? "Who should not wake up?" : { seer:"Who will you look into?", guard:"Who will you protect?", drag:"Who would you take with you?" }[power] || "Who do you suspect?";
+    const last = d.checks.at(-1), answer = power === "seer" && chose ? [make("div", "answer" + (last.mafia ? " bad" : ""), name(last.seat) + (last.mafia ? " is in the Mafia." : " is not in the Mafia."))] : [];
     const partner = i => d.partners.filter(([, t]) => t === i).map(([p]) => d.names[p]).join(", ");
-    const hint = { mafia:d.partners.length ? "Agree with your partner. If you differ, the last choice counts." : "Choose one person.", detective:"You learn at once if they are in the Mafia.",
-      doctor:d.saved !== null ? "Not " + d.names[d.saved] + " again tonight." : "You may choose yourself." }[d.role] || "Only you will know. Everyone taps, so nobody can hear who has a power.";
+    const hint = evil() ? d.partners.length ? "Agree with your partner. If you differ, the last choice counts." : "Choose one person." : { seer:"You learn at once if they are in the Mafia.",
+      drag:"If the Mafia get you tonight, this player leaves with you.", guard:d.saved !== null ? "Not " + d.names[d.saved] + " again tonight." : "You may choose yourself." }[power] || "Only you will know. Everyone taps, so nobody can hear who has a power.";
     if (!may) return [...say("Go back to sleep", "You chose " + (d.pick === d.seat ? "yourself" : d.names[d.pick]) + ". " + (d.waiting === 1 ? "One player is still awake." : d.waiting + " players are still awake.")), ...answer];
     const chosen = target ?? d.pick;
     return [...say(ask, hint), people(d.targets, chosen, i => { target = i; draw(); }, i => partner(i) && partner(i) + " chose this"),
@@ -101,7 +102,7 @@ const mafiaPhone = (() => {
       button(target === null ? "Pick someone" : "Vote for " + (target === NOBODY ? "nobody" : name(target)), "primary", () => order("vote", target), target === null)];
   }
   function news() {
-    const gone = d.last.hit ?? d.last.out ?? null, me = gone === d.seat;
+    const me = [d.last.hit, d.last.also, d.last.out].includes(d.seat);
     return [...say(me ? (d.phase === "morning" ? "You did not wake up" : "The town sent you away") : d.title, me ? "You are a ghost now. You know every secret, so keep a straight face." : d.text),
       ...(d.waking ? [] : [button(d.winner ? "See who won" : d.phase === "morning" ? "Talk about it" : "Go to sleep", "primary", () => order("next"))]), ...(d.alive[d.seat] ? [] : [cast()])];
   }
@@ -110,7 +111,7 @@ const mafiaPhone = (() => {
     clearInterval(clock);
     const got = d.phase === "roles" && !d.done[d.seat] ? button("Got it", "primary", () => order("ready"), !seen) : null;
     if (got) got.dataset.got = "";
-    const page = d.elsewhere ? say("Playing on the big screen", "Take your turn there.") : d.phase === "roles" ? [...say("Your secret role", "Hold the card to read it. Show nobody."), ...(got ? [got] : [make("p", "", "Waiting for the others.")])] :
+    const page = d.elsewhere ? say("Playing on the big screen", "Take your turn there.") : d.phase === "roles" ? [...say("Your secret role", "Hold the card to read it. Show nobody."), ...(got ? [got] : [make("p", "", "Waiting for the others.")]), ...(d.rules.extras ? [make("p", "", "Perhaps in town: " + list(d.rules.extras.map(e => e.name + " (" + (e.side === "alone" ? "alone" : e.side) + ")")) + ".")] : [])] :
       { night, day, vote, morning:news, verdict:news }[d.phase]();
     // The card sits first while roles are dealt, and out of the way after that.
     const card = d.elsewhere || !d.alive[d.seat] ? [] : [peek()];

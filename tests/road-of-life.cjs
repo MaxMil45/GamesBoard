@@ -1,6 +1,6 @@
 // Run with node tests/road-of-life.cjs. Plays a reproducible match to mid-game, captures the
 // 3D table, then checks resume, the previous-version message and the flat fallback.
-const {chromium} = require("playwright");
+const {chromium} = require("./browser.cjs");
 const {pathToFileURL} = require("node:url");
 const assert = require("node:assert/strict");
 
@@ -70,7 +70,7 @@ const assert = require("node:assert/strict");
       start(2,true);
     });
     assert.equal(await page.locator("canvas[aria-label*='flat']").count(),1);
-    await click("🎓 College · borrow £60,000");
+    await click("🎓 College · borrow £50,000");
     await page.getByRole("button",{name:"Spin the wheel",exact:true}).waitFor({timeout:5000});
     assert.ok(await page.evaluate(() => validSave(matchSnapshot())));
     assert.deepEqual(errors,[]);

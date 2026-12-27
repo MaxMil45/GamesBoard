@@ -14,6 +14,26 @@ function knowTable(names, colors, onLost) {
     glow.addColorStop(1, "#0e1019");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 1024, 1024);
+    // A stitched border and alternating foil diamonds around the felt.
+    ctx.save();
+    ctx.translate(512,512);
+    ctx.strokeStyle = "#ffe6af70";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7,6]);
+    ctx.beginPath();
+    ctx.arc(0,0,487,0,Math.PI*2);
+    ctx.stroke();
+    for (let i = 0; i < 80; i++) {
+      ctx.rotate(Math.PI/40);
+      ctx.fillStyle = i % 4 ? "#ffe6af40" : "#ffe6afaa";
+      ctx.beginPath();
+      ctx.moveTo(0,-478);
+      ctx.lineTo(4,-469);
+      ctx.lineTo(0,-460);
+      ctx.lineTo(-4,-469);
+      ctx.fill();
+    }
+    ctx.restore();
     for (let k = 0; k < 26000; k++) {
       ctx.fillStyle = k % 2 ? "#ffffff0b" : "#00000014";
       ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
@@ -174,7 +194,7 @@ function knowTable(names, colors, onLost) {
     // Stop a card still in the air before it is given a new place.
     pile.forEach((_, k) => animate("pile" + k, 0, () => {}));
     // A Clear Out throws down several cards, one after the other.
-    const thrown = fresh && event.type === "play" ? 1 + Math.min(last, event.swept || 0) : 0;
+    const thrown = fresh && event.type === "play" ? 1 + Math.min(last, event.swept || event.also || 0) : 0;
     pile.forEach((node, k) => {
       const id = cards[k];
       node.visible = k <= last;
@@ -194,6 +214,7 @@ function knowTable(names, colors, onLost) {
     // Each card in the air: where from, where to and how long to wait.
     const flights = !fresh ? [] : event.storm ? seats.flatMap((seat, i) => event.storm[i] ? [[deck, seat, 380 + i * 90]] : []) :
       event.to !== undefined ? [[seats[event.seat], seats[event.to], 300]] :
+      event.gust ? seats.map((seat, i) => [seat, seats[(i + g.dir + n) % n], 300 + i * 60]) :
       event.whirl ? [...seats.map((seat, i) => [seat, middle, 250 + i * 50]), ...seats.map((seat, i) => [middle, seat, 800 + i * 50])] :
       Array.from({ length:count }, (_, k) => [deck, taker, k * 110 + (event.type === "play" ? 380 : 0)]);
     flying.forEach((node, k) => {

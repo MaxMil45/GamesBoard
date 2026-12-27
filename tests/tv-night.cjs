@@ -2,7 +2,7 @@
 // sleeps and wakes, and the 3D table has to give way to the flat board. The match must survive all of it.
 const { spawn } = require("node:child_process");
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path");
 const server = spawn("python", ["-u", "-c", `import server
@@ -79,6 +79,8 @@ const people = [2,6,4,4,4,1,1,4,8];
     // Every 3D game carries on by itself on its flat board, with the same match.
     const solo = await browser.newPage({ viewport:{ width:1920, height:1080 } });
     solo.on("pageerror", e => errors.push(e.message));
+    // The quiz show has no 3D table, so Trivial Chase plays here as the board game.
+    await solo.addInitScript(() => localStorage.setItem("gamesboard:quiz-style", "wheel"));
     await solo.goto(pathToFileURL(path.resolve("index.html")).href);
     await solo.waitForFunction(() => document.activeElement?.matches(".tile"));
     for (const i of [0, 1, 2, 3, 4, 6, 7]) {

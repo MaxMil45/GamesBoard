@@ -1,0 +1,115 @@
+// Run with node tests/quiz-show.cjs. Plays a whole quiz show with two phones and one player at the TV.
+// Set SHOTS to a folder to keep a picture of every kind of screen.
+const { spawn } = require("node:child_process");
+const { chromium } = require("./browser.cjs");
+const assert = require("node:assert/strict");
+
+(async () => {
+  const shots = process.env.SHOTS, errors = [], seen = new Set();
+  const server = spawn("python", ["-u", "-c", `import server
+http = server.RoomServer(('127.0.0.1',0),server.Relay)
+print(f'http://127.0.0.1:{http.server_port}{server.ROOM}tv#{server.HOST_KEY}')
+http.serve_forever()`], { windowsHide:true });
+  const browser = await chromium.launch({ channel:"msedge" });
+  try {
+    const url = (await new Promise(resolve => server.stdout.once("data", resolve))).toString().trim();
+    const tv = await browser.newPage({ viewport:{ width:1920, height:1080 } });
+    tv.on("pageerror", e => errors.push("TV: " + e.message));
+    await tv.addInitScript(() => localStorage.setItem("gamesboard:quality", "TV"));
+    await tv.goto(url);
+    await tv.evaluate(() => GamesBoardLoader.all());
+    const phones = [];
+    for (const [i, name] of ["Rosa", "Christopher"].entries()) {
+      const p = await browser.newPage({ viewport:{ width:390, height:844 }, hasTouch:true });
+      p.on("pageerror", e => errors.push(name + ": " + e.message));
+      await p.goto(new URL("./", url).href);
+      await p.waitForFunction(() => document.querySelector("#connection").title === "Connected");
+      await p.locator(`#seats [data-seat="${i + 1}"]`).click();
+      await p.locator("#name").fill(name);
+      await p.locator("#join").click();
+      phones.push(p);
+    }
+    await tv.waitForFunction(() => phoneNames[0] && phoneNames[1]);
+    await tv.evaluate(() => {
+      localStorage.setItem("gamesboard:quiz-long", "yes");
+      intro(1);
+      start(3);
+      document.querySelectorAll(".callout").forEach(x => x.remove());
+    });
+    const fits = async (page, what) => {
+      const bad = await page.evaluate(() => {
+        const out = [];
+        for (const el of document.querySelectorAll(".tq button,.tq h2,.tq-player,.qs-how li,.quiz button,.quiz h2,.quiz p"))
+          if (el.scrollWidth > el.clientWidth + 2 || el.closest(".tq") && el.tagName !== "H2" && el.scrollHeight > el.clientHeight + 6) out.push(el.className + ": " + el.textContent.slice(0, 50));
+        const tq = document.querySelector(".tq");
+        if (tq && tq.getBoundingClientRect().bottom > innerHeight + 1) out.push("runs off the bottom");
+        if (document.documentElement.scrollWidth > innerWidth + 1) out.push("wider than the screen");
+        return out;
+      });
+      assert.deepEqual(bad, [], what);
+    };
+    const picture = async tag => {
+      if (seen.has(tag)) return;
+      seen.add(tag);
+      await tv.waitForTimeout(900);
+      if (shots) {
+        await tv.screenshot({ path:`${shots}/${tag}-tv.png` });
+        await phones[0].screenshot({ path:`${shots}/${tag}-phone.png` });
+        await phones[1].screenshot({ path:`${shots}/${tag}-phone2.png` });
+      }
+      await fits(tv, tag + " on the TV");
+      for (const p of phones) await fits(p, tag + " on a phone");
+    };
+    const state = () => tv.evaluate(() => ({ step:s.step, phase:s.match.phase, type:s.match.plan[s.match.round], a:s.match.ask, chooser:s.match.chooser, still:s.match.final?.still, ready:s.match.ready }));
+    const synced = p => tv.evaluate(() => s.step).then(step => p.waitForFunction(step => +document.querySelector(".quiz")?.dataset.step === step, step, { timeout:10000 }));
+    let turns = 0, stolen = false, chosen = false;
+    for (;;) {
+      assert.ok(++turns < 220, "the show ends");
+      const now = await state();
+      if (now.phase === "over") break;
+      await Promise.all(phones.map(synced));
+      // A match saved at any moment can be picked up again.
+      assert.ok(await tv.evaluate(() => validSave(matchSnapshot())), "saves at " + now.phase + " " + now.type);
+      const tag = now.type + "-" + now.phase;
+      if (now.phase === "choose") {
+        await picture(tag + (now.chooser === 2 ? "-tv" : now.chooser === 0 ? "" : "-other"));
+        const at = now.chooser < 2 ? phones[now.chooser].locator(".quiz .choose button").first() : tv.locator(".qs-tiles.choose button").first();
+        await at.click();
+        await tv.waitForFunction(step => s.step !== step, now.step);
+        if (now.type === "steal") stolen = true; else chosen = true;
+        continue;
+      }
+      if (now.phase !== "play") {
+        await picture(tag);
+        await tv.locator(".tq .primary").click();
+        await tv.waitForFunction(step => s.step !== step, now.step);
+        continue;
+      }
+      if (now.type === "quick" || now.type === "steal" || now.type === "topic")
+        for (const p of phones) assert.equal(await p.evaluate(() => /"answer"|"pace"/.test(JSON.stringify(quizPhone))), false);
+      await picture(tag);
+      // Rosa mostly knows it, Christopher sometimes, and the one at the TV rarely.
+      const right = now.a.answer, good = now.a.good?.flatMap((x, i) => x ? [i] : []);
+      const want = i => now.type === "grab" ? good[i] : now.type === "close" ? now.a.place.indexOf(i) : i === 0 || (i === 1 && turns % 3) ? right : (right + 1) % now.a.options.length;
+      const live = i => now.type !== "final" || now.still.includes(i);
+      for (const i of [0, 1]) if (live(i)) await phones[i].locator(".quiz .tile").nth(want(i)).tap();
+      await tv.waitForFunction(ids => s.match.phase !== "play" || ids.every(i => s.match.ask.picks[i] !== null || Object.values(s.match.ask.took).includes(i)), [0, 1]);
+      if (live(2)) await tv.locator(".tq .tc-controls button:not(.primary)").nth(want(2)).click();
+      if (now.type === "grab") {
+        await picture("grab-some");
+        for (const tile of good.slice(3)) await phones[0].locator(".quiz .tile").nth(tile).tap();
+      }
+      await tv.waitForFunction(() => s.match.phase === "reveal");
+    }
+    assert.ok(stolen && chosen, "the long show has every round");
+    await tv.waitForFunction(() => s.completed === true);
+    if (shots) { await tv.waitForTimeout(1500); await tv.screenshot({ path:`${shots}/over-tv.png` }); await phones[0].screenshot({ path:`${shots}/over-phone.png` }); }
+    assert.equal(await tv.evaluate(() => s.match.winner), 0);
+    assert.ok(await tv.evaluate(() => s.match.players[0].gems.length >= 5));
+    assert.deepEqual(errors, []);
+    console.log("A whole quiz show passed in " + turns + " steps");
+  } finally {
+    await browser.close();
+    server.kill();
+  }
+})().catch(e => { console.error(e); process.exit(1); });

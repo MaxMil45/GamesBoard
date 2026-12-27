@@ -3,7 +3,7 @@
 const knowPhone = (() => {
   const K = GamesBoardKnow, root = make("div", "know");
   const lower = c => K.colors[c].toLowerCase();
-  let d, key = "", pick = null, ink = null, sent = false, along = 0, drawnSeen = null;
+  let d, key = "", pick = null, more = [], ink = null, sent = false, along = 0, drawnSeen = null;
 
   function order(kind, ...values) {
     if (sent) return;
@@ -32,7 +32,10 @@ const knowPhone = (() => {
   const needsSwap = id => (d.rules.sevenZero && K.cards[id].face === 7 || K.cards[id].face === "trade") && d.hand.length > 1;
   const needsPass = id => K.cards[id].face === "potato" && d.hand.length > 2;
   const needsChoice = id => K.cards[id].color === null || needsPass(id) || needsSwap(id) && d.players.length > 2;
+  // The other cards of the same number that can go down with this one.
+  const mates = id => mine() ? K.mates(match(), id, d.seat) : [];
   function play(id, { color, swap, pass } = {}) {
+    if (more.length) return order("play", d.tick, id, 0, swap ?? 1 - Math.min(1, d.seat), 0, ...more);
     if (pass !== undefined) return order("play", d.tick, id, 0, 0, pass);
     if (swap === undefined && needsSwap(id)) swap = 1 - d.seat;
     if (jumping()) return order("jump", d.tick, id, ...(swap === undefined ? [] : [swap]));
@@ -40,7 +43,8 @@ const knowPhone = (() => {
   }
   // A tap on a card that needs a colour or a partner lifts it and shows the choices.
   function throwCard(id) {
-    if (!needsChoice(id)) return play(id);
+    if (!needsChoice(id) && (pick === id || !mates(id).length)) return play(id);
+    if (pick !== id) more = [];
     pick = id;
     ink = null;
     draw();
@@ -71,8 +75,17 @@ const knowPhone = (() => {
           ink = color;
           draw();
         })];
+      const same = mates(pick);
+      if (same.length && ink !== "ready") return [
+        make("div", "", more.length ? "Finishes on " + K.label(more[more.length - 1]) + "." : "Tap your other " + K.cards[pick].face + "s to add them. The last one sets the colour."),
+        ...(more.length < same.length ? [button("Add all " + (same.length + 1), "", () => { more = [...more, ...same.filter(i => !more.includes(i))]; draw(); })] : []),
+        button(more.length ? "Play " + (more.length + 1) + " cards" : "Play just this one", "primary", () => {
+          if (!needsSwap(pick) || d.players.length === 2 || d.hand.length === more.length + 1) return play(pick);
+          ink = "ready";
+          draw();
+        })];
       if (needsSwap(pick) && d.players.length > 2) return [make("div", "", "Swap hands with"),
-        make("div", "pair", ...d.players.map((p, i) => i === d.seat ? null : button(p.name + " · " + p.cards, "", () => play(pick, { swap:i, color:ink ?? undefined }))).filter(Boolean))];
+        make("div", "pair", ...d.players.map((p, i) => i === d.seat ? null : button(p.name + " · " + p.cards, "", () => play(pick, { swap:i, color:typeof ink === "number" ? ink : undefined }))).filter(Boolean))];
       return [...help, button((jumping() ? "Jump in with " : "Play ") + K.label(pick), "primary", () => play(pick))];
     };
     if (!mine()) {
@@ -94,15 +107,17 @@ const knowPhone = (() => {
       moves.push(button("Pick up " + d.pending, K.playable(match(), d.seat).length ? "" : "primary", () => order("draw", d.tick)));
       return [d.pending + " cards coming! Stack or pick up", moves];
     }
-    if (pick === null) moves.push(button("Draw a card", K.playable(match(), d.seat).length ? "" : "primary", () => order("draw", d.tick)));
-    return ["Your turn", moves];
+    const count = K.playable(match(), d.seat).length;
+    if (pick === null) moves.push(button("Draw a card", count ? "" : "primary", () => order("draw", d.tick)));
+    return [pick === null ? K.matchHint(match(), count) : "Your turn", moves];
   }
   // With a hot potato lifted, any other card can be handed over.
   const handing = id => pick !== null && pick !== id && mine() && needsPass(pick);
+  const adding = id => pick !== null && pick !== id && ink === null && mates(pick).includes(id);
   function card(id, can) {
     const b = make("button", (can ? "" : "off") + (id === d.drawn ? " new" : ""), picture(id));
     b.setAttribute("aria-label", K.label(id));
-    b.setAttribute("aria-pressed", id === pick);
+    b.setAttribute("aria-pressed", id === pick || more.includes(id));
     b.disabled = !can;
     // Flick a card up to throw it at the table.
     let from = null, flicked = false;
@@ -117,14 +132,21 @@ const knowPhone = (() => {
       flicked = true;
       buzz(30);
       if (handing(id)) return play(pick, { pass:id });
+      if (more.length && (id === pick || more.includes(id)) && !needsChoice(pick)) return play(pick);
       throwCard(id);
     };
     b.onclick = () => {
       if (flicked) return;
       if (handing(id)) return play(pick, { pass:id });
+      if (adding(id)) {
+        more = more.includes(id) ? more.filter(i => i !== id) : [...more, id];
+        buzz(12);
+        return draw();
+      }
       // Tap once to lift a card and again to play it.
       if (pick === id && !needsChoice(id)) return play(id);
       pick = pick === id ? null : id;
+      more = [];
       ink = null;
       buzz(12);
       draw();
@@ -138,7 +160,7 @@ const knowPhone = (() => {
   }
   // The hand is one long row to swipe through. It stays where it was left.
   function strip(can) {
-    const node = make("div", "strip", ...KnowCards.sorted(d.hand).map(id => card(id, can.includes(id) || handing(id))));
+    const node = make("div", "strip", ...KnowCards.sorted(d.hand).map(id => card(id, can.includes(id) || handing(id) || adding(id))));
     node.onscroll = () => along = node.scrollLeft;
     return node;
   }
@@ -191,12 +213,16 @@ const knowPhone = (() => {
       key = fresh;
       sent = false;
       d = next;
-      if (turned || !d.hand.includes(pick)) pick = ink = null;
+      if (turned || !d.hand.includes(pick)) {
+        pick = ink = null;
+        more = [];
+      }
       draw();
       // A fresh deal is not news about you.
       if (evChanged && before.round === d.round && ev && ev.type !== "deal") {
         const ink = d.color === null ? "#ffd98a" : KnowCards.inks[d.color];
         if (ev.hit === d.seat && ev.penalty > 0) flash("+" + ev.penalty, ev.type === "catch" ? "You were caught!" : "These are yours now", "#d8433b");
+        else if (ev.gust && typeof ev.passed === "number") flash("≋", "The gust brought you " + K.label(ev.passed), ink);
         else if (typeof ev.passed === "number") flash("Hot!", d.players[ev.seat].name + " handed you " + K.label(ev.passed), "#c98d52");
         else if (ev.hit === d.seat) flash("⊘", "You are skipped", "#d8433b");
         else if (ev.rotate || (ev.swap !== null && (ev.seat === d.seat || ev.swap === d.seat))) flash("⇄", "Your hand changed", ink);
