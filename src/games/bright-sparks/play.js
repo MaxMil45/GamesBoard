@@ -23,7 +23,7 @@ function quizSettings() {
     toggle("quiz-level", { easy:null, normal:"hard", hard:"easy" }[level]), level === "normal" ? "" : "on");
   if (!wheel) return '<div class="yk-house">' + style + questions +
     btn("<b>Length · " + (long ? "Long" : "Short") + "</b><small>" + (long ? "Six rounds. About 20 minutes." : "Four rounds. About 10 minutes.") + "</small>", toggle("quiz-long", long ? null : "yes"), long ? "on" : "") +
-    btn("<b>Clock · " + (slow ? "Relaxed" : "Normal") + "</b><small>" + (slow ? "Twice as long to answer." : "20 seconds for a question, 10 in the final.") + "</small>", toggle("quiz-slow", slow ? null : "yes"), slow ? "on" : "") + "</div>";
+    btn("<b>Clock · " + (slow ? "Relaxed" : "Normal") + "</b><small>" + (slow ? "Twice as long to answer." : "20 seconds for most questions, 10 in the final.") + "</small>", toggle("quiz-slow", slow ? null : "yes"), slow ? "on" : "") + "</div>";
   return '<div class="yk-house">' + style + questions +
     btn("<b>Gems to win · " + (short ? "Three" : "All six") + "</b><small>" + (short ? "A quick show. Any three gems, then the final question." :
       "The full chase. One gem from every topic, then the final question.") + "</small>", toggle("quiz-goal", short ? "6" : null), short ? "on" : "") +

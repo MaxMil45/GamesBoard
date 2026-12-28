@@ -35,6 +35,28 @@
 .quiz .final .tile {align-content:center;gap:12px;min-height:190px;font-size:23px}
 .quiz .choose .tile {min-height:118px;border-color:#fff6;background:var(--tile);color:#10142d}
 .quiz .choose .tile i {font:normal 40px/1.1 system-ui,sans-serif}
+.quiz .round.small i {width:78px;height:87px;font-size:40px}
+.quiz .round.small h2 {font-size:30px}
+.quiz .stakes .tile {min-height:140px}
+.quiz .stakes .tile i {font-size:34px}
+.quiz .head .level {white-space:nowrap}
+.quiz .staked {background:#fff}
+.quiz .tiles.as-truth {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.quiz .tiles.as-truth .tile {grid-template-columns:none;place-content:center;justify-items:center;gap:8px;min-height:230px;border-color:#fff;background:linear-gradient(#3d8dee,#1c5cb4);font:400 34px/1.1 Picnic,"Segoe UI",sans-serif}
+.quiz .tiles.as-truth .tile:nth-child(2) {background:linear-gradient(#ee8a34,#b95a12)}
+.quiz .tiles.as-truth .tile::before {content:"👍";background:none;font:normal 52px/1.1 system-ui,sans-serif;width:auto;height:auto}
+.quiz .tiles.as-truth .tile:nth-child(2)::before {content:"👎"}
+.quiz .tiles.as-truth .tile.picked {background:#ffd257}
+.quiz .tiles.as-truth .tile.right {background:#147a4c}
+.quiz .tiles.as-truth .tile.wrong {background:#9c2f27}
+.quiz .tiles.as-truth .tile.right::before,.quiz .tiles.as-truth .tile.wrong::before {width:58px;height:58px}
+.quiz .tile.wait {border-style:dashed;background:#121a4c80;box-shadow:none}
+.quiz .tile.wait:disabled {opacity:.6}
+.quiz .tile.cut:disabled {opacity:.3}
+.quiz .tile.cut > span {text-decoration:line-through}
+.quiz .tiles.ice {position:relative}
+.quiz .tiles.ice .tile:disabled {border-color:#e4f8ff;background:linear-gradient(#9adbf5,#4b9cc9);color:#0b2c44}
+.quiz .tiles.ice::after {content:"❄️";position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;border-radius:14px;background:repeating-linear-gradient(115deg,#fff8 0 14px,#fff0 14px 60px,#fff5 60px 70px,#fff0 70px 120px);font-size:110px}
 .quiz .tile:active {transform:translateY(3px);box-shadow:0 2px 0 #050820}
 .quiz .tile:disabled {opacity:1}
 .quiz .tile small {font-size:14px;color:inherit}
@@ -50,6 +72,7 @@
 .quiz .verdict {display:grid;gap:8px;padding:14px;border-radius:14px;text-align:center;background:#5b2630;box-shadow:0 5px 0 #050820}
 .quiz .verdict.good {background:#14613f}
 .quiz .verdict h2 {font:400 31px/1.1 Picnic,"Segoe UI",sans-serif}
+.quiz .verdict b {font-size:18px;color:#ffd257}
 .quiz .verdict p {margin:0;font-size:17px;line-height:1.35}
 .quiz .ranks {display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .quiz .ranks li {display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:12px;background:#0d1238cc;border-left:7px solid var(--team)}

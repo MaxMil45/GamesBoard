@@ -1,7 +1,7 @@
 // The Trivial Chase quiz show on the TV: the boards, the clock, and what each phone is told.
 // Players with a phone all answer at once. Players without one answer on the TV, one after another.
 function playShow() {
-  const S = GamesBoardShow, Stage = GamesBoardStage, session = s, colors = GamesBoardTrivial.teamColors.slice(0, teams), topics = GamesBoardTrivial.categories;
+  const S = GamesBoardShow, Stage = GamesBoardStage, session = s, colors = GamesBoardTrivial.teamColors.slice(0, teams), topics = GamesBoardTrivial.categories, STYLES = GamesBoardFormats.STYLES;
   const stored = key => {
     try {
       const list = JSON.parse(localStorage.getItem("gamesboard:" + key));
@@ -12,28 +12,36 @@ function playShow() {
   const pack = GamesBoardQuiz.validate(stored("trivia-pack"), GamesBoardQuiz.bank);
   let history = stored("quiz-history");
   s.match ||= S.create(teams, { long:Boolean(localStorage.getItem("gamesboard:quiz-long")), slow:Boolean(localStorage.getItem("gamesboard:quiz-slow")), difficulty:quizLevel(), random:gameRandom });
-  const g = s.match, CHOOSING = 15000;
+  const g = s.match, CHOOSING = 15000, STAKING = 10000;
   // `until` ends the clock on screen. `spent` is how long this board has been open, for the phones' speed bonus.
-  let until = 0, spent = 0, was = Date.now(), timer, drawn = "", hurried = false;
+  // `since` is what `spent` was when the player now answering on the TV began.
+  let until = 0, spent = 0, since = 0, moment = "", was = Date.now(), timer, drawn = "", hurried = false;
   // Between rounds the scores come first, then the rules. `awarded` is when the last gem was won, so a redraw carries its flight on.
   let standing = 0, waitingOn, awarded = 0;
   // While the camera swings to a new topic the question is held back, on the TV and on the phones, and no clock runs.
   const SWING = 1100, HOLD = 1900;
   let held = 0;
-  const total = () => (g.phase === "choose" ? CHOOSING : S.round(g).seconds * 1000) * (g.slow ? 2 : 1);
+  const total = () => (g.phase === "choose" ? CHOOSING : g.phase === "stake" ? STAKING : S.seconds(g) * 1000) * (g.slow ? 2 : 1);
   // The final moves quickly, but lingers over a gem.
   const rest = () => (S.kind(g) === "final" ? (g.final.done ? 6500 : 4200) : S.kind(g) === "close" ? 11000 : 9000) * (g.slow ? 1.5 : 1);
-  if (g.phase === "play" || g.phase === "choose") until = Date.now() + (s.remainingMs > 0 && s.remainingMs <= total() ? s.remainingMs : total());
+  if (["play", "stake", "choose"].includes(g.phase)) until = Date.now() + (s.remainingMs > 0 && s.remainingMs <= total() ? s.remainingMs : total());
+  if (g.phase === "play") spent = total() - (until - Date.now());
   if (g.phase === "reveal") until = Date.now() + rest();
 
   const seats = g.players.map((_, i) => i), phone = i => Boolean(phoneNames[i]);
   const taps = i => g.ask ? Object.values(g.ask.took).filter(n => n === i).length : 0;
   // Who answers on the TV now. With no phones at all, that is everyone in turn.
-  const actor = () => g.phase === "choose" ? (phone(g.chooser) ? -1 : g.chooser) : g.phase !== "play" ? -1 : seats.filter(i => !phone(i) && !S.done(g, i)).sort((a, b) => taps(a) - taps(b) || a - b)[0] ?? -1;
+  const actor = () => g.phase === "choose" ? (phone(g.chooser) ? -1 : g.chooser) : g.phase === "stake" ? seats.find(i => !phone(i) && g.ask.stake[i] === null) ?? -1 : g.phase !== "play" ? -1 : seats.filter(i => !phone(i) && !S.done(g, i)).sort((a, b) => taps(a) - taps(b) || a - b)[0] ?? -1;
   const waiting = () => seats.filter(i => phone(i) && !g.ready.includes(i));
+  // What a player may stake. On the TV everybody would see which answers a Fifty-Fifty took away, so that one needs a phone.
+  const offers = i => S.offers(g, i).filter(n => g.ask.bet || n !== 2 || phone(i) || teams === 1);
+  // How long this player still has to wait before their buttons work.
+  const ice = i => g.phase === "play" && !held && S.frozen(g, i) && !S.done(g, i) ? Math.max(0, S.FREEZE - spent + (phone(i) ? 0 : since)) : 0;
+  // How many answers are out. In One by One they come a moment apart.
+  const PACE = 1700 * (g.slow ? 1.5 : 1), shown = () => g.ask.style !== "drip" || g.phase !== "play" ? g.ask.options.length : Math.min(4, 1 + Math.floor(Math.max(0, spent - 900) / PACE));
 
   function next() {
-    if (s !== session || ["play", "choose", "over"].includes(g.phase)) return;
+    if (s !== session || ["play", "stake", "choose", "over"].includes(g.phase)) return;
     const used = g.used.length;
     S.next(g, { random:gameRandom, history, pack });
     opened(used);
@@ -56,11 +64,21 @@ function playShow() {
     delete s.remainingMs;
     standing = 0;
     awarded = 0;
-    if (g.phase === "play") {
-      const keys = g.used.slice(used);
+    const keys = g.used.slice(used);
+    if (keys.length) {
       history = [...keys, ...history.filter(k => !keys.includes(k))].slice(0, 1500);
       try { localStorage.setItem("gamesboard:quiz-history", JSON.stringify(history)); } catch {}
-      spent = 0;
+    }
+    if (g.phase === "stake") nothingToStake();
+    if (g.phase === "stake") {
+      hurried = false;
+      until = Date.now() + total();
+      if (swing(g.ask.topic)) {
+        until += SWING;
+        sfx("swing");
+      } else sfx("card");
+    } else if (g.phase === "play") {
+      spent = since = 0;
       hurried = false;
       until = Date.now() + total();
       if (swing(g.ask.topic)) {
@@ -78,6 +96,31 @@ function playShow() {
     }
     render();
   }
+  function nothingToStake() {
+    for (const i of seats) if (g.phase === "stake" && g.ask.stake[i] === null && offers(i).length < 2) S.stake(g, i, 0);
+  }
+  function stake(i, value) {
+    if (s !== session || g.phase !== "stake" || !offers(i).includes(value)) return;
+    const before = actor();
+    S.stake(g, i, value);
+    sfx(value ? "lock" : "card");
+    staked(before);
+  }
+  // Somebody has staked or run out of time. Once everybody has, the question comes out.
+  function staked(before) {
+    if (g.phase === "play") {
+      s.step++;
+      delete s.remainingMs;
+      spent = since = 0;
+      hurried = false;
+      until = Date.now() + total();
+      sfx(seats.some(i => S.frozen(g, i)) ? "freeze" : "card");
+    } else if (actor() !== before && actor() >= 0) {
+      until = Date.now() + total();
+      hurried = false;
+    }
+    render();
+  }
   function ready(i) {
     if (!["intro", "reveal"].includes(g.phase) || g.ready.includes(i)) return;
     g.ready.push(i);
@@ -86,7 +129,7 @@ function playShow() {
     else render();
   }
   function tap(i, tile, left) {
-    if (s !== session || g.phase !== "play") return;
+    if (s !== session || g.phase !== "play" || ice(i) || tile >= shown()) return;
     const before = actor(), type = S.kind(g);
     if (!S.pick(g, i, tile, left)) return;
     if (type === "grab") sound(g.ask.good[tile] ? "hit" : "miss");
@@ -109,6 +152,7 @@ function playShow() {
       const wanted = S.kind(g) === "grab" ? 12000 : total();
       until = Math.max(S.kind(g) === "grab" ? until : 0, Date.now() + wanted);
       hurried = false;
+      since = spent;
     }
     render();
   }
@@ -116,6 +160,10 @@ function playShow() {
     if (g.phase === "reveal") return next();
     if (g.phase === "choose") return choose(g.chooser, g.choices[Math.floor(gameRandom() * g.choices.length)]);
     const who = actor();
+    if (g.phase === "stake") {
+      S.pass(g, who < 0 ? seats : [who, ...seats.filter(phone)]);
+      return staked(who);
+    }
     // On the snatch board the clock belongs to everybody. Elsewhere each player on the TV gets their own.
     S.pass(g, S.kind(g) === "grab" || who < 0 ? seats : [who, ...seats.filter(phone)]);
     settle(who);
@@ -132,12 +180,21 @@ function playShow() {
     if (held && now >= held) {
       // The question is out, and only now does the clock start.
       held = 0;
-      spent = 0;
+      spent = since = 0;
       until = now + total();
       return render();
     }
     const left = until - now;
     if (left <= 0) return timeUp();
+    if (g.phase === "play") {
+      // Another answer is out, or somebody has thawed.
+      const now = stage();
+      if (now !== moment) {
+        if (g.ask.style === "drip" && now[0] !== moment[0]) sfx("card");
+        return render();
+      }
+      develop();
+    }
     if (g.phase !== "reveal") {
       s.remainingMs = Math.max(1000, Math.min(total(), Math.round(left)));
       const hand = $.querySelector(".qs-clock .hand"), text = $.querySelector(".qs-clock b");
@@ -155,6 +212,35 @@ function playShow() {
     timer = setTimeout(tick, 200);
   }
 
+  const stage = () => shown() + "|" + seats.filter(ice).join();
+  // Pictures come out over part of the clock: more of it for a harder question.
+  const progress = () => g.phase !== "play" ? 1 : Math.max(0, Math.min(1, (spent - 800) / (total() * [.4, .5, .6, .7][g.ask.level])));
+  const seed = text => [...text].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 7);
+  function develop() {
+    const picture = $.querySelector(".tq:not(.qs-gone) .qs-picture"), p = progress();
+    if (!picture) return;
+    const kind = g.ask.style, bits = picture.querySelectorAll(".bit");
+    if (kind === "zoom") bits[0].style.transform = "scale(" + (13 ** (1 - p)).toFixed(3) + ")";
+    else if (kind === "flag") bits.forEach((bit, n) => bit.classList.toggle("off", (n * 5 + seed(g.ask.show)) % 12 < Math.floor(p * 12)));
+    else bits.forEach((bit, n) => bit.classList.toggle("off", n >= 1 + Math.floor(p * bits.length * 1.4)));
+  }
+  const flags = {};
+  function flagArt(country) {
+    if (flags[country]) return flags[country];
+    const canvas = document.createElement("canvas");
+    canvas.width = 600;
+    canvas.height = 400;
+    GamesBoardFlags.paint(canvas.getContext("2d"), country, 0, 0, 600);
+    return flags[country] = canvas.toDataURL();
+  }
+  // The studio screen in the middle of a picture question.
+  function picture() {
+    const a = g.ask, at = seed(a.show), art = a.style === "flag" ? `<img src="${flagArt(a.show)}" alt="" />${'<i class="bit"></i>'.repeat(12)}`
+      : a.style === "zoom" ? `<b class="bit" style="transform-origin:${40 + at % 21}% ${42 + at % 17}%">${partyText(a.show)}</b>`
+      : `<div class="qs-icons" style="--n:${a.show.split(" ").length}">${a.show.split(" ").map(x => `<b class="bit off">${partyText(x)}</b>`).join("")}</div>`;
+    return `<div class="qs-picture ${a.style}" aria-hidden="true"><div>${art}</div></div>`;
+  }
+
   const name = i => partyText(player(i));
   const place = n => n + (["st", "nd", "rd"][n - 1] || "th");
   const points = n => n.toLocaleString("en-GB");
@@ -165,22 +251,25 @@ function playShow() {
   const list = who => who.length < 3 ? who.map(i => player(i)).join(" & ") : who.slice(0, -1).map(i => player(i)).join(", ") + " & " + player(who[who.length - 1]);
   // Has this player any reason to smile?
   function mood(i) {
+    if (ice(i)) return "sad";
     if (g.phase !== "reveal") return g.phase === "play" && !S.done(g, i) ? "think" : "idle";
     if (S.kind(g) === "final" && !g.final.still.includes(i) && !g.ask.won.some(w => w[0] === i)) return "sad";
     return g.ask.won.some(w => w[0] === i) || S.hit(g.ask, i) ? "happy" : g.ask.gain[i] > 0 ? "idle" : "sad";
   }
 
+  // What a player staked on this question, once it is out.
+  const badge = i => g.phase !== "play" && g.phase !== "reveal" ? "" : S.bet(g, i) ? points(S.bet(g, i)) : S.TRICKS[S.trick(g, i)].badge;
   // Each contestant's place at the foot of the screen: face, points, the way to the next gem, and the gems so far.
   function pods() {
     const lead = Math.max(...g.players.map(p => p.score)), now = actor(), final = S.kind(g) === "final", goals = S.targets(g);
     return `<div class="qs-pods" style="--n:${teams}">${seats.map(i => {
       const p = g.players[i], done = g.phase === "play" && S.done(g, i), still = !final || g.final.still.includes(i), fell = final && g.phase === "reveal" && g.ask.fell.includes(i);
       const gain = g.phase === "reveal" ? g.ask.gain[i] : 0, fresh = g.phase === "reveal" && g.ask.won.some(w => w[0] === i);
-      const note = g.phase === "play" ? (final && !still ? "Out" : done && S.kind(g) === "grab" ? "Out" : done ? "✓ Locked in" : i === now ? "Your turn" : phone(i) ? "Thinking…" : "Waiting")
+      const note = g.phase === "stake" ? (g.ask.stake[i] !== null ? "✓ Ready" : i === now ? "Your turn" : phone(i) ? "Choosing…" : "Waiting") : g.phase === "play" ? (ice(i) ? "❄️ Frozen" : final && !still ? "Out" : done && S.kind(g) === "grab" ? "Out" : done ? "✓ Locked in" : i === now ? "Your turn" : phone(i) ? "Thinking…" : "Waiting")
         : g.phase === "choose" ? (i === g.chooser ? "Choosing…" : "") : g.phase === "reveal" && final ? (fell ? "Knocked out" : still ? "Still in" : "Out") : g.ready.includes(i) ? "✓ Ready" : "";
       const from = goals[p.hit - 1] || 0, to = goals[p.hit];
-      return `<div class="qs-pod ${i === now || i === g.chooser ? "on" : ""} ${done && still ? "done" : ""} ${!still && !fell || done && S.kind(g) === "grab" ? "out" : ""}" style="--team:${colors[i]}">
-        ${Stage.contestant(i, colors[i], mood(i))}
+      return `<div class="qs-pod ${i === now || i === g.chooser ? "on" : ""} ${done && still ? "done" : ""} ${!still && !fell || done && S.kind(g) === "grab" ? "out" : ""} ${ice(i) ? "ice" : ""}" style="--team:${colors[i]}">
+        ${Stage.contestant(i, colors[i], mood(i))}${badge(i) ? `<s class="${S.bet(g, i) ? "bet" : ""}">${badge(i)}</s>` : ""}
         <div class="qs-tally"><b>${lead && p.score === lead ? "👑 " : ""}${name(i)}</b><strong>${points(p.score)}${p.streak > 1 ? `<small>🔥${p.streak}</small>` : ""}</strong>
           ${to === undefined ? `<span class="qs-way full"><i></i></span><small>${p.gems.length} of 6 gems</small>` : `<span class="qs-way"><i style="width:${share(p.score - from, to - from)}%"></i></span><small>${teams > 4 ? "💎" : "Gem"} at ${points(to)}</small>`}</div>
         <div class="qs-won ${fresh ? "fresh" : ""}">${Stage.crown(p.gems)}</div>
@@ -206,14 +295,14 @@ function playShow() {
   function standingsStage() {
     const lead = S.order(g)[0];
     return `<section class="tq qs-standings" style="--band:${S.round(g).color};--ink:#fff">
-      <div class="qs-title small"><h2>${teams > 1 ? name(lead) + " leads the way!" : "So far, so good!"}</h2></div>
+      <div class="qs-title small"><h2><span>${teams > 1 ? name(lead) + " leads the way!" : "So far, so good!"}</span></h2></div>
       ${pedestals()}
       <div class="qs-foot tc-controls">${rail()}${btn("Next round", () => { standing = 0; render(); }, "primary")}</div></section>`;
   }
   function introStage() {
     const r = S.round(g), wait = waiting(), phones = seats.some(phone);
     return `<section class="tq qs-intro" style="--band:${r.color};--ink:#fff">
-      <div class="qs-title"><small>${g.round === g.plan.length - 1 ? "The last round" : "Round " + (g.round + 1) + " of " + g.plan.length}</small><h2><i>${r.icon}</i>${r.name}</h2></div>
+      <div class="qs-title"><small>${g.round === g.plan.length - 1 ? "The last round" : "Round " + (g.round + 1) + " of " + g.plan.length}</small><h2><i>${r.icon}</i><span>${r.name}</span></h2></div>
       <ol class="qs-how">${r.how.map((line, n) => `<li style="--i:${n}"><b>${n + 1}</b>${Stage.drawing(S.kind(g), n)}<span>${line}</span></li>`).join("")}</ol>
       <div class="qs-foot tc-controls">${btn("Start the round", next, "primary")}
         <span>${phones && wait.length ? "Waiting for " + wait.map(name).join(", ") + " to tap Ready" : phones ? "Everyone’s ready" : "No phones? Answer on this screen, one after another."}</span></div>
@@ -238,6 +327,24 @@ function playShow() {
       ${pods()}</section>`;
   }
 
+  // Before a question comes out: use a trick, or bet on the last one. The TV shows what there is, and phones choose in secret.
+  function stakeStage() {
+    const a = g.ask, r = S.round(g), topic = topics[a.topic], now = actor(), mine = now < 0 ? [] : offers(now), key = s.step + "|stake", still = key === drawn, level = S.LEVELS[a.level];
+    drawn = key;
+    const card = n => {
+      const why = !a.bet && n === 2 ? (a.options.length < 4 ? "Only for 4 answers" : now >= 0 && !phone(now) && teams > 1 && g.players[now].tricks?.includes(2) ? "Needs a phone" : "") : "";
+      return btn(a.bet ? `<b>${n ? "💰".repeat(n) : "✋"}</b><strong>${n ? points(n * S.BET) : "0"}</strong><span>${n ? "Bet " + points(n * S.BET) : "No bet"}</span>`
+        : `<b>${S.TRICKS[n].icon}</b><strong>${["–", "×2", "50:50", "3 sec"][n]}</strong><span>${S.TRICKS[n].name}</span><small>${why || S.TRICKS[n].note}</small>`, () => stake(actor(), n), "qs-card qs-stake", now >= 0 && !mine.includes(n) || now < 0)
+        .replace("<button ", `<button style="--i:${n};--lean:${((n - 1.5) * 1.6).toFixed(1)}deg;--tile:${["#8794c9", "#ffd257", "#ff8fb1", "#7fdcff"][n]}" `);
+    };
+    const about = [r.icon + " " + r.name, `${STYLES[a.style].icon} ${STYLES[a.style].name}`, `<b style="color:${level.color}">${level.name} · ${level.points} points</b>`].join("<i>◆</i>");
+    return `<section class="tq qs-choose qs-staking ${now < 0 ? "legend" : ""} ${still ? "still" : ""}" style="--band:${topic.color};--ink:${topic.ink}">
+      ${bar(`<div class="qs-badge"><i>${topic.icon}</i><b>${topic.short}</b></div>`, about, a.bet ? "Big Bet on " + topic.name : "Next up: " + topic.name, clock() + dots(), "short")}
+      <div class="qs-tiles choose tc-controls">${[0, 1, 2, 3].filter(n => a.bet || teams > 1 || n !== 3).map(card).join("")}</div>
+      <div class="qs-slot"><p class="qs-task">${now >= 0 ? `<b style="--team:${colors[now]}">${name(now)}, choose here</b> ` : "📱 "}${a.bet ? "Right wins your bet. Wrong loses it, never below 0." : "Use a trick on this question? You have each one once."}</p></div>
+      ${pods()}</section>`;
+  }
+
   function board(now) {
     const a = g.ask, out = g.phase === "reveal", can = i => now >= 0 && S.can(g, now, i);
     const go = i => () => tap(actor(), i, (until - Date.now()) / total());
@@ -254,11 +361,14 @@ function playShow() {
           .replace("<button ", `<button style="--i:${i};${taken ? "--team:" + colors[who] : ""}" `);
       }).join("")}</div>`;
     }
-    return `<div class="qs-answers tc-controls ${a.type === "final" ? "pair" : ""}">${a.options.map((option, i) => {
+    const show = STYLES[a.style]?.picture, truth = a.style === "truth", count = shown();
+    return `<div class="qs-answers tc-controls ${a.type === "final" || truth ? "pair" : ""} ${truth ? "truth" : ""} ${show ? "pictured" : ""}">${a.options.map((option, i) => {
       const who = out ? seats.filter(n => a.picks[n] === i) : [];
-      return btn(`<b>${out && i === a.answer ? "✓" : "ABCD"[i]}</b><span>${partyText(option)}</span>${who.length ? `<span class="qs-picks">${who.map(tag).join("")}</span>` : ""}`,
-        go(i), "qs-answer " + (out ? (i === a.answer ? "right" : who.length ? "wrong" : "faded") : ""), !can(i)).replace("<button ", `<button style="--i:${i}" `);
-    }).join("")}<div class="qs-heart">${Stage.gem(a.topic)}</div></div>`;
+      if (i >= count) return btn(`<b>${"ABCD"[i]}</b><span>…</span>`, () => {}, "qs-answer wait", true).replace("<button ", `<button style="--i:${i}" `);
+      const look = !out && now >= 0 && S.gone(g, now, i) ? "cut" : a.style === "drip" && !out && i && i === count - 1 && spent - 900 - i * PACE < 450 ? "qs-new" : "";
+      return btn(`<b>${out && i === a.answer ? "✓" : truth ? "👍👎".slice(i * 2, i * 2 + 2) : "ABCD"[i]}</b><span>${partyText(option)}</span>${who.length ? `<span class="qs-picks">${who.map(tag).join("")}</span>` : ""}`,
+        go(i), "qs-answer " + (out ? (i === a.answer ? "right" : who.length ? "wrong" : "faded") : look), !can(i) || ice(now) > 0).replace("<button ", `<button style="--i:${i}" `);
+    }).join("")}${show ? picture() : `<div class="qs-heart">${Stage.gem(a.topic)}</div>`}</div>`;
   }
   // The final's six gems: which is on now, and which have gone.
   const track = () => `<div class="qs-track">${g.final.topics.map((n, i) => `<span class="${i < g.final.at ? "past" : i === g.final.at ? "now" : ""}" style="--tile:${topics[n].color}">${Stage.gem(n)}${topics[n].short}</span>`).join("")}</div>`;
@@ -273,7 +383,7 @@ function playShow() {
   function comingStage() {
     const topic = topics[g.ask.topic], r = S.round(g);
     return `<section class="tq qs-coming" style="--band:${topic.color};--ink:${topic.ink};--since:${HOLD - Math.max(0, held - Date.now())}ms">
-      <div class="qs-flash" role="status">${Stage.gem(g.ask.topic)}<h2>${topic.name}</h2><p>${S.kind(g) === "final" ? "Gem " + (g.final.at + 1) + " of 6" : r.icon + " " + r.name + " · " + (g.item + 1) + " of " + S.items(g)}</p></div>
+      <div class="qs-flash" role="status">${Stage.gem(g.ask.topic)}<h2>${topic.name}</h2><p>${S.kind(g) === "final" ? "Gem " + (g.final.at + 1) + " of 6" : r.icon + " " + r.name + " · " + (g.item + 1) + " of " + S.items(g)}</p>${g.ask.style ? `<strong>${STYLES[g.ask.style].icon} ${STYLES[g.ask.style].name}</strong>` : ""}</div>
       ${pods()}</section>`;
   }
   function playStage() {
@@ -282,16 +392,21 @@ function playShow() {
     const best = a.type === "close" && out ? a.options[a.place.indexOf(0)] + ": " + a.values[a.place.indexOf(0)] + "." : "";
     const hits = seats.filter(i => S.hit(a, i)), star = [...seats].sort((x, y) => g.players[y].streak - g.players[x].streak)[0], run = g.players[star].streak;
     const gem = a.won.length === 1 ? player(a.won[0][0]) + " wins the " + topics[a.won[0][1]].gem + " gem!" : a.won.length ? "Gems for " + list([...new Set(a.won.map(w => w[0]))]) + "!" : "";
+    // The biggest bet, or somebody who doubled up in time.
+    const brave = [...seats].sort((x, y) => S.bet(g, y) - S.bet(g, x))[0], bold = seats.find(i => S.trick(g, i) === 1 && S.hit(a, i));
     const says = gem || (final && out ? (g.final.done ? "Nobody takes this gem!" :
       a.fell.length ? list(a.fell) + (a.fell.length > 1 ? " are out!" : " is out!") : hits.length ? "Everybody is still in!" : "All wrong, so all still in!")
       : a.type === "steal" && a.fastest >= 0 ? player(a.fastest) + " was fastest!"
+      : S.bet(g, brave) ? player(brave) + " bet " + S.bet(g, brave) + (S.hit(a, brave) ? " and won!" : " and lost!")
+      : bold !== undefined ? player(bold) + " doubled up and got it!"
       : level && run >= 3 ? "🔥 " + run + " in a row for " + player(star) + "!"
       : level ? (hits.length === teams && teams > 1 ? "Everybody knew it!" : hits.length ? list(hits) + " got it!" : "Nobody got that one!")
       : (() => { const most = Math.max(...a.gain), who = seats.filter(i => a.gain[i] === most); return most > 0 ? list(who) + " did best: +" + most : "Nothing scored!"; })());
     const key = s.step + "|" + g.phase, still = key === drawn;
     drawn = key;
-    const task = now >= 0 && !seats.some(phone) ? r.task.replace(/^Everyone:/, "") : r.task;
-    const about = [final ? "Gem " + (g.final.at + 1) + " of 6" : r.icon + " " + r.name, topic.name, level ? `<b style="color:${level.color}">${level.name} · ${level.points} points</b>` : "", a.owner >= 0 ? "Double for " + name(a.owner) : ""].filter(Boolean).join('<i>◆</i>');
+    const cold = seats.filter(i => S.trick(g, i) === 3), plain = now >= 0 && !seats.some(phone) ? r.task.replace(/^Everyone:/, "") : r.task;
+    const task = !out && seats.some(ice) ? "❄️ " + (cold.length > 1 ? "A freeze fight! Everybody is frozen!" : partyText(list(cold)) + " froze everybody else!") : a.style ? STYLES[a.style].say + (a.type === "steal" ? " The fastest steals!" : "") : plain;
+    const about = [final ? "Gem " + (g.final.at + 1) + " of 6" : r.icon + " " + r.name, a.style ? STYLES[a.style].icon + " " + STYLES[a.style].name : topic.name, level ? `<b style="color:${level.color}">${level.name} · ${level.points} points</b>` : "", a.owner >= 0 ? "Double for " + name(a.owner) : ""].filter(Boolean).join('<i>◆</i>');
     return `<section class="tq qs-play qs-${a.type} ${still ? "still" : ""} ${out ? "qs-out" : ""}" style="--band:${topic.color};--ink:${topic.ink}">
       ${bar(`<div class="qs-badge"><i>${topic.icon}</i><b>${topic.short}</b></div>`, about, a.type === "grab" ? "Grab the " + partyText(a.prompt[0].toLowerCase() + a.prompt.slice(1)) : partyText(a.prompt), (out ? '<div class="qs-clock done"><b>✓</b></div>' : clock()) + dots(), size)}
       ${final ? track() : ""}
@@ -382,10 +497,14 @@ function playShow() {
     score = g.players.map(p => p.score);
     was = Date.now();
     const scores = g.phase === "intro" && standing > Date.now();
-    draw(`<section class="tc-scene qs-set">${scores ? standingsStage() : g.phase === "intro" ? introStage() : g.phase === "choose" ? chooseStage() : held ? comingStage() : playStage()}</section>`);
+    draw(`<section class="tc-scene qs-set">${scores ? standingsStage() : g.phase === "intro" ? introStage() : g.phase === "choose" ? chooseStage() : g.phase === "stake" ? stakeStage() : held ? comingStage() : playStage()}</section>`);
     arena.style.setProperty("--band", S.kind(g) === "final" || !g.ask ? S.round(g).color : topics[g.ask.topic].color);
     arena.style.setProperty("--ago", born - Date.now() + "ms");
     $.querySelector(".qs-set").prepend(arena);
+    if (g.ask) {
+      moment = stage();
+      develop();
+    }
     // Tell each gem where its new owner sits.
     $.querySelectorAll(".qs-award [data-to]").forEach(span => {
       const to = $.querySelectorAll(".qs-won")[span.dataset.to].getBoundingClientRect(), from = span.querySelector("svg"), box = span.getBoundingClientRect();
@@ -411,7 +530,8 @@ function playShow() {
     open(i) {
       if (g.phase === "over") return [];
       if (g.phase === "choose") return i === g.chooser ? ["choose"] : [];
-      if (g.phase === "play") return held || S.done(g, i) ? [] : ["pick"];
+      if (g.phase === "stake") return offers(i).length ? ["stake"] : [];
+      if (g.phase === "play") return held || S.done(g, i) || ice(i) ? [] : ["pick"];
       return g.ready.includes(i) ? [] : ["ready"];
     },
     // A value is the step it was meant for times 100, plus the tile, so a late tap never hits the next board.
@@ -419,6 +539,7 @@ function playShow() {
       if (!this.open(i).includes(kind) || Math.floor(value / 100) !== s.step) return;
       if (kind === "ready") ready(i);
       else if (kind === "choose") choose(i, value % 100);
+      else if (kind === "stake") stake(i, value % 100);
       else tap(i, value % 100, 1 - spent / total());
     },
     view(i) {
@@ -427,11 +548,16 @@ function playShow() {
       const view = { kind:"quiz", step:s.step, phase:g.phase, type:S.kind(g), round:{ name:r.name, icon:r.icon, color:r.color, how:r.how, task:r.task, n:g.round + 1, of:g.plan.length, item:g.item + 1, items:S.items(g) },
         me:{ score:me.score, streak:me.streak, gems:me.gems, next:S.kind(g) === "final" ? 0 : S.targets(g)[me.hit] || 0, place:rank.indexOf(i) + 1, color:colors[i] }, colors:topics.map(t => t.color),
         players:rank.map(n => ({ ...who(n), score:g.players[n].score, gems:g.players[n].gems.length, out:Boolean(g.final && g.ask && !g.final.still.includes(n)), me:n === i, done:g.phase === "play" && S.done(g, n) })),
-        ready:g.ready.includes(i), clock:!held && (g.phase === "play" || g.phase === "choose") ? { left:Math.max(0, until - Date.now()), total:total() } : null };
+        ready:g.ready.includes(i), clock:!held && ["play", "stake", "choose"].includes(g.phase) ? { left:Math.max(0, until - Date.now()), total:total() } : null };
       if (g.phase === "choose") {
         const steal = view.type === "steal";
         view.choose = { mine:i === g.chooser, who:player(g.chooser), steal, options:g.choices.map(n => steal ? { n, name:player(n), note:points(g.players[n].score) + " points", color:colors[n] } :
           { n, name:topics[n].name, note:"", icon:topics[n].icon, color:topics[n].color }) };
+      } else if (g.phase === "stake") {
+        // The topic, the kind of question and what it is worth, but never the question.
+        const topic = topics[a.topic], mine = offers(i), level = S.LEVELS[a.level];
+        view.stake = { bet:a.bet, done:a.stake[i] !== null, topic:{ name:topic.name, icon:topic.icon, color:topic.color }, style:STYLES[a.style].icon + " " + STYLES[a.style].name, level,
+          options:mine.map(n => a.bet ? { n, name:n ? "Bet " + n * S.BET : "No bet", icon:n ? "💰".repeat(n) : "✋", note:!n ? "Play it safe" : me.score === 0 ? "Win " + n * S.BET + ", nothing to lose" : me.score < n * S.BET ? "Win " + n * S.BET + ", or drop to 0" : "Win or lose " + n * S.BET } : { n, name:S.TRICKS[n].name, icon:S.TRICKS[n].icon, note:S.TRICKS[n].note }) };
       } else if (held) {
         // Only the topic goes ahead of the question.
         const topic = topics[a.topic];
@@ -440,7 +566,9 @@ function playShow() {
         const topic = topics[a.topic], took = {};
         // Taken tiles are public, as they are on the TV. Everything else waits for the answer.
         for (const [tile, n] of Object.entries(a.took)) took[tile] = { ...who(n), me:n === i, good:a.type === "grab" ? a.good[tile] : null };
-        view.ask = { prompt:a.prompt, options:a.options, topic:{ name:topic.name, color:topic.color, ink:topic.ink, icon:topic.icon }, level:a.level === undefined ? null : S.LEVELS[a.level], double:a.owner === i,
+        const style = STYLES[a.style];
+        view.ask = { prompt:a.prompt, options:a.options.map((x, n) => n < shown() ? x : null), style:style ? { id:a.style, name:style.icon + " " + style.name, say:style.say, picture:Boolean(style.picture) } : null,
+          ice:ice(i), gone:a.cut?.filter(n => n < shown() && S.gone(g, i, n)) || [], badge:S.bet(g, i) ? "Bet " + S.bet(g, i) : S.trick(g, i) ? S.TRICKS[S.trick(g, i)].name : "", topic:{ name:topic.name, color:topic.color, ink:topic.ink, icon:topic.icon }, level:a.level === undefined ? null : S.LEVELS[a.level], double:a.owner === i,
           picked:a.picks[i], took, out:a.out.includes(i), done:S.done(g, i) };
         if (view.type === "final") view.final = { gem:g.final.at + 1, still:g.final.still.includes(i), fell:out && a.fell.includes(i), done:g.final.done, topic:topic.name };
         if (out) view.result = { gems:a.won.filter(w => w[0] === i).map(w => topics[w[1]].gem), hit:S.hit(a, i), gain:a.gain[i], fact:a.fact || "",

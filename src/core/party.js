@@ -15,15 +15,15 @@ const GamesBoardParty = (() => {
       ["Themes", "Before a match, choose a topic or type your own words. Turn on Mix in classic words for 13 topic cards and 12 everyday words."]],
     "Trivial Chase": [
       ["Goal", "Collect six gems, one for each topic. Points win the first few, and the final hands out the rest."],
-      ["Quick Fire", "One question, four answers. Everyone answers at once, and faster is worth more. A run of right answers adds a bonus, and harder questions are worth more points."],
+      ["Quick Fire", "Everyone answers at once, and faster is worth more. Every question is a different kind, from hidden pictures to true or false. A run of right answers and harder questions score more."],
+      ["Tricks and bets", "In question rounds you see the topic first. Use Double Up, Fifty-Fifty or Big Freeze, once each in a show. On a round’s last question, bet up to 300 points."],
       ["Snatch!", "Grab the right answers off the board before anyone else. One wrong pick and you’re out of that board."],
       ["Top of the List", "Oldest, biggest, made the most money? Tap one answer each. The nearer the top of the list, the more points."],
       ["Call the Topic", "Take turns to choose the topic. Everybody answers, and it’s worth double to whoever chose."],
       ["Stop, Thief!", "The fastest right answer steals up to 150 points from a player of their choice."],
       ["The Gem Final", "Six topics, each with a gem to win. Pick the right one of two. One wrong answer and you’re out until the next topic. The last one standing takes the gem, or everyone who gets through four questions."],
-      ["Questions", "Choose Easy, Normal or Hard before a match. Normal has a third each of easy, medium and hard questions."],
       ["Winning", "Six gems wins on the spot. If nobody gets there, most gems wins, and points settle a tie."],
-      ["Gem wheel", "The board game is still here. Before a match, change Style to Gem wheel."]],
+      ["Before a match", "Choose Easy, Normal or Hard questions. For the board game, change Style to Gem wheel."]],
     "Oligopoly": [
       ["Goal", "Be the last team with money, or the richest when the rounds run out."],
       ["Turn", "Roll two dice. Buy the city you land on or auction it to everyone. Doubles roll again."],
@@ -82,7 +82,7 @@ const GamesBoardParty = (() => {
   const pictures = {
     "Codewords": [["🕵️", "One clue", "Your clue-giver says one word and a number."], ["👆", "Tap your agents", "Find the words that fit the clue."],
       ["💀", "Dodge the Blackout", "Pick that card and you lose at once."], ["🏁", "Find them all", "First team to uncover every agent wins."]],
-    "Trivial Chase": [["⚡", "Quick Fire", "Everyone answers at once. Faster scores more."], ["🫳", "Snatch!", "Grab right answers off the board before the others."],
+    "Trivial Chase": [["⚡", "Quick Fire", "Pictures, true or false and more. Faster scores more."], ["🫳", "Snatch!", "Grab right answers off the board before the others."],
       ["🥇", "Top of the List", "Which is oldest? Biggest? Pick the best one."], ["💎", "Win six gems", "Points win gems. Then survive the final to take the rest."]],
     "Trivial Chase wheel": [["🎲", "Roll", "Move round the wheel and pick your topic."], ["❓", "Answer", "Get it right and you roll again."],
       ["💎", "Collect gems", "Answer on a big space to win its gem."], ["🏆", "Final question", "Fill your gems, then answer one last question."]],
