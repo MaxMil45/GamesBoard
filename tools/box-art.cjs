@@ -19,19 +19,16 @@ const stages = {
     }
     return m;
   },
-  // The quiz show, with half of a Snatch! board gone.
+  // The quiz show, with a question just answered and a few gems already won.
   1: () => {
     const S = GamesBoardShow;
     let seed = 8;
     const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
     phoneNames = ["Rosa","Enzo","Gina","Tony"];
     const g = S.create(4);
-    for (let k = 0; k < 60 && !(g.phase === "play" && S.kind(g) === "grab"); k++) {
-      if (g.phase === "play") for (let i = 0; i < 4; i++) S.pick(g, i, (g.ask.answer + (random() < .4)) % 4, .6);
-      else S.next(g, { random });
-    }
-    const good = g.ask.good.flatMap((x, i) => x ? [i] : []), bad = g.ask.good.flatMap((x, i) => x ? [] : [i]);
-    [good[0], good[1], good[2], bad[1], good[3]].forEach((tile, k) => S.pick(g, [0, 2, 3, 1, 0][k], tile, .5));
+    S.next(g, { random });
+    [0, 1, 0, 3].forEach((off, i) => S.pick(g, i, (g.ask.answer + off) % 4, .6));
+    g.players.forEach((p, i) => { p.gems = [[0, 2, 4, 5], [1, 3], [0, 1, 3], [5]][i]; p.score = [2150, 1240, 1830, 760][i]; });
     return g;
   },
   2: () => {
@@ -109,11 +106,10 @@ const wanted = process.argv.slice(2).map(Number);
     .shoot .mf-stage { position:fixed !important; inset:0; z-index:99; background:#070913; }
     .shoot .mf-town { top:-70px; transform:scale(1.36); transform-origin:50% 100%; }
     .shoot.at-odd { background:#0d0f1c; }
-    .shoot.at-quiz { background:#0d0f1c; }
-    .shoot .tq, .shoot .tq * { visibility:visible !important; animation:none !important; }
-    .shoot .tq { position:fixed !important; inset:-20px -420px -40px -60px; z-index:99; border-radius:0; font-size:24px; transform-origin:30% 45%; transform:perspective(1700px) rotateX(16deg) rotateZ(5deg) rotateY(-9deg) scale(.98); }
-    .shoot .qs-tiles { grid-template-columns:repeat(3,1fr) !important; }
-    .shoot .tc-stage, .shoot .tc-stage *, .shoot .tq-who, .shoot .qs-task { visibility:hidden !important; }
+    /* The quiz show fills the picture: the question, the answers and the contestants. */
+    .shoot .qs-set, .shoot .qs-set * { visibility:visible !important; animation:none !important; }
+    .shoot .qs-set { --top:0em; position:fixed !important; inset:0; z-index:99; margin:0; font-size:19px; }
+    .shoot .qs-set .qs-task, .shoot .qs-set .tc-stage, .shoot .qs-set .tc-stage * { visibility:hidden !important; }
     .shoot .gw-board, .shoot .gw-board * { visibility:visible !important; }
     .shoot .gw-board { position:fixed !important; inset:-90px -330px -60px 130px; z-index:99; transform:perspective(1500px) rotateX(22deg) rotateZ(9deg) rotateY(-10deg); font-size:18px; }` });
   for (const i of wanted.length ? wanted : [0,1,2,3,4,5,6,7,8]) {

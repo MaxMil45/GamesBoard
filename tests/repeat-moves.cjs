@@ -80,19 +80,6 @@ httpd.serve_forever()
       const res = await ask(`state?seat=${seat}&last=`, { headers });
       return res.status === 200 ? res.json() : null;
     };
-    const waitForStep = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000 });
-
-    const joinSeat = async (seat, name) => {
-      const token = (seat.toString(16).padStart(2, "0").repeat(16)).slice(0, 32);
-      const headers = { "X-Player": token };
-      const res = await postJson("lobby", { seat, name, ready: true, badge: seat % 6 }, headers);
-      if (res.status !== 204) throw new Error(`lobby failed for seat ${seat}: ${res.status}`);
-      return { seat, name, token, headers };
-    };
-
-    const rawAct = (player, body) => postJson("acts", { seat: player.seat, ...body }, player.headers);
-    const rawMove = (player, body) => postJson("moves", { seat: player.seat, ...body }, player.headers);
-
     // Send one phone-style action by clicking a real phone page button when needed, or capturing the real payload.
     browser = await chromium.launch({ channel: "msedge" });
     const tvCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });

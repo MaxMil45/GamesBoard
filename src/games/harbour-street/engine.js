@@ -1,7 +1,7 @@
 // The board and card catalogue are static. Saves contain only indexes and match state.
 // apply() copies its input and takes explicit dice, so identical actions replay exactly.
 globalThis.GamesBoardHarbour = (() => {
-  const { board, decks, deckNames, stationRents, utilityRates, salary, fee } = OligopolyData;
+  const { board, decks, deckNames, stationRents, utilityRates, salary, fee, rates } = OligopolyData;
   const group = space => board.filter(b => space.kind === "street" ? b.set === space.set : b.kind === space.kind);
   const owned = (g, id) => board.filter(b => g.deeds[b.index].owner === id);
   // Teams still able to raise the bid: solvent, not leading, not out of this lot.
@@ -48,14 +48,16 @@ globalThis.GamesBoardHarbour = (() => {
     for (let k = 0; k < longest; k++) for (const list of lists) if (list[k]) interleaved.push(list[k]);
     return Array.from({length:count}, (_, i) => interleaved.slice(0, count * per).filter((_, k) => k % count === i));
   }
+  // What a team began with. Fair start gives later teams a little more.
+  const opening = (g, id) => (g.startingCash ?? 1500) + (g.fair ? id * OligopolyData.headStart[g.players.length] : 0);
   function create(count, limit = 0, order = {}, opts = {}) {
     check(Number.isInteger(count) && count >= 2 && count <= 4 && Number.isInteger(limit) && limit >= 0);
     const startingCash = opts.startingCash ?? 1500;
     check([1500,2000,2500].includes(startingCash));
-    const players = Array.from({length:count}, () => ({ cash:startingCash, pos:0, cell:0, cards:[], out:false }));
+    const players = Array.from({length:count}, (_, i) => ({ cash:opening({startingCash, fair:opts.fair, players:{length:count}}, i), pos:0, cell:0, cards:[], out:false }));
     const decksInPlay = {};
     for (const key of Object.keys(decks)) decksInPlay[key] = order[key]?.slice() ?? decks[key].map((_, i) => i);
-    const g = { players, startingCash, doubleStart:!!opts.doubleStart, bonus:!!opts.bonus, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
+    const g = { players, startingCash, fair:!!opts.fair, doubleStart:!!opts.doubleStart, bonus:!!opts.bonus, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
       dice:[1,1], deeds:board.map(() => ({ owner:-1, level:0, mortgaged:false })),
       log:[], traded:false, history:[], earned:{}, snubs:{} };
     if (opts.quick) {
@@ -76,7 +78,7 @@ globalThis.GamesBoardHarbour = (() => {
     return { houses, hotels };
   }
   function rent(g, index, roll = g.dice[0] + g.dice[1]) {
-    const b = board[index], { owner, level, mortgaged } = g.deeds[index];
+    const b = rates(g, board[index]), { owner, level, mortgaged } = g.deeds[index];
     if (owner < 0 || mortgaged) return 0;
     const count = group(b).filter(x => g.deeds[x.index].owner === owner).length;
     if (b.kind === "station") return stationRents[count - 1];
@@ -86,14 +88,14 @@ globalThis.GamesBoardHarbour = (() => {
   function worth(g, id) {
     return owned(g, id).reduce((sum, b) => {
       const d = g.deeds[b.index];
-      return sum + (d.mortgaged ? loan(b) : b.price) + d.level * (b.cost || 0);
+      return sum + (d.mortgaged ? loan(b) : b.price) + d.level * (rates(g, b).cost || 0);
     }, g.players[id].cash);
   }
   // Eliminated teams rank below even a solvent team with no assets.
   const finalScores = g => g.players.map((p,i) => p.out ? -1 : worth(g,i));
   const funding = g => ["roll","buy","end"].includes(g.phase) && !g.offer;
   function options(g, index) {
-    const b = board[index], d = g.deeds[index], p = g.players[g.current];
+    const b = rates(g, board[index]), d = g.deeds[index], p = g.players[g.current];
     if (!funding(g) || d.owner !== g.current) return [];
     if (d.mortgaged) return p.cash >= redemption(b) && !g.debt ? ["redeem"] : [];
     const deeds = group(b).map(x => g.deeds[x.index]);
@@ -300,7 +302,7 @@ globalThis.GamesBoardHarbour = (() => {
     const lots = owned(g, id), fee = transferFee(g, lots.map(b => b.index));
     for (const b of lots) {
       const d = g.deeds[b.index];
-      p.cash += d.level * (b.cost || 0) / 2;
+      p.cash += d.level * (rates(g, b).cost || 0) / 2;
       d.owner = creditor;
       d.level = 0;
       if (creditor < 0) d.mortgaged = false;
@@ -321,13 +323,13 @@ globalThis.GamesBoardHarbour = (() => {
   }
   function manage(g, type, index) {
     check(options(g, index).includes(type));
-    const b = board[index], d = g.deeds[index], p = g.players[g.current];
+    const b = rates(g, board[index]), d = g.deeds[index], p = g.players[g.current];
     if (type === "mortgage" || type === "redeem") {
       d.mortgaged = type === "mortgage";
       p.cash += d.mortgaged ? loan(b) : -redemption(b);
     } else if (type === "clear") {
       for (const x of group(b)) {
-        p.cash += g.deeds[x.index].level * x.cost / 2;
+        p.cash += g.deeds[x.index].level * rates(g, x).cost / 2;
         g.deeds[x.index].level = 0;
       }
     } else {
@@ -428,7 +430,7 @@ globalThis.GamesBoardHarbour = (() => {
     for (const b of board) {
       if (!b.price || owner(b.index) !== id) continue;
       const d = g.deeds[b.index];
-      sum += (d.mortgaged ? loan(b) : b.price) + d.level * (b.cost || 0);
+      sum += (d.mortgaged ? loan(b) : b.price) + d.level * (rates(g, b).cost || 0);
       const key = b.kind === "street" ? b.set : b.kind;
       kinds.set(key, [...(kinds.get(key) || []), b]);
     }
@@ -532,7 +534,7 @@ globalThis.GamesBoardHarbour = (() => {
       const { level:n } = g.deeds[b.index];
       return (b.rents[n + 1] - rent(g, b.index)) / b.cost;
     };
-    const sites = assets.filter(can("build")).filter(b => g.deeds[b.index].level < level.floors)
+    const sites = assets.filter(can("build")).filter(b => g.deeds[b.index].level < level.floors).map(b => rates(g, b))
       .sort((a,b) => level.looksAhead ? lift(b) - lift(a) : b.rents[3]/b.cost - a.rents[3]/a.cost);
     const build = sites.find(b => p.cash >= reserve + b.cost);
     if (build) return { type:"build", index:build.index };
@@ -557,7 +559,7 @@ globalThis.GamesBoardHarbour = (() => {
     const live = n => seat(n) && !g.players[n].out;
     if (count < 2 || !seat(g?.current) ||
         ![undefined,1500,2000,2500].includes(g.startingCash) ||
-        ![g.bonus,g.doubleStart].every(v => v === undefined || typeof v === "boolean") || !integer(g.limit) || !integer(g.round) || !g.round ||
+        ![g.bonus,g.doubleStart,g.fair].every(v => v === undefined || typeof v === "boolean") || !integer(g.limit) || !integer(g.round) || !g.round ||
         !integer(g.doubles,3) || !["roll","buy","auction","end"].includes(g.phase) ||
         !list(g.dice,2,n => integer(n,7) && n > 0) || !Array.isArray(g.log) || !g.log.every(x => typeof x === "string") ||
         !list(g.players,count,p => integer(p?.pos,40) && integer(p.cash) && integer(p.cell,4) &&
@@ -597,6 +599,6 @@ globalThis.GamesBoardHarbour = (() => {
       (!debt || (g.phase === "end" && integer(debt.amount) && debt.amount > p.cash &&
         (debt.creditor === -1 || live(debt.creditor)) && integer(debt.move,13)));
   }
-  return { create, apply, valid, ai, actor, ...OligopolyData, owned, tradable,
+  return { create, opening, apply, valid, ai, actor, ...OligopolyData, owned, tradable,
     legalOffer, mayOffer, funding, proposer, transferFee, terms, options, estate, rent, worth, finalScores, loan, redemption, supply };
 })();

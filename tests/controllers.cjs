@@ -96,7 +96,7 @@ server.stderr.pipe(process.stderr);
     const cash = await tv.evaluate(()=>s.match.players[1].cash);
     await tv.evaluate(()=>{const {id=0,lots}=s.match.auction;companion.act(1,'bid',60);companion.act(1,'bid',[id-1,lots[0],70]);companion.act(1,'bid',[id,lots[0],60]);companion.act(1,'bid',[id,lots[0],99999]);companion.act(5,'bid',[id,lots[0],70]);});
     assert.deepEqual(await tv.evaluate(()=>[s.match.auction.bid,s.match.auction.leader]),[60,0]);
-    assert.equal(cash,1500);
+    assert.equal(cash,1520); // Fair start: the second of two teams begins with £20 more.
     // Then the clock runs out by itself: once, twice, sold.
     await phones[1].locator('#call').filter({hasText:'Going once'}).waitFor();
     await phones[1].locator('#call').filter({hasText:'Going twice'}).waitFor();
@@ -127,7 +127,7 @@ server.stderr.pipe(process.stderr);
     await deal(1,'Accept');
     await press(0,'End turn');
     await phones[1].getByText('Roll dice',{exact:true}).waitFor();
-    assert.deepEqual(await tv.evaluate(()=>[s.match.deeds[5].owner,...s.match.players.map(p=>p.cash)]),[1,1540,1400]);
+    assert.deepEqual(await tv.evaluate(()=>[s.match.deeds[5].owner,...s.match.players.map(p=>p.cash)]),[1,1540,1420]);
     console.log('Oligopoly live auction on two phones, wallet and trade passed');
     // A border battle hands control to the defender, then back to the attacker.
     await tv.evaluate(() => {

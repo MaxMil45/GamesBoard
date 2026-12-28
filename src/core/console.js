@@ -88,9 +88,15 @@ const foley = {
   found: [[0, .12, 659, 659, .2, "triangle"], [.09, .14, 880, 880, .2, "triangle"], [.18, .3, 1319, 1319, .2, "triangle"]],
   wrong: [[0, .16, 294, 262, .24, "triangle"], [.14, .3, 220, 175, .24, "triangle"]],
   blackout: [[0, .7, 300, 40, .8, "noise"], [0, .9, 98, 41, .5, "square"], [.25, .9, 103, 36, .4, "square"]],
+  // The quiz show: a gem won, with a fanfare, and a hall full of clapping hands.
+  gem: [[0, .5, 500, 5200, .16, "noise"], ...[523, 659, 784, 1047, 1319, 1568].map((n, i) => [.5 + i * .07, .3, n, n, .16, "triangle"]),
+    ...[523, 659, 784].flatMap(n => [[1, .12, n, n, .12, "square"], [1.16, .12, n, n, .12, "square"], [1.32, .6, n * 1.335, n * 1.335, .12, "square"]])],
+  applause: Array.from({ length:44 }, (_, i) => [i * .038 + (i * 7 % 5) * .009, .035, 1300 + i * 577 % 1500, 800, .34 * Math.min(1, (i + 1) / 8, (44 - i) / 16), "noise"]),
   // Mafia: an owl and a falling chord at dusk, and a bell with birds in the morning.
   dusk: [[0, .5, 392, 370, .16, "sine"], [.35, .6, 311, 294, .16, "sine"], [.75, 1, 196, 185, .2, "triangle"], [1.500, .22, 520, 440, .1, "sine"], [1.800, .4, 470, 400, .1, "sine"]],
   dawn: [[0, 1.200, 523, 520, .22, "triangle"], [0, 1.200, 1046, 1040, .08, "sine"], [.7, .08, 2600, 3300, .07, "sine"], [.85, .08, 2800, 3500, .07, "sine"], [1.150, .1, 2500, 3400, .07, "sine"]],
+  // The camera swings round to the next question, and lands with a ping.
+  swing: [[0, .5, 260, 900, .4, "noise"], [.45, .6, 900, 240, .3, "noise"], [1.050, .35, 784, 780, .16, "sine"], [1.150, .5, 1175, 1170, .14, "sine"]],
   // Table talk from the phones.
   pop: [[0, .07, 420, 900, .16, "sine"]],
   hurry: [[0, .04, 1900, 1500, .22, "triangle"], [.18, .04, 1500, 1200, .22, "triangle"], [.36, .04, 1900, 1500, .22, "triangle"], [.54, .04, 1500, 1200, .22, "triangle"]],

@@ -86,17 +86,60 @@ test("Lock-up release by payment, doubles or a forced third fee before moving", 
 test("street, full set, development, stations and utility rents transfer correctly", () => {
   let g = H.create(2);
   grant(g,1,1,5,12);
-  assert.equal(H.rent(g,1),3);
+  assert.equal(H.rent(g,1),4);
   assert.equal(H.rent(g,5),25);
   assert.equal(H.rent(g,12,7),28);
   grant(g,1,3,15,25,35,28);
   assert.equal(H.rent(g,5),200);
   assert.equal(H.rent(g,12,7),70);
-  assert.equal(H.rent(g,1),6);
+  assert.equal(H.rent(g,1),8);
   g.players[0].pos = 39;
-  assert.deepEqual(roll(g,1,3).players.map(p => p.cash),[1690,1510]);
+  assert.deepEqual(roll(g,1,3).players.map(p => p.cash),[1688,1512]);
   g.deeds[1].level = 3;
-  assert.equal(H.rent(g,1),110);
+  assert.equal(H.rent(g,1),125);
+});
+
+test("fair start gives later teams a little more, and only when it is on", () => {
+  const cash = (n,opts) => H.create(n,0,{},opts).players.map(p => p.cash);
+  assert.deepEqual(cash(3),[1500,1500,1500]);
+  assert.deepEqual([2,3,4].map(n => cash(n,{fair:true})),[[1500,1520],[1500,1530,1560],[1500,1525,1550,1575]]);
+  const g = H.create(4,0,{},{fair:true,startingCash:2000});
+  assert.deepEqual(g.players.map((_,i) => H.opening(g,i)),g.players.map(p => p.cash));
+  assert.ok(H.valid(g,4));
+  assert.equal(H.valid({...g,fair:"yes"},4),false);
+  delete g.fair;
+  assert.ok(H.valid(g,4),"older saves still load");
+});
+
+test("a match begun with the old rents and house prices keeps them to the end", () => {
+  const start = opts => {
+    const g = H.create(2,0,{},opts);
+    grant(g,0,37,39);
+    g.phase = "end";
+    return g;
+  };
+  const now = start(), old = start();
+  delete old.fair;
+  assert.deepEqual([now,old].map(g => H.rent(g,39)),[108,104]);
+  assert.deepEqual([now,old].map(g => manage(g,"build",39).players[0].cash),[1360,1300]);
+  for (const g of [now,old]) {
+    const built = manage(g,"build",39);
+    assert.ok(H.valid(JSON.parse(JSON.stringify(built)),2));
+    assert.equal(H.worth(built,0),H.worth(g,0),"a new house is worth what it cost");
+    assert.equal(manage(built,"sell",39).players[0].cash,(g === now ? 1430 : 1400));
+  }
+  for (const b of H.board.filter(b => b.kind === "street")) {
+    assert.equal(H.rates(old,b).rents.length,6,b.name);
+    assert.equal(H.rates(now,b),b);
+  }
+});
+
+test("no card sends a team straight to one of the dearest cities", () => {
+  for (const card of Object.values(H.decks).flat()) {
+    const land = Number.isInteger(card.to) && H.board[card.to];
+    if (land) assert.ok(!(land.price > 240),card.text);
+  }
+  assert.ok(Object.values(H.decks).flat().some(c => H.board[c.to]?.price),"the check reads real cards");
 });
 
 test("auctions include the mover, exclude passed seats and charge only the leader", () => {
@@ -174,7 +217,7 @@ test("mortgage suspends rent and construction and redemption costs principal plu
   assert.throws(() => manage(g,"mortgage",3));
   g = manage(g,"redeem",3);
   assert.equal(g.players[0].cash,1496);
-  assert.equal(H.rent(g,3),10);
+  assert.equal(H.rent(g,3),12);
 });
 
 test("cash and deed exchanges require consent, resume and preserve the mover", () => {
@@ -462,9 +505,9 @@ test("matches record rent earned and net worth per round, and saves without them
   let g = H.create(2);
   grant(g,1,6);
   g = act(roll(g,2,4),"end");
-  assert.deepEqual(g.earned,{6:7});
+  assert.deepEqual(g.earned,{6:6});
   g = act(roll(g,4,6),"end");
-  assert.deepEqual(g.history,[[1493,1607]]);
+  assert.deepEqual(g.history,[[1494,1606]]);
   assert.ok(H.valid(g,2));
   const older = structuredClone(g);
   delete older.earned; delete older.history; delete older.snubs;

@@ -112,13 +112,6 @@ def flush_save():
             return False
 
 
-def store_save(record):
-    global room_save
-    with changed:
-        room_save = record
-    return flush_save()
-
-
 ONLINE_SECONDS = 30
 
 

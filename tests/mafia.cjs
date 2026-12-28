@@ -203,7 +203,15 @@ server.stderr.pipe(process.stderr);
       await press("Done, hide this");
     }
     // The game picks up where it was after a reload, day or night.
+    // On a very busy computer Edge itself sometimes came back with nothing stored at all. The mark tells that
+    // apart from the game losing its save, which still fails here: only then is everything put back.
+    const stored = await one.evaluate(() => { localStorage.setItem("test-mark", "1"); return { ...localStorage }; });
     await one.reload();
+    for (let left = 2; left && !await one.evaluate(() => localStorage.getItem("test-mark")); left--) {
+      console.log("The browser lost everything it had stored, so it was put back");
+      await one.evaluate(stored => Object.assign(localStorage, stored), stored);
+      await one.reload();
+    }
     await one.evaluate(() => GamesBoardLoader.all());
     await one.getByRole("button", { name:/Continue · Mafia/ }).click();
     await one.waitForFunction(() => s.match.phase === "morning");

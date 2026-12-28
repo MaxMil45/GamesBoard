@@ -39,6 +39,21 @@ const { pathToFileURL } = require("node:url");
       const level = await page.evaluate(() => loud());
       assert.ok(level > .008 && level < .3, "game " + i + " can be heard and does not shout: " + level);
     }
+    // In the quiz show the band leaves a quiet layer while the teams think, and the final has its own tune.
+    await page.evaluate(() => { intro(1); s.match = GamesBoardShow.create(4); s.match.phase = "intro"; });
+    await page.waitForFunction(() => GamesBoardMusic.playing === "1" && GamesBoardMusic.layers === 2 && !GamesBoardMusic.thinking);
+    await page.waitForTimeout(2500);
+    const band = await page.evaluate(() => loud());
+    await page.evaluate(() => { s.match.phase = "play"; });
+    await page.waitForFunction(() => GamesBoardMusic.thinking);
+    await page.waitForTimeout(2500);
+    const thinking = await page.evaluate(() => loud());
+    assert.ok(thinking > .005 && thinking < band * .85, "the band drops out while the teams think: " + band + " to " + thinking);
+    await page.evaluate(() => { s.match.round = s.match.plan.length - 1; });
+    await page.waitForFunction(() => GamesBoardMusic.playing === "1 final");
+    await page.evaluate(() => intro(8));
+    await page.waitForFunction(() => GamesBoardMusic.playing === "8");
+    await page.waitForTimeout(1600);
     // The average over a second or two, because music has gaps.
     const average = async () => {
       let sum = 0;

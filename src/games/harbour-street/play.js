@@ -7,7 +7,7 @@ function oligopoly() {
     const order = {};
     for (const [key, cards] of Object.entries(H.decks)) order[key] = shuffle(cards.map((_,i) => i));
     s.match = H.create(teams, prefs.rounds, order, { quick: !!prefs.quick, random: gameRandom,
-      startingCash:[1500,2000,2500][prefs.cash], doubleStart:prefs.doubleStart, bonus:prefs.bonus });
+      startingCash:[1500,2000,2500][prefs.cash], doubleStart:prefs.doubleStart, bonus:prefs.bonus, fair:prefs.fair });
   }
   let g = s.match, table, cityStage, staged = false, timeout, menu, draft, busy = false;
   // The city takeover is screen-only state: it is never saved, so a resumed match shows the normal panel.
@@ -235,7 +235,8 @@ function oligopoly() {
   // Hubs share one rent table, streets a set and utilities a pair.
   const kin = b => H.board.filter(c => b.kind === "street" ? c.set === b.set : c.kind === b.kind);
   // A deed's full price list, with the rent now in force picked out.
-  function deedCard(b) {
+  function deedCard(space) {
+    const b = H.rates(g, space);
     const d = g.deeds[b.index], peers = kin(b);
     const line = (label, value, on) => `<div${on ? ' class="op-now"' : ""}><span>${label}</span><b>${value}</b></div>`;
     const held = d.owner < 0 ? 0 : peers.filter(c => g.deeds[c.index].owner === d.owner).length;
@@ -370,11 +371,11 @@ function oligopoly() {
   function deedFacts(b, id, state = g) {
     const d = state.deeds[b.index], peers = kin(b);
     return { index:b.index, free:H.tradable(state,d.owner).includes(b), name:b.name, country:b.country || "", color:color(b), group:b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility",
-      price:b.price, level:d.level, mortgaged:d.mortgaged, rent:b.kind === "utility" ? 0 : H.rent(state,b.index), loan:H.loan(b), cost:b.cost || 0,
+      price:b.price, level:d.level, mortgaged:d.mortgaged, rent:b.kind === "utility" ? 0 : H.rent(state,b.index), loan:H.loan(b), cost:H.rates(state,b).cost || 0,
       held:peers.filter(c => c.index !== b.index && state.deeds[c.index].owner === id).length, total:peers.length,
       table:b.kind === "station" ? H.stationRents.map((r,i) => [(i + 1) + (i ? " hubs" : " hub"),money(r)]) :
         b.kind === "utility" ? H.utilityRates.map((r,i) => [i ? "Both utilities" : "One utility","dice × " + r]) :
-        b.rents.map((r,i) => [["Rent","1 house","2 houses","3 houses","4 houses","Hotel"][i],money(r)]) };
+        H.rates(state,b).rents.map((r,i) => [["Rent","1 house","2 houses","3 houses","4 houses","Hotel"][i],money(r)]) };
   }
   // Offers sent from phones. Each waits here until the table is free: no dice rolling, no lot open.
   const asks = {}, lapsed = {}, warnedLegacy = new Set();
@@ -522,7 +523,7 @@ function oligopoly() {
       d.level === 5 ? " · Hotel" : d.level ? " · " + d.level + (d.level === 1 ? " house" : " houses") : "");
     const rate = d.mortgaged ? "No rent · Redeem " + money(H.redemption(b)) : b.kind === "utility" ? "Rent · dice × " + H.utilityRates.join(" or × ") :
       b.kind === "station" ? "Rent · " + H.stationRents.map(money).join(" / ") :
-      "Rent " + money(d.owner >= 0 ? H.rent(g,b.index) : b.rents[0]) + " · Build " + money(b.cost);
+      "Rent " + money(d.owner >= 0 ? H.rent(g,b.index) : H.rates(g,b).rents[0]) + " · Build " + money(H.rates(g,b).cost);
     return status + " · " + money(b.price) + "<br>" + rate;
   }
   function inspect(index) {
@@ -676,7 +677,7 @@ function oligopoly() {
       const list = moves.filter(m => menu.includes(m.type));
       const buttons = list.map(({site,type}) => {
         const level = g.deeds[site.index].level;
-        const cost = {build:site.cost, sell:site.cost/2, mortgage:H.loan(site), redeem:H.redemption(site)}[type];
+        const { cost:house } = H.rates(g,site), cost = {build:house, sell:house/2, mortgage:H.loan(site), redeem:H.redemption(site)}[type];
         const label = type === "build" ? (level === 4 ? "Hotel" : "House " + (level+1)) : labels[type];
         return command(site.name + " · " + label + (cost ? " " + money(cost) : ""), type, {index:site.index});
       });
@@ -742,7 +743,7 @@ function oligopoly() {
       <span>${g.players[i].out ? "Bankrupt" : H.owned(g,i).length + " deeds"}</span><strong>${score[i] < 0 ? "" : money(score[i])}</strong></li>`).join("");
     const best = Object.entries(g.earned || {}).sort((a,b) => b[1] - a[1])[0];
     const played = g.history?.length || 0;
-    const rounds = [g.players.map(() => g.startingCash ?? 1500), ...(g.history || [])];
+    const rounds = [g.players.map((_,i) => H.opening(g,i)), ...(g.history || [])];
     // A knock-out ends mid-round, so add where everyone finished.
     if (!g.limit || g.round <= g.limit) rounds.push(g.players.map((p,i) => p.out ? 0 : H.worth(g,i)));
     const confetti = Array.from({length:36}, (_, i) => `<i style="--x:${i * 37 % 100}%;--late:${i * 53 % 17 / 10}s;--spin:${i % 2 ? 1 : -1};background:${i % 3 ? colors[order[0]] : "#ffe2a3"}"></i>`).join("");

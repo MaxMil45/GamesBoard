@@ -1,5 +1,14 @@
 # Changelog
 
+## Lights, traffic, music
+
+- **Trivial Chase looks like a TV show.** A studio with searchlights and a crowd, the question across the top, four lettered answers around the topic's gem, and every contestant at a desk with six gems to fill. Phones match.
+- **A bigger arena.** Each topic has its own giant scenery, such as a rocket and a planet for Science. Between questions the camera swings round to the next topic, and its gem flashes up before the question appears. Low-power screens and reduced motion skip the swing.
+- **Easy, Normal or Hard questions.** Normal is a third of each level. Easy is 60% easy, 30% medium and 10% hard. Hard is the reverse. Hot streaks no longer bring harder questions.
+- **Oligopoly's cities come to life.** Build a house and people start to appear. The more you build, the busier the pavements and the ring road get. Mortgage a street and it empties.
+- **A more even Oligopoly.** Rents and house prices are evened out, so the dearest sets are worth collecting too. Teams that start later get £20 to £75 more, which you can switch off with **Fair start**. No card sends you straight to one of the dearest cities. A saved match keeps the rents and house prices it began with.
+- **New music.** Funk for the library and the quiz show, a big band for Oligopoly, a street party for You Know and more, in longer tunes that change as they go. In Trivial Chase the band drops out while you think and speeds up for the Gem Final.
+
 ## After the first game night
 
 - **GamesBoard is an app.** It opens full screen with its own desktop icon. The TV shows how to join, and says what is wrong when phones cannot connect.

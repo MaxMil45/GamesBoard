@@ -93,6 +93,18 @@ function watch() {
     }, null, {timeout:WAIT});
     const { calls } = await page.evaluate(() => __oligopolyTable.cameraState());
     assert.ok(calls < 900, calls + " draw calls");
+    // People and traffic come with the houses, and leave a street that is mortgaged.
+    const crowds = await page.evaluate(() => {
+      const H = GamesBoardHarbour, table = __oligopolyTable, positions = s.match.players.map(p => p.pos);
+      const show = (level, mortgaged = false) => {
+        table.update({ spaces:s.match.deeds.map((_, i) => H.board[i].kind === "street" ? { owner:0, level, mortgaged } : { owner:-1, level:0, mortgaged:false }), positions, active:s.match.current, values:s.match.dice, highlight:null });
+        return { ...table.streets() };
+      };
+      const seen = [show(0), show(1), show(5), show(5, true)];
+      table.update({ spaces:s.match.deeds, positions, active:s.match.current, values:s.match.dice, highlight:null });
+      return seen;
+    });
+    assert.ok(crowds[0].people === 0 && crowds[1].people > 0 && crowds[2].people > crowds[1].people && crowds[2].cars > crowds[1].cars && crowds[3].people === 0, "streets fill up: " + JSON.stringify(crowds));
     console.log("Layout passed ·", calls, "draw calls");
 
     // Trade table: picks keep the focus, cash moves, the set is announced, and it fits the screen.
@@ -116,10 +128,10 @@ function watch() {
     // Building keeps the list open for the next house.
     await button("Build").click();
     await hold(true);
-    await button("Washington · House 1 £200").click();
+    await button("Washington · House 1 £140").click();
     await button("Continue").click();
     await hold(false);
-    await button("Ottawa · House 1 £200").waitFor({timeout:WAIT});
+    await button("Ottawa · House 1 £140").waitFor({timeout:WAIT});
     console.log("Build list passed");
 
     // The auction room shows who leads, and a computer bids by itself.
@@ -146,11 +158,11 @@ function watch() {
     await hold(true);
     await setup(page, rich, [1, 2], { solo:true });
     await page.locator(".op-take-ai").waitFor({timeout:WAIT});
-    assert.match(await page.locator(".op-take-word").innerText(), /Paid £1,710 rent to Team 1/);
+    assert.match(await page.locator(".op-take-word").innerText(), /Paid £1,800 rent to Team 1/);
     await hold(false);
     await forget();
     await setup(page, rich, [1, 2], { solo:true, pace:1 });
-    await wasShown(/op-toast.*Paid £1,710 rent to Team 1/);
+    await wasShown(/op-toast.*Paid £1,800 rent to Team 1/);
     // Completing a set is announced.
     await setup(page, own(0, 37) + "g.players[0].pos = 36;", [1, 2]);
     await button("Roll dice").click();

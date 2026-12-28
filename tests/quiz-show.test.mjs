@@ -6,8 +6,12 @@ const S = GamesBoardShow, Q = GamesBoardQuiz;
 const seeded = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 const plain = g => JSON.parse(JSON.stringify(g));
 const to = (g, type, random = seeded()) => {
-  // The rounds between are drawn, so ask for the one under test.
-  if (type !== "quick" && type !== "final") g.plan[1] = type;
+  // The rounds between are drawn, so ask for the one under test. No round is played twice.
+  if (type !== "quick" && type !== "final") {
+    const at = g.plan.indexOf(type);
+    if (at > 0) g.plan[at] = g.plan[1];
+    g.plan[1] = type;
+  }
   while (!(g.phase === "play" && S.kind(g) === type)) {
     if (g.phase === "play") S.pass(g, g.players.keys());
     if (g.phase === "choose") S.choose(g, g.chooser, g.choices[0], { random });
@@ -27,6 +31,7 @@ test("over a thousand questions, all with a level, a fact and four different ans
 
 test("quick fire: speed and streaks score, a miss ends the streak", () => {
   const g = to(S.create(3), "quick"), a = g.ask;
+  a.level = 0;
   g.players[1].streak = 3;
   S.pick(g, 0, a.answer, 1);
   assert.equal(S.pick(g, 0, a.answer, 1), false, "one answer each");
@@ -38,19 +43,50 @@ test("quick fire: speed and streaks score, a miss ends the streak", () => {
   assert.deepEqual(g.players.map(p => p.streak), [1, 4, 0]);
 });
 
-test("a streak brings harder questions, and a miss by everyone eases off", () => {
-  const g = S.create(2), random = seeded();
-  S.next(g, { random });
-  assert.equal(g.ask.level, 0);
-  g.players[0].streak = 9;
-  S.pass(g, [0, 1]);
-  g.players[0].streak = 9;
-  g.cool = 0;
-  S.next(g, { random });
-  assert.equal(g.ask.level, 3);
-  S.pass(g, [0, 1]);
-  assert.equal(g.cool, 1);
-  assert.equal(S.heat(g), 0);
+const share = levels => [0, 1, 2].map(tier => Math.round(100 * levels.filter(l => Math.min(l, 2) === tier).length / levels.length));
+const MIX = { easy:[60, 30, 10], normal:[33, 33, 33], hard:[10, 30, 60] };
+test("the show keeps to its mix of easy, medium and hard questions", () => {
+  for (const [difficulty, mix] of Object.entries(MIX)) {
+    const g = S.create(2, { difficulty }), random = seeded(), levels = [];
+    for (let n = 0; n < 60; n++) {
+      Object.assign(g, { phase:"intro", item:-1 });
+      S.next(g, { random });
+      levels.push(g.ask.level);
+      // A run of right answers changes nothing.
+      g.players[0].streak = 9;
+      if (n === 1) assert.ok(S.valid(plain(g), 2));
+    }
+    assert.deepEqual(share(levels), mix, difficulty);
+    assert.equal(levels.includes(3), difficulty !== "easy", "Expert questions in " + difficulty);
+  }
+  assert.throws(() => S.create(2, { difficulty:"silly" }));
+  const old = to(S.create(2), "quick");
+  assert.equal(S.valid({ ...plain(old), difficulty:"silly" }, 2), false);
+  delete old.difficulty;
+  delete old.bag;
+  old.cool = 1;
+  assert.ok(S.valid(plain(old), 2), "a match saved before there was a choice still loads");
+  S.pass(old, [0, 1]);
+  assert.ok(S.next(old, { random:seeded() }));
+});
+
+test("the gem wheel gives every team the same mix", () => {
+  const G = GamesBoardTrivial, random = seeded();
+  for (const [difficulty, mix] of Object.entries(MIX)) {
+    const levels = [[], []];
+    let g = G.create(2, { difficulty, decks:G.buildDecks([], [], list => [...list].sort(() => random() - .5)) });
+    assert.ok(G.valid(g, 2));
+    for (let n = 0; n < 60; n++) for (const team of [0, 1]) {
+      g.current = team;
+      g.phase = "hubCategory";
+      g.players[team].pos = 0;
+      g = G.apply(g, { type:"pickCategory", category:n % 6 }).state;
+      levels[team].push(Q.level(g.question.line || g.used.at(-1)));
+      g.stats.push({ team, correct:true });
+    }
+    for (const list of levels) assert.deepEqual(share(list), mix, difficulty);
+    if (difficulty === "easy") assert.ok(!levels.flat().includes(3));
+  }
 });
 
 test("snatch: first tap keeps the tile, a wrong tap costs 50 and puts you out", () => {
@@ -124,6 +160,31 @@ test("stop, thief: the fastest right answer steals, and nobody can go below noth
   S.pass(g, [0, 1, 2]);
   S.next(g, { random });
   assert.equal(g.phase, "play", "nobody was right, so nobody steals");
+});
+
+test("stop, thief: stolen points win a gem at once, only once, and the show can still be saved", () => {
+  const g = to(S.create(3), "steal"), random = seeded(), [first, second] = S.targets(g);
+  g.players[2].score = 5000;
+  S.pick(g, 0, g.ask.answer, 1);
+  S.pass(g, [1, 2]);
+  g.players[0].score = first - 20;
+  assert.equal(g.players[0].gems.length, 0);
+  S.next(g, { random });
+  S.choose(g, 0, 2, { random });
+  assert.ok(g.players[0].score >= first && g.players[0].score < second);
+  assert.equal(g.players[0].gems.length, 1);
+  assert.equal(g.players[0].hit, 1);
+  assert.ok(S.valid(plain(g), 3));
+});
+
+test("a show that asked the longest question a pack allows can be saved", () => {
+  const long = (n, letter) => letter.repeat(n), row = [long(28, "a"), long(120, "b"), ..."cdef"].map((x, i) => i > 1 ? long(42, x) : x).join("|");
+  assert.deepEqual(Q.validate([row]), [row]);
+  const g = to(S.create(2), "quick");
+  g.used.push(row);
+  assert.ok(S.valid(plain(g), 2));
+  g.used.push(row + "g");
+  assert.equal(S.valid(plain(g), 2), false);
 });
 
 test("gems: points win them once each, and losing points does not lose a gem", () => {

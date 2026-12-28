@@ -549,7 +549,8 @@ globalThis.GamesBoardTrivial = (() => {
       : buildDecks(options.extraPack, options.history);
     check(options.goal === undefined || Number.isInteger(options.goal) && options.goal >= 1 && options.goal <= categories.length);
     check(Array.isArray(decks) && decks.length === categories.length && decks.every(d => d.length > 0));
-    const current = options.starter || 0;
+    const current = options.starter || 0, difficulty = options.difficulty || "normal";
+    check(Object.keys(ORDERS).includes(difficulty));
     check(Number.isInteger(current) && current >= 0 && current < count);
     const players = Array.from({ length: count }, () => ({
       pos: 0,
@@ -565,6 +566,7 @@ globalThis.GamesBoardTrivial = (() => {
       phase: "roll",
       die: 1,
       timed: Boolean(options.timed),
+      difficulty,
       goal: options.goal || categories.length,
       decks,
       used: [],
@@ -580,6 +582,8 @@ globalThis.GamesBoardTrivial = (() => {
     g.log = [...g.log.slice(-4), message];
   }
 
+  // 0 is easy, 1 medium and 2 hard. The shares match the quiz show's.
+  const ORDERS = { easy:[0, 1, 0, 0, 2, 0, 1, 0, 1, 0], normal:[0, 1, 2, 1, 0, 2], hard:[2, 1, 2, 2, 0, 2, 1, 2, 1, 2] };
   function drawQuestion(g, category, meta, optionsOrder, events) {
     const { categories, mapCategory } = data();
     check(Number.isInteger(category) && category >= 0 && category < categories.length);
@@ -597,11 +601,12 @@ globalThis.GamesBoardTrivial = (() => {
         g.decks[category] = GamesBoardQuiz.bank.filter(line => mapCategory(line.split("|")[0]) === category).reverse();
       }
     }
-    // Someone on a run gets a harder question from the top of the deck, and everyone else an easier one.
-    const mine = g.stats.filter(e => e.team === g.current).reverse(), miss = mine.findIndex(e => !e.correct), run = miss < 0 ? mine.length : miss;
-    const deck = g.decks[category], wanted = Math.min(3, 1 + Math.floor(run / 2));
+    // Every team meets easy, medium and hard questions in the same order, so nobody gets a harder game.
+    const mode = g.difficulty || "normal", order = ORDERS[mode], deck = g.decks[category];
+    const tier = order[g.stats.filter(e => e.team === g.current).length % order.length];
+    const fits = level => tier < 2 || mode === "easy" ? level === tier : level >= 2;
     let at = deck.length - 1;
-    while (at >= 0 && (run >= 2 ? GamesBoardQuiz.level(deck[at]) < wanted : GamesBoardQuiz.level(deck[at]) > 1)) at--;
+    while (at >= 0 && !fits(GamesBoardQuiz.level(deck[at]))) at--;
     const [line] = deck.splice(at < 0 ? deck.length - 1 : at, 1);
     check(questionLine(line));
     g.used.push(line);
@@ -754,6 +759,7 @@ globalThis.GamesBoardTrivial = (() => {
     if (!["roll", "choose", "hubCategory", "finalCategory", "question", "reveal"].includes(g.phase)) return false;
     if (typeof g.timed !== "boolean" || g.winner !== -1) return false;
     if (g.goal !== undefined && (!integer(g.goal, categories.length + 1) || g.goal < 1)) return false;
+    if (g.difficulty !== undefined && !Object.keys(ORDERS).includes(g.difficulty)) return false;
     if (!Array.isArray(g.log) || !g.log.every(x => typeof x === "string")) return false;
     if (!Array.isArray(g.used) || !g.used.every(questionLine)) return false;
     if (!Array.isArray(g.stats)) return false;

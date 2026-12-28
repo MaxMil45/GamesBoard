@@ -57,7 +57,7 @@ RULES = [
      "Pick wrong, and your turn's over. And whatever you do, stay away from the Blackout card. Touch that one, and your team loses on the spot. "
      "Find all of your agents first, and you win!"),
     ("trivial-chase", "This is Trivial Chase, and it's a quiz show where everybody plays at once. Before each round, the screen tells you exactly what to do. "
-     "In Quick Fire, answer the question as fast as you can. Get a few right in a row and the questions get harder, but they're worth more. "
+     "In Quick Fire, answer the question as fast as you can. "
      "In Snatch, grab the right answers off the board before anybody else does. Pick a wrong one, and you're out until the next board. "
      "In Top of the List, you might be looking for the oldest, or the one that made the most money. The nearer the top you get, the more you score. "
      "In Call the Topic, you take turns to choose, and your own topic is worth double. And in Stop, Thief, the fastest right answer gets to steal points from somebody else. "

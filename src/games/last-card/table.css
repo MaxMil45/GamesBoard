@@ -104,6 +104,7 @@ main.has-yk-scene > .row + .row, main.has-yk-scene > footer { display: none; }
 .yk-flat img:last-child { padding: .5em; border-radius: 1.2em; background: var(--ink); }
 @media (min-width: 701px) {
   .setup[data-game="7"] .setup-card { padding-top: 8vh; }
+  .setup[data-game="1"] .yk-house { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 60em; }
   .setup[data-game="7"] .yk-house { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .setup[data-game="7"] .seats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .setup[data-game="7"] .seat { min-width: 0; padding: .5em; }
