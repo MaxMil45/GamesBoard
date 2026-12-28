@@ -39,6 +39,12 @@ server.stderr.pipe(process.stderr);
       await tv.waitForFunction(() => Number.isInteger(s.step) && !s.completed);
     };
     const table = () => tv.evaluate(() => ({ teams, names:Array.from({ length:teams }, (_, i) => player(i)), computers:Array.from({ length:teams }, (_, i) => i).filter(playsAsBot) }));
+    // With only 7 seconds allowed, one late signal on a slow computer hands a seat to the computer until the phone is heard
+    // again. So give the phones time to get their seats back; if they never do, the check after this fails.
+    const settled = async computers => {
+      await tv.waitForFunction(wanted => String(Array.from({ length:teams }, (_, i) => i).filter(playsAsBot)) === wanted, String(computers)).catch(() => {});
+      return table();
+    };
     // In the match, with this seat's own view, and not told to watch.
     const plays = (phone, seat) => phone.waitForFunction(seat => +document.body.dataset.seat === seat && !document.querySelector("#play").hidden &&
       !/Watching the match|Follow the TV/.test(document.body.innerText), seat);
@@ -53,7 +59,7 @@ server.stderr.pipe(process.stderr);
       await sit(ben, "Ben", seats[0]);
       await sit(cy, "Cy", seats[1]);
       await start(game);
-      assert.deepEqual(await table(), { teams:2, names:["Ben", "Cy"], computers:[] }, "game " + game + " seats " + seats);
+      assert.deepEqual(await settled([]), { teams:2, names:["Ben", "Cy"], computers:[] }, "game " + game + " seats " + seats);
       await Promise.all([plays(ben, 1), plays(cy, 2)]);
     }
     // The others keep every seat as it is, and the computer plays the empty one.
@@ -64,7 +70,7 @@ server.stderr.pipe(process.stderr);
       await sit(cy, "Cy", seats[1]);
       for (const game of [2, 7, 3, 4]) {
         await start(game);
-        const { teams, names, computers } = await table();
+        const { teams, names, computers } = await settled([seats[0] === 1 ? 1 : 0]);
         assert.equal(teams, 3, "game " + game);
         assert.deepEqual([names[seats[0] - 1], names[2], computers], ["Ben", "Cy", [seats[0] === 1 ? 1 : 0]], "game " + game + " seats " + seats);
         await Promise.all([plays(ben, seats[0]), plays(cy, 3)]);
@@ -84,7 +90,7 @@ server.stderr.pipe(process.stderr);
     await tv.getByRole("button", { name:"3 players" }).click();
     await tv.locator(".setup-start").click();
     await tv.waitForFunction(() => Number.isInteger(s.step));
-    assert.deepEqual((await table()).computers, []);
+    assert.deepEqual((await settled([])).computers, []);
     await tv.evaluate(() => { delete picked[3]; home(); });
     console.log("Gaps between the seats passed");
 
