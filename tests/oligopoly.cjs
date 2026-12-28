@@ -11,6 +11,7 @@ const WAIT = 60000;
   const errors = [];
   try {
     const page = await browser.newPage({viewport:{width:1920,height:1080}});
+    page.setDefaultTimeout(WAIT);
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", m => { if (m.type() === "warning") console.warn(m.text().slice(0,180)); });
     await page.addInitScript(() => localStorage.setItem("gamesboard:debug","1"));
@@ -32,7 +33,7 @@ const WAIT = 60000;
       resumeMatchSnapshot({version:3,game:2,turn:H.actor(match),teams:3,score:match.players.map(p=>p.cash),
         payload:{step,match,settings:{skill:2},solo:false}});
     });
-    await page.locator("canvas").waitFor({timeout:6000});
+    await page.locator("canvas").waitFor({timeout:WAIT});
     assert.ok(await page.evaluate(() => !!document.querySelector("canvas").getContext("webgl2")));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);

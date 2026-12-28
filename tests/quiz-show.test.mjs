@@ -6,8 +6,12 @@ const S = GamesBoardShow, Q = GamesBoardQuiz;
 const seeded = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 const plain = g => JSON.parse(JSON.stringify(g));
 const to = (g, type, random = seeded()) => {
-  // The rounds between are drawn, so ask for the one under test.
-  if (type !== "quick" && type !== "final") g.plan[1] = type;
+  // The rounds between are drawn, so ask for the one under test. No round is played twice.
+  if (type !== "quick" && type !== "final") {
+    const at = g.plan.indexOf(type);
+    if (at > 0) g.plan[at] = g.plan[1];
+    g.plan[1] = type;
+  }
   while (!(g.phase === "play" && S.kind(g) === type)) {
     if (g.phase === "play") S.pass(g, g.players.keys());
     if (g.phase === "choose") S.choose(g, g.chooser, g.choices[0], { random });

@@ -5,6 +5,9 @@ const { chromium } = require("./browser.cjs");
 const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 
+// A runner without a graphics chip draws so slowly that each step can take far longer than usual.
+const WAIT = 60000;
+
 (async () => {
   const browser = await chromium.launch({ channel: "msedge", args: ["--enable-unsafe-swiftshader"] });
   const errors = [];
@@ -67,7 +70,7 @@ const assert = require("node:assert/strict");
       });
     });
 
-    await page.locator("canvas").waitFor({ timeout: 6000 });
+    await page.locator("canvas").waitFor({ timeout: WAIT });
     assert.ok(await page.evaluate(() => !!document.querySelector("canvas").getContext("webgl2")));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector("canvas").width > 1000);
@@ -80,7 +83,7 @@ const assert = require("node:assert/strict");
     // Answer the active HQ question correctly -> earn 4th gem!
     const correctAnswer = await page.evaluate(() => s.match.question.line.split("|")[2]);
     await page.locator(".tc-controls button", { hasText: correctAnswer }).click();
-    await page.getByRole("button", { name: "Roll again", exact: true }).waitFor({ timeout: 8000 });
+    await page.getByRole("button", { name: "Roll again", exact: true }).waitFor({ timeout: WAIT });
     assert.equal(await page.evaluate(() => s.match.players[2].tokens.length), 4);
 
     // Reload and resume from localStorage snapshot
@@ -89,9 +92,9 @@ const assert = require("node:assert/strict");
     await page.getByRole("button", { name: "Continue · Trivial Chase", exact: true }).click();
     // One press goes straight from the answer to the next roll.
     await page.getByRole("button", { name: "Roll again", exact: true }).click();
-    await page.locator(".tc-dest").first().waitFor({ timeout: 8000 });
+    await page.locator(".tc-dest").first().waitFor({ timeout: WAIT });
     await page.locator(".tc-dest").first().click();
-    await page.waitForFunction(() => s.match.phase === "question" || s.match.phase === "roll" || s.match.phase === "hubCategory", null, { timeout: 10000 });
+    await page.waitForFunction(() => s.match.phase === "question" || s.match.phase === "roll" || s.match.phase === "hubCategory", null, { timeout: WAIT });
 
     // Previous version v1 save yields clear previous version message
     await page.evaluate(() => resumeMatchSnapshot({ version: 1, game: 1, payload: { step: 0, quizDeck: [] } }));
@@ -146,22 +149,22 @@ http.serve_forever()`], { windowsHide: true });
       s.match.die = 1;
       resumeMatchSnapshot(matchSnapshot());
     });
-    await phones[0].locator(".choices button", { hasText: "Central Hub" }).click({ timeout: 10000 });
+    await phones[0].locator(".choices button", { hasText: "Central Hub" }).click({ timeout: WAIT });
     // Phone 2 (opponent) receives the 6 category buttons for the Final Question
-    await phones[1].locator(".choices button", { hasText: "Science & Nature" }).click({ timeout: 10000 });
-    await tv.waitForFunction(() => s.match.phase === "question", null, { timeout: 10000 });
+    await phones[1].locator(".choices button", { hasText: "Science & Nature" }).click({ timeout: WAIT });
+    await tv.waitForFunction(() => s.match.phase === "question", null, { timeout: WAIT });
     const finalRight = await tv.evaluate(() => s.match.question.line.split("|")[2]);
     // Everyone else can guess too. A guess shows on the TV and changes nothing in the match.
     const before = await tv.evaluate(() => JSON.stringify(s.match));
-    await phones[1].locator(".choices button", { hasText: finalRight }).click({ timeout: 10000 });
-    await tv.locator(".tq-player em", { hasText: "Locked in" }).waitFor({ timeout: 10000 });
+    await phones[1].locator(".choices button", { hasText: finalRight }).click({ timeout: WAIT });
+    await tv.locator(".tq-player em", { hasText: "Locked in" }).waitFor({ timeout: WAIT });
     assert.equal(await tv.evaluate(() => JSON.stringify(s.match)), before);
     // The phone is never told the answer early, and a tap meant for an older question is ignored.
     assert.equal(await tv.evaluate(() => companion.view(0).result), null);
     await tv.evaluate(() => companion.act(0, "answer", (s.step - 1) * 100));
     assert.equal(await tv.evaluate(() => s.match.phase), "question");
-    await phones[0].locator(".choices button", { hasText: finalRight }).click({ timeout: 10000 });
-    await tv.waitForFunction(() => s.completed === true, null, { timeout: 10000 });
+    await phones[0].locator(".choices button", { hasText: finalRight }).click({ timeout: WAIT });
+    await tv.waitForFunction(() => s.completed === true, null, { timeout: WAIT });
     assert.match(await tv.locator("main").innerText(), /Player 1 wins!/);
 
     assert.deepEqual(errors, []);

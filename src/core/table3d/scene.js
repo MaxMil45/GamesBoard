@@ -149,11 +149,13 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     // How long the last drawing held up the page.
     if (ambled === ticked && now - ticked < 8000) {
       const gap = now - ticked, limit = tv ? 60 : 45;
-      strain = Math.max(0, strain + (gap > limit ? Math.min(5, gap / limit) : -.5));
+      // Without a graphics chip one drawing can take seconds: two such are enough to stop.
+      const hopeless = gap > 400;
+      strain = Math.max(0, strain + (hopeless ? 7 : gap > limit ? Math.min(5, gap / limit) : -.5));
       if (strain > 12) {
         strain = 0;
         rest *= 1.6;
-        tired = rest > 120;
+        tired = hopeless || rest > 120;
       }
     }
     ticked = now;
