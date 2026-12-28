@@ -1,4 +1,4 @@
-// Run with node tests/trivial-chase.cjs. Capture a reproducible, legally played mid-game match
+// Run with node tests/trivial-chase.cjs. Set up a reproducible, legally played mid-game match
 // and verify WebGL, gem award, reload resume, previous-version save, flat fallback and phone play.
 const { spawn } = require("node:child_process");
 const { chromium } = require("./browser.cjs");
@@ -75,8 +75,7 @@ const assert = require("node:assert/strict");
     // The table fades in once it is set out.
     await page.waitForFunction(() => { const c = document.querySelector("canvas"); return !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
     await page.waitForTimeout(400);
-    await page.screenshot({ path: "docs/screens/trivial-chase.png" });
-    console.log("Captured mid-game screenshot at round", await page.evaluate(() => s.match.round));
+    console.log("Checked the table at round", await page.evaluate(() => s.match.round));
 
     // Answer the active HQ question correctly -> earn 4th gem!
     const correctAnswer = await page.evaluate(() => s.match.question.line.split("|")[2]);

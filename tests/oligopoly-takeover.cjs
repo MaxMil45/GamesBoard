@@ -127,7 +127,7 @@ function watch() {
     await setup(page, "g.players[0].pos = 36; g.log = ['Paid £99 rent to T1'];" + ownSet(39, 1, 1), [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:WAIT});
-    assert.match(await takeover(page).innerText(), /Paid £210 rent/);
+    assert.match(await takeover(page).innerText(), /Paid £260 rent/);
     await inTakeover(page, "Continue").click();
     await setup(page, "g.players[0].pos = 36; g.log = ['Paid £99 rent to T1'];" + ownSet(39, 1, 0) +
       "g.deeds[39].mortgaged = true;", [1, 2]);
@@ -140,7 +140,7 @@ function watch() {
     await setup(page, "g.players[0].pos = 36; g.players[0].cash = 100;" + ownSet(39, 1, 1) + ownSet(6, 0, 0), [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:WAIT});
-    assert.match(await takeover(page).innerText(), /Owes? £210 rent/i);
+    assert.match(await takeover(page).innerText(), /Owes? £260 rent/i);
     await inTakeover(page, "Continue").click();
     await hold(false);
     console.log("Rent text passed");
@@ -161,12 +161,12 @@ function watch() {
     assert.equal((await phoneLabels(page)).filter(l => l === "Buy £420").length, 1);
     console.log("Back to board passed");
 
-    // Card: Fortune card 2 sends the piece on to Washington, which opens the takeover too.
-    await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [2, ...g.decks.Fortune.filter(i => i !== 2)];", [1, 2]);
+    // Card: Fortune card 1 sends the piece on to Bangkok, which opens the takeover too.
+    await setup(page, "g.players[0].pos = 33; g.decks.Fortune = [1, ...g.decks.Fortune.filter(i => i !== 1)];", [1, 2]);
     await roll();
     await takeover(page).waitFor({timeout:WAIT});
-    assert.match(await takeover(page).locator("h2").innerText(), /W\s*A\s*S\s*H\s*I\s*N\s*G\s*T\s*O\s*N/i);
-    assert.equal(await page.evaluate(() => s.match.players[0].pos), 39);
+    assert.match(await takeover(page).locator("h2").innerText(), /B\s*A\s*N\s*G\s*K\s*O\s*K/i);
+    assert.equal(await page.evaluate(() => s.match.players[0].pos), 24);
     console.log("Card passed");
 
     // Doubles: after deciding, the next roll is offered and the takeover does not come back.
@@ -183,7 +183,7 @@ function watch() {
     await setup(page, "g.players[0].pos = 20;" + ownSet(39, 0, 0), []);
     await page.getByRole("button", {name:"Build", exact:true}).click();
     await forget();
-    await page.getByRole("button", {name:"Washington · House 1 £200", exact:true}).click();
+    await page.getByRole("button", {name:"Washington · House 1 £140", exact:true}).click();
     await wasShown(/op-take-grow/);
     await takeover(page).waitFor({state:"detached", timeout:WAIT});
     assert.equal(await page.evaluate(() => s.match.deeds[39].level), 1);

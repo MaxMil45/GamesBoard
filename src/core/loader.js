@@ -8,9 +8,9 @@ const GamesBoardLoader = (() => {
   // In game order. A file listed twice is loaded once.
   const games = [
     files("word-orbit", ["board-data", "themes", "engine", "play"], ["table"]),
-    files("bright-sparks", ["board-data", "questions", "more-questions", "engine", "show", "show-play", "play"], ["table"]),
+    files("bright-sparks", ["board-data", "questions", "more-questions", "engine", "show", "stage", "show-play", "play"], ["table"]),
     files("harbour-street", ["board-data", "flags", "engine", "src/core/strategy.js", "play"],
-      [G + "crown-isles/map.js", "landmarks", "takeover", "metropolis", "table"]),
+      [G + "crown-isles/map.js", "landmarks", "takeover", "metropolis", "streets", "table"]),
     files("scenic-route", ["board-data", "engine", "play"], ["world", "table"]),
     files("crown-isles", ["board-data", "lost-data", "orbit", "engine", "map", "lost-map", "src/core/strategy.js", "battle", "play"], ["lost-art", "world-art", "table"]),
     files("odd-one-in", ["creatures", "faces", "questions", "engine", "photos", "play"]),

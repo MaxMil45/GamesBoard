@@ -21,7 +21,7 @@ const quizPhone = (() => {
     wheel.setAttribute("aria-label", d.me.gems.length + " of 6 gems");
     wheel.style.background = "conic-gradient(" + d.colors.map((c, n) => `${d.me.gems.includes(n) ? c : "#4a5272"} ${n * 60 + 3}deg ${n * 60 + 57}deg,#0b1024 ${n * 60 + 57}deg ${n * 60 + 63}deg`).join(",") + ")";
     return make("div", "mine", wheel, make("b", "", points(d.me.score) + " points", d.me.next ? make("small", "", "Next gem at " + points(d.me.next)) : ""),
-      make("span", "", d.players.length > 1 ? place(d.me.place) : ""), make("span", "", d.me.streak > 1 ? "🔥 " + d.me.streak + " in a row" : ""));
+      make("span", "", d.players.length > 1 ? place(d.me.place) : ""), make("span", "", d.me.streak > 1 ? "🔥 " + d.me.streak : ""));
   }
   function table() {
     if (d.players.length < 2) return "";
@@ -67,6 +67,9 @@ const quizPhone = (() => {
         return b;
       }))];
   }
+  // The camera is still on its way to the next question.
+  const coming = () => [make("div", "round", make("i", "", d.soon.icon), make("small", "", d.round.name + (d.type === "final" ? "" : " · " + d.round.item + " of " + d.round.items)), make("h2", "", d.soon.name)),
+    make("p", "task", "Look at the TV. The question is coming.")];
   function verdict() {
     const r = d.result, n = r.gems.length || r.gain, f = d.final;
     const word = r.gems.length ? "💎 You won the " + r.gems.join(" and ") + " gem!" : f ? (f.fell ? "Out until the next topic" : !f.still ? "Watch the others" : f.done ? "No gem this time" : r.hit ? "Right! Still in" : "All wrong, so still in")
@@ -95,22 +98,22 @@ const quizPhone = (() => {
     return bar;
   }
   function draw() {
-    root.style.setProperty("--band", d.ask ? d.ask.topic.color : d.round.color);
+    root.style.setProperty("--band", d.soon ? d.soon.color : d.ask ? d.ask.topic.color : d.round.color);
     root.style.setProperty("--me", d.me.color);
     const held = root.querySelector("button:focus")?.textContent;
-    root.replaceChildren(...[mine(), ...(d.phase === "intro" ? intro() : d.phase === "choose" ? choosing() : play())].filter(Boolean));
+    root.replaceChildren(...[mine(), ...(d.phase === "intro" ? intro() : d.phase === "choose" ? choosing() : d.soon ? coming() : play())].filter(Boolean));
     if (held) [...root.querySelectorAll("button:enabled")].find(b => b.textContent === held)?.focus({ preventScroll:true });
   }
   return {
     root,
     show(view) {
-      const key = view.step + view.phase;
+      const key = view.step + view.phase + (view.soon ? "soon" : "");
       d = view;
       root.dataset.step = view.step;
       if (key !== shown) {
         sent = -1;
         if (view.result) buzz(view.result.gain > 0 || view.result.gems.length || view.final && view.result.hit ? [40, 50, 90] : 200);
-        else if (view.phase === "play" || view.choose?.mine) buzz(35);
+        else if (view.phase === "play" && !view.soon || view.choose?.mine) buzz(35);
         root.classList.remove("fresh");
         void root.offsetWidth;
         root.classList.add("fresh");

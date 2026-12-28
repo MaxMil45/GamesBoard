@@ -1,53 +1,61 @@
-/* The Trivial Chase quiz show on a phone. */
-.quiz {display:flex;flex-direction:column;gap:12px;margin:-10px -16px 0;padding:10px 16px 40px;background:linear-gradient(color-mix(in srgb,var(--band) 45%,transparent),transparent 420px)}
+/* The Trivial Chase quiz show on a phone: the same studio as on the TV, in the colour of the topic. */
+.quiz {--navy:#0d1238;position:relative;display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 70px);margin:-10px -16px 0;padding:10px 16px 40px;background:linear-gradient(#070a2255,#070a22d9 300px,#070a22 560px),var(--band)}
 .quiz h2 {margin:0;overflow-wrap:anywhere}
-.quiz .mine {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:14px;background:#0b1024;border-left:8px solid var(--me);font-size:16px}
-.quiz .mine b {font-size:20px}
-.quiz .round {display:grid;justify-items:center;gap:2px;padding:14px 0 4px;text-align:center}
-.quiz .round i {font:normal 74px/1.1 system-ui,sans-serif}
-.quiz .round h2 {font-size:36px}
-.quiz .round small {font-size:16px}
+.quiz .mine {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px 8px 10px;border-radius:14px;background:var(--navy);border-left:8px solid var(--me);box-shadow:0 5px 0 #050820;font-size:16px}
+.quiz .mine b {flex:1;font:400 22px/1.15 Picnic,"Segoe UI",sans-serif;letter-spacing:.01em}
+.quiz .mine b small {display:block;font:600 14px/1.3 system-ui,sans-serif;color:#cdd6f2}
+/* Six gems in a hexagon, as on the TV. The white rim is the element behind. */
+.quiz .gems {position:relative;flex:none;margin:0;width:56px;height:62px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.quiz .gems::after {content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(150deg,#fff5,transparent 45%,#0003)}
+.quiz .round {display:grid;justify-items:center;gap:4px;padding:16px 0 6px;text-align:center}
+.quiz .round i {display:grid;place-items:center;width:124px;height:138px;margin-bottom:6px;background:var(--band);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);font:normal 64px/1 system-ui,sans-serif}
+.quiz .round h2 {font:400 40px/1.05 Picnic,"Segoe UI",sans-serif;text-shadow:0 3px 0 #0008}
+.quiz .round small {font-size:16px;font-weight:700}
 .quiz .how {display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:n}
-.quiz .how li {counter-increment:n;display:grid;grid-template-columns:38px 1fr;align-items:center;gap:10px;padding:12px;border-radius:14px;background:#0b1024cc;font-size:17px;line-height:1.3}
-.quiz .how li::before {content:counter(n);display:grid;place-items:center;height:38px;border-radius:50%;background:var(--band);color:#fff;font-weight:800;font-size:19px}
-.quiz .go {width:100%;min-height:64px;font-size:21px}
+.quiz .how li {counter-increment:n;display:grid;grid-template-columns:38px 1fr;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--navy);font-size:17px;line-height:1.3}
+.quiz .how li::before {content:counter(n);display:grid;place-items:center;height:38px;border-radius:10px;background:#ffd257;color:#1c1403;font:400 21px/1 Picnic,"Segoe UI",sans-serif}
+.quiz .go {width:100%;min-height:66px;border-radius:14px;font:400 23px/1.1 Picnic,"Segoe UI",sans-serif}
 .quiz .head {display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
 .quiz .level {padding:3px 12px;border-radius:20px;background:var(--level);color:#10142d;font-size:15px}
-.quiz .bar {height:12px;border-radius:8px;background:#0008;overflow:hidden}
-.quiz .bar i {display:block;height:100%;background:#ffd977;transform-origin:left}
-@keyframes quiz-clock {from {transform:scaleX(1)} 70% {background:#ffd977} to {transform:scaleX(0);background:#ff5a4d}}
-.quiz .ask {font-size:25px;line-height:1.18;text-align:center;text-wrap:balance}
-.quiz .task {margin:0;padding:8px 12px;border-radius:12px;background:#ffe3a0;color:#1c1403;font-weight:700;text-align:center}
-.quiz .task.done {background:#0b1024;color:#fff}
-.quiz .tiles {display:grid;gap:10px}
-.quiz .tiles.grab,.quiz .tiles.close {grid-template-columns:1fr 1fr}
-.quiz .tile {position:relative;display:grid;place-content:center;justify-items:center;gap:2px;min-height:68px;padding:8px;border:0;border-radius:16px;background:#fbf3df;color:#142038;font-size:19px;font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere;touch-action:manipulation;box-shadow:0 5px 0 #0006}
-.quiz .grab .tile {min-height:62px;font-size:17px}
-.quiz .final {grid-template-columns:1fr 1fr}
-.quiz .final .tile {min-height:170px;font-size:23px}
-.quiz .choose {grid-template-columns:1fr 1fr}
-.quiz .choose .tile {min-height:112px;background:var(--tile);color:#10142d}
-.quiz .choose .tile i {font:normal 38px/1.1 system-ui,sans-serif}
-.quiz .choose .tile.picked {background:#ffd257}
-.quiz .gems {flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #fff}
-.quiz .mine b small {display:block;font-size:14px;font-weight:600;color:#cdd6f2}
-.quiz .mine b {flex:1}
-.quiz .tile:active {transform:translateY(3px);box-shadow:0 2px 0 #0006}
+.quiz .bar {height:14px;border:2px solid #fff3;border-radius:9px;background:#050820;overflow:hidden}
+.quiz .bar i {display:block;height:100%;background:#ffd257;transform-origin:left}
+@keyframes quiz-clock {from {transform:scaleX(1)} 70% {background:#ffd257} to {transform:scaleX(0);background:#ff5a4d}}
+/* The question bar runs from edge to edge between two lines in the topic's colour. */
+.quiz .ask {margin:0 -16px;padding:16px 18px;border-top:4px solid var(--band);border-bottom:4px solid var(--band);background:#0a0e2a;color:#fff;font:700 24px/1.2 "Segoe UI",system-ui,sans-serif;text-align:center;text-wrap:balance}
+.quiz .task {margin:0;padding:8px 12px;border-radius:12px;background:#ffd257;color:#1c1403;font-weight:700;text-align:center}
+.quiz .task.done {background:#14703f;color:#fff}
+.quiz .tiles {display:grid;gap:12px;counter-reset:letter}
+.quiz .tiles.grab,.quiz .tiles.close,.quiz .choose,.quiz .final {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.quiz .tile {counter-increment:letter;position:relative;display:grid;place-content:center;justify-items:center;gap:2px;min-width:0;min-height:72px;padding:8px;border:2px solid #8fa6ff88;border-radius:14px;background:linear-gradient(#1f2c70,#121a4c);color:#fff;font-size:20px;font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere;touch-action:manipulation;box-shadow:0 5px 0 #050820}
+/* A, B, C and D are the same letters as on the TV. */
+.quiz .quick .tile,.quiz .topic .tile,.quiz .steal .tile {grid-template-columns:46px minmax(0,1fr);place-content:stretch;align-content:center;align-items:center;justify-items:start;column-gap:14px;padding:10px 14px 10px 12px;text-align:left}
+.quiz .quick .tile::before,.quiz .topic .tile::before,.quiz .steal .tile::before,.quiz .final .tile::before {content:counter(letter,upper-alpha);display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--band);color:#10142d;font:400 25px/1 Picnic,"Segoe UI",sans-serif}
+.quiz .quick .tile small,.quiz .quick .tile em,.quiz .topic .tile small,.quiz .topic .tile em,.quiz .steal .tile small,.quiz .steal .tile em {grid-column:2}
+.quiz .grab .tile {min-height:64px;font-size:17px}
+.quiz .final .tile {align-content:center;gap:12px;min-height:190px;font-size:23px}
+.quiz .choose .tile {min-height:118px;border-color:#fff6;background:var(--tile);color:#10142d}
+.quiz .choose .tile i {font:normal 40px/1.1 system-ui,sans-serif}
+.quiz .tile:active {transform:translateY(3px);box-shadow:0 2px 0 #050820}
 .quiz .tile:disabled {opacity:1}
 .quiz .tile small {font-size:14px;color:inherit}
 .quiz .tile em {padding:1px 9px;border-radius:10px;background:var(--team);color:#10142d;font:700 13px/1.4 system-ui,sans-serif}
-.quiz .tile.picked {background:#ffd257;box-shadow:0 0 0 4px #fff}
+.quiz .tile.picked,.quiz .choose .tile.picked {border-color:#fff;background:#ffd257;color:#1c1403}
 .quiz .tile.gone {background:#39405e;color:#c9d0ea}
 .quiz .tile.faded,.quiz .tile.faded:disabled {opacity:.45}
-.quiz .tile.right {background:#147a4c;color:#fff}
-.quiz .tile.wrong {background:#9c2f27;color:#fff}
-.quiz .verdict {display:grid;gap:8px;padding:14px;border-radius:18px;text-align:center;background:#5b2630}
+.quiz .tile.right {border-color:#9df0c0;background:#147a4c;color:#fff}
+.quiz .tile.wrong {border-color:#ffb0a4;background:#9c2f27;color:#fff}
+.quiz .tile.right::before {content:"✓"!important;background:#fff!important;color:#147a4c!important}
+.quiz .tile.wrong::before {content:"✕"!important;background:#fff!important;color:#9c2f27!important}
+.quiz .grab .tile::before,.quiz .close .tile::before {content:none!important}
+.quiz .verdict {display:grid;gap:8px;padding:14px;border-radius:14px;text-align:center;background:#5b2630;box-shadow:0 5px 0 #050820}
 .quiz .verdict.good {background:#14613f}
-.quiz .verdict h2 {font-size:30px}
+.quiz .verdict h2 {font:400 31px/1.1 Picnic,"Segoe UI",sans-serif}
 .quiz .verdict p {margin:0;font-size:17px;line-height:1.35}
 .quiz .ranks {display:grid;gap:6px;margin:0;padding:0;list-style:none}
-.quiz .ranks li {display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:12px;background:#0b1024aa;border-left:7px solid var(--team)}
-.quiz .ranks .me {background:#0b1024;outline:2px solid var(--team)}
+.quiz .ranks li {display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:12px;background:#0d1238cc;border-left:7px solid var(--team)}
+.quiz .ranks .me {background:#1a2258;outline:2px solid var(--team)}
 .quiz.fresh .tile {animation:quiz-in .3s both}
+.quiz.fresh .ask {animation:quiz-ask .35s both}
 @keyframes quiz-in {from {transform:translateY(14px);opacity:.2}}
-@media (prefers-reduced-motion:reduce) {.quiz.fresh .tile {animation:none}}
+@keyframes quiz-ask {from {transform:translateY(10px);opacity:.2}}
+@media (prefers-reduced-motion:reduce) {.quiz.fresh .tile,.quiz.fresh .ask {animation:none}}

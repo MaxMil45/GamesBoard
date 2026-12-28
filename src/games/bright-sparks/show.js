@@ -7,10 +7,12 @@ globalThis.GamesBoardShow = (() => {
     { name:"Hard", points:200, color:"#ff9a4d" },
     { name:"Expert", points:300, color:"#ff6b8b" },
   ];
+  // How many easy, medium and hard questions there are in every ten, or every six.
+  const MIXES = { easy:[6, 3, 1], normal:[2, 2, 2], hard:[1, 3, 6] };
   // `items` is how many boards a round has. `seconds` is the clock for each.
   const ROUNDS = {
     quick:{ name:"Quick Fire", icon:"⚡", color:"#3b86eb", seconds:20, items:4, task:"Everyone: tap the right answer. Fast answers score more.",
-      how:["Everybody answers the same question at the same time.", "The faster you are right, the more you score.", "Every right answer in a row adds a bonus, and makes the questions harder."] },
+      how:["Everybody answers the same question at the same time.", "The faster you are right, the more you score.", "Every right answer in a row adds a bonus."] },
     grab:{ name:"Snatch!", icon:"🖐️", color:"#e8634a", seconds:40, items:2, task:"Everyone: grab the right ones first. One wrong tap and you’re out.",
       how:["Twelve answers on the board. Only six are right.", "The first to tap a right one keeps it, for 100 points. Take as many as you can.", "A wrong tap costs 50, and you are out until the next board."] },
     close:{ name:"Top of the List", icon:"🏅", color:"#9a68f0", seconds:25, items:3, task:"Everyone: take one answer. Whoever taps it first gets it.",
@@ -46,20 +48,26 @@ globalThis.GamesBoardShow = (() => {
     return out;
   };
 
-  function create(count, { long = false, slow = false, random = Math.random } = {}) {
+  function create(count, { long = false, slow = false, difficulty = "normal", random = Math.random } = {}) {
     if (!Number.isInteger(count) || count < 1 || count > 6) throw new RangeError("Between one and six players");
+    if (!MIXES[difficulty]) throw new RangeError("Easy, normal or hard");
     return {
-      show:true, long, slow, plan:planned(count, long, random), round:0, item:-1, phase:"intro", winner:-1, used:[], ready:[], ask:null, cool:0,
+      show:true, long, slow, difficulty, bag:[], plan:planned(count, long, random), round:0, item:-1, phase:"intro", winner:-1, used:[], ready:[], ask:null,
       // Who is choosing, and from what: topics, or players to steal from.
       chooser:-1, choices:[], turns:[], chosen:[], final:null,
-      players:Array.from({ length:count }, () => ({ score:0, streak:0, best:0, asked:0, right:0, gems:[], hit:0 })),
+      players:Array.from({ length:count }, () => ({ score:0, streak:0, best:0, asked:0, right:0, gems:[], hit:0,
+        // Right and asked, for each topic.
+        topics:Array.from({ length:GEMS }, () => [0, 0]) })),
     };
   }
 
-  // Questions get harder through the show, and faster while anyone is on a run. If nobody knew the last one they ease off.
-  function heat(g) {
-    const base = g.round ? (g.round > 2 ? 2 : 1) + (g.item > 1 ? 1 : 0) : [0, 1, 1, 2][g.item] ?? 2;
-    return Math.max(0, Math.min(3, base + Math.floor(Math.max(...g.players.map(p => p.streak)) / 2) - g.cool));
+  // The level of the next question. Levels come out of a shuffled bag, so the mix is kept and not left to luck.
+  // A hard one is sometimes an Expert one, but never in an easy show.
+  function level(g, random) {
+    const mode = g.difficulty || "normal";
+    if (!g.bag?.length) g.bag = mix(MIXES[mode].flatMap((n, tier) => Array(n).fill(tier)), random);
+    const tier = g.bag.pop();
+    return tier === 2 && random() < { easy:0, normal:.25, hard:.5 }[mode] ? 3 : tier;
   }
   // Something not seen in this match, and as long ago as possible on this TV.
   function fresh(g, list, key, random, history) {
@@ -73,7 +81,7 @@ globalThis.GamesBoardShow = (() => {
 
   function quickAsk(g, random, history, pack, only = null) {
     const Q = GamesBoardQuiz, topic = line => TrivialChaseData.mapCategory(line.split("|")[0]);
-    const all = pack.length ? [...Q.bank, ...pack] : Q.bank, want = heat(g), last = quizzes.includes(g.ask?.type) ? g.ask.topic : -1;
+    const all = pack.length ? [...Q.bank, ...pack] : Q.bank, want = level(g, random), last = quizzes.includes(g.ask?.type) ? g.ask.topic : -1;
     const fits = line => only === null ? topic(line) !== last : topic(line) === only;
     let list = all.filter(line => Q.level(line) === want && fits(line));
     if (!list.length) list = all.filter(fits);
@@ -190,6 +198,14 @@ globalThis.GamesBoardShow = (() => {
     if (kind(g) === "final") g.final = { topics:mix([0, 1, 2, 3, 4, 5], tools.random), at:0, ask:0, still:g.players.map((_, i) => i), done:false };
     return true;
   }
+  // A gem stays won, even if the points for it are lost again.
+  function rewards(g, i) {
+    const p = g.players[i];
+    while (p.score >= targets(g)[p.hit]) {
+      p.hit++;
+      award(g, i, g.ask.topic);
+    }
+  }
   // The chooser takes a topic, or takes points from somebody. Returns how many points were taken, or true.
   function choose(g, i, value, { random = Math.random, history = [], pack = [] } = {}) {
     if (g.phase !== "choose" || i !== g.chooser || !g.choices.includes(value)) return false;
@@ -197,6 +213,7 @@ globalThis.GamesBoardShow = (() => {
     const loot = Math.min(LOOT, g.players[value].score);
     g.players[value].score -= loot;
     g.players[i].score += loot;
+    rewards(g, i);
     g.chooser = -1;
     g.choices = [];
     g.phase = "reveal";
@@ -258,13 +275,14 @@ globalThis.GamesBoardShow = (() => {
     g.players.forEach((p, i) => {
       a.gain[i] = Math.max(-p.score, a.gain[i]);
       p.score += a.gain[i];
-      // A gem stays won, even if the points for it are lost again.
-      while (p.score >= targets(g)[p.hit]) {
-        p.hit++;
-        award(g, i, a.topic);
-      }
+      rewards(g, i);
       if ((quizzes.includes(a.type) || a.type === "final") && played(i)) {
         p.asked++;
+        const about = p.topics?.[a.topic];
+        if (about) {
+          about[1]++;
+          if (hit(a, i)) about[0]++;
+        }
         if (hit(a, i)) {
           p.right++;
           p.best = Math.max(p.best, ++p.streak);
@@ -280,7 +298,6 @@ globalThis.GamesBoardShow = (() => {
       f.done = !f.still.length || f.ask >= ASKS || f.still.length === 1 && g.players.length > 1;
       if (f.done) for (const i of right) award(g, i, a.topic);
     }
-    if (quizzes.includes(a.type)) g.cool = g.players.some((_, i) => hit(a, i)) ? 0 : Math.min(2, g.cool + 1);
   }
   // Seats from first to last: gems, then points.
   const order = g => g.players.map((_, i) => i).sort((a, b) => g.players[b].gems.length - g.players[a].gems.length || g.players[b].score - g.players[a].score || a - b);
@@ -289,15 +306,20 @@ globalThis.GamesBoardShow = (() => {
   function valid(g, count) {
     const whole = (n, max = 1e6) => Number.isInteger(n) && n >= 0 && n < max;
     const line = x => typeof x === "string" && x.length > 0 && x.length < 200;
+    // A question from a pack may be 321 characters long in all: six parts and the bars between them.
+    const record = x => typeof x === "string" && x.length > 0 && x.length < 322;
     if (!g || g.show !== true || !extra() || typeof g.long !== "boolean" || typeof g.slow !== "boolean") return false;
     const seats = (list, max = count) => Array.isArray(list) && list.every(i => whole(i, max)), once = list => new Set(list).size === list.length;
     const plan = g.plan, full = g.long ? (count > 1 ? 6 : 5) : 4;
     if (!Array.isArray(plan) || plan.length !== full || !once(plan) || plan[0] !== "quick" || plan[full - 1] !== "final" ||
       !plan.slice(1, -1).every(k => ["grab", "close", "topic", ...(count > 1 ? ["steal"] : [])].includes(k)) || !whole(g.round, full)) return false;
-    if (!["intro", "choose", "play", "reveal"].includes(g.phase) || !whole(g.cool, 3) || g.winner !== -1) return false;
-    if (!Array.isArray(g.used) || !g.used.every(line) || !Array.isArray(g.ready) || !g.ready.every(i => whole(i, count))) return false;
+    if (!["intro", "choose", "play", "reveal"].includes(g.phase) || g.winner !== -1) return false;
+    // Matches saved before there was a choice have neither of these.
+    if (g.difficulty !== undefined && !Object.keys(MIXES).includes(g.difficulty) || g.bag !== undefined && !seats(g.bag, 3)) return false;
+    if (!Array.isArray(g.used) || !g.used.every(record) || !Array.isArray(g.ready) || !g.ready.every(i => whole(i, count))) return false;
     if (!Array.isArray(g.players) || g.players.length !== count || !g.players.every(p => p && whole(p.score) && whole(p.streak) && whole(p.best) &&
-      whole(p.asked) && whole(p.right) && p.right <= p.asked && seats(p.gems, GEMS) && once(p.gems) && whole(p.hit, targets(g).length + 1))) return false;
+      whole(p.asked) && whole(p.right) && p.right <= p.asked && seats(p.gems, GEMS) && once(p.gems) && whole(p.hit, targets(g).length + 1) &&
+      (p.topics === undefined || Array.isArray(p.topics) && p.topics.length === GEMS && p.topics.every(x => Array.isArray(x) && whole(x[0]) && whole(x[1]) && x[0] <= x[1])))) return false;
     if (!seats(g.turns) || !seats(g.chosen, GEMS) || !Array.isArray(g.choices)) return false;
     const f = g.final;
     if (kind(g) === "final" ? !f || !seats(f.topics, GEMS) || f.topics.length !== GEMS || !once(f.topics) || !whole(f.at, GEMS) || !whole(f.ask, ASKS + 1) ||
@@ -329,5 +351,5 @@ globalThis.GamesBoardShow = (() => {
       Array.isArray(a.values) && a.values.length === 8 && a.values.every(line);
   }
 
-  return { LEVELS, ROUNDS, GEMS, ASKS, PLACE_POINTS, targets, items, create, next, choose, pick, pass, can, done, kind, round, order, total, heat, hit, valid };
+  return { LEVELS, MIXES, ROUNDS, GEMS, ASKS, PLACE_POINTS, targets, items, create, next, choose, pick, pass, can, done, kind, round, order, total, hit, valid };
 })();

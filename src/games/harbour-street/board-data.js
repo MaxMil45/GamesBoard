@@ -5,13 +5,16 @@
 // at {city}. Change deck display names in deckNames and card wording in decks.
 globalThis.OligopolyData = (() => {
   const salary = 200, fee = 50;
+  // Moving first is worth a little, so with Fair start each later team begins with this much more, for 2, 3 or 4 teams.
+  // This and the prices below were tuned over thousands of computer matches: every seat wins about equally often.
+  const headStart = { 2:20, 3:30, 4:25 };
   const stationRents = [25,50,100,200], utilityRates = [4,10];
   const deckNames = { Fortune:"Fortune", Treasury:"Treasury" };
   const sets = [
-    ["Copper", "#ce6841", 50, "Eastern Europe"], ["Jade", "#6a9f35", 50, "North Africa"],
-    ["Amethyst", "#9670d6", 100, "The Andes"], ["Turquoise", "#15aaa3", 100, "Historic Europe"],
-    ["Rose", "#e24e81", 150, "South-East Asia"], ["Amber", "#e9a413", 150, "Asia-Pacific"],
-    ["Sapphire", "#397bcd", 200, "Western Europe"], ["Ruby", "#a22f47", 200, "North America"],
+    ["Copper", "#ce6841", 50, "Eastern Europe"], ["Jade", "#6a9f35", 60, "North Africa"],
+    ["Amethyst", "#9670d6", 90, "The Andes"], ["Turquoise", "#15aaa3", 100, "Historic Europe"],
+    ["Rose", "#e24e81", 110, "South-East Asia"], ["Amber", "#e9a413", 120, "Asia-Pacific"],
+    ["Sapphire", "#397bcd", 130, "Western Europe"], ["Ruby", "#a22f47", 140, "North America"],
   ];
   const city = (name, country, set, price, ...rents) => ({ name, country, kind:"street", set, price, rents, cost:sets[set][2] });
   const station = (name, country) => ({ name, country, kind:"station", price:180 });
@@ -21,46 +24,61 @@ globalThis.OligopolyData = (() => {
   // the Andes, historic Europe, South-East Asia, Asia-Pacific, Western Europe, North America.
   const board = [
     { name:"Start", kind:"start" },
-    city("Riga", "Latvia", 0, 60, 3,14,42,110,175,265),
+    city("Riga", "Latvia", 0, 60, 4,16,48,125,190,275),
     event("Treasury"),
-    city("Sofia", "Bulgaria", 0, 80, 5,24,68,180,265,350),
+    city("Sofia", "Bulgaria", 0, 80, 6,26,75,190,275,360),
     { name:"Civic Tax", kind:"tax", tax:150 },
     station("Doha Hub", "Qatar"),
-    city("Tunis", "Tunisia", 1, 100, 7,32,94,255,345,445),
+    city("Tunis", "Tunisia", 1, 100, 6,28,78,205,300,410),
     event("Fortune"),
-    city("Rabat", "Morocco", 1, 100, 7,32,94,255,345,445),
-    city("Cairo", "Egypt", 1, 120, 9,42,120,310,415,525),
+    city("Rabat", "Morocco", 1, 100, 6,28,78,205,300,410),
+    city("Cairo", "Egypt", 1, 120, 8,36,98,250,360,480),
     { name:"Lock-up", kind:"cell" },
-    city("Quito", "Ecuador", 2, 140, 11,52,152,415,550,665),
+    city("Quito", "Ecuador", 2, 140, 10,48,140,380,500,610),
     utility("Power Grid"),
-    city("Lima", "Peru", 2, 140, 11,52,152,415,550,665),
-    city("Bogotá", "Colombia", 2, 160, 13,62,184,475,610,730),
+    city("Lima", "Peru", 2, 140, 10,48,140,380,500,610),
+    city("Bogotá", "Colombia", 2, 160, 12,56,165,430,560,680),
     station("Oslo Hub", "Norway"),
-    city("Lisbon", "Portugal", 3, 180, 15,72,215,530,695,850),
+    city("Lisbon", "Portugal", 3, 180, 14,66,195,490,640,780),
     event("Treasury"),
-    city("Prague", "Czechia", 3, 180, 15,72,215,530,695,850),
-    city("Vienna", "Austria", 3, 200, 17,85,245,590,765,930),
+    city("Prague", "Czechia", 3, 180, 14,66,195,490,640,780),
+    city("Vienna", "Austria", 3, 200, 16,76,220,540,700,850),
     { name:"Rest Stop", kind:"rest" },
-    city("Hanoi", "Vietnam", 4, 220, 19,95,275,665,820,975),
+    city("Hanoi", "Vietnam", 4, 220, 19,95,280,670,830,1000),
     event("Fortune"),
-    city("Manila", "Philippines", 4, 220, 19,95,275,665,820,975),
-    city("Bangkok", "Thailand", 4, 240, 21,110,315,715,895,1060),
+    city("Manila", "Philippines", 4, 220, 19,95,280,670,830,1000),
+    city("Bangkok", "Thailand", 4, 240, 21,110,320,730,910,1080),
     station("Dublin Hub", "Ireland"),
-    city("Seoul", "South Korea", 5, 260, 23,115,345,780,945,1110),
-    city("Canberra", "Australia", 5, 260, 23,115,345,780,945,1110),
+    city("Seoul", "South Korea", 5, 260, 24,130,380,830,1010,1180),
+    city("Canberra", "Australia", 5, 260, 24,130,380,830,1010,1180),
     utility("Water Network"),
-    city("Tokyo", "Japan", 5, 280, 25,130,380,840,1010,1180),
+    city("Tokyo", "Japan", 5, 280, 26,145,420,900,1080,1260),
     { name:"To Lock-up", kind:"arrest" },
-    city("Rome", "Italy", 6, 300, 27,135,410,905,1090,1275),
-    city("Paris", "France", 6, 300, 27,135,410,905,1090,1275),
+    city("Rome", "Italy", 6, 300, 28,165,490,1020,1220,1420),
+    city("Paris", "France", 6, 300, 28,165,490,1020,1220,1420),
     event("Treasury"),
-    city("Berlin", "Germany", 6, 320, 30,155,460,980,1190,1400),
+    city("Berlin", "Germany", 6, 320, 32,185,540,1110,1320,1540),
     station("London Hub", "United Kingdom"),
     event("Fortune"),
-    city("Ottawa", "Canada", 7, 360, 37,185,530,1120,1360,1610),
+    city("Ottawa", "Canada", 7, 360, 40,220,640,1280,1530,1780),
     { name:"Estate Tax", kind:"tax", tax:100 },
-    city("Washington", "United States", 7, 420, 52,210,625,1380,1710,2050),
+    city("Washington", "United States", 7, 420, 54,260,740,1500,1800,2100),
   ].map((space, index) => ({ ...space, index }));
+  // Matches begun before rents and house prices were evened out keep the old ones to the end. They have no `fair` setting.
+  const before = {
+    costs:[50,50,100,100,150,150,200,200],
+    rents:{
+      Riga:[3,14,42,110,175,265], Sofia:[5,24,68,180,265,350], Tunis:[7,32,94,255,345,445],
+      Rabat:[7,32,94,255,345,445], Cairo:[9,42,120,310,415,525], Quito:[11,52,152,415,550,665],
+      Lima:[11,52,152,415,550,665], Bogotá:[13,62,184,475,610,730], Lisbon:[15,72,215,530,695,850],
+      Prague:[15,72,215,530,695,850], Vienna:[17,85,245,590,765,930], Hanoi:[19,95,275,665,820,975],
+      Manila:[19,95,275,665,820,975], Bangkok:[21,110,315,715,895,1060], Seoul:[23,115,345,780,945,1110],
+      Canberra:[23,115,345,780,945,1110], Tokyo:[25,130,380,840,1010,1180], Rome:[27,135,410,905,1090,1275],
+      Paris:[27,135,410,905,1090,1275], Berlin:[30,155,460,980,1190,1400], Ottawa:[37,185,530,1120,1360,1610],
+      Washington:[52,210,625,1380,1710,2050],
+    },
+  };
+  const rates = (g, b) => b.kind === "street" && g.fair === undefined ? { ...b, cost:before.costs[b.set], rents:before.rents[b.name] } : b;
   const travel = (to, text) => ({ to, text:text.replace("{city}",board[to].name) });
   const cell = board[10].name;
   const cash = (text, amount) => ({ text:text + (amount < 0 ? " Pay " : " Collect ") + "£" + Math.abs(amount) + ".", amount });
@@ -69,7 +87,7 @@ globalThis.OligopolyData = (() => {
     Fortune: [
       travel(0, "The Swiss say you are three seconds late. Run to {city} and take your salary."),
       travel(24, "The cook says “only a little spicy”. Fly to {city} and find out."),
-      travel(39, "You order a small drink in America. Swim across it to {city}."),
+      cash("You order a small drink in America. It comes in a bucket, so you open a paddling pool.", 50),
       { text:"A German train is late. The nation weeps. Go to the next rail hub. If it is taken, pay double rent.", next:"station" },
       { text:"A Canadian holds the door. No, after you. No, after YOU. Step back three spaces.", steps:-3 },
       { text:"An Italian grandad is driving. Hold on tight! Advance five spaces.", steps:5 },
@@ -96,5 +114,5 @@ globalThis.OligopolyData = (() => {
     ],
   };
 
-  return { board, sets, decks, deckNames, stationRents, utilityRates, salary, fee };
+  return { board, sets, decks, deckNames, stationRents, utilityRates, salary, fee, headStart, rates };
 })();

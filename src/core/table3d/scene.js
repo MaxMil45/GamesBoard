@@ -137,7 +137,47 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   }
   // While something moves on a TV its shadow catches up every third frame. That saves drawing the table twice.
   let behind = 0;
+  // Life on the table that goes on between moves, such as people walking about: `ambient(now)` puts everyone in
+  // place. It only fills in the meshes from troop(), so it costs one drawing of the table and no new shadows.
+  // It runs at a gentle rate, slows down on a screen that finds it hard, and there stops altogether: the people
+  // then stand where they are and move only when the table does.
+  let ambient = null, ambling = 0, ambled = 0, ticked = 0, tired = false, strain = 0, rest = tv || low ? 66 : 33, stillAt = 0;
+  const wander = () => !tired && !lowPower && !reducedMotion();
+  function amble(now) {
+    ambling = 0;
+    if (disposed || !canvas.isConnected || !ambient || !wander()) return;
+    // How long the last drawing held up the page.
+    if (ambled === ticked && now - ticked < 8000) {
+      const gap = now - ticked, limit = tv ? 60 : 45;
+      strain = Math.max(0, strain + (gap > limit ? Math.min(5, gap / limit) : -.5));
+      if (strain > 12) {
+        strain = 0;
+        rest *= 1.6;
+        tired = rest > 120;
+      }
+    }
+    ticked = now;
+    if (!tweens.size && !frame && now - ambled > rest - 8 && canvas.clientWidth && warmth === "warm") {
+      ambled = now;
+      draw();
+    }
+    ambling = requestAnimationFrame(amble);
+  }
+  // The same figure in many places, moved by the game itself. Give it to amble() to keep it moving.
+  const troops = [];
+  function troop(shape, material, most) {
+    const many = new (crowdClass())(shape, material, Math.max(1, most));
+    Object.assign(many, { castShadow:false, receiveShadow:false, frustumCulled:false, count:0 });
+    scene.add(many);
+    troops.push(many);
+    return many;
+  }
   function draw() {
+    if (ambient) {
+      // Those who stand still do so from the moment they stopped.
+      if (wander() || !stillAt) stillAt = performance.now();
+      ambient(stillAt, wander());
+    }
     if (changed) gather();
     else scene.updateMatrixWorld();
     const now = shadowsStale && !(tv && tweens.size && behind++ % 3);
@@ -151,6 +191,11 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   scene.matrixWorldAutoUpdate = false;
   const UNSEEN = 1, crowds = new Map();
   let changed = true, Crowd, white;
+  // The bundle has no name for this class, but its lit room is built with one.
+  function crowdClass() {
+    if (!Crowd) new T.RoomEnvironment().traverse(obj => { if (obj.isInstancedMesh) Crowd = obj.constructor; });
+    return Crowd;
+  }
   function gather() {
     changed = false;
     scene.updateMatrixWorld();
@@ -176,10 +221,8 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
           crowd.dispose();
           if (!tinted) crowd.material.dispose();
         }
-        // The bundle has no name for this class, but its lit room is built with one.
-        if (!Crowd) new T.RoomEnvironment().traverse(obj => { if (obj.isInstancedMesh) Crowd = obj.constructor; });
         white ||= new T.MeshStandardMaterial({ roughness:.66 });
-        crowd = new Crowd(geometry, tinted ? white : material.clone(), list.length + 4);
+        crowd = new (crowdClass())(geometry, tinted ? white : material.clone(), list.length + 4);
         Object.assign(crowd, { castShadow, receiveShadow, frustumCulled:false });
         scene.add(crowd);
         crowds.set(key, crowd);
@@ -308,6 +351,10 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     if (!low && !standard && canvas.isConnected) {
       clearTimeout(settling);
       settling = setTimeout(settle, 220);
+    }
+    if (ambient && !ambling && wander()) {
+      ticked = 0;
+      ambling = requestAnimationFrame(amble);
     }
   }
   // A knock to the table: the camera jolts and comes to rest. Strength is in table units.
@@ -652,6 +699,9 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     clearTimeout(settling);
     cancelAnimationFrame(hover);
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(ambling);
+    ambient = null;
+    for (const many of troops) many.dispose();
     canvas.removeEventListener("webglcontextlost", onLost);
     const materials = new Set();
     for (const crowd of crowds.values()) crowd.dispose();
@@ -680,5 +730,5 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // How many specks of cloth or grain to paint. A TV paints a fifth, at a size that covers the same.
   const grain = n => tv ? Math.round(n / 5) : n;
   return { scene, canvas, tv, grain, join, block, later, animate, invalidate, stop, group, box, disc, decal, mesh, bake, fuse, print, paint,
-    pickable, view, track, shake, cameraState, dispose };
+    troop, amble:step => { ambient = step; request(); }, pickable, view, track, shake, cameraState, dispose };
 };

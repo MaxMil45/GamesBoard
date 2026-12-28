@@ -213,6 +213,7 @@
   <link rel="stylesheet" href="src/games/harbour-street/table.css" />
   <link rel="stylesheet" href="src/games/scenic-route/table.css" />
   <link rel="stylesheet" href="src/games/bright-sparks/table.css" />
+  <link rel="stylesheet" href="src/games/bright-sparks/show.css" />
   <link rel="stylesheet" href="src/games/word-orbit/table.css" />
   <link rel="stylesheet" href="src/games/odd-one-in/table.css" />
   <link rel="stylesheet" href="src/games/sonar-sweep/table.css" />
@@ -306,7 +307,7 @@
         "Trivial Chase",
         "Quiz show · 1–6 players",
         "#ffbe63",
-        "A fast quiz show for everyone at once. Race to answer, snatch the right answers off a board, steal points off your friends, and be the first to six gems. Over 1,500 questions, and they get harder when you’re on a streak.",
+        "A fast quiz show for everyone at once. Race to answer, snatch the right answers off a board, steal points off your friends, and be the first to six gems. Over 1,500 questions, set to Easy, Normal or Hard.",
       ],
       [
         "Oligopoly",
@@ -467,8 +468,8 @@
       const runnerNames = runnerIdx.flatMap(people);
       const gap = best - runnerVal;
       if (game === 1 && s.match?.show) {
-        const [first, second] = [w, runnerIdx[0]].map((i) => s.match.players[i]), steps = first.step - second.step;
-        if (steps < 2) return { winners:winnerNames, runnerUp:runnerNames, ratio:.1, detail:steps ? "1 step" : (first.score - second.score) + " points" };
+        const [first, second] = [w, runnerIdx[0]].map((i) => s.match.players[i]), gems = first.gems.length - second.gems.length;
+        if (gems < 2) return { winners:winnerNames, runnerUp:runnerNames, ratio:.1, detail:gems ? "1 gem" : (first.score - second.score) + " points" };
         return null;
       }
       if (game === 1) {

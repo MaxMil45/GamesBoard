@@ -3,6 +3,11 @@ function partyText(value) {
   return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function quizLevel() {
+  const level = localStorage.getItem("gamesboard:quiz-level");
+  return level === "easy" || level === "hard" ? level : "normal";
+}
+
 function quizSettings() {
   const wheel = localStorage.getItem("gamesboard:quiz-style") === "wheel", long = localStorage.getItem("gamesboard:quiz-long"), slow = localStorage.getItem("gamesboard:quiz-slow");
   const timer = localStorage.getItem("gamesboard:timer"), short = localStorage.getItem("gamesboard:quiz-goal") !== "6";
@@ -13,10 +18,13 @@ function quizSettings() {
   };
   const style = btn("<b>Style · " + (wheel ? "Gem wheel" : "Quiz show") + "</b><small>" + (wheel ? "The board game. Roll, move round the wheel and collect gems." :
     "Everyone plays at once. Win six gems over a mix of rounds.") + "</small>", toggle("quiz-style", wheel ? null : "wheel"), wheel ? "" : "on");
-  if (!wheel) return '<div class="yk-house">' + style +
+  const level = quizLevel(), questions = btn("<b>Questions · " + { easy:"Easy", normal:"Normal", hard:"Hard" }[level] + "</b><small>" + {
+    easy:"60% easy, 30% medium, 10% hard.", normal:"A third easy, a third medium, a third hard.", hard:"10% easy, 30% medium, 60% hard." }[level] + "</small>",
+    toggle("quiz-level", { easy:null, normal:"hard", hard:"easy" }[level]), level === "normal" ? "" : "on");
+  if (!wheel) return '<div class="yk-house">' + style + questions +
     btn("<b>Length · " + (long ? "Long" : "Short") + "</b><small>" + (long ? "Six rounds. About 20 minutes." : "Four rounds. About 10 minutes.") + "</small>", toggle("quiz-long", long ? null : "yes"), long ? "on" : "") +
     btn("<b>Clock · " + (slow ? "Relaxed" : "Normal") + "</b><small>" + (slow ? "Twice as long to answer." : "20 seconds for a question, 10 in the final.") + "</small>", toggle("quiz-slow", slow ? null : "yes"), slow ? "on" : "") + "</div>";
-  return '<div class="yk-house">' + style +
+  return '<div class="yk-house">' + style + questions +
     btn("<b>Gems to win · " + (short ? "Three" : "All six") + "</b><small>" + (short ? "A quick show. Any three gems, then the final question." :
       "The full chase. One gem from every topic, then the final question.") + "</small>", toggle("quiz-goal", short ? "6" : null), short ? "on" : "") +
     btn("<b>Timer · " + (timer ? "20 seconds" : "Off") + "</b><small>" + (timer ? "Answer before the bar runs out." : "Take as long as you like over each question.") + "</small>",
@@ -68,7 +76,7 @@ function quiz() {
   let history = stored("quiz-history");
   if (!s.match) {
     const decks = G.buildDecks(stored("trivia-pack"), history, shuffle);
-    s.match = G.create(teams, { timed: Boolean(localStorage.getItem("gamesboard:timer")), decks,
+    s.match = G.create(teams, { timed: Boolean(localStorage.getItem("gamesboard:timer")), decks, difficulty:quizLevel(),
       goal: localStorage.getItem("gamesboard:quiz-goal") === "6" ? 6 : 3, starter:Math.floor(gameRandom() * teams) });
   }
   let g = s.match, table, timerId, animTimer, busy = false;

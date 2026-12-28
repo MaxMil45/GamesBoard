@@ -44,6 +44,9 @@ jobs:
           - { suite: reconnect, run: npm run reconnect }
           - { suite: repeat-moves, run: npm run repeat-moves }
           - { suite: mafia, run: npm run mafia }
+          - { suite: quiz-show, run: node tests/quiz-show.cjs }
+          - { suite: trivial-chase, run: node tests/trivial-chase.cjs }
+          - { suite: music, run: node tests/music.cjs }
           # The three parts of npm run oligopoly.
           - { suite: oligopoly-match, run: node tests/oligopoly.cjs }
           - { suite: oligopoly-takeover, run: node tests/oligopoly-takeover.cjs }

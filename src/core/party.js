@@ -15,12 +15,13 @@ const GamesBoardParty = (() => {
       ["Themes", "Before a match, choose a topic or type your own words. Turn on Mix in classic words for 13 topic cards and 12 everyday words."]],
     "Trivial Chase": [
       ["Goal", "Collect six gems, one for each topic. Points win the first few, and the final hands out the rest."],
-      ["Quick Fire", "One question, four answers. Everyone answers at once, and faster is worth more. A run of right answers brings harder questions worth more points."],
+      ["Quick Fire", "One question, four answers. Everyone answers at once, and faster is worth more. A run of right answers adds a bonus, and harder questions are worth more points."],
       ["Snatch!", "Grab the right answers off the board before anyone else. One wrong pick and you’re out of that board."],
       ["Top of the List", "Oldest, biggest, made the most money? Tap one answer each. The nearer the top of the list, the more points."],
       ["Call the Topic", "Take turns to choose the topic. Everybody answers, and it’s worth double to whoever chose."],
       ["Stop, Thief!", "The fastest right answer steals up to 150 points from a player of their choice."],
       ["The Gem Final", "Six topics, each with a gem to win. Pick the right one of two. One wrong answer and you’re out until the next topic. The last one standing takes the gem, or everyone who gets through four questions."],
+      ["Questions", "Choose Easy, Normal or Hard before a match. Normal has a third each of easy, medium and hard questions."],
       ["Winning", "Six gems wins on the spot. If nobody gets there, most gems wins, and points settle a tie."],
       ["Gem wheel", "The board game is still here. Before a match, change Style to Gem wheel."]],
     "Oligopoly": [
@@ -28,7 +29,8 @@ const GamesBoardParty = (() => {
       ["Turn", "Roll two dice. Buy the city you land on or auction it to everyone. Doubles roll again."],
       ["Build", "Own a whole colour set to double its rent, then add houses and a hotel."],
       ["Deals", "Offer a trade from your phone at any time. Mortgage a deed when you are short."],
-      ["Quick start", "Turn on Quick start before a match to deal each team an equal handful of deeds, paid from starting cash. Nobody starts below £300 or with a complete set. You can also change starting cash, double pay for landing exactly on Start or win £250 at Rest Stop."]],
+      ["Quick start", "Turn on Quick start before a match to deal each team an equal handful of deeds, paid from starting cash. Nobody starts below £300 or with a complete set. You can also change starting cash, double pay for landing exactly on Start or win £250 at Rest Stop."],
+      ["Fair start", "Teams that move later begin with a little more cash. You can switch this off before a match."]],
     "The Road of Life": [
       ["Goal", "Retire with the most money."],
       ["Start", "College costs a loan but leads to better jobs. A career starts paying straight away. Over a whole game they are worth about the same."],

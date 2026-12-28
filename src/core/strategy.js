@@ -31,12 +31,13 @@ function strategySetup(i) {
     btn("Computer turns · " + ["Full", "Quick"][prefs.pace], () => cycle("pace", 2))) +
     row(btn("Starting cash · £" + [1500,2000,2500][prefs.cash].toLocaleString("en-GB"), () => cycle("cash", 3)) +
       btn("Land on Start · " + (prefs.doubleStart ? "£400" : "£200"), () => cycle("doubleStart", 2)) +
-      btn("Rest Stop · " + (prefs.bonus ? "Win £250" : "Free"), () => cycle("bonus", 2)));
+      btn("Rest Stop · " + (prefs.bonus ? "Win £250" : "Free"), () => cycle("bonus", 2)) +
+      btn("Fair start · " + ["Off", "On"][prefs.fair], () => cycle("fair", 2)));
 }
 function strategyPreferences(i) {
   const read = (key, other = 1) => Number(localStorage.getItem("strategy:" + i + key) ?? other);
   const length = read("length", i === 2 ? 0 : 1);
   return { length, skill:read("skill"), pace:read("pace", 0), rounds:(i === 2 ? [12,0,24,6] : [6,0,15])[length],
-    ...(i === 2 && { quick:read("quick", 0) ? 1 : 0, cash:read("cash",0), doubleStart:read("doubleStart",0), bonus:read("bonus",0) }),
+    ...(i === 2 && { quick:read("quick", 0) ? 1 : 0, cash:read("cash",0), doubleStart:read("doubleStart",0), bonus:read("bonus",0), fair:read("fair") ? 1 : 0 }),
     ...(i === 4 && { map:read("map", 0) === 2 ? 2 : read("map", 0) ? 1 : 0, routes:read("routes", 0) ? 1 : 0, draft:read("draft", 0), deploy:read("deploy", 0), defence:read("defence", 0), wild:read("wild", 0) ? 1 : 0, even:read("even") ? 1 : 0 }) };
 }
