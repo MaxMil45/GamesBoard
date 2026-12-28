@@ -208,15 +208,21 @@ globalThis.GamesBoardStage = (() => {
   const diamond = (good = -1, crowd = true) => box(30, 6, 140, 20, "#0a1028", 'rx="5"') + word(100, 22, "?", 17, "#ffe3a0") + [[65,34],[20,62],[110,62],[65,90]].map(([x, y], i) => tile(x, y, 70, 22, i === good ? GOOD : undefined)).join("") + (crowd ? who(34, 73, 0, 'class="a"') + who(124, 73, 1, 'class="b"') + who(80, 101, 2, 'class="c"') : "");
   const watch = (x, y, r) => dot(x, y, r, "#0a1028", 'stroke="#fff" stroke-width="5"') + `<path d="M${x} ${y}V${y - r + 6}A${r - 6} ${r - 6} 0 0 1 ${n1(x + (r - 6) * .87)} ${n1(y + (r - 6) * .5)}Z" fill="#ffd257"/>` + box(x - 5, y - r - 9, 10, 7, "#fff", 'rx="2"');
   const place = (n, x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${poly(cuts[n], topics()[n].color)}${facets(n).sides}${facets(n).top}</g>`;
+  const badge = (x, y, text, fill, size = 20) => dot(x, y, 19, fill, 'stroke="#fff" stroke-width="4"') + word(x, y + size * .36, text, size, INK);
+  const tricks = (x, y) => badge(x, y, "×2", "#ffd257") + badge(x + 46, y, "✂️", "#ff9dbb") + badge(x + 92, y, "❄️", "#8fe0ff");
+  const coins = (x, y, n) => Array.from({ length:n }, (_, i) => `<ellipse cx="${x}" cy="${y - i * 11}" rx="25" ry="10" fill="#ffd257" stroke="#8a5a05" stroke-width="3"/>`).join("");
   const drawings = {
-    quick:[() => diamond(), () => watch(52, 64, 34) + word(140, 52, "+150", 34, "#ffd257") + word(140, 92, "+100", 24, "#b9c5f2"),
-      () => [0, 1, 2].map(i => tile(22 + i * 56, 78 - i * 24, 44, 34 + i * 24, GOOD) + tick(44 + i * 56, 96 - i * 24)).join("") + word(156, 22, "🔥", 24)],
+    // A picture zooming out, true or false, a flag half hidden, and answers coming one by one.
+    quick:[() => tile(12, 8, 84, 48) + dot(54, 32, 15, "none", 'stroke="#ffd257" stroke-width="7"') + line("M65 43L77 53", "#ffd257", 8) + tile(104, 8, 40, 48, "#2f7de0") + tick(124, 32) + tile(148, 8, 40, 48, "#e57f28") + cross(168, 32) +
+        tile(12, 64, 84, 48, "#fff") + box(12, 80, 84, 16, "#d8433f") + box(54, 64, 42, 48, "#1a2459") + word(75, 98, "?", 26, "#ffd257") + tile(104, 64, 84, 13, "#8fa6ff") + tile(104, 81, 84, 13, "#5c70c4") + tile(104, 98, 84, 13),
+      () => watch(46, 40, 27) + word(136, 40, "+150", 32, "#ffd257") + word(136, 66, "+100", 20, "#b9c5f2") + tricks(54, 96),
+      () => coins(38, 104, 2) + coins(100, 104, 4) + coins(162, 104, 6) + word(38, 76, "100", 21) + word(100, 54, "200", 21) + word(162, 32, "300", 21)],
     grab:[() => Array.from({ length:12 }, (_, i) => tile(18 + i % 4 * 42, 14 + Math.floor(i / 4) * 33, 37, 27, [0, 3, 5, 6, 8, 11].includes(i) ? GOOD : undefined)).join(""),
       () => tile(48, 34, 104, 56, GOOD) + who(62, 48, 0, 'class="a"') + word(106, 74, "+100", 32), () => tile(20, 34, 88, 56, BAD) + cross(64, 62, 1.5) + word(152, 58, "−50", 30, "#ff9b94") + word(152, 86, "OUT", 24)],
     close:[() => [[8,16],[70,16],[132,16],[39,46],[101,46],[8,76],[70,76],[132,76]].map(([x, y]) => tile(x, y, 58, 25) + word(x + 29, y + 19, "?", 17, "#9fb0ea")).join(""),
       () => tile(24, 24, 152, 32, "#42d8dc") + who(42, 40, 0) + word(108, 48, "YOURS", 24, INK) + tile(24, 66, 152, 32) + who(158, 82, 1, 'class="b"'), () => [["1", 150, "200"], ["2", 116, "150"], ["3", 84, "120"]].map(([n, w, p], i) => tile(24, 12 + i * 34, w, 28, ["#ffd257", "#cdd6f2", "#e39a5b"][i]) + word(42, 33 + i * 34, n, 22, INK) + word(w + (i ? 46 : -10) + (i ? 6 : 0), 33 + i * 34, p, 21, i ? "#fff" : INK)).join("")],
-    topic:[() => [2, 0, 5].map((n, i) => `<g transform="rotate(${(i - 1) * 8} ${42 + i * 58} 62)">${tile(18 + i * 58, 18, 48, 84, "#1a2459")}${box(18 + i * 58, 18, 48, 15, topics()[n].color, 'rx="4"')}${place(n, 25 + i * 58, 46, .34)}</g>`).join("") + who(100, 108, 0, 'class="a"'), () => diamond(), () => dot(100, 62, 46, "#ffd257", 'stroke="#fff" stroke-width="5"') + word(100, 82, "×2", 54, INK)],
-    steal:[() => diamond(), () => diamond(1) , () => tile(10, 34, 66, 56, people[1]) + word(43, 70, "−150", 23, INK) + tile(124, 34, 66, 56, people[0]) + word(157, 70, "+150", 23, INK) + line("M82 62H112M104 53L114 62L104 71", "#ffd257", 6)],
+    topic:[() => [2, 0, 5].map((n, i) => `<g transform="rotate(${(i - 1) * 8} ${42 + i * 58} 62)">${tile(18 + i * 58, 18, 48, 84, "#1a2459")}${box(18 + i * 58, 18, 48, 15, topics()[n].color, 'rx="4"')}${place(n, 25 + i * 58, 46, .34)}</g>`).join("") + who(100, 108, 0, 'class="a"'), () => dot(100, 62, 46, "#ffd257", 'stroke="#fff" stroke-width="5"') + word(100, 82, "×2", 54, INK), () => tricks(54, 32) + coins(100, 106, 3)],
+    steal:[() => diamond(), () => tile(10, 34, 66, 56, people[1]) + word(43, 70, "−150", 23, INK) + tile(124, 34, 66, 56, people[0]) + word(157, 70, "+150", 23, INK) + line("M82 62H112M104 53L114 62L104 71", "#ffd257", 6), () => tricks(54, 32) + coins(100, 106, 3)],
     final:[() => [0, 1, 2, 3, 4, 5].map(n => place(n, 22 + n % 3 * 56, 8 + Math.floor(n / 3) * 54, .46)).join(""), () => tile(10, 34, 84, 54, GOOD) + tick(52, 62, 1.5) + tile(106, 34, 84, 54, BAD) + cross(148, 62, 1.5) + who(24, 46, 0) + who(120, 46, 1),
       () => `<g transform="translate(50 10)">${crown([0, 1, 2, 3, 4, 5]).replace("<svg ", '<svg width="100" height="100" ')}</g>`],
   };

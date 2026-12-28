@@ -355,7 +355,7 @@ globalThis.GamesBoardMusic = (() => {
   function follow() {
     if (typeof game !== "number") return;
     const show = game === 1 && typeof s === "object" ? s?.match : null, final = Boolean(show?.plan) && show.plan[show.round] === "final" && show.phase !== "over";
-    const think = Boolean(show?.plan) && ["choose", "play"].includes(show.phase);
+    const think = Boolean(show?.plan) && ["choose", "stake", "play"].includes(show.phase);
     if (think !== thinking) { thinking = think; blend(); }
     tune(final ? "1 final" : songs[game] ? String(game) : "home");
   }

@@ -95,6 +95,8 @@ const foley = {
   // Mafia: an owl and a falling chord at dusk, and a bell with birds in the morning.
   dusk: [[0, .5, 392, 370, .16, "sine"], [.35, .6, 311, 294, .16, "sine"], [.75, 1, 196, 185, .2, "triangle"], [1.500, .22, 520, 440, .1, "sine"], [1.800, .4, 470, 400, .1, "sine"]],
   dawn: [[0, 1.200, 523, 520, .22, "triangle"], [0, 1.200, 1046, 1040, .08, "sine"], [.7, .08, 2600, 3300, .07, "sine"], [.85, .08, 2800, 3500, .07, "sine"], [1.150, .1, 2500, 3400, .07, "sine"]],
+  // Ice creeps over everybody's buttons.
+  freeze: [[0, .5, 5200, 1800, .22, "noise"], ...[2093, 2637, 1976, 3136, 2349, 1568].map((n, i) => [.06 + i * .07, .4, n, n * .98, .13, "sine"])],
   // The camera swings round to the next question, and lands with a ping.
   swing: [[0, .5, 260, 900, .4, "noise"], [.45, .6, 900, 240, .3, "noise"], [1.050, .35, 784, 780, .16, "sine"], [1.150, .5, 1175, 1170, .14, "sine"]],
   // Table talk from the phones.

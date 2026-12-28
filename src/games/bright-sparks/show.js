@@ -12,15 +12,15 @@ globalThis.GamesBoardShow = (() => {
   // `items` is how many boards a round has. `seconds` is the clock for each.
   const ROUNDS = {
     quick:{ name:"Quick Fire", icon:"⚡", color:"#3b86eb", seconds:20, items:4, task:"Everyone: tap the right answer. Fast answers score more.",
-      how:["Everybody answers the same question at the same time.", "The faster you are right, the more you score.", "Every right answer in a row adds a bonus."] },
+      how:["Everybody answers at once. Every question is a different kind. Watch the TV!", "The faster you are right, the more you score. Three tricks can help, once each.", "The last question is the Big Bet. Stake points before you see it."] },
     grab:{ name:"Snatch!", icon:"🖐️", color:"#e8634a", seconds:40, items:2, task:"Everyone: grab the right ones first. One wrong tap and you’re out.",
       how:["Twelve answers on the board. Only six are right.", "The first to tap a right one keeps it, for 100 points. Take as many as you can.", "A wrong tap costs 50, and you are out until the next board."] },
     close:{ name:"Top of the List", icon:"🏅", color:"#9a68f0", seconds:25, items:3, task:"Everyone: take one answer. Whoever taps it first gets it.",
       how:["Eight answers. Which is the oldest, the biggest, or made the most money?", "Take one. Once it is gone, nobody else can have it.", "The best answer scores 200, the next 150, and so on down to nothing."] },
     topic:{ name:"Call the Topic", icon:"🎯", color:"#19b5a6", seconds:20, items:4, task:"Everyone: tap the right answer. It’s worth double to whoever chose the topic.",
-      how:["Take turns to choose the topic. Each topic is used once.", "Everybody answers, whoever chose it.", "Right on your own topic? You score double."] },
+      how:["Take turns to choose the topic. Each topic is used once.", "Right on your own topic? You score double.", "Use your tricks in the middle, and stake points on the last question."] },
     steal:{ name:"Stop, Thief!", icon:"🦝", color:"#c2489a", seconds:20, items:4, task:"Everyone: tap the right answer. The fastest gets to steal!",
-      how:["Everybody answers the same question.", "Every right answer scores.", "The fastest right answer also steals up to 150 points. You choose who from."] },
+      how:["Everybody answers the same question.", "The fastest right answer also steals up to 150 points. You choose who from.", "Use your tricks in the middle, and stake points on the last question."] },
     final:{ name:"The Gem Final", icon:"💎", color:"#e8ad26", seconds:10, items:24, task:"Pick one of the two. Get it wrong and you’re out until the next topic.",
       how:["Six topics, and a gem to win in each. Only two answers every time.", "One wrong answer and you’re out until the next topic. The last one standing takes the gem.", "The first to six gems wins the show."] },
   };
@@ -29,6 +29,15 @@ globalThis.GamesBoardShow = (() => {
   const GEMS = 6, ASKS = 4, TARGETS = { short:[400, 900, 1500], long:[500, 1100, 1800, 2600] };
   const targets = g => TARGETS[g.long ? "long" : "short"];
   const quizzes = ["quick", "topic", "steal"];
+  // What can be staked before a question is shown. Each player has every trick once in a show.
+  const TRICKS = [
+    { name:"No trick", icon:"✋", badge:"", note:"Save them for later" },
+    { name:"Double Up", icon:"✖️", badge:"×2", note:"Right scores double" },
+    { name:"Fifty-Fifty", icon:"✂️", badge:"✂️", note:"Two wrong answers go" },
+    { name:"Big Freeze", icon:"❄️", badge:"❄️", note:"Rivals wait 3 seconds" },
+  ];
+  const DOUBLE = 1, FIFTY = 2, ICE = 3, FREEZE = 3000, BET = 100;
+  const formats = () => globalThis.GamesBoardFormats;
   // Quick Fire opens and the final closes. The rounds between are drawn, and Snatch! is always one of them.
   function planned(count, long, random) {
     const others = mix(["close", "topic", ...(count > 1 ? ["steal"] : [])], random);
@@ -38,6 +47,9 @@ globalThis.GamesBoardShow = (() => {
   const extra = () => globalThis.TriviaExtra;
   const kind = g => g.plan[g.round], round = g => ROUNDS[kind(g)];
   // Everybody chooses a topic once, or twice when there are only one or two of you.
+  const styleOf = g => g.ask?.style || "classic";
+  // A true or false question needs less time than the rest of its round.
+  const seconds = g => styleOf(g) === "truth" ? 12 : round(g).seconds;
   const items = g => kind(g) === "topic" ? (g.players.length < 3 ? 4 : g.players.length) : round(g).items;
   const mix = (list, random) => {
     const out = [...list];
@@ -55,7 +67,9 @@ globalThis.GamesBoardShow = (() => {
       show:true, long, slow, difficulty, bag:[], plan:planned(count, long, random), round:0, item:-1, phase:"intro", winner:-1, used:[], ready:[], ask:null,
       // Who is choosing, and from what: topics, or players to steal from.
       chooser:-1, choices:[], turns:[], chosen:[], final:null,
-      players:Array.from({ length:count }, () => ({ score:0, streak:0, best:0, asked:0, right:0, gems:[], hit:0,
+      // The kinds of question in this round, in order.
+      deal:null,
+      players:Array.from({ length:count }, () => ({ score:0, streak:0, best:0, asked:0, right:0, gems:[], hit:0, tricks:[DOUBLE, FIFTY, ICE],
         // Right and asked, for each topic.
         topics:Array.from({ length:GEMS }, () => [0, 0]) })),
     };
@@ -88,6 +102,28 @@ globalThis.GamesBoardShow = (() => {
     const line = fresh(g, list, x => x, random, history), [, prompt, answer, ...wrong] = line.split("|");
     const options = mix([answer, ...wrong], random);
     return { prompt, topic:topic(line), level:Q.level(line), options, answer:options.indexOf(answer), fact:Q.hints.get(line) || "" };
+  }
+  // Quick Fire never asks the same kind twice. The other rounds mix in ordinary questions.
+  function dealt(type, random) {
+    const pictures = mix(["zoom", "flag", "emoji"], random);
+    return mix(type === "quick" ? ["truth", "drip", ...pictures.slice(0, 2)] : type === "steal" ? ["classic", "truth", "drip", pictures[0]] : ["classic", "truth", "drip", ...pictures], random);
+  }
+  // A question of the kind that is due.
+  function showAsk(g, random, history, pack, only) {
+    let style = g.deal[g.item % g.deal.length];
+    // Every flag is a question about the world.
+    if (style === "flag" && only) style = "zoom";
+    if (style === "classic" || style === "drip") return { ...quickAsk(g, random, history, pack, only), style };
+    const want = level(g, random), last = quizzes.includes(g.ask?.type) ? g.ask.topic : -1, all = formats()[style];
+    let list = all.filter(x => only === null ? x.topic !== last : x.topic === only);
+    if (!list.length) list = all;
+    const key = x => style + ": " + (x.show ? x.answer : x.prompt), unused = list.filter(x => !g.used.includes(key(x)));
+    // A picture asked at a harder level takes longer to show itself, so the nearest level will do.
+    const aim = Math.min(2, want), off = x => Math.abs(x.level - aim), near = Math.min(...(unused.length ? unused : list).map(off));
+    const x = fresh(g, list.filter(x => off(x) === near), key, random, history);
+    if (style === "truth") return { style, prompt:x.prompt, topic:x.topic, level:aim, options:["True", "False"], answer:x.yes ? 0 : 1, fact:x.fact };
+    const options = mix([x.answer, ...x.wrong], random);
+    return { style, show:x.show, prompt:x.prompt, topic:x.topic, level:want, options, answer:options.indexOf(x.answer), fact:x.fact };
   }
   const topicOf = name => Math.max(0, TrivialChaseData.categories.findIndex(c => c.name === name || name.startsWith("Sport") && c.name.startsWith("Sport")));
   function grabAsk(g, random, history) {
@@ -130,19 +166,50 @@ globalThis.GamesBoardShow = (() => {
   function open(g, { random, history, pack }, topic = null) {
     const type = kind(g), blank = value => Array(g.players.length).fill(value);
     g.item++;
+    if (quizzes.includes(type)) g.deal ||= dealt(type, random);
     const found = type === "grab" ? grabAsk(g, random, history) : type === "close" ? closeAsk(g, random, history) :
-      type === "final" ? finalAsk(g, random, history, pack) : quickAsk(g, random, history, pack, topic);
+      type === "final" ? finalAsk(g, random, history, pack) : showAsk(g, random, history, pack, topic);
     g.ask = { type, ...found, picks:blank(null), gain:blank(0), took:{}, out:[], pace:blank(0), owner:type === "topic" ? g.chooser : -1, won:[] };
     if (type === "final") g.players.forEach((_, i) => { if (!g.final.still.includes(i)) g.ask.picks[i] = -1; });
     if (type === "topic") g.chosen.push(topic);
     g.chooser = -1;
     g.choices = [];
     g.phase = "play";
+    if (quizzes.includes(type)) stakes(g, random);
     return true;
   }
+  // Before a question is shown the players may use a trick, or bet on the last one of a round. The first is asked at once.
+  function stakes(g, random) {
+    const a = g.ask;
+    a.bet = g.item + 1 === items(g);
+    a.stake = g.players.map(() => null);
+    a.cut = a.options.length === 4 ? mix([0, 1, 2, 3].filter(n => n !== a.answer), random).slice(0, 2) : [];
+    g.phase = "stake";
+    pass(g, g.item ? g.players.map((_, i) => i).filter(i => offers(g, i).length < 2) : g.players.map((_, i) => i));
+  }
+  // What this player can stake now: the tricks they have left, or bets of so many hundreds.
+  function offers(g, i) {
+    const a = g.ask, p = g.players[i];
+    if (g.phase !== "stake" || a.stake[i] !== null) return [];
+    if (a.bet) return [0, 1, 2, 3].filter(n => n * BET <= Math.max(BET, p.score));
+    return [0, ...(p.tricks || []).filter(n => n === DOUBLE || (n === FIFTY ? a.options.length === 4 : g.players.length > 1))];
+  }
+  function stake(g, i, value) {
+    if (g.phase !== "stake" || !offers(g, i).includes(value)) return false;
+    const a = g.ask, p = g.players[i];
+    a.stake[i] = value;
+    if (!a.bet && value) p.tricks = p.tricks.filter(n => n !== value);
+    if (a.stake.every(n => n !== null)) g.phase = "play";
+    return true;
+  }
+  const trick = (g, i) => g.ask?.stake && !g.ask.bet ? g.ask.stake[i] || 0 : 0;
+  const bet = (g, i) => g.ask?.bet ? (g.ask.stake[i] || 0) * BET : 0;
+  const frozen = (g, i) => g.players.some((_, n) => n !== i && trick(g, n) === ICE);
+  // Answers that a Fifty-Fifty took away from this player.
+  const gone = (g, i, tile) => trick(g, i) === FIFTY && g.ask.cut.includes(tile);
   // Open the next board, a choice, the next round, or the end of the show.
   function next(g, { random = Math.random, history = [], pack = [] } = {}) {
-    if (["play", "choose", "over"].includes(g.phase)) return false;
+    if (["play", "choose", "stake", "over"].includes(g.phase)) return false;
     g.ready = [];
     if (g.phase === "reveal") {
       const a = g.ask, rich = i => g.players[i].score > 0;
@@ -194,6 +261,7 @@ globalThis.GamesBoardShow = (() => {
     g.round++;
     g.item = -1;
     g.ask = null;
+    g.deal = null;
     g.phase = "intro";
     if (kind(g) === "final") g.final = { topics:mix([0, 1, 2, 3, 4, 5], tools.random), at:0, ask:0, still:g.players.map((_, i) => i), done:false };
     return true;
@@ -230,7 +298,7 @@ globalThis.GamesBoardShow = (() => {
   }
   const claimed = (g, tile) => g.ask.type === "grab" || g.ask.type === "close" ? g.ask.took[tile] !== undefined : false;
   const can = (g, i, tile) => g.phase === "play" && i >= 0 && i < g.players.length && !done(g, i) &&
-    Number.isInteger(tile) && tile >= 0 && tile < g.ask.options.length && !claimed(g, tile);
+    Number.isInteger(tile) && tile >= 0 && tile < g.ask.options.length && !claimed(g, tile) && !gone(g, i, tile);
 
   // `left` is how much of the clock remains, from 1 down to 0.
   function pick(g, i, tile, left = 0) {
@@ -252,7 +320,8 @@ globalThis.GamesBoardShow = (() => {
         a.gain[i] = PLACE_POINTS[a.place[tile]];
       } else if (quizzes.includes(a.type) && tile === a.answer) {
         a.gain[i] = Math.round(LEVELS[a.level].points * (1 + a.pace[i] / 2) / 10) * 10 + Math.min(5, p.streak) * 20;
-        if (a.owner === i) a.gain[i] *= 2;
+        // Doubling up on your own topic makes three times the points, not four.
+        a.gain[i] *= 1 + (a.owner === i) + (trick(g, i) === DOUBLE);
       }
     }
     if (g.phase === "play" && g.players.every((_, n) => done(g, n))) reveal(g);
@@ -260,6 +329,11 @@ globalThis.GamesBoardShow = (() => {
   }
   // These players ran out of time.
   function pass(g, seats) {
+    if (g.phase === "stake") {
+      for (const i of seats) if (g.ask.stake[i] === null) g.ask.stake[i] = 0;
+      if (g.ask.stake.every(n => n !== null)) g.phase = "play";
+      return;
+    }
     if (g.phase !== "play") return;
     for (const i of seats) if (!done(g, i)) {
       if (g.ask.type === "grab") g.ask.out.push(i);
@@ -273,7 +347,7 @@ globalThis.GamesBoardShow = (() => {
     g.phase = "reveal";
     a.fastest = a.type === "steal" ? g.players.map((_, i) => i).filter(i => hit(a, i)).sort((x, y) => a.pace[y] - a.pace[x] || x - y)[0] ?? -1 : -1;
     g.players.forEach((p, i) => {
-      a.gain[i] = Math.max(-p.score, a.gain[i]);
+      a.gain[i] = Math.max(0 - p.score, a.gain[i] + (hit(a, i) ? 1 : -1) * bet(g, i));
       p.score += a.gain[i];
       rewards(g, i);
       if ((quizzes.includes(a.type) || a.type === "final") && played(i)) {
@@ -313,13 +387,15 @@ globalThis.GamesBoardShow = (() => {
     const plan = g.plan, full = g.long ? (count > 1 ? 6 : 5) : 4;
     if (!Array.isArray(plan) || plan.length !== full || !once(plan) || plan[0] !== "quick" || plan[full - 1] !== "final" ||
       !plan.slice(1, -1).every(k => ["grab", "close", "topic", ...(count > 1 ? ["steal"] : [])].includes(k)) || !whole(g.round, full)) return false;
-    if (!["intro", "choose", "play", "reveal"].includes(g.phase) || g.winner !== -1) return false;
+    if (!["intro", "choose", "stake", "play", "reveal"].includes(g.phase) || g.winner !== -1) return false;
     // Matches saved before there was a choice have neither of these.
     if (g.difficulty !== undefined && !Object.keys(MIXES).includes(g.difficulty) || g.bag !== undefined && !seats(g.bag, 3)) return false;
     if (!Array.isArray(g.used) || !g.used.every(record) || !Array.isArray(g.ready) || !g.ready.every(i => whole(i, count))) return false;
     if (!Array.isArray(g.players) || g.players.length !== count || !g.players.every(p => p && whole(p.score) && whole(p.streak) && whole(p.best) &&
       whole(p.asked) && whole(p.right) && p.right <= p.asked && seats(p.gems, GEMS) && once(p.gems) && whole(p.hit, targets(g).length + 1) &&
       (p.topics === undefined || Array.isArray(p.topics) && p.topics.length === GEMS && p.topics.every(x => Array.isArray(x) && whole(x[0]) && whole(x[1]) && x[0] <= x[1])))) return false;
+    if (g.players.some(p => p.tricks !== undefined && !(seats(p.tricks, 4) && once(p.tricks) && !p.tricks.includes(0)))) return false;
+    if (g.deal && !(Array.isArray(g.deal) && g.deal.length && g.deal.length <= 6 && g.deal.every(x => Object.hasOwn(formats().STYLES, x)))) return false;
     if (!seats(g.turns) || !seats(g.chosen, GEMS) || !Array.isArray(g.choices)) return false;
     const f = g.final;
     if (kind(g) === "final" ? !f || !seats(f.topics, GEMS) || f.topics.length !== GEMS || !once(f.topics) || !whole(f.at, GEMS) || !whole(f.ask, ASKS + 1) ||
@@ -333,7 +409,7 @@ globalThis.GamesBoardShow = (() => {
       } else if (g.choices.includes(g.chooser)) return false;
     } else if (g.chooser !== -1 || g.choices.length) return false;
     if (g.phase === "intro") return g.item === -1 && g.ask === null;
-    const a = g.ask, size = { quick:4, topic:4, steal:4, grab:12, close:8, final:2 }[kind(g)];
+    const a = g.ask, size = { quick:4, topic:4, steal:4, grab:12, close:8, final:2 }[kind(g)] / (a?.style === "truth" ? 2 : 1);
     if (!whole(g.item, items(g)) || !a || a.type !== kind(g) || !line(a.prompt) || !whole(a.topic, TrivialChaseData.categories.length)) return false;
     if (!Array.isArray(a.options) || a.options.length !== size || !a.options.every(line)) return false;
     if (!Array.isArray(a.picks) || a.picks.length !== count || !a.picks.every(p => p === null || p === -1 || whole(p, size))) return false;
@@ -343,13 +419,21 @@ globalThis.GamesBoardShow = (() => {
     if (!Array.isArray(a.pace) || a.pace.length !== count || !a.pace.every(n => n >= 0 && n <= 1)) return false;
     if (!Array.isArray(a.won) || !a.won.every(w => Array.isArray(w) && whole(w[0], count) && whole(w[1], GEMS))) return false;
     if (a.type === "topic" ? !whole(a.owner, count) : a.owner !== -1) return false;
-    if (g.phase !== "play" && !(a.fastest === -1 || whole(a.fastest, count))) return false;
-    if (quizzes.includes(a.type)) return whole(a.answer, 4) && whole(a.level, 4) && typeof a.fact === "string";
+    if (g.phase !== "play" && g.phase !== "stake" && !(a.fastest === -1 || whole(a.fastest, count))) return false;
+    if (quizzes.includes(a.type)) {
+      // Matches saved before there were kinds of question and tricks have none of these.
+      const old = a.style === undefined && a.stake === undefined && g.phase !== "stake", style = formats().STYLES[a.style];
+      if (!old && (!Object.hasOwn(formats().STYLES, a.style) || style.picture && !(a.style === "flag" ? formats().flag.some(x => x.show === a.show) : line(a.show)) ||
+        typeof a.bet !== "boolean" || !Array.isArray(a.stake) || a.stake.length !== count || !a.stake.every(n => n === null && g.phase === "stake" || whole(n, 4)) ||
+        g.phase === "stake" && (!a.stake.includes(null) || a.picks.some(p => p !== null)) || !seats(a.cut, size) || a.cut.length !== (size === 4 ? 2 : 0) || a.cut.includes(a.answer))) return false;
+      return whole(a.answer, size) && whole(a.level, 4) && typeof a.fact === "string";
+    }
+    if (g.phase === "stake") return false;
     if (a.type === "final") return (g.phase === "play" || seats(a.fell)) && whole(a.answer, 2) && typeof a.fact === "string";
     if (a.type === "grab") return Array.isArray(a.good) && a.good.length === 12 && a.good.filter(x => x === true).length === 6;
     return Array.isArray(a.place) && a.place.length === 8 && [...a.place].sort((x, y) => x - y).every((x, i) => x === i) &&
       Array.isArray(a.values) && a.values.length === 8 && a.values.every(line);
   }
 
-  return { LEVELS, MIXES, ROUNDS, GEMS, ASKS, PLACE_POINTS, targets, items, create, next, choose, pick, pass, can, done, kind, round, order, total, hit, valid };
+  return { LEVELS, MIXES, ROUNDS, GEMS, ASKS, PLACE_POINTS, TRICKS, FREEZE, BET, targets, items, seconds, create, next, choose, offers, stake, trick, bet, frozen, gone, pick, pass, can, done, kind, round, order, total, hit, valid };
 })();

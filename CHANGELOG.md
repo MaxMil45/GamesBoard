@@ -1,5 +1,12 @@
 # Changelog
 
+## Pictures, tricks and bets
+
+- **Quick Fire is a game show round.** Every question is a different kind: a picture that zooms out, a flag under tiles, a word hidden in pictures, true or false, or answers that come out one by one. Call the Topic and Stop, Thief! use them too.
+- **Tricks.** You see the topic first, then can play Double Up, Fifty-Fifty or Big Freeze. Everybody has each one once a show, and chooses in secret on their phone.
+- **The Big Bet.** On the last question of those rounds, stake up to 300 points before you see it.
+- **Clearer round titles.** Clean white letters on a sign in the round's colour, instead of a blurred shadow.
+
 ## Lights, traffic, music
 
 - **Trivial Chase looks like a TV show.** A studio with searchlights and a crowd, the question across the top, four lettered answers around the topic's gem, and every contestant at a desk with six gems to fill. Phones match.

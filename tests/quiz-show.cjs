@@ -57,13 +57,14 @@ http.serve_forever()`], { windowsHide:true });
         await phones[0].screenshot({ path:`${shots}/${tag}-phone.png` });
         await phones[1].screenshot({ path:`${shots}/${tag}-phone2.png` });
       }
-      if (tag === "quick-reveal") await tv.screenshot({ path:"docs/screens/trivial-chase.png" });
+      if (/^quick-(zoom|flag|emoji)-reveal$/.test(tag) && !seen.has("docs") && seen.add("docs")) await tv.screenshot({ path:"docs/screens/trivial-chase.png" });
       await fits(tv, tag + " on the TV");
       for (const p of phones) await fits(p, tag + " on a phone");
     };
     const state = () => tv.evaluate(() => ({ step:s.step, phase:s.match.phase, type:s.match.plan[s.match.round], a:s.match.ask, chooser:s.match.chooser, still:s.match.final?.still, ready:s.match.ready }));
     const synced = p => tv.evaluate(() => s.step).then(step => p.waitForFunction(step => +document.querySelector(".quiz")?.dataset.step === step, step, { timeout:10000 }));
-    let turns = 0, swings = 0, stolen = false, chosen = false;
+    const styles = new Set();
+    let turns = 0, swings = 0, staked = 0, hidden = 0, stolen = false, chosen = false;
     for (;;) {
       assert.ok(++turns < 220, "the show ends");
       const now = await state();
@@ -71,7 +72,8 @@ http.serve_forever()`], { windowsHide:true });
       await Promise.all(phones.map(synced));
       // A match saved at any moment can be picked up again.
       assert.ok(await tv.evaluate(() => validSave(matchSnapshot())), "saves at " + now.phase + " " + now.type);
-      const tag = now.type + "-" + now.phase;
+      const style = now.a?.style, tag = now.type + "-" + (now.phase === "stake" ? (now.a.bet ? "bet" : "tricks") : (style ? style + "-" : "") + now.phase);
+      if (style) styles.add(style);
       // The camera swings to a new topic first. Nobody sees the question early and the clock waits.
       if (now.phase === "play" && await tv.locator(".qs-coming").count()) {
         if (!swings++) {
@@ -83,7 +85,7 @@ http.serve_forever()`], { windowsHide:true });
         }
         if (shots && swings < 4) for (const n of [1, 2, 3]) { await tv.screenshot({ path:`${shots}/swing-${swings}-${n}.png` }); await tv.waitForTimeout(150); }
         await tv.locator(".qs-play").waitFor();
-        const left = await tv.evaluate(() => s.remainingMs / GamesBoardShow.round(s.match).seconds / 1000);
+        const left = await tv.evaluate(() => s.remainingMs / GamesBoardShow.seconds(s.match) / 1000);
         assert.ok(left > .9, "the clock waited: " + left);
       }
       if (now.phase === "choose") {
@@ -92,6 +94,20 @@ http.serve_forever()`], { windowsHide:true });
         await at.click();
         await tv.waitForFunction(step => s.step !== step, now.step);
         if (now.type === "steal") stolen = true; else chosen = true;
+        continue;
+      }
+      if (now.phase === "stake") {
+        // The topic is out, but not the question. Phones choose in secret, then the player at the TV.
+        for (const p of [...phones, tv]) assert.equal(await p.evaluate(() => document.querySelector(".quiz,.tq:not(.qs-gone)").innerText).then(t => t.includes(now.a.prompt)), false, "the question stays hidden");
+        await picture(tag);
+        for (const i of [0, 1]) {
+          const offers = phones[i].locator(".quiz .stakes button");
+          if (await offers.count()) await (i || !now.a.bet ? offers.nth(1) : offers.last()).tap();
+        }
+        await tv.waitForFunction(() => s.match.phase !== "stake" || s.match.ask.stake[0] !== null && s.match.ask.stake[1] !== null);
+        if (await tv.evaluate(() => s.match.phase === "stake")) await tv.locator(".qs-stake:enabled").nth(1).click();
+        await tv.waitForFunction(step => s.step !== step, now.step);
+        staked++;
         continue;
       }
       if (now.phase !== "play") {
@@ -113,10 +129,16 @@ http.serve_forever()`], { windowsHide:true });
       }
       if (now.type === "quick" || now.type === "steal" || now.type === "topic")
         for (const p of phones) assert.equal(await p.evaluate(() => /"answer"|"pace"/.test(JSON.stringify(quizPhone))), false);
+      // One by One keeps the answers that are still to come from the phones too.
+      if (style === "drip") for (const p of phones) {
+        const [waits, text] = await p.evaluate(() => [document.querySelectorAll(".quiz .tile.wait").length, document.querySelector(".quiz .tiles").innerText]);
+        if (waits) hidden++;
+        assert.equal(text.includes(now.a.options[3]), !waits, "the last answer comes last");
+      }
       await picture(tag);
       // Rosa mostly knows it, Christopher sometimes, and the one at the TV rarely.
       const right = now.a.answer, good = now.a.good?.flatMap((x, i) => x ? [i] : []);
-      const want = i => now.type === "grab" ? good[i] : now.type === "close" ? now.a.place.indexOf(i) : i === 0 || (i === 1 && turns % 3) ? right : (right + 1) % now.a.options.length;
+      const want = i => now.type === "grab" ? good[i] : now.type === "close" ? now.a.place.indexOf(i) : i === 0 || (i === 1 && turns % 3) ? right : now.a.options.findIndex((_, n) => n !== right && !now.a.cut?.includes(n));
       const live = i => now.type !== "final" || now.still.includes(i);
       for (const i of [0, 1]) if (live(i)) await phones[i].locator(".quiz .tile").nth(want(i)).tap();
       await tv.waitForFunction(ids => s.match.phase !== "play" || ids.every(i => s.match.ask.picks[i] !== null || Object.values(s.match.ask.took).includes(i)), [0, 1]);
@@ -128,7 +150,8 @@ http.serve_forever()`], { windowsHide:true });
       await tv.waitForFunction(() => s.match.phase === "reveal");
     }
     assert.ok(stolen && chosen, "the long show has every round");
-    assert.ok(swings > 8, "the camera swung " + swings + " times");
+    assert.ok(swings > 5, "the camera swung " + swings + " times");
+    assert.ok(staked > 4 && hidden && styles.size > 4, [staked, hidden, ...styles].join());
     await tv.waitForFunction(() => s.completed === true);
     if (shots) { await tv.waitForTimeout(1500); await tv.screenshot({ path:`${shots}/over-tv.png` }); await phones[0].screenshot({ path:`${shots}/over-phone.png` }); }
     assert.equal(await tv.evaluate(() => s.match.winner), 0);

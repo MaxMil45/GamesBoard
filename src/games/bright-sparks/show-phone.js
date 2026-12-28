@@ -46,9 +46,11 @@ const quizPhone = (() => {
     else if (ours || sent === d.step * 100 + i) look += " picked";
     else if (a.done) look += " faded";
     const note = r?.notes ? r.notes[i] : "";
-    const b = make("button", look, make("span", "", option), note ? make("small", "", note) : "", took ? make("em", "", took.me ? "Yours" : took.name) : "");
+    if (option === null) look += " wait";
+    if (a.gone.includes(i)) look += " cut";
+    const b = make("button", look, make("span", "", option ?? "…"), note ? make("small", "", note) : "", took ? make("em", "", took.me ? "Yours" : took.name) : "");
     if (took) b.style.setProperty("--team", took.color);
-    b.disabled = Boolean(r || took || a.done);
+    b.disabled = Boolean(r || took || a.done || a.ice || option === null || a.gone.includes(i));
     // Act as the finger lands. The first tap wins, so waiting for it to lift would be unfair.
     b.onpointerdown = e => { if (e.isPrimary && !b.disabled) order("pick", i); };
     b.onclick = () => { if (!b.disabled) order("pick", i); };
@@ -67,6 +69,18 @@ const quizPhone = (() => {
         return b;
       }))];
   }
+  // Before the question: use a trick, or bet on the last one of the round.
+  function staking() {
+    const k = d.stake, head = make("div", "round small", make("i", "", k.topic.icon), make("small", "", k.style + " · " + k.level.name + " · " + k.level.points + " points"), make("h2", "", k.topic.name));
+    if (k.done) return [head, make("p", "task done", "Ready. The question comes out when everybody has chosen."), table()];
+    return [clock(), head, make("p", "task", k.bet ? "The Big Bet! How sure are you?" : "Use a trick on this question?"),
+      make("div", "tiles choose stakes", ...k.options.map(o => {
+        const b = make("button", "tile" + (sent === d.step * 100 + o.n ? " picked" : ""), make("i", "", o.icon), make("span", "", o.name), make("small", "", o.note));
+        b.style.setProperty("--tile", ["#c3cbee", "#ffd257", "#ff9dbb", "#8fe0ff"][o.n]);
+        b.onclick = () => order("stake", o.n);
+        return b;
+      }))];
+  }
   // The camera is still on its way to the next question.
   const coming = () => [make("div", "round", make("i", "", d.soon.icon), make("small", "", d.round.name + (d.type === "final" ? "" : " · " + d.round.item + " of " + d.round.items)), make("h2", "", d.soon.name)),
     make("p", "task", "Look at the TV. The question is coming.")];
@@ -77,19 +91,20 @@ const quizPhone = (() => {
     const go = make("button", "primary go", d.ready ? "Waiting for the others…" : "Next");
     go.disabled = d.ready;
     go.onclick = () => order("ready");
-    return make("div", "verdict " + (n > 0 || f && r.hit ? "good" : "bad"), make("h2", "", word), r.fact ? make("p", "", r.fact) : "", go);
+    return make("div", "verdict " + (n > 0 || f && r.hit ? "good" : "bad"), make("h2", "", word), d.ask.badge ? make("b", "", d.ask.badge + (r.hit ? " paid off!" : d.ask.badge.startsWith("Bet") ? " lost" : " used")) : "", r.fact ? make("p", "", r.fact) : "", go);
   }
   function play() {
     const a = d.ask, r = d.result;
-    const task = a.out && d.type === "grab" ? "Wrong one! You’re out until the next board." : d.final && !d.final.still ? "You’re out until the next topic." : a.done ? "Locked in. Watch the TV." : d.round.task.replace("Everyone: ", "").replace(/^./, c => c.toUpperCase());
-    const top = make("div", "head", make("span", "", a.topic.icon + " " + (d.final ? d.final.topic + " · Gem " + d.final.gem + " of 6" : d.round.name + " · " + d.round.item + " of " + d.round.items)));
+    const task = a.out && d.type === "grab" ? "Wrong one! You’re out until the next board." : d.final && !d.final.still ? "You’re out until the next topic." : a.done ? "Locked in. Watch the TV." : a.ice ? "❄️ You’re frozen! Get ready…" : a.style ? (a.style.picture ? "📺 " : "") + a.style.say + (d.type === "steal" ? " The fastest steals!" : "") : d.round.task.replace("Everyone: ", "").replace(/^./, c => c.toUpperCase());
+    const top = make("div", "head", make("span", "", a.topic.icon + " " + (a.style ? a.style.name + " · " + d.round.item + " of " + d.round.items : d.final ? d.final.topic + " · Gem " + d.final.gem + " of 6" : d.round.name + " · " + d.round.item + " of " + d.round.items)));
     if (a.level) {
       const level = make("b", "level", a.level.name + " · " + a.level.points + (a.double ? " ×2" : ""));
       level.style.setProperty("--level", a.level.color);
       top.append(level);
     }
+    if (a.badge && !r) top.append(make("b", "level staked", a.badge));
     return [top, r ? "" : clock(), make("h2", "ask", a.prompt), r ? verdict() : make("p", "task" + (a.done ? " done" : ""), task),
-      make("div", "tiles " + d.type, ...a.options.map(tile)), r ? table() : ""];
+      make("div", "tiles " + d.type + (a.style ? " as-" + a.style.id : "") + (a.ice ? " ice" : ""), ...a.options.map(tile)), r ? table() : ""];
   }
   function clock() {
     const bar = make("div", "bar", make("i"));
@@ -98,10 +113,10 @@ const quizPhone = (() => {
     return bar;
   }
   function draw() {
-    root.style.setProperty("--band", d.soon ? d.soon.color : d.ask ? d.ask.topic.color : d.round.color);
+    root.style.setProperty("--band", d.stake ? d.stake.topic.color : d.soon ? d.soon.color : d.ask ? d.ask.topic.color : d.round.color);
     root.style.setProperty("--me", d.me.color);
     const held = root.querySelector("button:focus")?.textContent;
-    root.replaceChildren(...[mine(), ...(d.phase === "intro" ? intro() : d.phase === "choose" ? choosing() : d.soon ? coming() : play())].filter(Boolean));
+    root.replaceChildren(...[mine(), ...(d.phase === "intro" ? intro() : d.phase === "choose" ? choosing() : d.stake ? staking() : d.soon ? coming() : play())].filter(Boolean));
     if (held) [...root.querySelectorAll("button:enabled")].find(b => b.textContent === held)?.focus({ preventScroll:true });
   }
   return {
@@ -113,7 +128,7 @@ const quizPhone = (() => {
       if (key !== shown) {
         sent = -1;
         if (view.result) buzz(view.result.gain > 0 || view.result.gems.length || view.final && view.result.hit ? [40, 50, 90] : 200);
-        else if (view.phase === "play" && !view.soon || view.choose?.mine) buzz(35);
+        else if (view.phase === "play" && !view.soon || view.choose?.mine || view.stake && !view.stake.done) buzz(35);
         root.classList.remove("fresh");
         void root.offsetWidth;
         root.classList.add("fresh");

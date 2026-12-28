@@ -26,6 +26,7 @@ const stages = {
     const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
     phoneNames = ["Rosa","Enzo","Gina","Tony"];
     const g = S.create(4);
+    g.deal = ["classic"];
     S.next(g, { random });
     [0, 1, 0, 3].forEach((off, i) => S.pick(g, i, (g.ask.answer + off) % 4, .6));
     g.players.forEach((p, i) => { p.gems = [[0, 2, 4, 5], [1, 3], [0, 1, 3], [5]][i]; p.score = [2150, 1240, 1830, 760][i]; });
