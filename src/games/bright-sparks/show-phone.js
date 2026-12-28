@@ -47,7 +47,7 @@ const quizPhone = (() => {
     else if (a.done) look += " faded";
     const note = r?.notes ? r.notes[i] : "";
     if (option === null) look += " wait";
-    if (a.gone.includes(i)) look += " cut";
+    else if (a.gone.includes(i)) look += " cut";
     const b = make("button", look, make("span", "", option ?? "…"), note ? make("small", "", note) : "", took ? make("em", "", took.me ? "Yours" : took.name) : "");
     if (took) b.style.setProperty("--team", took.color);
     b.disabled = Boolean(r || took || a.done || a.ice || option === null || a.gone.includes(i));

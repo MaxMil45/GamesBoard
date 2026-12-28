@@ -52,7 +52,8 @@
 .quiz .tiles.as-truth .tile.right::before,.quiz .tiles.as-truth .tile.wrong::before {width:58px;height:58px}
 .quiz .tile.wait {border-style:dashed;background:#121a4c80;box-shadow:none}
 .quiz .tile.wait:disabled {opacity:.6}
-.quiz .tile.cut:disabled {opacity:.3;text-decoration:line-through}
+.quiz .tile.cut:disabled {opacity:.3}
+.quiz .tile.cut > span {text-decoration:line-through}
 .quiz .tiles.ice {position:relative}
 .quiz .tiles.ice .tile:disabled {border-color:#e4f8ff;background:linear-gradient(#9adbf5,#4b9cc9);color:#0b2c44}
 .quiz .tiles.ice::after {content:"❄️";position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;border-radius:14px;background:repeating-linear-gradient(115deg,#fff8 0 14px,#fff0 14px 60px,#fff5 60px 70px,#fff0 70px 120px);font-size:110px}

@@ -43,6 +43,8 @@ http.serve_forever()`], { windowsHide:true });
           if (el.scrollWidth > el.clientWidth + 2 || el.closest(".tq") && el.tagName !== "H2" && el.scrollHeight > el.clientHeight + 6) out.push(el.className + ": " + el.textContent.slice(0, 50));
         const tq = document.querySelector(".tq");
         if (tq && tq.getBoundingClientRect().bottom > innerHeight + 1) out.push("runs off the bottom");
+        for (const pod of document.querySelectorAll(".qs-pod"))
+          if (pod.getBoundingClientRect().bottom > innerHeight + 1) out.push("pod off the bottom: " + pod.textContent.trim().slice(0, 30));
         if (document.documentElement.scrollWidth > innerWidth + 1) out.push("wider than the screen");
         return out;
       });
@@ -99,13 +101,19 @@ http.serve_forever()`], { windowsHide:true });
       if (now.phase === "stake") {
         // The topic is out, but not the question. Phones choose in secret, then the player at the TV.
         for (const p of [...phones, tv]) assert.equal(await p.evaluate(() => document.querySelector(".quiz,.tq:not(.qs-gone)").innerText).then(t => t.includes(now.a.prompt)), false, "the question stays hidden");
+        if (!now.a.bet && await tv.evaluate(() => !phoneNames[2] && s.match.ask.stake[0] !== null && s.match.ask.stake[1] !== null && s.match.players[2].tricks?.includes(2)))
+          assert.match(await tv.locator(".qs-stake").nth(2).innerText(), now.a.options.length < 4 ? /Only for 4 answers/ : /Needs a phone/);
         await picture(tag);
         for (const i of [0, 1]) {
           const offers = phones[i].locator(".quiz .stakes button");
           if (await offers.count()) await (i || !now.a.bet ? offers.nth(1) : offers.last()).tap();
         }
         await tv.waitForFunction(() => s.match.phase !== "stake" || s.match.ask.stake[0] !== null && s.match.ask.stake[1] !== null);
-        if (await tv.evaluate(() => s.match.phase === "stake")) await tv.locator(".qs-stake:enabled").nth(1).click();
+        if (await tv.evaluate(() => s.match.phase === "stake")) {
+          if (!now.a.bet && await tv.evaluate(() => s.match.players[2].tricks?.includes(2)))
+            assert.match(await tv.locator(".qs-stake").nth(2).innerText(), now.a.options.length < 4 ? /Only for 4 answers/ : /Needs a phone/);
+          await tv.locator(".qs-stake:enabled").nth(1).click();
+        }
         await tv.waitForFunction(step => s.step !== step, now.step);
         staked++;
         continue;
@@ -129,10 +137,11 @@ http.serve_forever()`], { windowsHide:true });
       }
       if (now.type === "quick" || now.type === "steal" || now.type === "topic")
         for (const p of phones) assert.equal(await p.evaluate(() => /"answer"|"pace"/.test(JSON.stringify(quizPhone))), false);
-      // One by One keeps the answers that are still to come from the phones too.
+      // One by One keeps the answers that are still to come from the phones too, including which ones Fifty-Fifty cuts.
       if (style === "drip") for (const p of phones) {
-        const [waits, text] = await p.evaluate(() => [document.querySelectorAll(".quiz .tile.wait").length, document.querySelector(".quiz .tiles").innerText]);
+        const [waits, cutWaits, text] = await p.evaluate(() => [document.querySelectorAll(".quiz .tile.wait").length, document.querySelectorAll(".quiz .tile.wait.cut").length, document.querySelector(".quiz .tiles").innerText]);
         if (waits) hidden++;
+        assert.equal(cutWaits, 0, "hidden answers must not show as cut");
         assert.equal(text.includes(now.a.options[3]), !waits, "the last answer comes last");
       }
       await picture(tag);

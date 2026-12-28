@@ -331,14 +331,17 @@ function playShow() {
   function stakeStage() {
     const a = g.ask, r = S.round(g), topic = topics[a.topic], now = actor(), mine = now < 0 ? [] : offers(now), key = s.step + "|stake", still = key === drawn, level = S.LEVELS[a.level];
     drawn = key;
-    const card = n => btn(a.bet ? `<b>${n ? "💰".repeat(n) : "✋"}</b><strong>${n ? points(n * S.BET) : "0"}</strong><span>${n ? "Bet " + points(n * S.BET) : "No bet"}</span>`
-      : `<b>${S.TRICKS[n].icon}</b><strong>${["–", "×2", "50:50", "3 sec"][n]}</strong><span>${S.TRICKS[n].name}</span><small>${S.TRICKS[n].note}</small>`, () => stake(actor(), n), "qs-card qs-stake", now >= 0 && !mine.includes(n) || now < 0)
-      .replace("<button ", `<button style="--i:${n};--lean:${((n - 1.5) * 1.6).toFixed(1)}deg;--tile:${["#8794c9", "#ffd257", "#ff8fb1", "#7fdcff"][n]}" `);
+    const card = n => {
+      const why = !a.bet && n === 2 ? (a.options.length < 4 ? "Only for 4 answers" : now >= 0 && !phone(now) && teams > 1 && g.players[now].tricks?.includes(2) ? "Needs a phone" : "") : "";
+      return btn(a.bet ? `<b>${n ? "💰".repeat(n) : "✋"}</b><strong>${n ? points(n * S.BET) : "0"}</strong><span>${n ? "Bet " + points(n * S.BET) : "No bet"}</span>`
+        : `<b>${S.TRICKS[n].icon}</b><strong>${["–", "×2", "50:50", "3 sec"][n]}</strong><span>${S.TRICKS[n].name}</span><small>${why || S.TRICKS[n].note}</small>`, () => stake(actor(), n), "qs-card qs-stake", now >= 0 && !mine.includes(n) || now < 0)
+        .replace("<button ", `<button style="--i:${n};--lean:${((n - 1.5) * 1.6).toFixed(1)}deg;--tile:${["#8794c9", "#ffd257", "#ff8fb1", "#7fdcff"][n]}" `);
+    };
     const about = [r.icon + " " + r.name, `${STYLES[a.style].icon} ${STYLES[a.style].name}`, `<b style="color:${level.color}">${level.name} · ${level.points} points</b>`].join("<i>◆</i>");
     return `<section class="tq qs-choose qs-staking ${now < 0 ? "legend" : ""} ${still ? "still" : ""}" style="--band:${topic.color};--ink:${topic.ink}">
       ${bar(`<div class="qs-badge"><i>${topic.icon}</i><b>${topic.short}</b></div>`, about, a.bet ? "Big Bet on " + topic.name : "Next up: " + topic.name, clock() + dots(), "short")}
       <div class="qs-tiles choose tc-controls">${[0, 1, 2, 3].filter(n => a.bet || teams > 1 || n !== 3).map(card).join("")}</div>
-      <div class="qs-slot"><p class="qs-task">${now >= 0 ? `<b style="--team:${colors[now]}">${name(now)}, choose here</b> ` : "📱 "}${a.bet ? "Right wins your bet. Wrong loses it." : "Use a trick on this question? You have each one once."}</p></div>
+      <div class="qs-slot"><p class="qs-task">${now >= 0 ? `<b style="--team:${colors[now]}">${name(now)}, choose here</b> ` : "📱 "}${a.bet ? "Right wins your bet. Wrong loses it, never below 0." : "Use a trick on this question? You have each one once."}</p></div>
       ${pods()}</section>`;
   }
 
@@ -554,7 +557,7 @@ function playShow() {
         // The topic, the kind of question and what it is worth, but never the question.
         const topic = topics[a.topic], mine = offers(i), level = S.LEVELS[a.level];
         view.stake = { bet:a.bet, done:a.stake[i] !== null, topic:{ name:topic.name, icon:topic.icon, color:topic.color }, style:STYLES[a.style].icon + " " + STYLES[a.style].name, level,
-          options:mine.map(n => a.bet ? { n, name:n ? "Bet " + n * S.BET : "No bet", icon:n ? "💰".repeat(n) : "✋", note:n ? "Win or lose " + n * S.BET : "Play it safe" } : { n, name:S.TRICKS[n].name, icon:S.TRICKS[n].icon, note:S.TRICKS[n].note }) };
+          options:mine.map(n => a.bet ? { n, name:n ? "Bet " + n * S.BET : "No bet", icon:n ? "💰".repeat(n) : "✋", note:!n ? "Play it safe" : me.score === 0 ? "Win " + n * S.BET + ", nothing to lose" : me.score < n * S.BET ? "Win " + n * S.BET + ", or drop to 0" : "Win or lose " + n * S.BET } : { n, name:S.TRICKS[n].name, icon:S.TRICKS[n].icon, note:S.TRICKS[n].note }) };
       } else if (held) {
         // Only the topic goes ahead of the question.
         const topic = topics[a.topic];
@@ -565,7 +568,7 @@ function playShow() {
         for (const [tile, n] of Object.entries(a.took)) took[tile] = { ...who(n), me:n === i, good:a.type === "grab" ? a.good[tile] : null };
         const style = STYLES[a.style];
         view.ask = { prompt:a.prompt, options:a.options.map((x, n) => n < shown() ? x : null), style:style ? { id:a.style, name:style.icon + " " + style.name, say:style.say, picture:Boolean(style.picture) } : null,
-          ice:ice(i), gone:a.cut?.filter(n => S.gone(g, i, n)) || [], badge:S.bet(g, i) ? "Bet " + S.bet(g, i) : S.trick(g, i) ? S.TRICKS[S.trick(g, i)].name : "", topic:{ name:topic.name, color:topic.color, ink:topic.ink, icon:topic.icon }, level:a.level === undefined ? null : S.LEVELS[a.level], double:a.owner === i,
+          ice:ice(i), gone:a.cut?.filter(n => n < shown() && S.gone(g, i, n)) || [], badge:S.bet(g, i) ? "Bet " + S.bet(g, i) : S.trick(g, i) ? S.TRICKS[S.trick(g, i)].name : "", topic:{ name:topic.name, color:topic.color, ink:topic.ink, icon:topic.icon }, level:a.level === undefined ? null : S.LEVELS[a.level], double:a.owner === i,
           picked:a.picks[i], took, out:a.out.includes(i), done:S.done(g, i) };
         if (view.type === "final") view.final = { gem:g.final.at + 1, still:g.final.still.includes(i), fell:out && a.fell.includes(i), done:g.final.done, topic:topic.name };
         if (out) view.result = { gems:a.won.filter(w => w[0] === i).map(w => topics[w[1]].gem), hit:S.hit(a, i), gain:a.gain[i], fact:a.fact || "",

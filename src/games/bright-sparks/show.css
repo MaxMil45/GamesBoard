@@ -40,7 +40,7 @@ main[data-table="sparks"].has-tc-scene > header { position: relative; border-bot
 .qs-set i { font-style: normal; }
 
 /* The question bar. A new one starts big in the middle, then moves up to make room for the answers. */
-.qs-ask { flex: none; display: flex; align-items: stretch; min-height: 8.4em; margin: 0 -3vw; border-top: .2em solid var(--band); border-bottom: .2em solid var(--band); background: linear-gradient(90deg, #0a0e2ae6, #0a0e2af7 20%, #0a0e2af7 80%, #0a0e2ae6); animation: qs-dock 1.15s cubic-bezier(.6,0,.2,1) both; }
+.qs-ask { position: relative; z-index: 2; flex: none; display: flex; align-items: stretch; min-height: 8.4em; margin: 0 -3vw; border-top: .2em solid var(--band); border-bottom: .2em solid var(--band); background: linear-gradient(90deg, #0a0e2ae6, #0a0e2af7 20%, #0a0e2af7 80%, #0a0e2ae6); animation: qs-dock 1.15s cubic-bezier(.6,0,.2,1) both; }
 .qs-badge { flex: none; display: grid; place-content: center; justify-items: center; gap: .15em; width: 10.5em; padding-right: 1.4em; background: var(--band); color: var(--ink); clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); }
 .qs-badge i { font: 3.4em/1.1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif; }
 .qs-badge b { font: 1.7em/1 Picnic, "Segoe UI", sans-serif; }
@@ -66,7 +66,7 @@ main[data-table="sparks"].has-tc-scene > header { position: relative; border-bot
 .qs-dots .now { background: #ffd257; box-shadow: 0 0 0 .18em #fff; }
 
 /* Four answers in a diamond around the topic's gem. */
-.qs-answers { flex: 1; align-self: center; width: min(74em, 100%); display: grid; grid-template-columns: 1fr 8.6em 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .5em; margin: 0; max-height: 24em; }
+.qs-answers { flex: 1; min-height: 0; align-self: center; width: min(74em, 100%); display: grid; grid-template-columns: 1fr 8.6em 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .5em; margin: 0; max-height: 24em; }
 .tc-scene button.qs-answer { grid-row: 2; display: flex; align-items: center; gap: .6em; min-height: 0; padding: .3em .7em; border: .12em solid #8fa6ff88; border-radius: .7em; background: linear-gradient(#1c2867f2, #101845f2); box-shadow: 0 .25em 0 #050820, 0 .5em 1em #0007; color: #fff; font: 700 1.85em/1.12 "Segoe UI", system-ui, sans-serif; text-align: left; opacity: 1; animation: qs-deal .42s cubic-bezier(.2,1.2,.4,1) calc(.75s + var(--i) * .09s) both; }
 .qs-answer:nth-child(1), .qs-answer:nth-child(4) { grid-column: 1 / -1; justify-self: center; width: 54%; }
 .tc-scene button.qs-answer:nth-child(1) { grid-row: 1; }
@@ -113,7 +113,8 @@ main[data-table="sparks"].has-tc-scene > header { position: relative; border-bot
 /* One by one: an answer that is still to come, one that has just landed, and one a Fifty-Fifty took away. */
 .tc-scene button.qs-answer.wait { border-style: dashed; background: #0c1236b3; box-shadow: none; opacity: .75; }
 .qs-answer.wait > b { background: #2f3b78; color: #cbd6ff; }
-.tc-scene button.qs-answer.cut { opacity: .3; text-decoration: line-through; }
+.tc-scene button.qs-answer.cut { opacity: .3; }
+.tc-scene button.qs-answer.cut > span:not(.qs-picks) { text-decoration: line-through; }
 .tq .tc-controls button.qs-answer.qs-new { animation: qs-land .42s cubic-bezier(.2,1.5,.4,1) both !important; }
 
 /* A picture question: the studio screen in the middle, two answers on each side. */
@@ -126,18 +127,18 @@ main[data-table="sparks"].has-tc-scene > header { position: relative; border-bot
 .pictured .qs-answer:has(.qs-picks) { flex-wrap: wrap; align-content: center; }
 .pictured .qs-answer:has(.qs-picks) > span:not(.qs-picks) { flex: 1 1 60%; }
 .pictured .qs-picks { flex: 1 1 100%; max-width: 100%; margin: 0; justify-content: flex-start; }
-.qs-picture { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: .6em; border: .28em solid #fff; border-radius: 1.5em; background: var(--band); box-shadow: 0 .4em 0 #050820, 0 0 3.4em var(--band); animation: qs-pop .5s cubic-bezier(.2,1.5,.4,1) .55s both; }
-.qs-picture > div { position: relative; height: 100%; display: grid; place-items: center; border-radius: .9em; background: radial-gradient(#fff, #d5dffb); overflow: hidden; }
-.qs-picture b { font: 13em/1.2 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif; color: #10142d; }
+.qs-picture { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: .55em; border: .28em solid #fff; border-radius: 1.5em; background: var(--band); box-shadow: 0 .4em 0 #050820, 0 0 3.4em var(--band); animation: qs-pop .5s cubic-bezier(.2,1.5,.4,1) .55s both; }
+.qs-picture > div { position: relative; height: 100%; min-height: 0; display: grid; place-items: center; border-radius: .9em; background: radial-gradient(#fff, #d5dffb); overflow: hidden; }
+.qs-picture b { font: 12.5em/1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif; color: #10142d; }
 .qs-picture.zoom .bit { transition: transform .25s linear; }
 .qs-picture.flag > div { background: #0b1030; grid-template: repeat(3, 1fr) / repeat(4, 1fr); place-items: stretch; }
 .qs-picture.flag img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
 .qs-picture.flag .bit { position: relative; border: .12em solid #0b1030; background: linear-gradient(135deg, #3a4a9e, #1c2867); transition: transform .3s ease-in, opacity .3s; }
 .qs-picture.flag .bit.off { transform: scale(.3) rotate(25deg); opacity: 0; }
-.qs-icons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em 1em; padding: 0 .6em; }
-.qs-icons b { font-size: 8.2em; transition: transform .35s cubic-bezier(.2,1.8,.4,1), opacity .2s; }
-.qs-icons[style*="5"] b, .qs-icons[style*="4"] b { font-size: 6.4em; }
-.qs-icons[style*="2"] b { font-size: 9.4em; }
+.qs-icons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em .9em; padding: 0 .6em; }
+.qs-icons b { font-size: 7.4em; line-height: 1; transition: transform .35s cubic-bezier(.2,1.8,.4,1), opacity .2s; }
+.qs-icons[style*="5"] b, .qs-icons[style*="4"] b { font-size: 5.8em; }
+.qs-icons[style*="2"] b { font-size: 9em; }
 .qs-icons .off { transform: scale(.1); opacity: 0; }
 
 /* Tricks and bets, chosen before the question is out. */
@@ -150,8 +151,8 @@ main[data-table="sparks"].has-tc-scene > header { position: relative; border-bot
 .tc-scene .qs-staking:not(.legend) button.qs-stake:disabled { opacity: .35; }
 .qs-pod > s { position: absolute; left: .3em; bottom: .3em; display: grid; place-items: center; min-width: 1.55em; height: 1.55em; box-sizing: border-box; padding: 0 .25em; border: .1em solid #10142d; border-radius: 1em; background: #fff; color: #10142d; font: 1.35em/1 Picnic, "Segoe UI Emoji", sans-serif; text-decoration: none; }
 .qs-pod > s.bet { background: #ffd257; }
-.qs-pod.ice { border-color: #d6f5ff; background: linear-gradient(#6fc6ec, #215a8c); }
-.qs-pod.ice::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: .8em; background: repeating-linear-gradient(115deg, #ffffff59 0 .5em, #fff0 .5em 2.6em, #ffffff33 2.6em 3em, #fff0 3em 5em); pointer-events: none; }
+.qs-pod.ice { border-color: #d6f5ff; background: linear-gradient(#1d6fa3, #103259); }
+.qs-pod.ice::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: .8em; background: repeating-linear-gradient(115deg, #ffffff2e 0 .5em, #fff0 .5em 2.6em, #ffffff1f 2.6em 3em, #fff0 3em 5em); pointer-events: none; }
 
 /* Snatch! and Top of the List. */
 .qs-tiles { flex: 1; align-self: center; width: min(82em, 100%); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .6em; margin: 0; }
