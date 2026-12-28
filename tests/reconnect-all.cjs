@@ -233,7 +233,13 @@ async function openRoom(browser, { seatList, reducedMotion = true }) {
   const agree = async (label, expectPlayers = seated) => {
     const shown = await tv.evaluate(() => ({ winners: s.winners, headline, completed: s.completed }));
     check(label + ": TV finished with a winner", shown.completed && Array.isArray(shown.winners) && shown.winners.length > 0 && !!shown.headline, shown);
-    const roomState = await (await ask("state?seat=0&last=")).json();
+    // The TV sends the result a moment after it shows it, so give the room time to receive it.
+    let roomState;
+    for (const until = Date.now() + 20000; ;) {
+      roomState = await (await ask("state?seat=0&last=")).json();
+      if (roomState.headline === shown.headline || Date.now() > until) break;
+      await pause(200);
+    }
     check(label + ": room agrees with TV result", same(roomState.winners, shown.winners) && roomState.headline === shown.headline, { room: [roomState.winners, roomState.headline], tv: [shown.winners, shown.headline] });
     for (const p of expectPlayers) {
       await p.page.waitForFunction(hl => document.body.innerText.includes(hl) || /You win!/.test(document.body.innerText), shown.headline, { timeout: 20000 }).catch(() => {});

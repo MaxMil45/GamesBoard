@@ -183,7 +183,13 @@ relay.stderr.pipe(process.stderr);
       await Promise.all(players.map(p => p.page.waitForFunction(() => /wins?!/.test(document.querySelector("main")?.innerText || document.body.innerText), null, { timeout:15000 }).catch(() => {})));
       const shown = await tv.evaluate(() => ({ winners:s.winners, headline, completed:s.completed, winner:s.match.result ? s.match.result.winner : s.match.winner }));
       check(label + ": the TV finished with the right winner", shown.completed && same(shown.winners, [winner + 1]) && shown.winner === winner, shown);
-      const room = await (await ask("state?seat=0&last=")).json();
+      // The TV sends the result a moment after it shows it, so give the room time to receive it.
+      let room;
+      for (const until = Date.now() + 20000; ;) {
+        room = await (await ask("state?seat=0&last=")).json();
+        if (room.headline === shown.headline || Date.now() > until) break;
+        await new Promise(done => setTimeout(done, 200));
+      }
       check(label + ": the room has the same result", same(room.winners, shown.winners) && room.headline === shown.headline, room);
       for (const { name, seat, page, net } of players) {
         const last = net.heard.at(-1).view, text = await page.evaluate(() => document.body.innerText);
