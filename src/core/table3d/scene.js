@@ -141,21 +141,34 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // place. It only fills in the meshes from troop(), so it costs one drawing of the table and no new shadows.
   // It runs at a gentle rate, slows down on a screen that finds it hard, and there stops altogether: the people
   // then stand where they are and move only when the table does.
-  let ambient = null, ambling = 0, ambled = 0, ticked = 0, tired = false, strain = 0, rest = tv || low ? 66 : 33, stillAt = 0;
+  let ambient = null, ambling = 0, breather = 0, stuck = 0, ambled = 0, ticked = 0, tired = false, strain = 0, rest = tv || low ? 66 : 33, stillAt = 0;
+  // Time spent in the background is not the drawing's fault.
+  const away = () => { ticked = 0; };
+  document.addEventListener("visibilitychange", away);
   const wander = () => !tired && !lowPower && !reducedMotion();
   function amble(now) {
     ambling = 0;
     if (disposed || !canvas.isConnected || !ambient || !wander()) return;
+    if (!now) return void (ambling = requestAnimationFrame(amble));
     // How long the last drawing held up the page.
-    if (ambled === ticked && now - ticked < 8000) {
+    if (ticked && ambled === ticked) {
       const gap = now - ticked, limit = tv ? 60 : 45;
-      // Without a graphics chip one drawing can take seconds: two such are enough to stop.
-      const hopeless = gap > 400;
-      strain = Math.max(0, strain + (hopeless ? 7 : gap > limit ? Math.min(5, gap / limit) : -.5));
+      // Without a graphics chip one drawing can take seconds. Let the page catch up, then try once more.
+      if (gap > 400) {
+        ticked = strain = 0;
+        tired = ++stuck > 1.5;
+        if (tired) return;
+        ambling = -1;
+        breather = setTimeout(amble, 5000, 0);
+        return;
+      }
+      // A single hiccup is forgotten after a few smooth seconds.
+      stuck = Math.max(0, stuck - .01);
+      strain = Math.max(0, strain + (gap > limit ? Math.min(5, gap / limit) : -.5));
       if (strain > 12) {
         strain = 0;
         rest *= 1.6;
-        tired = hopeless || rest > 120;
+        tired = rest > 120;
       }
     }
     ticked = now;
@@ -702,6 +715,8 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
     cancelAnimationFrame(hover);
     cancelAnimationFrame(frame);
     cancelAnimationFrame(ambling);
+    clearTimeout(breather);
+    document.removeEventListener("visibilitychange", away);
     ambient = null;
     for (const many of troops) many.dispose();
     canvas.removeEventListener("webglcontextlost", onLost);
