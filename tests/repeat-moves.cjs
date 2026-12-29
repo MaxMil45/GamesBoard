@@ -547,6 +547,22 @@ httpd.serve_forever()
         await tv.evaluate(() => Boolean(s.match.offer) && s.match.players[1].cash === 1500),
         await tv.evaluate(() => ({ offer: s.match.offer || null, cash1: s.match.players[1].cash })));
 
+      // First delivery: the old answer has a fresh tap id that neither relay nor TV has seen.
+      // The replacement offer costs Ben £500 more. An old page may omit the offer number.
+      const lateReply = async (phone, msg, legacy = false) => {
+        const before = await tv.evaluate(() => [s.match.offer, s.match.players[1].cash]);
+        const body = { ...msg.body, id: crypto.randomBytes(8).toString("hex") };
+        if (legacy) delete body.value;
+        const res = await phone.resend({ ...msg, body });
+        check("Relay queued late " + body.kind, res.status === 204);
+        await waitDrain();
+        check("Oligopoly " + (legacy ? "unnumbered " : "late ") + body.kind + " leaves the replacement deal open",
+          before[0] && same(before, await tv.evaluate(() => [s.match.offer, s.match.players[1].cash])));
+      };
+      await lateReply(p2, acceptMsg);
+      await lateReply(p2, declineMsg);
+      await lateReply(p2, acceptMsg, true);
+
       // Test withdraw replay onto offer 4
       await p1.page.getByRole("button", { name: "Take it back" }).waitFor();
       p1.clearSent();
@@ -565,6 +581,8 @@ httpd.serve_forever()
       await waitDrain();
       check("Oligopoly withdraw (replayed on new offer): must NOT withdraw offer 4",
         await tv.evaluate(() => Boolean(s.match.offer)));
+
+      await lateReply(p1, withdrawMsg);
 
       // Server restart test on Oligopoly!
       await tv.evaluate(() => {

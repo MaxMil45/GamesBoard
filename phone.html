@@ -905,7 +905,7 @@
     const page = el("deal"), o = d?.offer, rival = deal && d?.rivals?.find(r => r.seat === deal.to);
     if (!rival || rival.out || d.out || !d.trades) deal = null;
     page.hidden = !o && !d?.asking && !deal;
-    const key = o ? JSON.stringify([o.mine, o.other, o.cash, o.get, o.give]) : "";
+    const key = o ? JSON.stringify([o.id, o.mine, o.other, o.cash, o.get, o.give]) : "";
     if (key && key !== dealSeen && !o.mine) buzz([60,60,60]);
     dealSeen = key;
     if (page.hidden) return page.replaceChildren();
@@ -931,8 +931,8 @@
         make("div", "pick", ...o.give.map(x => row("div", x, x.group)), ...(o.cash < 0 ? [cashRow(-o.cash)] : []), ...(!o.give.length && o.cash >= 0 ? [make("div", "", "Nothing")] : [])),
         ...o.sets.map(name => make("p", "", "★ Completes your " + name + " set")),
         ...(o.fee ? [make("p", "", "You also pay the bank " + money(o.fee) + " for a mortgage.")] : [])];
-      const foot = o && !o.mine ? [button("Decline", "", () => send("decline")), button("Accept", "primary", () => send("accept"))] :
-        [button("Take it back", "", () => send("withdraw"))];
+      const foot = o && !o.mine ? [button("Decline", "", () => send("decline", o.id)), button("Accept", "primary", () => send("accept", o.id))] :
+        [button("Take it back", "", () => send("withdraw", o ? o.id : d.queuedId))];
       page.replaceChildren(...body, make("div", "foot", ...foot));
       return;
     }
