@@ -131,7 +131,10 @@ function oligopoly() {
     const page = menu;
     menu = draft = inspected = takeover = null;
     // An offer opens where announcements appear, so the last one gives way.
-    if (action.type === "trade") notice = null;
+    if (action.type === "trade") {
+      notice = null;
+      offerId = action.offerId ?? nextOfferId();
+    }
     past = before;
     g = s.match = result.state;
     s.step++;
@@ -378,6 +381,11 @@ function oligopoly() {
         H.rates(state,b).rents.map((r,i) => [["Rent","1 house","2 houses","3 houses","4 houses","Hotel"][i],money(r)]) };
   }
   // Offers sent from phones. Each waits here until the table is free: no dice rolling, no lot open.
+  // A reply can arrive for the first time after the deal has changed. Keep the same
+  // number from queue to table, and start a fresh sequence on a new or restored TV.
+  let serial = crypto.getRandomValues(new Uint32Array(1))[0];
+  const nextOfferId = () => ++serial % 100000000;
+  let offerId = nextOfferId();
   const asks = {}, lapsed = {}, warnedLegacy = new Set();
   function nextAsk() {
     if (busy || GamesBoardBeat.holding(s) || g.offer || draft || g.phase === "over" || !H.funding(g) || takeover && takeover.kind !== "buy") return false;
@@ -411,9 +419,19 @@ function oligopoly() {
         if (!Array.isArray(value)) return;
         const [to, pays, asked, ...deeds] = value, split = deeds.indexOf(40);
         if (split < 0) return;
-        asks[i] = { from:i, to, cash:pays - asked, gives:deeds.slice(0,split), takes:deeds.slice(split + 1) };
+        asks[i] = { offerId:nextOfferId(), from:i, to, cash:pays - asked, gives:deeds.slice(0,split), takes:deeds.slice(split + 1) };
         if (!nextAsk()) broadcast();
         return;
+      }
+      if (["accept","decline","withdraw"].includes(kind)) {
+        const queued = kind === "withdraw" && asks[i];
+        if (value !== (queued ? queued.offerId : offerId)) {
+          if (value == null && !warnedLegacy.has("trade:" + i)) {
+            warnedLegacy.add("trade:" + i);
+            announce(safeText(player(i)) + "’s phone page is out of date. Ask them to reload it before answering a trade.", "op-toast", 4500);
+          }
+          return broadcast();
+        }
       }
       if (kind === "withdraw" && asks[i]) {
         delete asks[i];
@@ -458,8 +476,8 @@ function oligopoly() {
         color:colors[i], piece:pieces[i], active:player(active), mine:active === i && !a, title:plain(panel[0]), prompt:plain(panel[1]),
         deeds:H.owned(view,i).map(b => deedFacts(b,i,view)), rivals:view.players.flatMap((r,j) => j === i ? [] :
           [{ seat:j, name:player(j), piece:pieces[j], color:colors[j], cash:r.cash, out:r.out, deeds:H.owned(view,j).map(b => deedFacts(b,i,view)) }]),
-        asking:!!asks[i], lapsed:lapsed[i] === s.step, trades:H.mayOffer(view,i),
-        offer:o && (o.to === i || from === i) ? { mine:from === i, other:player(from === i ? o.to : from),
+        asking:!!asks[i], queuedId:asks[i]?.offerId, lapsed:lapsed[i] === s.step, trades:H.mayOffer(view,i),
+        offer:o && (o.to === i || from === i) ? { id:offerId, mine:from === i, other:player(from === i ? o.to : from),
           get:side(from === i ? o.takes : o.gives), give:side(from === i ? o.gives : o.takes),
           cash:from === i ? -o.cash : o.cash, fee:H.transferFee(view,from === i ? o.takes : o.gives),
           sets:completed(i,o) } : null,
