@@ -7,6 +7,7 @@ const { spawn } = require("node:child_process");
 const http = require("node:http");
 const path = require("node:path");
 const { chromium } = require("./browser.cjs");
+const { landed } = require("./landed.cjs");
 
 const target = process.argv[2] || "all";
 const RUNS = Math.max(1, Number(process.env.RUNS || 3));
@@ -153,13 +154,13 @@ async function openRoom(browser, { seatList, reducedMotion = true }) {
   const picture = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, name + ".png") }); };
   const message = () => tv.evaluate(() => document.querySelector(".cover-bar")?.innerText || "");
   const says = async (pattern, ms = 30000) => {
-    const end = Date.now() + ms;
+    // As in landed.cjs, time the TV spends busy drawing does not count.
     let text = "";
-    do {
+    for (let free = 0; free < ms; free += 200) {
       text = await message();
       if (pattern.test(text)) break;
       await pause(200);
-    } while (Date.now() < end);
+    }
     return text;
   };
   const phone = async (name, seat) => {
@@ -340,7 +341,7 @@ async function testOligopoly(browser, run) {
     await playUntil(() => !!act, [sam]);
     await accepted;
     await sam.page.context().setOffline(true);
-    await room.tv.waitForFunction(() => window.opMoves.some(m => m.type === "roll" && m.seat === 0), null, { timeout: 15000 });
+    await landed(room.tv, () => window.opMoves.some(m => m.type === "roll" && m.seat === 0), null, { act });
     // Track the exact interrupted roll's step so subsequent rolls played by the covering computer don't false-positive.
     const interruptedStep = await room.tv.evaluate(() => window.opMoves.find(m => m.type === "roll" && m.seat === 0)?.step);
     const interruptedRollCount = () => room.tv.evaluate(st => window.opMoves.filter(m => m.type === "roll" && m.seat === 0 && m.step === st).length, interruptedStep);
@@ -433,7 +434,7 @@ async function testTrivialChase(browser, run) {
     await playUntil(() => !!act, [sam]);
     await accepted;
     await sam.page.context().setOffline(true);
-    await room.tv.waitForFunction(() => s.match.phase === "choose", null, { timeout: 15000 });
+    await landed(room.tv, () => s.match.phase === "choose", null, { act });
     const rollsBySam = () => room.tv.evaluate(() => window.tcMoves.filter(m => m.type === "roll" && m.seat === 0).length);
     room.check("interrupted roll reached the table once", (await rollsBySam()) === 1, await rollsBySam());
     const pausedStep = await room.tv.evaluate(() => s.step);
@@ -525,7 +526,7 @@ async function testRiskyIsles(browser, run) {
     await sam.page.context().setOffline(true);
     const orderStep = act.body.value[0];
     const matchCount = () => room.tv.evaluate(([type, st]) => window.riOrders.filter(m => m.seat === 0 && m.kind === type && m.orderStep === st).length, [act.body.kind, orderStep]);
-    await room.tv.waitForFunction(([type, st]) => window.riOrders.some(m => m.seat === 0 && m.kind === type && m.orderStep === st), [act.body.kind, orderStep], { timeout: 15000 });
+    await landed(room.tv, ([type, st]) => window.riOrders.some(m => m.seat === 0 && m.kind === type && m.orderStep === st), [act.body.kind, orderStep], { act });
     room.check("interrupted " + act.body.kind + " reached the table once", (await matchCount()) === 1, await matchCount());
     await expectCoverFlow(room, sam, true);
     const movesBefore = await room.tv.evaluate(() => window.riMoves.length);
@@ -592,7 +593,7 @@ async function testRoadOfLife(browser, run) {
     await accepted;
     await sam.page.context().setOffline(true);
     const samStepCount = () => room.tv.evaluate(st => window.rlMoves.filter(m => m.seat === 0 && m.step === st).length, act.body.value[0]);
-    await room.tv.waitForFunction(st => window.rlMoves.some(m => m.seat === 0 && m.step === st), act.body.value[0], { timeout: 15000 });
+    await landed(room.tv, st => window.rlMoves.some(m => m.seat === 0 && m.step === st), act.body.value[0], { act });
     room.check("interrupted move reached the table once", (await samStepCount()) === 1, await samStepCount());
     await expectCoverFlow(room, sam, true);
     const movesBefore = await room.tv.evaluate(() => window.rlMoves.length);
@@ -690,7 +691,7 @@ async function testBattlefleet(browser, run) {
     await sam.page.context().setOffline(true);
     const shotCell = act.body.value % 100;
     const shotMatches = () => room.tv.evaluate(cell => window.bfShots.filter(x => x.seat === 0 && x.cell === cell).length, shotCell);
-    await room.tv.waitForFunction(cell => window.bfShots.some(x => x.seat === 0 && x.cell === cell), shotCell, { timeout: 15000 });
+    await landed(room.tv, cell => window.bfShots.some(x => x.seat === 0 && x.cell === cell), shotCell, { act });
     room.check("interrupted shot reached the table once", (await shotMatches()) === 1, await shotMatches());
     await expectCoverFlow(room, sam, true);
     const shotsBefore = await room.tv.evaluate(() => window.bfShots.length);
@@ -751,7 +752,7 @@ async function testCodewords(browser, run) {
     await giveClue(sam, "ZEPHYR", 1);
     const act = await accepted;
     await sam.page.context().setOffline(true);
-    await room.tv.waitForFunction(() => s.match.phase === "guess" && s.match.current === 0, null, { timeout: 15000 });
+    await landed(room.tv, () => s.match.phase === "guess" && s.match.current === 0, null, { act });
     const clueCount = () => room.tv.evaluate(() => window.cwMoves.filter(m => m.type === "giveClue" && m.team === 0).length);
     room.check("interrupted clue reached the table once", (await clueCount()) === 1, await clueCount());
     const pausedStep = await room.tv.evaluate(() => s.step);
@@ -868,7 +869,7 @@ async function testMafia(browser, run) {
     await accepted;
     await ana.page.context().setOffline(true);
     const anaNightPicks = () => room.tv.evaluate(() => window.mfMoves.filter(m => m.type === "pick" && m.seat === 0 && m.night === 1).length);
-    await room.tv.waitForFunction(() => window.mfMoves.some(m => m.type === "pick" && m.seat === 0 && m.night === 1), null, { timeout: 15000 });
+    await landed(room.tv, () => window.mfMoves.some(m => m.type === "pick" && m.seat === 0 && m.night === 1), null, { act });
     room.check("interrupted night pick reached the table once", (await anaNightPicks()) === 1, await anaNightPicks());
     room.check("TV does not leak roles during night", !/Detective|Doctor|is in the Mafia/.test(await room.tv.locator("main").innerText()));
     await expectCoverFlow(room, ana, true);
@@ -965,7 +966,7 @@ async function testUnusual(browser) {
       await playUntil(() => !!act1, [sam]);
       await accepted;
       await sam.page.context().setOffline(true);
-      await room.tv.waitForFunction(st => window.rlMoves.some(m => m.seat === 0 && m.step === st), act1.body.value[0], { timeout: 15000 });
+      await landed(room.tv, st => window.rlMoves.some(m => m.seat === 0 && m.step === st), act1.body.value[0], { act: act1 });
       await expectCoverFlow(room, sam, true);
       await rejoinAndClear(room, sam, false, ".road, .say");
       await room.resend(act1);
@@ -976,7 +977,7 @@ async function testUnusual(browser) {
       await playUntil(() => !!act2, [sam, ben]);
       await accepted;
       await sam.page.context().setOffline(true);
-      await room.tv.waitForFunction(st => window.rlMoves.some(m => m.seat === 0 && m.step === st), act2.body.value[0], { timeout: 15000 });
+      await landed(room.tv, st => window.rlMoves.some(m => m.seat === 0 && m.step === st), act2.body.value[0], { act: act2 });
       await expectCoverFlow(room, sam, true);
       await rejoinAndClear(room, sam, true, ".road, .say");
       await room.resend(act2);
@@ -1003,7 +1004,7 @@ async function testUnusual(browser) {
       await sam.page.locator(".faces form button").click();
       const act = await accepted;
       await sam.page.context().setOffline(true);
-      await room.tv.waitForFunction(() => s.match.phase === "answer", null, { timeout: 15000 });
+      await landed(room.tv, () => s.match.phase === "answer", null, { act });
       // Wait for save to reach server before reloading TV
       await room.tv.waitForFunction(() => !!localStorage.getItem("gamesboard:last-match"), null, { timeout: 10000 });
       await pause(300);
