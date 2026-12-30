@@ -9,6 +9,15 @@ on:
       repeats:
         description: Times to play each game in the cut connection checks
         default: "1"
+      suites:
+        description: Browser suites to run, separated by spaces, such as "seats mafia" ("all" runs every one)
+        default: all
+
+# A newer push to a pull request replaces the run in progress. On main the run in progress
+# finishes, then only the newest waiting push is tested. Runs started by hand never affect each other.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # One job for each suite, so that a failing one does not hide the results of the others.
 jobs:
@@ -54,37 +63,61 @@ jobs:
         env:
           RUNS: "1"
 
-  browser:
+  # Which browser suites a run started by hand plays: all of them, or just the ones named.
+  suites:
     if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - id: pick
+        env:
+          WANTED: ${{ inputs.suites }}
+          SUITES: |
+            smoke: npm run smoke
+            controllers: npm run controllers
+            game-night: npm run game-night
+            seats: npm run seats
+            reconnect: npm run reconnect
+            repeat-moves: npm run repeat-moves
+            mafia: npm run mafia
+            quiz-show: node tests/quiz-show.cjs
+            trivial-chase: node tests/trivial-chase.cjs
+            music: node tests/music.cjs
+            # The three parts of npm run oligopoly.
+            oligopoly-match: node tests/oligopoly.cjs
+            oligopoly-takeover: node tests/oligopoly-takeover.cjs
+            oligopoly-table: node tests/oligopoly-table.cjs
+            # Reconnect checks for the other seven games and unusual cases.
+            reconnect-oligopoly: node tests/reconnect-all.cjs oligopoly
+            reconnect-trivial-chase: node tests/reconnect-all.cjs trivial-chase
+            reconnect-risky-isles: node tests/reconnect-all.cjs risky-isles
+            reconnect-road-of-life: node tests/reconnect-all.cjs road-of-life
+            reconnect-battlefleet: node tests/reconnect-all.cjs battlefleet
+            reconnect-codewords: node tests/reconnect-all.cjs codewords
+            reconnect-mafia: node tests/reconnect-all.cjs mafia
+            reconnect-unusual: node tests/reconnect-all.cjs unusual
+        run: |
+          python3 - <<'END' >> "$GITHUB_OUTPUT"
+          import json, os, sys
+          suites = dict(line.split(": ", 1) for line in os.environ["SUITES"].splitlines() if line[:1] not in ("", "#"))
+          wanted = os.environ["WANTED"].split()
+          if wanted == ["all"]:
+              wanted = list(suites)
+          unknown = [name for name in wanted if name not in suites]
+          if unknown or not wanted:
+              sys.exit(f"No suite called {' '.join(unknown) or 'nothing'}. Choose from: {' '.join(suites)}")
+          print("list=" + json.dumps([{"suite": name, "run": suites[name]} for name in wanted]))
+          END
+
+  browser:
+    needs: suites
     name: ${{ matrix.suite }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { suite: smoke, run: npm run smoke }
-          - { suite: controllers, run: npm run controllers }
-          - { suite: game-night, run: npm run game-night }
-          - { suite: seats, run: npm run seats }
-          - { suite: reconnect, run: npm run reconnect }
-          - { suite: repeat-moves, run: npm run repeat-moves }
-          - { suite: mafia, run: npm run mafia }
-          - { suite: quiz-show, run: node tests/quiz-show.cjs }
-          - { suite: trivial-chase, run: node tests/trivial-chase.cjs }
-          - { suite: music, run: node tests/music.cjs }
-          # The three parts of npm run oligopoly.
-          - { suite: oligopoly-match, run: node tests/oligopoly.cjs }
-          - { suite: oligopoly-takeover, run: node tests/oligopoly-takeover.cjs }
-          - { suite: oligopoly-table, run: node tests/oligopoly-table.cjs }
-          # Reconnect checks for the other seven games and unusual cases.
-          - { suite: reconnect-oligopoly, run: node tests/reconnect-all.cjs oligopoly }
-          - { suite: reconnect-trivial-chase, run: node tests/reconnect-all.cjs trivial-chase }
-          - { suite: reconnect-risky-isles, run: node tests/reconnect-all.cjs risky-isles }
-          - { suite: reconnect-road-of-life, run: node tests/reconnect-all.cjs road-of-life }
-          - { suite: reconnect-battlefleet, run: node tests/reconnect-all.cjs battlefleet }
-          - { suite: reconnect-codewords, run: node tests/reconnect-all.cjs codewords }
-          - { suite: reconnect-mafia, run: node tests/reconnect-all.cjs mafia }
-          - { suite: reconnect-unusual, run: node tests/reconnect-all.cjs unusual }
+        include: ${{ fromJSON(needs.suites.outputs.list) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
