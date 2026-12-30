@@ -25,6 +25,8 @@ Use the mouse, or the arrow keys and Enter. Escape goes back to the shelf and F 
 
 You need Python 3.10 or newer on the computer. Players need only a phone browser.
 
+Hosting for a group? Use the [host checklist](docs/host-checklist.md).
+
 1. Put the computer and the phones on the same Wi-Fi.
 2. On Windows, open `Play.cmd`. GamesBoard fills the screen and puts an icon on the desktop for next time. Elsewhere, run `python server.py --open`.
 3. Scan the code on the screen, type your name and tap Join.
@@ -45,7 +47,7 @@ Only use this on Wi-Fi you trust, and don't open its port (8765) to the internet
 
 ## Development
 
-GitHub Actions is manual. Run `npm test` for the rules and `npm run test:relay` for the relay. The browser checks use Playwright and Microsoft Edge. Run `npm run smoke` for all nine games, `npm run controllers` for the phone relay, `npm run quiz-show` for a whole Trivial Chase show, `npm run music` for the music, `npm run reconnect` for two whole matches in which a phone drops out mid-move, `npm run mafia` for Mafia on seven phones, `npm run phone-monkey` for four phones pressing random buttons in every game, `npm run tv-remote`, `npm run tv-night` and `npm run tv-benchmark` for TVs (docs/testing.md), `npm run game-night` for reveal drama/table talk/scoring, and `npm run oligopoly` for Oligopoly's takeover and table suites. Individual 3D game checks refresh their screenshots in docs/screens: `node tests/oligopoly.cjs`, `quiz-show.cjs`, `codewords.cjs`, `guess-which.cjs`, `road-of-life.cjs`, `battlefleet.cjs` and `you-know.cjs`.
+GitHub Actions runs the rules and relay suites on pull requests and on pushes to `main`. Pull requests also run the Mafia and Battlefleet reconnect checks in a browser. The other browser checks are started by hand. Run `npm test` for the rules and `npm run test:relay` for the relay. The browser checks use Playwright and Microsoft Edge. Run `npm run smoke` for all nine games, `npm run controllers` for the phone relay, `npm run quiz-show` for a whole Trivial Chase show, `npm run music` for the music, `npm run reconnect` for two whole matches in which a phone drops out mid-move, `npm run mafia` for Mafia on seven phones, `npm run phone-monkey` for four phones pressing random buttons in every game, `npm run tv-remote`, `npm run tv-night` and `npm run tv-benchmark` for TVs (docs/testing.md), `npm run game-night` for reveal drama/table talk/scoring, and `npm run oligopoly` for Oligopoly's takeover and table suites. Individual 3D game checks refresh their screenshots in docs/screens: `node tests/oligopoly.cjs`, `quiz-show.cjs`, `codewords.cjs`, `guess-which.cjs`, `road-of-life.cjs`, `battlefleet.cjs` and `you-know.cjs`.
 
 Each game folder in src/games follows a consistent layout: `engine.js` holds the pure rules (tested in `tests/*.test.mjs`), `play.js` handles controls and phone dashboards, `table.js` builds the 3D scene (except Guess Which, which uses CSS 3D cards), and editable data lives in `board-data.js` (or `faces.js`/`questions.js` for Guess Which and `cards.js` for You Know). The shared tabletop (scene, camera, dice and layout helpers) lives in `src/core/table3d`.
 

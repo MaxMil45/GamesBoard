@@ -425,7 +425,7 @@ class Relay(BaseHTTPRequestHandler):
                     retry = []
                     for e in result:
                         seat = e["seat"]
-                        if seat in lobby and lobby[seat]["claim"] == claims[seat]:
+                        if id(e) in acts_seq and seat in lobby and lobby[seat]["claim"] == claims[seat]:
                             retry.append(e)
                         else:
                             acts_seq.pop(id(e), None)
@@ -569,6 +569,10 @@ class Relay(BaseHTTPRequestHandler):
                 move = None
             state, state_time = data, time.monotonic()
             if state.get("completed") is True:
+                # Invalidate outstanding game input, including a legacy delivery in flight.
+                move = None
+                acts.clear()
+                acts_seq.clear()
                 room_save = None
                 save_dirty = True
             changed.notify_all()
@@ -646,7 +650,7 @@ class Relay(BaseHTTPRequestHandler):
                 return 403, False
             if seat in state.get("covered", []):
                 return 409, False
-            if (move or not state or type(data.get("id")) is not int
+            if (move or not state or state.get("completed") or type(data.get("id")) is not int
                     or not state.get("since", state["id"]) <= data["id"] <= state["id"]
                     or type(index) is not int or state["seat"] not in (0, seat)
                     or not any(c["i"] == index and not c["off"] for c in state["controls"])):
@@ -691,7 +695,7 @@ class Relay(BaseHTTPRequestHandler):
                 return 204, False
             if act_id is not None and (token, act_id) in seen_acts:
                 return 204, False
-            if kind != "cheer" and seat in state.get("covered", []):
+            if state.get("completed") or seat in state.get("covered", []):
                 return 409, False
             if kind not in state.get("open", {}).get(str(seat), []):
                 return 409, False

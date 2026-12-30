@@ -28,7 +28,7 @@ Every game saves at version 2, except Oligopoly and Guess Which at 3 and You Kno
 
 ## Verification
 
-The rule suite (246 tests) and relay suite (31 tests) pass alongside the Edge browser checks: smoke across all nine games, phone controllers, Mafia on seven phones, four phones pressing random buttons in every game, game-night drama checks, Oligopoly takeover/table checks, per-game 3D checks (WebGL, resume, previous-version save and flat fallback), and monkey testing.
+The rule suite (263 tests) and relay suite (39 tests) pass alongside the Edge browser checks: smoke across all nine games, phone controllers, Mafia on seven phones, four phones pressing random buttons in every game, game-night drama checks, Oligopoly takeover/table checks, per-game 3D checks (WebGL, resume, previous-version save and flat fallback), and monkey testing.
 
 Nothing has been tried on a physical TV or phone yet. Desktop Edge at 1920×1080 is the only verified display.
 

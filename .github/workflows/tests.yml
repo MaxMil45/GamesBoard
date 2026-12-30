@@ -1,6 +1,9 @@
 name: Tests
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       repeats:
@@ -30,7 +33,29 @@ jobs:
           node-version: "22"
       - run: npm test
 
+  private-state:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [mafia, battlefleet]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: npm ci
+      - run: node tests/reconnect-all.cjs ${{ matrix.game }}
+        env:
+          RUNS: "1"
+
   browser:
+    if: github.event_name == 'workflow_dispatch'
     name: ${{ matrix.suite }}
     runs-on: windows-latest
     strategy:

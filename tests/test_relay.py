@@ -70,6 +70,59 @@ class RelayTests(unittest.TestCase):
         self.rejected(409, self.post, "release", seat, self.host)
         self.assertEqual(self.get("lobby")[1]["ready"], 1)
 
+    def test_released_seat_cannot_submit_move_or_act_against_replacement(self):
+        self.post("lobby", self.join, self.player)
+        view = dict(
+            id=1, title="Secret Match", seat=1, seats=2, covered=[],
+            dashboards={"1": "replacement-secret"},
+            controls=[dict(i=0, label="Go", off=False)],
+            open={"1": ["play"]},
+        )
+        self.post("state", view, self.host)
+        server.lobby[1]["seen"] -= 31
+        seat = self.get("seats", self.host)[1][0]
+        self.post("release", seat, self.host)
+        self.post("lobby", self.join, self.other)
+        self.rejected(403, self.post, "moves", dict(id=1, i=0, seat=1), self.player)
+        self.rejected(403, self.post, "acts", dict(seat=1, kind="play", value=1), self.player)
+        self.assertEqual(self.get("state?seat=1", self.other)[1]["dashboard"], "replacement-secret")
+        self.assertEqual(self.post("moves", dict(id=1, i=0, seat=1), self.other), 204)
+
+    def test_handover_stress_ten_repeats_blocks_stale_moves_and_private_state(self):
+        for round_no in range(1, 11):
+            server.lobby.clear()
+            server.released.clear()
+            server.moved.clear()
+            server.blocks.clear()
+            server.state = {}
+            server.move = None
+            old_phone = {"X-Player": f"{round_no:02d}" + "a" * 30}
+            new_phone = {"X-Player": f"{round_no:02d}" + "b" * 30}
+            self.post("lobby", self.join, old_phone)
+            view = dict(
+                id=round_no, title="Handover Stress", seat=1, seats=2, covered=[],
+                dashboards={"1": f"secret-{round_no}"},
+                controls=[dict(i=0, label="Move", off=False)],
+                open={"1": ["play"]},
+            )
+            self.post("state", view, self.host)
+            server.lobby[1]["seen"] -= 31
+            seat = self.get("seats", self.host)[1][0]
+            self.post("release", seat, self.host)
+            # Re-post state simulating a host refresh during handover.
+            self.post("state", dict(view, id=round_no + 100), self.host)
+            self.post("lobby", self.join, new_phone)
+            self.rejected(403, self.post, "moves", dict(id=round_no + 100, i=0, seat=1), old_phone)
+            self.rejected(403, self.get, "state?seat=1", old_phone)
+            self.assertEqual(
+                self.get("state?seat=1", new_phone)[1]["dashboard"],
+                f"secret-{round_no}",
+            )
+            self.assertEqual(
+                self.post("moves", dict(id=round_no + 100, i=0, seat=1), new_phone),
+                204,
+            )
+
     def test_covered_seat_is_blocked_and_handed_back(self):
         self.post("lobby", self.join, self.player)
         self.post("lobby", dict(self.join, seat=2), self.other)
@@ -422,6 +475,31 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(self.get("acts?ack=0", self.host)[0], 204)
         self.assertEqual(server.acts_seq, {})
 
+    def test_rematch_does_not_inherit_pending_or_in_flight_actions(self):
+        self.post("lobby", self.join, self.player)
+        view = dict(id=1, title="Game", seat=1, controls=[dict(i=0, label="Go", off=False)],
+                    open={"1": ["bid"]})
+        self.post("state", view, self.host)
+        bid = dict(seat=1, kind="bid", value=10)
+        self.post("acts", bid, self.player)
+        self.post("moves", dict(id=1, seat=1, i=0), self.player)
+
+        def finish_and_restart(*args, **kwargs):
+            self.post("acts", dict(bid, value=11), self.player)
+            self.post("state", dict(view, id=2, since=1, completed=True), self.host)
+            self.rejected(409, self.post, "acts", bid, self.player)
+            self.rejected(409, self.post, "moves", dict(id=2, seat=1, i=0), self.player)
+            self.post("state", dict(view, id=3), self.host)
+            self.post("acts", dict(bid, value=12), self.player)
+            return False
+
+        relay = server.Relay.__new__(server.Relay)
+        relay.headers, relay.path = self.host, server.ROOM + "acts"
+        relay.reply = finish_and_restart
+        relay.do_GET()
+        self.assertEqual(self.get("acts?ack=0", self.host)[1], [dict(bid, value=12)])
+        self.assertEqual(self.get("moves", self.host)[0], 204)
+
     def test_failed_legacy_delivery_retries_only_unchanged_seats(self):
         self.post("lobby", self.join, self.player)
         self.post("lobby", dict(self.join, seat=2), self.other)
@@ -451,6 +529,26 @@ class RelayTests(unittest.TestCase):
         self.post("seats", {}, self.host)
         self.assertEqual(self.get("moves", self.host)[1]["seat"], 1)
         self.assertEqual(self.get("acts", self.host)[0], 204)
+
+    def test_replaced_phone_loses_moves_and_private_state(self):
+        self.post("lobby", self.join, self.player)
+        view = dict(id=1, title="Game", seat=1, seats=2, dashboards={"1": "role"},
+                    controls=[dict(i=0, label="Go", off=False)])
+        self.post("state", view, self.host)
+        self.post("moves", dict(id=1, i=0, seat=1), self.player)
+        self.post("release", self.get("seats", self.host)[1][0], self.host)
+        self.post("lobby", self.join, self.other)
+        self.assertEqual(self.get("moves", self.host)[0], 204)
+        self.post("state", dict(view, id=2, dashboards={"1": "fleet coordinates"}), self.host)
+        public = self.get("state?seat=1")[1]
+        self.assertNotIn("fleet coordinates", str(public))
+        self.assertEqual(public["controls"], [])
+        self.rejected(403, self.get, "state?seat=1", self.player)
+        move = dict(id=2, i=0, seat=1)
+        self.rejected(403, self.post, "moves", move, self.player)
+        self.assertEqual(self.get("state?seat=1", self.other)[1]["dashboard"], "fleet coordinates")
+        self.post("moves", move, self.other)
+        self.assertEqual(self.get("moves", self.host)[1]["id"], 2)
 
     def test_seat_switch_clears_pending_move(self):
         self.post("lobby", self.join, self.player)
