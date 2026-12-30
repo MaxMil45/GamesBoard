@@ -68,6 +68,17 @@ blocks = {}  # Phones the host released, by token, so that the host can allow th
 moved = {}  # Seats each phone may still ask for after the host moved it, by token.
 
 
+def discard_seat_actions(seat):
+    """Forget queued input when a seat changes hands. Caller holds changed."""
+    global move
+    if move and move["seat"] == seat:
+        move = None
+    for entry in acts:
+        if entry["seat"] == seat:
+            acts_seq.pop(id(entry), None)
+    acts[:] = [entry for entry in acts if entry["seat"] != seat]
+
+
 def load_save(path):
     try:
         if path.stat().st_size <= 525000:
@@ -404,12 +415,21 @@ class Relay(BaseHTTPRequestHandler):
                     seq = max((acts_seq.get(id(e), 0) for e in result), default=0)
                     extra = {"X-Acts-Seq": str(seq), "X-Acts-Boot": acts_boot} if result else {"X-Acts-Boot": acts_boot}
                 else:
+                    claims = {e["seat"]: lobby[e["seat"]]["claim"] for e in result}
                     acts[:] = []
                     extra = None
             sent = self.reply(result, 200 if result else 204, extra_headers=extra)
             if not sent and ack is None and result:
                 with changed:
-                    acts[:0] = result
+                    # A seat can change hands while the legacy TV response is in flight.
+                    retry = []
+                    for e in result:
+                        seat = e["seat"]
+                        if seat in lobby and lobby[seat]["claim"] == claims[seat]:
+                            retry.append(e)
+                        else:
+                            acts_seq.pop(id(e), None)
+                    acts[:0] = retry
                     changed.notify_all()
             elif sent and ack is None and result:
                 with changed:
@@ -561,8 +581,7 @@ class Relay(BaseHTTPRequestHandler):
             blocks[token] = {"id": entry["claim"], "name": entry["name"]}
             # A sleeping phone may still ask for the seat it had before the host moved it.
             released.update((n, token) for n in (seat, *moved.pop(token, ())))
-            if move and move["seat"] == seat:
-                move = None
+            discard_seat_actions(seat)
             changed.notify_all()
         elif self.path == ROOM + "allow":
             # One phone, or everyone when a new match starts.
@@ -579,7 +598,7 @@ class Relay(BaseHTTPRequestHandler):
                     moved.setdefault(token, set()).add(old)
                     moved[token].discard(new)
                     released.discard((new, token))
-                    move = None
+                    discard_seat_actions(old)
             changed.notify_all()
         elif self.path == ROOM + "lobby":
             seat = data.get("seat")
@@ -605,9 +624,8 @@ class Relay(BaseHTTPRequestHandler):
             for previous in list(lobby):
                 if previous != seat and self.owns(previous):
                     del lobby[previous]
-                    if move and move["seat"] == previous:
-                        move = None
-                        changed.notify_all()
+                    discard_seat_actions(previous)
+                    changed.notify_all()
             if seat:
                 lobby[seat] = {
                     "claim": lobby[seat]["claim"] if seat in lobby else secrets.token_hex(8),

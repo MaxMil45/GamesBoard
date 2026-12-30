@@ -399,6 +399,59 @@ class RelayTests(unittest.TestCase):
         self.rejected(400, self.post, "state", dict(view, id=3, winners=[True]), self.host)
         self.rejected(400, self.post, "state", dict(view, id=4, noCheer=[99]), self.host)
 
+    def test_replacement_does_not_inherit_a_bid_or_cheer(self):
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=2), self.other)
+        view = dict(id=1, title="Auction", seat=0, controls=[], open={"1": ["bid"], "2": ["bid"]})
+        self.post("state", view, self.host)
+        first = dict(seat=1, kind="bid", value=10)
+        second = dict(seat=2, kind="bid", value=20)
+        self.post("acts", first, self.player)
+        self.post("acts", second, self.other)
+        self.post("acts", dict(seat=1, kind="cheer", value=1), self.player)
+        # An ordinary reconnection keeps the same seat claim and its outstanding actions.
+        self.post("lobby", self.join, self.player)
+        self.assertEqual(len(self.get("acts?ack=0", self.host)[1]), 3)
+        self.post("release", self.get("seats", self.host)[1][0], self.host)
+        self.post("lobby", self.join, {"X-Player": "c" * 32})
+        self.assertEqual(self.get("acts?ack=0", self.host)[1], [second])
+        self.assertEqual(len(server.acts_seq), 1)
+        self.post("seats", {}, self.host)  # no gaps, no ownership changes
+        self.assertEqual(self.get("acts?ack=0", self.host)[1], [second])
+        self.post("lobby", dict(self.join, seat=0), self.other)
+        self.assertEqual(self.get("acts?ack=0", self.host)[0], 204)
+        self.assertEqual(server.acts_seq, {})
+
+    def test_failed_legacy_delivery_retries_only_unchanged_seats(self):
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=2), self.other)
+        self.post("acts", dict(seat=1, kind="cheer", value=0), self.player)
+        retained = dict(seat=2, kind="cheer", value=2)
+        self.post("acts", retained, self.other)
+
+        def fail_during_replacement(*args, **kwargs):
+            self.post("release", self.get("seats", self.host)[1][0], self.host)
+            self.post("lobby", self.join, {"X-Player": "c" * 32})
+            return False
+
+        # Inject the failed write synchronously, without racing two real TV connections.
+        relay = server.Relay.__new__(server.Relay)
+        relay.headers, relay.path = self.host, server.ROOM + "acts"
+        relay.reply = fail_during_replacement
+        relay.do_GET()
+        self.assertEqual(self.get("acts?ack=0", self.host)[1], [retained])
+        self.assertEqual(len(server.acts_seq), 1)
+
+    def test_closing_a_gap_drops_only_the_moved_players_actions(self):
+        self.post("lobby", self.join, self.player)
+        self.post("lobby", dict(self.join, seat=3), self.other)
+        self.post("state", dict(id=1, title="Game", seat=0, controls=[dict(i=0, label="Go", off=False)]), self.host)
+        self.post("moves", dict(id=1, i=0, seat=1), self.player)
+        self.post("acts", dict(seat=3, kind="cheer", value=1), self.other)
+        self.post("seats", {}, self.host)
+        self.assertEqual(self.get("moves", self.host)[1]["seat"], 1)
+        self.assertEqual(self.get("acts", self.host)[0], 204)
+
     def test_seat_switch_clears_pending_move(self):
         self.post("lobby", self.join, self.player)
         view = dict(id=1, title="Game", seat=0, seats=2, controls=[dict(i=0, label="Go", off=False)])
