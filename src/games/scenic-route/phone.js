@@ -1,8 +1,9 @@
 // The Road of Life phone screen: what to do now, the road ahead, your money, and your life so far.
 // phone.html loads this with the board, the cards and the rules when a match starts.
 const roadPhone = (() => {
-  const R = GamesBoardRoad, root = make("div", "road");
-  const cash = n => (n < 0 ? "−" : "") + "£" + Math.abs(n).toLocaleString("en-GB");
+  let R = GamesBoardRoad;
+  const root = make("div", "road");
+  const cash = n => (n < 0 ? "−\u2060" : "") + "£" + Math.abs(n).toLocaleString("en-GB");
   let d, key = "", sent = false;
 
   function order(n = 0) {
@@ -22,9 +23,11 @@ const roadPhone = (() => {
     return b;
   }
   function wheel() {
-    const b = make("button", "spin", ...Array.from({ length:10 }, (_, i) => {
-      const n = make("i", "", String(i + 1));
-      n.style.transform = `rotate(${i * 36 + 18}deg)`;
+    // In Classic the wheel is the TV's, and a dot marks a number that is lucky for somebody's job.
+    const b = make("button", "spin" + (R.edition ? " classic" : ""), ...Array.from({ length:10 }, (_, i) => {
+      const owner = R.edition && d.players.find(p => p.lucky === i + 1), n = make("i", owner ? "held" : "", String(i + 1));
+      if (owner) n.style.setProperty("--owner", owner.color);
+      n.style.transform = `rotate(${i * 36 + (R.edition ? 0 : 18)}deg)`;
       return n;
     }), make("b", "", "SPIN"));
     b.setAttribute("aria-label", "Spin the wheel");
@@ -41,17 +44,17 @@ const roadPhone = (() => {
     b.onclick = () => { b.classList.add("going"); order(); };
     return b;
   }
-  function drawnCard() {
-    if (!d.card) return [];
+  // What a card adds in a Full life match.
+  const gain = (key, n) => d.goal === "life" && key ? [make("b", "", "+" + n + " " + R.strands[key].icon + " " + R.strands[key].name)] : [];
+  function drawnCard(place) {
     if (d.card.deck === "moment") {
       const memory = R.moments[d.card.id];
-      return [make("div", "drawn memory", make("i", "", memory.icon), make("small", "", "Life moment"), make("p", "", memory.text),
-        make("strong", "", "Worth £ ? ? ?"), make("small", "", "You find out at the end."))];
+      return make("div", "drawn memory", make("small", "", "⭐ Life moment"), make("i", "", memory.icon), make("p", "", memory.text),
+        ...gain(memory.strand, R.points?.moment), make("strong", "", "Worth " + cash(memory.value)));
     }
-    const card = (d.card.deck === "risky" ? R.risky : R.actions)[d.card.id];
-    const amount = card.cash || card.each || card.house || card.raise;
-    return [make("div", "drawn " + (amount > 0 ? "good" : "bad"), make("small", "", d.card.deck === "risky" ? "Risky card" : "Action card"), make("p", "", card.text),
-      make("strong", "", (amount > 0 ? "▲ " : "▼ ") + cash(Math.abs(amount))))];
+    const card = (d.card.deck === "risky" ? R.risky : R.actions)[d.card.id], { good, label } = R.cardResult(card, d.card.safe);
+    return make("div", "drawn " + (good ? "good" : "bad"), make("small", "", good ? "▲ Good news" : "▼ Bad news"), make("i", "", place.icon), make("p", "", card.text),
+      ...gain(card.strand, R.points?.event), make("strong", "", label));
   }
   // The spaces a spin could reach. Every car halts at the first red stop.
   function ahead(me) {
@@ -72,8 +75,9 @@ const roadPhone = (() => {
     const hint = [pay < 0 ? "" : "💷 Pay Day in " + (pay + 1), stop ? "🛑 Stop in " + list.length : ""].filter(Boolean).join(" · ");
     return [make("div", "label", "Your road ahead"), make("div", "ahead", ...list.map((sp, i) => {
       const last = stop && i === list.length - 1;
-      const tile = make("div", "tile" + (last ? " stop" : ""), make("small", "", last && i < 9 ? i + 1 + "+" : String(i + 1)), make("i", "", sp.icon), make("b", "", R.kinds[sp.kind].name));
-      tile.style.setProperty("--tint", sp.kind === "action" ? R.places[sp.lane].color : R.kinds[sp.kind].color);
+      const card = R.edition && sp.card !== undefined && (sp.kind === "risky" ? R.risky : R.actions)[sp.card], good = card && R.cardResult(card).good;
+      const tile = make("div", "tile" + (last ? " stop" : card ? good ? " good" : " bad" : ""), make("small", "", last && i < 9 ? i + 1 + "+" : String(i + 1)), make("i", "", sp.icon), make("b", "", card ? sp.name : R.kinds[sp.kind].name), ...(card?.cash ? [make("em", "", (good ? "+" : "−") + "£" + Math.abs(card.cash) / 1000 + "k")] : []));
+      tile.style.setProperty("--tint", sp.kind === "action" && !R.edition ? R.places[sp.lane].color : R.kinds[sp.kind].color);
       return tile;
     })), ...(hint ? [make("p", "hint", hint)] : [])];
   }
@@ -106,25 +110,61 @@ const roadPhone = (() => {
         choice(0, "🎓", "College", "Borrow " + cash(R.tuitionLoans * R.loanUnit) + ". Better careers later.", R.places.college.color),
         choice(1, "🧰", "Career now", "No debt. Pick a job today.", R.places.career.color))]];
       case "career": return ["Pick a career", [make("div", "life-cards", ...d.offer.map(c =>
-        choice(c, R.careers[c].icon, R.careers[c].name, cash(R.careers[c].salary) + " every Pay Day", "#3b6fd6")))]];
+        choice(c, R.careers[c].icon, R.careers[c].name, R.edition ? R.careers[c].perk : cash(R.careers[c].salary) + " every Pay Day", "#3b6fd6")),
+        ...(me.career === null ? [] : [choice(99, R.careers[me.career].icon, "Keep my job", R.careers[me.career].name, me.color)])),
+        ...(R.edition ? [make("p", "", me.career !== null ? "Your lucky number stays with your old job. You keep the best wage." : "Your lucky number and wage are dealt next" + (d.offer.length > 2 ? ". You keep the best of " + R.wageDeal.degree + " wages." : "."))] : [])]];
+      case "night": return ["Night school", [make("p", "", "Study for a new job and a better wage. You keep whatever is better."), make("div", "life-cards", choice(1, "🌙", "Study", "Pay " + cash(R.nightFee), "#3d5fe0"), choice(99, "🛋️", "Not today", "Stay as I am", me.color))]];
+      case "wager": return ["Spin to win", [make("p", "", "Bet " + cash(R.wager.stake) + " on a number. If you spin it, you win " + cash(R.wager.wins) + "."), numbers(Array.from({ length:10 }, (_, i) => i + 1), 0),
+        button("No bet", 99, "")]];
+      case "sell": {
+        const house = R.houses[me.house];
+        return ["Sell your house", [make("p", "", "Spin the wheel for the price of your " + house.name.toLowerCase() + ":"), make("p", "", "1 to 3 " + cash(house.sells[0]) + " · 4 to 7 " + cash(house.sells[1]) + " · 8 to 10 " + cash(house.sells[2])), wheel()]];
+      }
       case "road": return ["Fork in the road", [make("div", "life-cards",
         choice(0, "🎡", "Family road", "Babies and steady Pay Days.", R.places.family.color), choice(1, "🎰", "Risky road", "Big wins and big losses.", R.places.risky.color))]];
       case "house": return ["Buy a house", [make("p", "", "You must buy one. The bank lends whatever you are short."), make("div", "life-cards list", ...d.offer.map(c =>
-        choice(c, R.houses[c].icon, R.houses[c].name, "Pay " + cash(R.houses[c].price) + " · sells for " + cash(R.houses[c].sale) +
-          (me.cash < R.houses[c].price ? " · needs " + Math.ceil((R.houses[c].price - me.cash) / R.loanUnit) + " more loans" : ""), "#4cb86a")))]];
+        choice(c, R.houses[c].icon, R.houses[c].name, "Pay " + cash(R.houses[c].price) + " · sells for " + (R.edition ? cash(R.houses[c].sells[0]) + " to " + cash(R.houses[c].sells[2]) : cash(R.houses[c].sale)) +
+          (me.cash < R.houses[c].price ? " · needs " + Math.ceil((R.houses[c].price - me.cash) / R.loanUnit) + (Math.ceil((R.houses[c].price - me.cash) / R.loanUnit) === 1 ? " more loan" : " more loans") : ""), "#4cb86a")))]];
       case "lawsuit": return ["Who will you sue?", [make("p", "", "They pay you " + cash(R.lawsuit) + "."), make("div", "life-cards list", ...others.map(([p, i]) => choice(i, "⚖️", p.name, cash(p.cash) + " in cash", p.color)))]];
-      case "swap": return ["Trade careers?", [make("div", "life-cards list", ...others.filter(([p]) => p.career !== null).map(([p, i]) =>
+      case "swap": return R.edition ? ["Swap wages?", [make("p", "", "You earn " + cash(R.salary(me)) + ". Take a team’s wage and they get yours."), make("div", "life-cards list", ...others.filter(([p]) => p.career !== null).map(([p, i]) =>
+        choice(i, "💱", "Take " + p.name + "’s wage", cash(R.salary(p)) + " every Pay Day", p.color)), choice(99, "💷", "Keep my wage", cash(R.salary(me)) + " every Pay Day", me.color))]] : ["Trade careers?", [make("div", "life-cards list", ...others.filter(([p]) => p.career !== null).map(([p, i]) =>
         choice(i, R.careers[p.career].icon, "Take " + p.name + "’s job", R.careers[p.career].name + " · " + cash(R.salary(p)), p.color)),
         choice(99, R.careers[me.career].icon, "Keep my career", R.careers[me.career].name + " · " + cash(R.salary(me))))]];
       case "retire": return ["Time to retire", [make("div", "life-cards", choice(0, "🏡", homes[0].name, homes[0].note, R.places.meadow.color), choice(1, "🏰", homes[1].name, homes[1].note, R.places.summit.color))]];
       case "end": {
         const done = make("button", "primary", "End turn");
         done.onclick = () => order();
-        return [place.icon + " " + place.name, [...(d.card ? drawnCard() : [make("p", "", d.news)]), done]];
+        return [place.icon + " " + place.name, [...(d.card ? [drawnCard(place)] : []), ...(d.card && (!R.edition || (d.card.deck === "moment" ? R.moments : d.card.deck === "risky" ? R.risky : R.actions)[d.card.id].text === d.news) ? [] : [make("p", "", d.news)]), done]];
       }
-      default: return ["Your turn: spin!", [wheel(), make("p", "", "Tap or flick the wheel.")]];
+      default: return [R.edition && me.pos && R.kinds[place.kind].stop ? "Spin again!" : "Your turn: spin!", [...(d.card ? [drawnCard(place)] : []), wheel(), make("p", "", "Tap or flick the wheel."), ...shop(me)]];
     }
   }
+  const button = (text, n, className = "primary", disabled = false) => {
+    const b = make("button", className, text);
+    b.disabled = disabled;
+    b.onclick = () => order(n);
+    return b;
+  };
+  const numbers = (list, from) => make("div", "numbers", ...list.map(n => button(String(n), from + n, "")));
+  // Classic: loans, which can be taken or repaid before any spin.
+  function bank(me, mine) {
+    const box = make("div", "bank" + (me.loans ? " owing" : ""), make("b", "", me.loans ? "🏦 You owe " + cash(me.loans * R.loanRepay) : "🏦 No loans"),
+      make("p", "", me.loans ? me.loans + (me.loans === 1 ? " loan" : " loans") + (R.edition ? ", " : ". Each is repaid with ") + cash(R.loanRepay) + (R.edition ? " each to repay. Pay early or when you retire." : " at the end.") : "The bank lends " + cash(R.loanUnit) + ", and you repay " + cash(R.loanRepay) + "."));
+    if (mine) box.append(make("div", "", button("Repay " + cash(R.loanRepay), 50, "", !me.loans || me.cash < R.loanRepay), button("Borrow " + cash(R.loanUnit), 51, "")));
+    return box;
+  }
+  // Classic: insurance, and a share in one number of the wheel.
+  function shop(me) {
+    if (!R.edition) return [];
+    const covers = ["car","home"].filter(c => R.canInsure(me, c)).map(c => choice(c === "car" ? 20 : 21, R.insurance[c].icon, R.insurance[c].name, cash(R.coverPrice(me, c)) + " · covers " + c + " accidents", "#3b6fd6"));
+    return [make("div", "label", "Before you spin"), bank(me, true), ...(covers.length ? [make("div", "life-cards list", ...covers)] : []),
+      ...(R.canShare(me) ? [make("details", "", make("summary", "", "📈 Buy a share · " + cash(R.share.price)), make("p", "", "Pick a number. It pays you " + cash(R.share.pays) + " whenever anyone spins it."), numbers(R.freeShares({ players:d.players }), 30))] : [])];
+  }
+  // Classic: the number that makes every rival pay you.
+  const lucky = me => me.lucky ? [make("div", "lucky", make("strong", "", String(me.lucky)), make("b", "", "Your lucky number"), make("small", "", "Anyone else who spins it pays you " + cash(R.luckyPays) + "."))] : [];
+  // A Full life match: what each part of life is worth so far.
+  const life = me => me.life ? [make("div", "life", ...[["💷", "Money", me.life.wealth], ...Object.entries(R.strands).map(([key, { icon, name }]) => [icon, name, me.life[key]])].map(([icon, name, n]) =>
+    make("div", "", make("i", "", icon), make("b", "", String(n)), make("small", "", name))), make("p", "", me.life.total + " points so far"))] : [];
   const fact = (icon, title, note) => make("div", "fact", make("i", "", icon), make("b", "", title), make("small", "", note));
   function draw() {
     const me = d.players[d.seat], place = R.spaces[me.pos], [title, moves] = page(me, place), job = R.careers[me.career], house = R.houses[me.house];
@@ -132,15 +172,17 @@ const roadPhone = (() => {
     root.classList.toggle("mine", d.current === d.seat && !d.busy);
     root.replaceChildren(make("h2", "", title), make("div", "moves", ...moves), ...road(me),
       make("div", "purse", car(me), make("small", "", "Your cash"), make("strong", "", cash(me.cash)), make("span", "", (me.worth < 0 ? "In debt overall: " : "Worth so far ") + cash(me.worth))),
-      make("div", "facts", fact(job?.icon || "🔎", job?.name || "No career yet", job ? cash(R.salary(me)) + " every Pay Day" : "Pay Day pays nothing"),
-        fact(house?.icon || "🔑", house?.name || "No house yet", house ? "Sells for " + cash(R.sale(me)) : "You buy one on the way"),
-        fact("🏦", me.loans ? me.loans + (me.loans === 1 ? " loan" : " loans") : "No loans", me.loans ? "Owe " + cash(me.loans * R.loanRepay) + " at the end" : "Nothing owed"),
-        fact("⭐", me.moments + (me.moments === 1 ? " life moment" : " life moments"), me.moments ? "Secret value, opened at the end" : "Land on a star to collect one"),
-        fact("👪", me.kids ? me.kids + (me.kids === 1 ? " child" : " children") : me.spouse ? "Married" : "Just you so far", me.kids ? "Worth " + cash(me.kids * R.childBonus) + " at the end" : "Your family rides in the car")),
+      ...(me.home || d.current === d.seat && !d.busy && d.phase === "spin" && R.edition ? [] : [bank(me, false)]), ...life(me), ...lucky(me),
+      make("div", "facts", fact(job?.icon || (me.home ? "🌅" : "🔎"), job?.name || (me.home ? "Retired" : "No career yet"), job ? cash(R.salary(me)) + " every Pay Day" : me.home ? "No more Pay Days" : "Pay Day pays nothing"),
+        fact(house?.icon || "🔑", house?.name || (me.home || place.kind === "retire" ? "House sold" : "No house yet"), house ? (R.edition ? "Cost " + cash(house.price) + ". A spin sets the sale price" : "Sells for " + cash(R.sale(me))) : me.home || place.kind === "retire" ? "The money is in your cash" : "You buy one on the way"),
+        fact("⭐", me.moments + (me.moments === 1 ? " life moment" : " life moments"), me.moments ? "Worth " + cash(me.memories) + " at the end" : "Land on a star to collect one"),
+        fact("👪", me.kids ? me.kids + (me.kids === 1 ? " child" : " children") : me.spouse ? "Married" : "Just you so far", me.kids ? "Worth " + cash(me.kids * R.childBonus) + " at the end" : "Your family rides in the car"),
+        ...(R.edition ? [fact("🛡️", ["car","home"].filter(c => me.cover[c]).map(c => R.insurance[c].name).join(" and ") || "No insurance", "Covers accidents on the road ahead"),
+          fact("📈", me.shares.length ? "Share in " + me.shares.join(" and ") : "No share", "Pays " + cash(R.share.pays) + " when it is spun")] : [])),
       make("p", "where", me.home ? "Retired to " + R.retirement[me.home.dest].name + "." : R.places[place.lane].icon + " " + R.places[place.lane].name + " · " + place.name),
       make("div", "label", "Everyone else"), ...d.players.map((p, i) => [p, i]).filter(([, i]) => i !== d.seat).map(([p, i]) => {
         const row = make("div", "rival" + (i === d.current ? " now" : ""), make("b", "", p.name), make("strong", "", cash(p.cash)),
-          make("small", "", p.home ? "Retired to " + R.retirement[p.home.dest].name : [R.careers[p.career]?.name || "No career", R.houses[p.house]?.name || "no house", p.loans ? p.loans + (p.loans === 1 ? " loan" : " loans") : ""].filter(Boolean).join(" · ")));
+          make("small", "", p.home ? "Retired to " + R.retirement[p.home.dest].name : [R.careers[p.career]?.name || "No career", R.houses[p.house]?.name || "no house", p.lucky ? "lucky " + p.lucky : "", p.life ? p.life.total + " points" : ""].filter(Boolean).join(" · ")), ...(p.loans ? [make("em", "", "Owes " + cash(p.loans * R.loanRepay))] : []));
         row.style.setProperty("--tint", p.color);
         return row;
       }));
@@ -153,6 +195,7 @@ const roadPhone = (() => {
       key = fresh;
       sent = false;
       d = next;
+      R = GamesBoardRoads.use(d.edition);
       const mine = v => v && v.current === v.seat && !v.busy;
       if (before && mine(d) && !mine(before)) buzz(d.card ? [40,40,90] : 35);
       draw();

@@ -2,7 +2,7 @@
 // - Each lane below is a string, one letter per space, in travel order. Keep the order
 //   for saved matches: a save only stores positions, never names.
 //     S start    P pay day   A action card   R risky-road action card
-//     O life moment (a secret tile, opened at the end)
+//     O life moment (a memory to keep, counted at the end)
 //     B baby     T twins     L lawsuit       X trade careers
 //     G graduation (stop)    M marriage (stop)    H buy a house (stop)
 //     F fork in the road (stop)    E retirement choice (stop)    D retirement home
@@ -108,18 +108,22 @@ globalThis.RoadOfLifeData = (() => {
   };
 
   // Building the board once keeps the engine, table and tests in step.
-  const spaces = [], laneStart = {}, laneEnd = {};
-  for (const [name, lane] of Object.entries(lanes)) {
-    laneStart[name] = spaces.length;
-    [...lane.spaces].forEach((letter, k) => spaces.push({ id:spaces.length, kind:letters[letter],
-      lane:name, k, next:[], icon:scenes[name][k].split("|")[0], name:scenes[name][k].split("|")[1], ...(lane.dest !== undefined ? { dest:lane.dest } : {}) }));
-    laneEnd[name] = spaces.length - 1;
+  function build(lanes, scenes, letters) {
+    const spaces = [], laneStart = {}, laneEnd = {};
+    for (const [name, lane] of Object.entries(lanes)) {
+      laneStart[name] = spaces.length;
+      [...lane.spaces].forEach((letter, k) => spaces.push({ id:spaces.length, kind:letters[letter],
+        lane:name, k, next:[], icon:scenes[name][k].split("|")[0], name:scenes[name][k].split("|")[1], ...(lane.dest !== undefined ? { dest:lane.dest } : {}) }));
+      laneEnd[name] = spaces.length - 1;
+    }
+    for (const [name, lane] of Object.entries(lanes)) {
+      const last = spaces[laneEnd[name]];
+      last.next = lane.next.map(n => laneStart[n]);
+      for (let i = laneStart[name]; i < laneEnd[name]; i++) spaces[i].next = [i + 1];
+    }
+    return { spaces, laneStart, laneEnd };
   }
-  for (const [name, lane] of Object.entries(lanes)) {
-    const last = spaces[laneEnd[name]];
-    last.next = lane.next.map(n => laneStart[n]);
-    for (let i = laneStart[name]; i < laneEnd[name]; i++) spaces[i].next = [i + 1];
-  }
+  const { spaces, laneStart, laneEnd } = build(lanes, scenes, letters);
 
   // Salary is paid on every Pay Day passed or landed on. A degree is needed for the first deck.
   const careers = [
@@ -208,6 +212,6 @@ globalThis.RoadOfLifeData = (() => {
   ].map(([icon, text, value]) => ({ icon, text, value }));
 
   return { moments, startCash, loanUnit, loanRepay, tuitionLoans, giftPerTeam, lawsuit, childBonus,
-    arrivalBonus, retirement, kinds, letters, lanes, route, places, spaces, laneStart, laneEnd,
+    arrivalBonus, retirement, kinds, letters, lanes, route, places, spaces, laneStart, laneEnd, build,
     careers, houses, actions, risky };
 })();

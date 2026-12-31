@@ -80,6 +80,7 @@ jobs:
             seats: npm run seats
             reconnect: npm run reconnect
             repeat-moves: npm run repeat-moves
+            road-classic: npm run road-classic
             mafia: npm run mafia
             quiz-show: node tests/quiz-show.cjs
             trivial-chase: node tests/trivial-chase.cjs

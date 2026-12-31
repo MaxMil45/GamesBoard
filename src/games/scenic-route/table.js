@@ -38,6 +38,7 @@ function roadGlyph(ctx, kind, cx, cy, r, ink) {
   switch (kind) {
     case "payday": text("£", r * 2.1, 3); break;
     case "action": text("?", r * 2.1, 3); break;
+    case "tax": text("%", r * 1.9, 3); break;
     case "risky": text("!", r * 2.3, 3); break;
     case "moment":
       ctx.beginPath();
@@ -118,6 +119,7 @@ const roadEmoji = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-
 
 // One space: its own picture and name on its place's colour, with the kind of space in the corner.
 function roadFace(ctx, space, size) {
+  if (roadIsDay()) return roadClassicFace(ctx, space, size);
   const { kinds, places } = GamesBoardRoad, kind = kinds[space.kind];
   const color = space.kind === "action" ? places[space.lane].color : kind.color;
   ctx.save();
@@ -137,7 +139,7 @@ function roadFace(ctx, space, size) {
   ctx.font = Math.round(size * .42) + "px " + roadEmoji;
   ctx.fillText(space.icon, size * .5, size * .42);
   // Name strip: one line, or two when the name is long.
-  const words = space.name.split(" "), strip = size * .3;
+  const words = space.name.split(" "), strip = size * .35;
   ctx.fillStyle = "#0a0d18";
   ctx.fillRect(0, size - strip, size, strip);
   ctx.fillStyle = "#ffffff";
@@ -146,13 +148,13 @@ function roadFace(ctx, space, size) {
   while (px > size * .125 && !fits(space.name, px)) px -= 1;
   if (fits(space.name, px) || words.length < 2) {
     while (!fits(space.name, px)) px -= 1;
-    ctx.fillText(space.name, size / 2, size - strip / 2);
+    ctx.fillText(space.name, size / 2, size - strip * .55);
   } else {
     const lines = [words.slice(0, -1).join(" "), words.at(-1)];
     px = size * .14;
     while (!lines.every(line => fits(line, px))) px -= 1;
-    ctx.fillText(lines[0], size / 2, size - strip * .72);
-    ctx.fillText(lines[1], size / 2, size - strip * .27);
+    ctx.fillText(lines[0], size / 2, size - strip * .77);
+    ctx.fillText(lines[1], size / 2, size - strip * .37);
   }
   if (!["start","home"].includes(space.kind)) {
     ctx.beginPath();
@@ -187,13 +189,15 @@ function roadFaceAt(ctx, i, { cols, cell }) {
 // and the table takes over however many are done.
 let roadAhead = null;
 function roadPaintAhead() {
-  if (roadAhead || GamesBoardQuality.flat()) return;
+  if (roadAhead?.road === GamesBoardRoad || GamesBoardQuality.flat()) return;
+  // The other edition was chosen: its spaces look different, so start again.
+  if (roadAhead) roadAhead.canvas.width = roadAhead.canvas.height = 1;
   const sheet = roadSheet(), canvas = document.createElement("canvas");
   canvas.width = Math.round(sheet.width * sheet.share);
   canvas.height = Math.round(sheet.height * sheet.share);
   const pen = canvas.getContext("2d");
   if (sheet.share !== 1) pen.scale(sheet.share, sheet.share);
-  const mine = roadAhead = { canvas, sheet, done:0 };
+  const mine = roadAhead = { canvas, sheet, done:0, road:GamesBoardRoad };
   (function step() {
     if (roadAhead !== mine) return;
     // Left without starting: give the memory back.
@@ -210,14 +214,14 @@ function roadPaintAhead() {
 function roadTakeFaces(sheet) {
   const ahead = roadAhead;
   roadAhead = null;
-  return ahead && ahead.sheet.cell === sheet.cell && ahead.sheet.share === sheet.share ? ahead : null;
+  return ahead && ahead.road === GamesBoardRoad && ahead.sheet.cell === sheet.cell && ahead.sheet.share === sheet.share ? ahead : null;
 }
 
 // The wheel sits on an island in the lake. onEvent tells the screen what the car is passing.
 function roadTable(colors, onPick, onLost, onSpin) {
   const R = GamesBoardRoad, { spaces } = R, plan = R.layout(), land = roadLand(plan), layout = plan.map((p, i) => ({ ...p, y:land.rise[i], slope:land.slope[i] })), T = TableThree, { x:halfX, z:halfZ } = roadWorldSize;
   const CLOSE = 3.45;
-  const kit = GamesBoardTable.createScene(onLost, { width:69, height:28, yaw:0, elevation:.92, zoom:1.03, bounds:22.5, margin:.19, maxZoom:6, haze:"#232a52", mood:{ sun:0xffa765, power:3.1, sky:0x9aa6f0, ground:0x5a3b58, fill:1.05, room:.4, exposure:1.1, height:13 } });
+  const kit = GamesBoardTable.createScene(onLost, { width:69, height:28, yaw:0, elevation:.92, zoom:1.03, bounds:22.5, margin:.19, maxZoom:6, ...roadLight() });
   if (!kit) return null;
   try {
     return build();
@@ -232,7 +236,8 @@ function roadTable(colors, onPick, onLost, onSpin) {
     const low = document.body.classList.contains("low-power") ||
       (typeof localStorage !== "undefined" && localStorage.getItem("gamesboard:quality") === "Low");
     const texScale = low ? .5 : 1;
-    decal(scene, paint(roadSea), 240, 240, 0, -.03, 0);
+    decal(scene, paint(roadLight().sea), 240, 240, 0, -.03, 0);
+    if (roadIsDay()) roadClassicSea(kit);
     const map = print(Math.round(halfX * 2 * roadWorldSize.scale * texScale), Math.round(halfZ * 2 * roadWorldSize.scale * texScale), ctx => {
       if (texScale !== 1) ctx.scale(texScale, texScale);
       roadPlan(ctx, layout, false);
@@ -273,66 +278,72 @@ function roadTable(colors, onPick, onLost, onSpin) {
         yield;
       }
     }, { tv:faces.share });
-    const track = group(scene);
-    spaces.forEach((sp, i) => {
+    const track = group(scene), day = roadIsDay();
+    const cellAt = (i, u, v) => [(i % COLS + u) / COLS, 1 - (Math.floor(i / COLS) + 1 - v) / ROWS];
+    const outline = day ? roadClassicTrack(kit, track, layout, land, world.lean, sheet, cellAt, onPick) : null;
+    if (!day) spaces.forEach((sp, i) => {
       const a = layout[i], spot = group(track, a.x, a.y, a.z);
       spot.quaternion.copy(world.lean(i));
       const face = decal(spot, sheet, 1.22, 1.22, 0, .245, 0), uv = face.geometry.attributes.uv;
       face.rotation.z = -roadTilt(a.angle);
       for (let k = 0; k < uv.count; k++)
-        uv.setXY(k, (i % COLS + .01 + uv.getX(k) * .98) / COLS, 1 - (Math.floor(i / COLS) + .99 - uv.getY(k) * .98) / ROWS);
+        uv.setXY(k, ...cellAt(i, .01 + uv.getX(k) * .98, .01 + uv.getY(k) * .98));
       pickable(face, () => onPick(i));
     });
-    kit.fuse(track);
+    if (!day) kit.fuse(track);
     const marker = group(scene), glow = box(marker, "#ffb000", 1.52, .1, 1.52, 0, .16, 0, .04);
 
     // The wheel. Numbers 1–10 are painted clockwise from the top; the pointer sits at the top.
     const wheelX = .8, wheelZ = -2.2;
-    const wheelColors = ["#e4572e", "#f2c230", "#4cb86a", "#3b6fd6", "#8a4fd0", "#1fb5b0", "#ff6fa8", "#f58c3a", "#69c7ff", "#c4282d"];
-    const base = group(scene, wheelX, .02, wheelZ);
-    base.scale.setScalar(1.7);
-    disc(base, "#141824", 1.55, .22, 0, .11, 0, 1.6, 40);
-    disc(base, "#c9a56a", 1.42, .06, 0, .25, 0, 1.42, 40);
-    const wheel = group(base, 0, .3, 0);
-    const wheelFace = print(768, 768, ctx => {
-      ctx.fillStyle = "#fff3cf";
-      ctx.fillRect(0, 0, 768, 768);
-      // A cylinder cap maps world +z to the canvas' right and +x to its top.
-      ctx.translate(384, 384);
-      ctx.rotate(-Math.PI / 2);
-      for (let i = 0; i < 10; i++) {
-        ctx.save();
-        ctx.rotate(i * Math.PI / 5);
-        ctx.fillStyle = wheelColors[i];
+    const wheel = day ? roadClassicWheel(kit, wheelX, wheelZ, onSpin) : dialWheel();
+    function dialWheel() {
+      const wheelColors = ["#e4572e", "#f2c230", "#4cb86a", "#3b6fd6", "#8a4fd0", "#1fb5b0", "#ff6fa8", "#f58c3a", "#69c7ff", "#c4282d"];
+      const base = group(scene, wheelX, .02, wheelZ);
+      base.scale.setScalar(1.7);
+      disc(base, "#141824", 1.55, .22, 0, .11, 0, 1.6, 40);
+      disc(base, "#c9a56a", 1.42, .06, 0, .25, 0, 1.42, 40);
+      const wheel = group(base, 0, .3, 0);
+      const wheelFace = print(768, 768, ctx => {
+        ctx.fillStyle = "#fff3cf";
+        ctx.fillRect(0, 0, 768, 768);
+        // A cylinder cap maps world +z to the canvas' right and +x to its top.
+        ctx.translate(384, 384);
+        ctx.rotate(-Math.PI / 2);
+        for (let i = 0; i < 10; i++) {
+          ctx.save();
+          ctx.rotate(i * Math.PI / 5);
+          ctx.fillStyle = wheelColors[i];
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 369, -Math.PI / 2 - Math.PI / 10, -Math.PI / 2 + Math.PI / 10);
+          ctx.fill();
+          ctx.strokeStyle = "#fff3cf";
+          ctx.lineWidth = 7;
+          ctx.stroke();
+          ctx.fillStyle = i === 1 || i === 8 ? "#1b1308" : "#ffffff";
+          ctx.font = "bold 126px Arial";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(i + 1), 0, -279);
+          ctx.restore();
+        }
+        ctx.fillStyle = "#fff3cf";
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, 369, -Math.PI / 2 - Math.PI / 10, -Math.PI / 2 + Math.PI / 10);
+        ctx.arc(0, 0, 78, 0, tau);
         ctx.fill();
-        ctx.strokeStyle = "#fff3cf";
-        ctx.lineWidth = 7;
-        ctx.stroke();
-        ctx.fillStyle = i === 1 || i === 8 ? "#1b1308" : "#ffffff";
-        ctx.font = "bold 126px Arial";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(i + 1), 0, -279);
-        ctx.restore();
-      }
-      ctx.fillStyle = "#fff3cf";
-      ctx.beginPath();
-      ctx.arc(0, 0, 78, 0, tau);
-      ctx.fill();
-    });
-    const rim = mesh(wheel, new T.CylinderGeometry(1.3, 1.3, .1, 48), [paint("#fff3cf"), wheelFace, paint("#fff3cf")], 0, 0, 0);
-    disc(wheel, "#c9a56a", .2, .16, 0, .1, 0, .17, 20);
-    for (let i = 0; i < 20; i++) disc(base, i % 2 ? "#ffe59a" : "#ff6fa8", .045, .08, Math.cos(i * tau / 20) * 1.5, .25, Math.sin(i * tau / 20) * 1.5, .045, 8);
-    const pointer = group(base, 0, .46, -1.5);
-    const tip = mesh(pointer, new T.CylinderGeometry(0, .17, .5, 3), "#d52b2b", 0, 0, .12);
-    tip.rotation.x = Math.PI / 2;
-    box(pointer, "#d52b2b", .2, .12, .4, 0, 0, -.18, .03);
-    pickable(rim, () => onSpin?.());
-    pickable(base.children[0], () => onSpin?.());
-    kit.fuse(base, [wheel]);
+      });
+      const rim = mesh(wheel, new T.CylinderGeometry(1.3, 1.3, .1, 48), [paint("#fff3cf"), wheelFace, paint("#fff3cf")], 0, 0, 0);
+      disc(wheel, "#c9a56a", .2, .16, 0, .1, 0, .17, 20);
+      for (let i = 0; i < 20; i++) disc(base, i % 2 ? "#ffe59a" : "#ff6fa8", .045, .08, Math.cos(i * tau / 20) * 1.5, .25, Math.sin(i * tau / 20) * 1.5, .045, 8);
+      const pointer = group(base, 0, .46, -1.5);
+      const tip = mesh(pointer, new T.CylinderGeometry(0, .17, .5, 3), "#d52b2b", 0, 0, .12);
+      tip.rotation.x = Math.PI / 2;
+      box(pointer, "#d52b2b", .2, .12, .4, 0, 0, -.18, .03);
+      pickable(rim, () => onSpin?.());
+      pickable(base.children[0], () => onSpin?.());
+      kit.fuse(base, [wheel]);
+      return wheel;
+    }
     let wheelAngle = 0, wheelShown = false, lastSpin = null;
     function spinWheel(n, duration) {
       const target = ((n - 1) * Math.PI / 5), start = wheelAngle;
@@ -400,11 +411,20 @@ function roadTable(colors, onPick, onLost, onSpin) {
     let placed = false;
     function update({ players, current:active, highlight, spin }) {
       const positions = players.map(p => p.pos), chosen = layout[highlight];
-      marker.visible = !!chosen;
+      wheel.userData.mark?.(players, colors);      marker.visible = !!chosen;
       if (chosen) {
-        marker.position.set(chosen.x, chosen.y, chosen.z);
-        marker.quaternion.copy(world.lean(highlight));
-        glow.rotation.y = -roadTilt(chosen.angle);
+        // The ribbon's light has the shape of its space, and a stretch of road is already in its place.
+        const lit = outline?.(highlight), loose = !lit || lit.sign;
+        if (lit) {
+          if (glow.userData.own) glow.geometry.dispose();
+          glow.userData.own = true;
+          glow.geometry = lit.shape;
+          glow.position.y = lit.sign ? .16 : 0;
+        }
+        marker.position.set(...loose ? [chosen.x, chosen.y, chosen.z] : [0, 0, 0]);
+        marker.quaternion.identity();
+        if (loose) marker.quaternion.copy(world.lean(highlight));
+        glow.rotation.y = loose ? -roadTilt(chosen.angle) : 0;
       }
       cars.forEach((car, i) => {
         const p = players[i], pt = carPoint(p.pos, i, positions);
@@ -437,11 +457,16 @@ function roadTable(colors, onPick, onLost, onSpin) {
       for (const event of events) {
         if (event.spin) {
           path.push({ start:time, run:() => {
-            look({ x:wheelX, z:wheelZ }, 4.6);
+            look({ x:wheelX, z:wheelZ, y:day ? 1.5 : 0 }, day ? 4 : 4.6);
             spinWheel(event.spin, 1500 * pace);
           } });
           say({ spin:event.spin }, time + 1450 * pace);
           time += 2100 * pace;
+        } else if (event.lucky !== undefined || event.wager !== undefined || event.sold) {
+          // Classic: somebody's lucky number, a bet, or a house sold on the wheel.
+          say(event, time);
+          time += 1900;
+          say({ clear:true }, time);
         } else if (event.deck) {
           say(event, time);
           time += 2600;
@@ -499,7 +524,8 @@ function roadFlat(g, colors, inspect, highlight) {
   const ctx = canvas.getContext("2d");
   roadPlan(ctx, layout);
   const X = x => (x + halfX) * scale, Z = z => (z + halfZ) * scale, size = 1.24 * scale;
-  R.spaces.forEach(sp => {
+  if (roadIsDay()) roadClassicFlat(ctx, layout, X, Z, scale, highlight);
+  else R.spaces.forEach(sp => {
     const a = layout[sp.id];
     ctx.save();
     ctx.translate(X(a.x), Z(a.z));

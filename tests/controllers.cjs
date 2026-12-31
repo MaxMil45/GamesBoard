@@ -254,7 +254,7 @@ server.stderr.pipe(process.stderr);
     // Tuition is five loans. A card drawn on the way is random and can cost another, so ask the TV.
     const loans = await tv.evaluate(()=>s.match.players[0].loans);
     assert(loans>=5);
-    await phones[0].locator('.road .fact').filter({hasText:loans+' loans'}).waitFor();
+    await phones[0].locator('.road .bank.owing').filter({hasText:loans+' loans'}).waitFor();
     assert.deepEqual(await tv.evaluate(()=>[s.match.current,s.match.players[0].pos>0]),[1,true]);
     // A flick spins the wheel too, and every other choice has its own cards.
     await road(1,/College/).click();

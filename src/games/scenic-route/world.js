@@ -3,6 +3,12 @@
 const roadWorldSize = { x:23, z:16, scale:70 };
 // The world is seen at sundown: the ground is tinted by this colour, and roadSea is the open sea after the same tint.
 const roadDusk = "#a894ba", roadSea = "#1c4e80";
+// The Classic edition is seen at midday instead. The settings of the light, as createScene takes them, and the open sea.
+const roadLight = () => roadIsDay() ?
+  { sea:"#1496c8", haze:"#7fcfee", mood:{ sun:0xfff5df, power:2.4, sky:0xcfe6ff, ground:0x7f9a68, fill:.95, room:.34, exposure:.96, height:18 } } :
+  { sea:roadSea, haze:"#232a52", mood:{ sun:0xffa765, power:3.1, sky:0x9aa6f0, ground:0x5a3b58, fill:1.05, room:.4, exposure:1.1, height:13 } };
+// Where the name of each place stands, as x, z, width and height.
+const roadNameSpots = { college:[-16.05, -4.72, 2.5, .62], road1:[-5.75, -6.95, 2.6], road2:[13.35, -9.45, 2.5], road3:[16.65, -1.6, 2.1], risky:[5.75, 2.95, 2, .65], family:[6.75, 14.75, 2.3], road4:[-5.05, 14.75, 2.3], meadow:[-18.7, 5.45, 1.5, .5], summit:[-20.6, 1.2, 1.6, .5] };
 // Both ends of the cable car, as [x, y, z] above the ground there.
 const roadCable = [[17.2, 1.25, -.15], [14.3, 4.55, 1.75]];
 
@@ -107,7 +113,8 @@ function roadPlan(ctx, layout, flat = true) {
     ctx.fill();
   };
   // The sea, then the island with a wavering shore: shallows, sand and grass.
-  ctx.fillStyle = "#2b86ad";
+  const day = roadIsDay(), sea = day ? roadShallows : "#2b86ad", grass = day ? "#62b83e" : "#79c25c", pool = day ? "#1fa0d0" : "#3f9fc0";
+  ctx.fillStyle = sea;
   ctx.fillRect(0, 0, w, h);
   const shore = inset => {
     ctx.beginPath();
@@ -117,7 +124,7 @@ function roadPlan(ctx, layout, flat = true) {
       ctx.lineTo(X(Math.sign(c) * Math.abs(c) ** power * (22.6 - inset) * wave), Z(Math.sign(s) * Math.abs(s) ** power * (15.7 - inset) * wave));
     }
   };
-  for (const [inset, color] of [[-.1, "#58b4c9"], [.2, "#9ddcd8"], [.45, "#f0d9a0"], [.9, "#79c25c"]]) {
+  for (const [inset, color] of [[-.1, day ? "#5fcfe6" : "#58b4c9"], [.2, day ? "#b5f0ee" : "#9ddcd8"], [.45, "#f0d9a0"], [.9, grass]]) {
     shore(inset);
     ctx.fillStyle = color;
     ctx.fill();
@@ -144,14 +151,14 @@ function roadPlan(ctx, layout, flat = true) {
   ctx.save();
   shore(.9);
   ctx.clip();
-  ground("college", "#8ecb68", 2.6, [[-15.7,-7.2,4.2,3.6]]);
-  ground("career", "#c3bdb4", 3.4, [[-15,-14,4.6,1.6]]);
-  ground("road1", "#aab4c0", 3.6, [[-6.7,-8.8,2.4,1.6],[0,-9,2.4,1.6],[7,-8.8,2.4,1.6],[-3.4,-13,3,2],[3.4,-13,3,2],[9,-13.4,2,1.6],[-9,-13.4,2,1.6]]);
-  ground("road2", "#9bd05a", 4, [[15.5,-7.4,4,3.4],[15.4,-3,2.4,2]]);
+  ground("college", day ? "#76c94c" : "#8ecb68", 2.6, [[-15.7,-7.2,4.2,3.6]]);
+  ground("career", day ? "#a9c26b" : "#c3bdb4", 3.4, [[-15,-14,4.6,1.6]]);
+  ground("road1", day ? "#7fbb4c" : "#aab4c0", 3.6, [[-6.7,-8.8,2.4,1.6],[0,-9,2.4,1.6],[7,-8.8,2.4,1.6],[-3.4,-13,3,2],[3.4,-13,3,2],[9,-13.4,2,1.6],[-9,-13.4,2,1.6]]);
+  ground("road2", day ? "#8dcc43" : "#9bd05a", 4, [[15.5,-7.4,4,3.4],[15.4,-3,2.4,2]]);
   ground("road3", "#eef5fb", 4.2, [[14.6,1.8,3.2,2.6],[21,3,1.8,5]]);
   ground("risky", "#e8a45e", 3.4, [[7,3.6,6,2.4]]);
-  ground("family", "#a6e3b4", 3.6, [[8,10,8,2]]);
-  ground("road4", "#f3dda6", 3, [[-10,14.2,3,1.4],[-17,9.8,2.6,2]]);
+  ground("family", day ? "#69c653" : "#a6e3b4", 3.6, [[8,10,8,2]]);
+  ground("road4", day ? "#8bc850" : "#f3dda6", 3, [[-10,14.2,3,1.4],[-17,9.8,2.6,2]]);
   // Speckled turf and drifting tone keep large areas from looking flat.
   for (let i = 0; i < 1500; i++) {
     const x = (rnd() - .5) * 43, z = (rnd() - .5) * 29;
@@ -295,12 +302,12 @@ function roadPlan(ctx, layout, flat = true) {
   ctx.save();
   shore(.1);
   ctx.clip();
-  flow(roadRivers.river, [1.5, "#f0d9a0"], [1.15, "#7accd6"], [.8, "#3f9fc0"]);
+  flow(roadRivers.river, [1.5, "#f0d9a0"], [1.15, day ? "#6fd3e8" : "#7accd6"], [.8, pool]);
   ctx.restore();
   // The lake in the middle of the world, with an island for the wheel.
   blob(.8, -2.2, 7.6, 4.15, "#f0d9a0");
-  blob(.8, -2.2, 7.3, 3.9, "#7accd6");
-  blob(.8, -2.2, 6.7, 3.45, "#3f9fc0");
+  blob(.8, -2.2, 7.3, 3.9, day ? "#8fe3ee" : "#7accd6");
+  blob(.8, -2.2, 6.7, 3.45, pool);
   ctx.strokeStyle = "#c6f0f1aa";
   ctx.lineWidth = 3;
   for (let i = 0; i < 26; i++) {
@@ -310,29 +317,31 @@ function roadPlan(ctx, layout, flat = true) {
     ctx.stroke();
   }
   blob(.8, -2.2, 3.35, 3.05, "#f0d9a0");
-  blob(.8, -2.2, 3.1, 2.8, "#79c25c");
+  blob(.8, -2.2, 3.1, 2.8, grass);
   // The river runs out of the lake, and a stream falls from the mountains.
-  line("#3f9fc0", 1, [[-1.6,.3],[-2.3,1.6],[-2.9,3]]);
+  line(pool, 1, [[-1.6,.3],[-2.3,1.6],[-2.9,3]]);
   flow(roadRivers.ravine, [1.6, "#8d99ad"], [1.1, "#a8e4f0"], [.7, "#5cb8d6"]);
   // Sundown falls over all of it, then the lamps along the road light the ground beside them.
   ctx.save();
-  ctx.globalCompositeOperation = "multiply";
-  ctx.fillStyle = roadDusk;
-  ctx.fillRect(0, 0, w, h);
-  ctx.globalCompositeOperation = "lighter";
-  for (const { x, z } of layout) {
-    const pool = ctx.createRadialGradient(X(x), Z(z), .6 * u, X(x), Z(z), 2.1 * u);
-    pool.addColorStop(0, "#ffb45a4a");
-    pool.addColorStop(1, "#ffb45a00");
-    ctx.fillStyle = pool;
-    ctx.fillRect(X(x - 2.1), Z(z - 2.1), 4.2 * u, 4.2 * u);
+  if (!day) {
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = roadDusk;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "lighter";
+    for (const { x, z } of layout) {
+      const pool = ctx.createRadialGradient(X(x), Z(z), .6 * u, X(x), Z(z), 2.1 * u);
+      pool.addColorStop(0, "#ffb45a4a");
+      pool.addColorStop(1, "#ffb45a00");
+      ctx.fillStyle = pool;
+      ctx.fillRect(X(x - 2.1), Z(z - 2.1), 4.2 * u, 4.2 * u);
+    }
   }
   ctx.restore();
   // Lava makes its own light.
   flow(roadRivers.lava, [1.7, "#5a2a22"], [1.15, "#e0421c"], [.75, "#ff8a2a"], [.3, "#ffe08a"]);
   // Bed of the road, for the flat board.
   ctx.lineCap = ctx.lineJoin = "round";
-  if (flat) for (const [width, color] of [[1.95, "#00000022"], [1.75, "#c9a56a"], [1.55, "#2a2e3c"]]) {
+  if (flat && !day) for (const [width, color] of [[1.95, "#00000022"], [1.75, "#c9a56a"], [1.55, "#2a2e3c"]]) {
     ctx.lineWidth = width * u;
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -358,7 +367,9 @@ function roadPlan(ctx, layout, flat = true) {
 
 // One name board: cream letters on dark enamel, in its place's colour.
 function roadBoard(ctx, icon, text, color, w, h) {
-  ctx.fillStyle = "#101524";
+  // By day boards are pale, except the ones that point the way.
+  const pale = roadIsDay() && !/[←→↑↓]/.test(text);
+  ctx.fillStyle = pale ? "#fff9e8" : "#101524";
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = color;
   ctx.lineWidth = h * .09;
@@ -371,7 +382,7 @@ function roadBoard(ctx, icon, text, color, w, h) {
   const full = ctx.measureText(text).width, fit = Math.min(1, room / full);
   if (fit < 1) font(h * .62 * fit);
   const start = (w - full * fit - mark) / 2;
-  ctx.fillStyle = "#fff3cf";
+  ctx.fillStyle = pale ? "#203653" : "#fff3cf";
   ctx.fillText(text, start + mark, h * .53);
   if (icon) {
     ctx.font = h * .5 + "px " + roadEmoji;
@@ -386,7 +397,10 @@ function roadWorld(kit, layout, land) {
   // Paint loses some colour and light at sundown. Windows and lamps, in these pale yellows, are lit instead.
   const lamps = ["#ffe59a","#fff0b0"], graded = new Map();
   const lampLight = new T.MeshStandardMaterial({ color:"#ffd58a", emissive:"#ffb347", emissiveIntensity:1.5 });
+  const day = roadIsDay();
   const dusk = color => {
+    // By day paint keeps its colour, and windows and lamps only catch the sky.
+    if (day) return lamps.includes(color) ? "#cdeefb" : color;
     if (!graded.has(color)) {
       const tone = new T.Color(color), { h, s, l } = tone.getHSL({ h:0, s:0, l:0 });
       graded.set(color, "#" + tone.setHSL(h, s * .82, l * .8).getHexString());
@@ -400,7 +414,7 @@ function roadWorld(kit, layout, land) {
     frame.add(piece);
     piece.updateWorldMatrix(true, false);
     shape.applyMatrix4(piece.matrixWorld);
-    (lamps.includes(color) ? glows : parts).push({ shape, color:dusk(color), x:0, y:0, z:0 });
+    (!day && lamps.includes(color) ? glows : parts).push({ shape, color:dusk(color), x:0, y:0, z:0 });
   };
   const box = (color, w, h, d, x, y, z, ...turn) => add(new T.BoxGeometry(w, h, d), color, x, y, z, ...turn);
   const disc = (color, r, h, x, y, z, top = r, sides = 14, ...turn) => add(new T.CylinderGeometry(top, r, h, kit.tv ? Math.min(sides, r < .1 ? 5 : r < .5 ? 7 : r < 1.2 ? 12 : 24) : sides), color, x, y, z, ...turn);
@@ -437,7 +451,11 @@ function roadWorld(kit, layout, land) {
     if (glows.length) kit.bake(scene, glows, lampLight).castShadow = false;
     kit.bake(scene, parts);
   });
+  // Classic's stop signs and homes are wider than a space, and need more room.
+  const signs = day ? layout.filter((p, i) => GamesBoardRoad.spaces[i].kind === "home" || GamesBoardRoad.kinds[GamesBoardRoad.spaces[i].kind].stop) : [];
   const free = (x, z, room) => layout.every(p => Math.hypot(p.x - x, p.z - z) > room + .85) &&
+    (!day || !Object.values(roadNameSpots).some(([sx, sz, w]) => Math.abs(sx - x) < w / 2 + .35 + room && z > sz - .3 && z < sz + 1.8 + room)) &&
+    signs.every(p => Math.hypot(p.x - x, (p.z - z) * (z > p.z ? .65 : 1)) > room + 1.35) &&
     sites.every(([sx, sz, r]) => Math.hypot(sx - x, sz - z) > r + room);
   // Trees and the like must not stand between a space and the people on the sofa.
   const inTheWay = (x, z, room) => room >= .25 && layout.some(p => Math.abs(p.x - x) < 1.1 && z > p.z && z - p.z < 2);
@@ -543,7 +561,8 @@ function roadWorld(kit, layout, land) {
   district(() => {
     for (const sp of spaces) {
       const a = layout[sp.id], y = land.rise[sp.id], [road, kerb] = surfaces[sp.lane];
-      at(a.x, a.z, 0, () => {
+      // Classic lays its own road: see roadClassicTrack.
+      if (!day) at(a.x, a.z, 0, () => {
         frame.quaternion.copy(lean(sp.id));
         disc(kerb, .85, .3, 0, -.07, 0, .85, 22);
         disc(road, .76, .3, 0, -.03, 0, .76, 22);
@@ -551,18 +570,20 @@ function roadWorld(kit, layout, land) {
       }, 0, 1, y);
       for (const n of sp.next) {
         const b = layout[n], climb = land.rise[n] - y, flat = Math.hypot(b.x - a.x, b.z - a.z), len = Math.hypot(flat, climb);
-        const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, [slab, edge, bars] = surfaces[spaces[n].lane];
-        at(x, z, 0, () => {
+        const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, [slab, edge, bars] = surfaces[spaces[n].lane], rail = day ? "#d93a2b" : edge;
+        if (!day || crossing(x, z)) at(x, z, 0, () => {
           frame.rotation.z = Math.atan2(climb, flat);
-          box(edge, len, .3, 1.7, 0, -.04, 0);
-          box(slab, len, .3, 1.52, 0, -.038, 0);
           const count = Math.max(3, bars.length);
-          for (let i = 0; i < count; i++) box(bars[i % bars.length], .34 / count, .02, 1.4, (i - (count - 1) / 2) * .42 / count, .114, 0);
+          if (!day) {
+            box(edge, len, .3, 1.7, 0, -.04, 0);
+            box(slab, len, .3, 1.52, 0, -.038, 0);
+            for (let i = 0; i < count; i++) box(bars[i % bars.length], .34 / count, .02, 1.4, (i - (count - 1) / 2) * .42 / count, .114, 0);
+          }
           if (!crossing(x, z)) return;
           // A bridge: rails, posts with lanterns, and an arch below that shows on the near side.
           for (const s of [-1, 1]) {
-            box(edge, 1.7, .07, .08, 0, .44, s * .84);
-            for (const k of [-1, 0, 1]) box(edge, .1, .42, .1, k * .75, .28, s * .84);
+            box(rail, 1.7, .07, .08, 0, .44, s * .84);
+            for (const k of [-1, 0, 1]) box(rail, .1, .42, .1, k * .75, .28, s * .84);
             for (const k of [-1, 1]) ball("#ffe59a", .1, k * .75, .56, s * .84);
             for (let i = 0; i < 7; i++) {
               const t = (i + .5) / 7 * Math.PI;
@@ -582,7 +603,8 @@ function roadWorld(kit, layout, land) {
     if (!wording.includes(key)) wording.push(key);
     at(x, z, 0, () => {
       box(color, w + .1, w / 4 + .1, .07, 0, y, 0, -lean);
-      if (posts) for (const s of [-1, 1]) box("#4a3324", .09, y + w / 12, .09, s * w * .38, (y + w / 12) / 2, -.08);
+      const post = day ? y : y + w / 12;
+      if (posts) for (const s of [-1, 1]) box("#4a3324", .09, post, .09, s * w * .38, post / 2, -.08);
       const face = new T.Mesh(new T.PlaneGeometry(w, w / 4));
       face.position.set(0, y + Math.sin(lean) * .04, Math.cos(lean) * .04);
       face.rotation.x = -lean;
@@ -593,7 +615,7 @@ function roadWorld(kit, layout, land) {
     }, turn);
   }
   // The name of a place, on two posts.
-  const nameBoard = (lane, x, z, w, y = .75) => sign(places[lane].name.toUpperCase(), x, y, z, w, { icon:places[lane].icon, color:places[lane].color, posts:true });
+  const nameBoard = (lane, [x, z, w, y = .75] = roadNameSpots[lane]) => sign(places[lane].name.toUpperCase(), x, day ? lane === "road3" ? 2.1 : Math.max(y, y < .6 ? 1.05 : 0) : y, z, w, { icon:places[lane].icon, color:places[lane].color, posts:true });
   // A hoop of short bars, standing up and facing the camera.
   const hoop = (color, r, thick, x, y, z, n = 16) => {
     for (let i = 0; i < n; i++) {
@@ -637,6 +659,8 @@ function roadWorld(kit, layout, land) {
     sites.push([x, z, .7], [(x + nx) / 2, (z + nz) / 2, .7]);
   });
   sites.push([-8.75, -4.25, 2.6]);
+  // By day so are the duck pond, which is dug after the first trees are planted, and the ground in front of it.
+  if (day) sites.push([-20.55, 5.35, .7], [-20.55, 6.4, .7]);
   // Town Gate: a stone arch over the start, and two big boards for the first choice.
   district(() => {
     at(-20.6, -12.9, 1.3, () => {
@@ -771,7 +795,7 @@ function roadWorld(kit, layout, land) {
       ball("#3f9c86", .44, 0, 3.66, -.45, 2);
       disc("#ffd447", .06, .5, 0, 4.25, -.45, 0, 8);
     });
-    nameBoard("college", -16.05, -4.72, 2.5, .62);
+    nameBoard("college");
     sites.push([-16, -4.8, 1.2]);
     // The founder stands in the middle of the lawn with a fountain round their feet.
     at(-15.7, -6.25, .55, () => {
@@ -1024,7 +1048,7 @@ function roadWorld(kit, layout, land) {
       person("#20242e", -.12, 1.3);
       person("#ffffff", .12, 1.3);
     });
-    nameBoard("road1", -5.75, -6.95, 2.6);
+    nameBoard("road1");
     sites.push([-5.7, -7, 1.3]);
     for (const [x, z] of [[-2,-7.1],[.8,-7.1],[3.3,-7],[7.8,-7.2]]) at(x, z, .2, lamp);
     // Honeymoon: a plane climbing away over a heart of roses.
@@ -1125,7 +1149,7 @@ function roadWorld(kit, layout, land) {
     }, .1));
     at(21.5, -3.1, .6, house("#fff1d2", "#2f7d8a"), -.2, .85);
     sign("FOR SALE", 21.3, .5, -1.75, 1.1, { icon:"🏡", color:"#4cb86a", posts:true });
-    nameBoard("road2", 13.35, -9.45, 2.5);
+    nameBoard("road2");
     sites.push([13.3, -9.5, 1.3], [21.3, -1.8, .5]);
     scatter(7, 11, 18, -8.7, -4.5, .24, () => disc("#e2bd55", .22, .36, 0, .22, 0, .22, 14, Math.PI / 2));
     scatter(4, 11, 15.5, -8.5, -5, .24, sheep);
@@ -1201,7 +1225,7 @@ function roadWorld(kit, layout, land) {
       disc("#222b3a", .12, .03, 0, .57, 0);
       disc("#222b3a", .08, .14, 0, .64, 0);
     };
-    nameBoard("road3", 16.65, -1.6, 2.1);
+    nameBoard("road3");
     sites.push([16, -1.4, 1.2]);
     // The fork: two boards on one tall post.
     at(21.35, 9.1, .9, () => {
@@ -1324,7 +1348,7 @@ function roadWorld(kit, layout, land) {
       [.3,.45,.4,.75,1.05].forEach((h, i) => box(i === 2 ? "#d8342c" : "#35c27a", .16, h, .16, -.4 + i * .2, h / 2, 0));
       box("#ffd447", 1, .05, .05, 0, .95, .12, 0, 0, .55);
     });
-    nameBoard("risky", 5.75, 2.95, 2, .65);
+    nameBoard("risky");
     sites.push([6, 3, 1]);
     // A sandstone wall keeps the sand out of the funfair, strung with fairground lights.
     [[-.1,8.35],[1,8.35],[2.1,8.4],[3.2,8.6],[4.3,8.75],[5.4,8.75],[6.5,8.85],[7.6,8.85],[8.7,8.85],[9.8,9],[10.9,9.05],[12,8.9],[13.1,8.75],[14.2,8.9],[15.1,9.35]].forEach(([x, z], i, all) => {
@@ -1476,7 +1500,7 @@ function roadWorld(kit, layout, land) {
       person("#69c7ff", .3, 0, .55);
     }, 0, .9);
     pram("#ff86c8", 20.9, 10.7);
-    nameBoard("family", 6.75, 14.75, 2.3);
+    nameBoard("family");
     sites.push([6.7, 14.7, 1.1]);
     const flags = ["#e4572e","#ffd447","#3b6fd6","#4cb86a","#ff6fa8"];
     scatter(12, 1, 21.6, 9.4, 15, .16, () => {
@@ -1648,7 +1672,7 @@ function roadWorld(kit, layout, land) {
         for (const s of [-1, 1]) ball(r, w * .16, x + s * w * .16, w * .88, z, 0);
       }
     }, .2);
-    nameBoard("road4", -5.05, 14.75, 2.3);
+    nameBoard("road4");
     sites.push([-5, 14.7, 1.1]);
     for (const leaf of ["#e08a2a","#cf5a2e","#e2b13c"]) scatter(3, -13, -9.8, 3.8, 6.6, .33, tree(leaf));
     scatter(10, -22, -3, 5, 15, .3, palm);
@@ -1691,7 +1715,7 @@ function roadWorld(kit, layout, land) {
         box("#ff8a3a", .06, .02, .03, x + .16, .2, z);
       }
     });
-    nameBoard("meadow", -18.7, 5.45, 1.5, .5);
+    nameBoard("meadow");
     sites.push([-18.7, 5.7, 1.2]);
     at(-20.85, -.75, 1.5, () => {
       // Summit Estate: terraces, turrets and a staircase.
@@ -1721,7 +1745,7 @@ function roadWorld(kit, layout, land) {
       box("#ffe59a", .6, .08, .31, -.05, .33, 0);
       wheels(.08, .4, .16);
     }, .1);
-    nameBoard("summit", -20.6, 1.2, 1.6, .5);
+    nameBoard("summit");
     sites.push([-20.6, 1.2, .8], [-19.6, 1.3, .6]);
     scatter(4, -22, -17.5, 1.5, 6.4, .28, tree("#5bb06a"));
     scatter(5, -13, -6, -6, 1, .33, tree("#4f9c4a"));
@@ -1729,6 +1753,23 @@ function roadWorld(kit, layout, land) {
     scatter(22, -22, 22, -15, 15, .14, flower);
     // Fireflies.
     scatter(26, -21, 21, -10, 14, .1, () => ball("#ffe59a", .05, 0, .7 + rnd() * .7, 0, 0));
+  });
+
+  // By day the open ground fills up with woods in every green, a few autumn trees, and homes among them.
+  if (day) district(() => {
+    for (const [wall, roof] of [["#fff6e4","#c8412f"],["#f3e3c3","#3d5f9e"],["#ffffff","#4a5568"],["#ffe9c9","#8a4a2f"]]) {
+      scatter(3, -21, 9, -7, 1.5, .62, house(wall, roof));
+      scatter(3, -20, -5, 3, 14, .62, house(wall, roof));
+      scatter(1, 9, 21, -9, -1, .62, house(wall, roof));
+    }
+    for (const leaf of ["#3f9440","#57ad3f","#2f7f43","#7cbf3a","#d9902f","#c4562f"]) {
+      const many = leaf < "#a" ? 1 : .4;
+      scatter(Math.round(12 * many), -21.4, 9, -5.6, 2, .28, tree(leaf));
+      scatter(Math.round(12 * many), -21, -4, 3, 14.4, .28, tree(leaf));
+      scatter(Math.round(8 * many), 1, 21.4, 9, 14.4, .28, tree(leaf));
+      scatter(Math.round(6 * many), 9, 21.4, -14, -2, .28, tree(leaf));
+    }
+    scatter(16, -21, 9, -7.5, 2, .2, () => { bush(0, 0); bush(.24, .1, .16, "#57ad3f"); });
   });
 
   // Out at sea: islets, boats, a whale and a line of buoys, so the world does not stop at the beach.

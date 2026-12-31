@@ -20,6 +20,10 @@
 .road .spin i {position:absolute;top:0;left:calc(50% - 16px);width:32px;height:50%;padding-top:5px;transform-origin:50% 100%;font:normal 21px Harbour,sans-serif;color:#fff;text-shadow:0 1px 3px #000}
 .road .spin b {position:relative;box-shadow:0 0 0 5px #fff3cf}
 .road .spin:disabled {opacity:1}
+/* Classic: the same wheel as on the TV, with a ring round every number that pays somebody */
+.road .classic {background:conic-gradient(from -18deg,#f7c51e 0 10%,#f58a1f 0 20%,#e8402f 0 30%,#e8479c 0 40%,#9a4fd0 0 50%,#3f63d8 0 60%,#29a3e8 0 70%,#18a99a 0 80%,#38ab4b 0 90%,#9ccb2e 0)}
+.road .spin i.held {width:34px;left:calc(50% - 17px)}
+.road .spin i.held::after {content:"";display:block;width:16px;height:16px;margin:1px auto 0;border-radius:50%;border:2px solid #fff;background:var(--owner)}
 .road .soft {color:var(--soft)}
 /* The road ahead: one tile for every number the wheel can give */
 .road .ahead {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:10px;border-radius:18px;background:#2a3036 repeating-linear-gradient(90deg,#fff3cf66 0 14px,transparent 0 28px) 0 50%/100% 3px no-repeat}
@@ -27,6 +31,10 @@
 .road .tile small {position:absolute;top:2px;left:6px;color:#3f565e;font-weight:800;font-size:13px}
 .road .tile i {font:normal 25px/1.2 system-ui,sans-serif}
 .road .tile b {font-size:10.5px;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere}
+.road .tile.good {background:#d6f5df}
+.road .tile.bad {background:#ffd3d3}
+.road .tile em {font-style:normal;font-weight:900;font-size:12px;color:#0f6a38}
+.road .tile.bad em {color:#b3121c}
 .road .tile.stop {background:#c4282d;color:#fff;border-color:#fff}
 .road .tile.stop small {color:#fff}
 .road .hint {margin-top:-6px;font-weight:700}
@@ -35,15 +43,33 @@
 .road .car .empty {background:#0000003d;box-shadow:none}
 .road .going {animation:road-spin .5s linear infinite}
 @keyframes road-spin {to {transform:rotate(360deg)}}
-.road .drawn {padding:14px 16px;border-radius:16px;background:#fffdf7;border-left:9px solid #2f9e6a}
-.road .drawn.bad {border-color:#c4282d}
-.road .drawn strong {display:block;margin-top:6px;color:#1f7a48;font:28px Harbour,sans-serif}
-.road .drawn.bad strong {color:#b01c22}
-.road .drawn.memory {border-color:#5d9a2a;background:#f1fae2;text-align:center}
-.road .memory i {display:block;font:normal 60px/1.2 system-ui,sans-serif}
-.road .memory strong {color:#40701a}
-.road .drawn small {color:#3f565e;font-weight:700}
-.road .drawn p {color:#14272e;font-size:18px;font-weight:650}
+/* A drawn card is green all over for good news and red all over for bad. */
+.road .drawn {--ink:#0f6a38;padding:16px;border-radius:18px;border:4px solid #fff;background:linear-gradient(#2bab5f,#127a41);color:#fff;text-align:center}
+.road .drawn.bad {--ink:#b3121c;background:linear-gradient(#e5303a,#a50f19)}
+.road .drawn.memory {--ink:#7a4a00;background:linear-gradient(#ffd75e,#f0a51f);color:#2c1c00}
+.road .drawn small {display:block;color:inherit;font-weight:900;font-size:16px;letter-spacing:.06em;text-transform:uppercase}
+.road .drawn i {display:block;font:normal 56px/1.25 system-ui,sans-serif}
+.road .drawn p {color:inherit;font-size:18px;font-weight:650}
+.road .drawn b {display:block;margin-top:6px}
+.road .drawn strong {display:block;margin-top:12px;padding:8px;border-radius:10px;background:#fff;color:var(--ink);font:26px/1.15 Harbour,sans-serif}
+/* The bank: red while money is owed */
+.road .bank {display:grid;gap:10px;padding:14px 16px;border-radius:18px;background:var(--card);border:3px solid #2f9e6a}
+.road .bank.owing {background:#7d1219;border-color:#ff6b70}
+.road .bank > b {font:24px/1.15 Harbour,sans-serif}
+.road .bank p {color:#fff}
+.road .bank div {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.road .bank button {min-height:56px;background:#fffdf7;color:#14272e;font-weight:800}
+.road .bank button:disabled {opacity:.45}
+.road .rival em {justify-self:start;padding:2px 10px;border-radius:99px;background:#c4212c;color:#fff;font-style:normal;font-weight:800;font-size:14px}
+.road .numbers {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.road .numbers button {min-height:58px;background:#fffdf7;color:#14272e;font:24px Harbour,sans-serif}
+.road .lucky {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center;padding:10px 14px;border-radius:16px;background:var(--card)}
+.road .lucky strong {grid-row:span 2;display:grid;place-items:center;width:52px;aspect-ratio:1;border-radius:50%;background:var(--me);color:#0d1a24;font:28px Harbour,sans-serif}
+.road .life {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px;border-radius:16px;background:var(--card);text-align:center}
+.road .life i {font:normal 24px/1.2 system-ui,sans-serif}
+.road .life b {display:block;font:24px/1.1 Harbour,sans-serif}
+.road .life small {font-size:13px}
+.road .life p {grid-column:1/-1;font-weight:800}
 .road .purse {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:14px 16px;border-radius:18px;background:var(--card);border-left:7px solid var(--me)}
 .road .purse strong {font:38px/1.15 Harbour,sans-serif}
 .road .purse span {color:var(--soft)}

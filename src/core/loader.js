@@ -11,7 +11,7 @@ const GamesBoardLoader = (() => {
     files("bright-sparks", ["board-data", "questions", "more-questions", "engine", "src/games/harbour-street/flags.js", "formats", "show", "stage", "show-play", "play"], ["table"]),
     files("harbour-street", ["board-data", "flags", "engine", "src/core/strategy.js", "play"],
       [G + "crown-isles/map.js", "landmarks", "takeover", "metropolis", "streets", "table"]),
-    files("scenic-route", ["board-data", "engine", "play"], ["world", "table"]),
+    files("scenic-route", ["board-data", "classic-data", "engine", "play"], ["world", "classic-table", "table"]),
     files("crown-isles", ["board-data", "lost-data", "orbit", "engine", "map", "lost-map", "src/core/strategy.js", "battle", "play"], ["lost-art", "world-art", "table"]),
     files("odd-one-in", ["creatures", "faces", "questions", "engine", "photos", "play"]),
     files("sonar-sweep", ["board-data", "engine", "play"], ["table"]),
@@ -19,6 +19,7 @@ const GamesBoardLoader = (() => {
     files("mafia", ["engine", "town", "play"]),
   ];
   games.forEach((game, i) => game.setup.push("src/core/box-art/" + i + ".js"));
+  games[3].setup.push("src/core/box-art/3-classic.js");
 
   const loading = new Map(), done = new Set();
   function file(src) {

@@ -1,5 +1,15 @@
 # Changelog
 
+## Two editions of The Road of Life
+
+- **Our edition or Classic.** Pick one on the setup page. Classic keeps the same world with traditional rules: an event on every space, wage cards, job fees, insurance, shares, tax, and prices on the traditional scale.
+- **Lucky numbers.** In Classic every job has a number on the wheel. Spin a rival's number and you pay them £10,000.
+- **Hearts, learning and skills.** Switch this on in Classic to win on points for a full life, instead of on cash alone.
+- **Good news is green and bad news is red**, on the big screen and on phones.
+- **Loans stand out.** What you owe is in red on the big screen and on every phone, with buttons to borrow or repay.
+- **No more question marks.** Life moments show what they are worth, in both editions.
+- **Classic has its own look.** Midday light, its own cover, a bright ribbon of road with white edges, picture spaces, red stop signs and a tall white wheel. Our edition keeps its sundown.
+
 ## Pictures, tricks and bets
 
 - **Quick Fire is a game show round.** Every question is a different kind: a picture that zooms out, a flag under tiles, a word hidden in pictures, true or false, or answers that come out one by one. Call the Topic and Stop, Thief! use them too.

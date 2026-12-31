@@ -357,9 +357,21 @@ function roadSkill() {
   return Number.isInteger(n) && n >= 0 && n < 4 ? n : 1;
 }
 const roadQuick = () => localStorage.getItem("strategy:3pace") === "1";
+const roadEdition = () => localStorage.getItem("strategy:3edition") === "classic" ? "classic" : "scenic";
+// How a Classic match is won: on money alone, or on points for a full life.
+const roadGoal = () => localStorage.getItem("strategy:3goal") === "life" ? "life" : "rich";
 function roadSetup() {
-  const skill = roadSkill(), quick = roadQuick();
-  return row(btn("Driving · " + (quick ? "Quick" : "Full"), () => {
+  const skill = roadSkill(), quick = roadQuick(), edition = roadEdition();
+  GamesBoardRoads.use(edition);
+  const choose = (id, title, about) => btn("<b>" + title + "</b><small>" + about + "</small>", () => {
+    localStorage.setItem("strategy:3edition", id);
+    intro(3);
+  }, edition === id ? "on" : "");
+  return '<div class="yk-house">' + choose("scenic", "Our edition", "Action cards, and a salary printed on every career.") +
+    choose("classic", "Classic", "The traditional rules: wage cards, lucky numbers, loans, shares and insurance.") + "</div>" + row((edition === "classic" ? btn("Hearts, learning and skills · " + (roadGoal() === "life" ? "On" : "Off"), () => {
+    localStorage.setItem("strategy:3goal", roadGoal() === "life" ? "rich" : "life");
+    intro(3);
+  }) : "") + btn("Driving · " + (quick ? "Quick" : "Full"), () => {
     localStorage.setItem("strategy:3pace", quick ? 0 : 1);
     intro(3);
   }) + btn("Computer · " + ["Beginner", "Casual", "Experienced", "Expert"][skill], () => {
@@ -441,6 +453,8 @@ function lineUp(i) {
   const bots = plan.flatMap((kind, k) => kind === "computer" ? [k] : []);
   return { html:'<div class="seats">' + tiles + "</div>", begin:() => begin(i, plan.length, () => start(plan.length, bots.length > 0, bots)) };
 }
+// The full cover. The Classic edition of The Road of Life has its own.
+const coverArt = i => GamesBoardBoxArt[i === 3 && globalThis.GamesBoardRoad?.edition === "classic" ? "3-classic" : i];
 function intro(i) {
   if (!GamesBoardLoader.ready(i)) return GamesBoardLoader.open(i, false, () => intro(i));
   GamesBoardLoader.cancel();
@@ -452,7 +466,7 @@ function intro(i) {
   actions = [];
   const favourite = readData("favourites", []).includes(i), { html, begin } = lineUp(i);
   const options = [() => orbitSettings(), () => quizSettings(), () => strategySetup(2), roadSetup, () => strategySetup(4), () => guessWhichSettings(), () => seaSetup(), () => knowSettings(), () => mafiaSettings()][i]();
-  show('<section class="setup" data-game="' + i + '" style="--cover:url(' + GamesBoardBoxArt[i] + ');--box:' + boxColors[i] + '"><div class="setup-card">' +
+  show('<section class="setup" data-game="' + i + '" style="--cover:url(' + coverArt(i) + ');--box:' + boxColors[i] + '"><div class="setup-card">' +
     '<div class="meta">' + playersLine(i) + "</div><h1>" + games[i][0] + "</h1><p>" + (typeof games[i][3] === "function" ? games[i][3]() : games[i][3]) + "</p>" +
     "<h2>Who’s playing</h2>" + html + (options ? '<h2>Options</h2><div class="options">' + options + "</div>" : "") +
     '<div class="row setup-go">' + btn("Start game", begin, "primary setup-start") +
@@ -461,7 +475,7 @@ function intro(i) {
       intro(i);
     }, "setup-pace").replace("<button", '<button title="' + GamesBoardBeat.about[GamesBoardBeat.pace()] + '"') + "</div></div>" +
     '<aside class="setup-steps"><h2>How it works</h2></aside></section>', 1);
-  $.querySelector(".setup-steps").append(GamesBoardParty.steps(games[i][0] + (i === 1 && localStorage.getItem("gamesboard:quiz-style") === "wheel" ? " wheel" : "")));
+  $.querySelector(".setup-steps").append(GamesBoardParty.steps(games[i][0] + (i === 1 && localStorage.getItem("gamesboard:quiz-style") === "wheel" ? " wheel" : "") + (i === 3 && roadEdition() === "classic" && roadGoal() === "life" ? " for a full life" : "")));
   paintSeats();
   (buttons()[held] || $.querySelector(".setup-start")).focus();
   // Fetch the table while people choose, after this page has been drawn. The Road of Life also starts its pictures.

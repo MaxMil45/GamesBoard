@@ -366,7 +366,7 @@ function validGameState(id, data, teams) {
       return range(4)(data.settings?.skill) && GamesBoardHarbour.valid(data.match, teams) &&
         (data.bots === undefined || unique(data.bots) && data.bots.every(range(teams)) && data.bots.length < teams);
     case 3:
-      return GamesBoardRoad.valid(data.match, teams) && (!data.solo || teams === 2) &&
+      return GamesBoardRoads.of(data.match).valid(data.match, teams) && (!data.solo || teams === 2) &&
         (data.settings === undefined || (data.settings && typeof data.settings === "object" && (data.settings.skill === undefined || range(4)(data.settings.skill))));
     case 4:
       return range(4)(data.settings?.skill) && GamesBoardIsles.valid(data.match, teams) && (!data.solo || teams === 2);

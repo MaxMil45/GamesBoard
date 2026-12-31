@@ -1,12 +1,16 @@
 // The Road of Life rules. The board and cards live in board-data.js. Saves hold only
 // indexes and counts. apply() copies its input and takes the spinner result in the
 // action, so the same actions always replay to the same game.
-globalThis.GamesBoardRoad = (() => {
-  const D = RoadOfLifeData;
+// There are two editions, with the same moves. GamesBoardRoad is the one being played.
+function roadRules(D) {
   const { spaces, careers, houses, lanes, kinds, laneStart, route, loanUnit, loanRepay } = D;
-  const phases = ["fork","career","spin","road","house","lawsuit","swap","retire","end"];
+  const classic = D.edition === "classic";
+  const phases = ["fork","career","spin","road","house","lawsuit","swap","retire","end", ...(classic ? ["night","wager","sell"] : [])];
   const deckSizes = { action:D.actions.length, risky:D.risky.length };
   const degreeIds = careers.flatMap((c,i) => c.degree ? [i] : []);
+  // How many cards are dealt to choose from.
+  const dealt = classic ? { plain:2, degree:3, night:2, house:2 } : { plain:2, degree:2, house:3 };
+  const again = classic ? "spin" : "end"; // in Classic a stop is followed by another spin
   const plainIds = careers.flatMap((c,i) => c.degree ? [] : [i]);
   const check = ok => {
     if (!ok) throw new RangeError("Illegal Road of Life action");
@@ -14,7 +18,10 @@ globalThis.GamesBoardRoad = (() => {
   const money = n => "£" + Math.abs(n).toLocaleString("en-GB");
   const name = i => "Team " + (i + 1);
 
-  const salary = p => p.career === null ? 0 : careers[p.career].salary + p.raise;
+  const salary = p => p.career === null ? 0 : (classic ? D.wages[p.wage] : careers[p.career].salary) + p.raise;
+  // What makes one job better than another when choosing: its salary, or in Classic the fees it can collect.
+  const appeal = c => classic ? careers[c].fees : careers[c].salary;
+  const tax = p => Math.max(0, salary(p) / 2 - 5000);
   const sale = p => p.house === null ? 0 : Math.max(0, houses[p.house].sale + p.houseMod);
   const memories = p => p.moments.reduce((sum, id) => sum + D.moments[id].value, 0);
   const homeBonus = p => p.home ? p.home.bonus + p.home.arrival : 0;
@@ -25,20 +32,28 @@ globalThis.GamesBoardRoad = (() => {
     return { ...parts, total:Object.values(parts).reduce((a,b) => a + b, 0) };
   }
   const worth = (g, i) => breakdown(g, i).total;
-  const finalScores = g => g.players.map((_, i) => worth(g, i));
+  // A Full life match is won on points: money, hearts, learning and skills.
+  function lifePoints(g, i) {
+    const parts = { wealth:Math.floor(worth(g, i) / D.points.wealth), ...g.players[i].points };
+    return { ...parts, total:Object.values(parts).reduce((a, b) => a + b, 0) };
+  }
+  const finalScores = g => g.players.map((_, i) => g.goal === "life" ? lifePoints(g, i).total : worth(g, i));
   const actor = g => g.current;
   const passengers = p => p.kids + (p.spouse ? 1 : 0);
 
-  function create(count, order = {}) {
+  function create(count, order = {}, goal = "rich") {
     check(Number.isInteger(count) && count >= 2 && count <= 4);
-    const fresh = (key, ids) => order[key]?.slice() ?? ids;
+    const fresh = (key, ids) => (order[key] ?? ids).slice();
+    const moments = fresh("moment", D.moments.map((_, i) => i));
     const players = Array.from({length:count}, () => ({ pos:0, cash:D.startCash, loans:0,
       career:null, raise:0, choice:null, started:false, kids:0, spouse:false,
-      house:null, houseMod:0, moments:[], home:null }));
-    return { players, current:0, round:1, phase:"fork", spin:1, retired:0, offer:null, card:null,
+      house:null, houseMod:0, moments:[], home:null, ...(classic && { wage:null, lucky:null, degree:false, cover:{ car:false, home:false }, shares:[],
+        points:{ hearts:0, learning:0, skills:0 } }) }));
+    return { ...(classic && { edition:"classic", rules:2, goal }), players, current:0, round:1, phase:"fork", spin:1, retired:0, offer:null, card:null,
       decks:{ action:fresh("action", D.actions.map((_, i) => i)), risky:fresh("risky", D.risky.map((_, i) => i)),
-        moment:fresh("moment", D.moments.map((_, i) => i)),
-        degree:fresh("degree", degreeIds), plain:fresh("plain", plainIds), house:fresh("house", houses.map((_, i) => i)) },
+        moment:classic ? moments.slice(0, -D.estateMoments) : moments,
+        degree:fresh("degree", degreeIds), plain:fresh("plain", plainIds), house:fresh("house", houses.map((_, i) => i)),
+        ...(classic && { estate:moments.slice(-D.estateMoments), wage:fresh("wage", D.wages.map((_, i) => i)), lucky:fresh("lucky", [1, 2, 3, 4, 5, 6, 7, 8, 9]) }) },
       log:[] };
   }
   const log = (g, message) => {
@@ -63,6 +78,7 @@ globalThis.GamesBoardRoad = (() => {
     g.offer = null;
     if (g.players.every(p => p.home)) {
       g.phase = "over";
+      if (classic) settleEstate(g);
       return;
     }
     do {
@@ -78,13 +94,94 @@ globalThis.GamesBoardRoad = (() => {
     g.decks[deck].push(...cards);
   }
 
+  // Classic: the richest team at Summit Estate opens the life moments set aside there. A tie shares them.
+  function settleEstate(g) {
+    const there = g.players.flatMap((p, i) => p.home.dest === 1 ? [i] : []);
+    if (!there.length) return;
+    const top = Math.max(...there.map(i => worth(g, i))), winners = there.filter(i => worth(g, i) === top);
+    const bonus = Math.floor(g.decks.estate.reduce((sum, id) => sum + D.moments[id].value, 0) / winners.length);
+    for (const i of winners) g.players[i].home.bonus = bonus;
+    log(g, winners.map(name).join(" and ") + " won " + money(bonus) + (winners.length > 1 ? " each" : "") + " at Summit Estate");
+  }
+  // Classic: a job comes with a lucky number. Any other team that spins it pays the holder.
+  function takeJob(g, p, card) {
+    p.career = card;
+    p.lucky = careers[card].name === "Police officer" ? D.police : g.decks.lucky.shift();
+    p.points.skills += D.points.job;
+  }
+  function leaveJob(g, p) {
+    if (p.career === null) return;
+    giveBack(g, careers[p.career].degree ? "degree" : "plain", [p.career]);
+    if (p.lucky !== D.police) giveBack(g, "lucky", [p.lucky]);
+    p.career = p.lucky = null;
+  }
+  // The best of the wages dealt and the one already held.
+  function takeWage(g, p, count) {
+    const cards = [...deal(g, "wage", count), ...(p.wage === null ? [] : [p.wage])].sort((a, b) => b - a);
+    p.wage = cards.shift();
+    giveBack(g, "wage", cards);
+  }
+  // A memory is kept, so the pile can run out. In Classic one is then taken from the richest rival who has not
+  // retired to the safe home.
+  function takeMoment(g, events) {
+    const p = g.players[g.current];
+    let id = g.decks.moment.shift();
+    if (id === undefined && classic) {
+      const from = g.players.flatMap((q, i) => i !== g.current && q.moments.length && q.home?.dest !== 0 ? [i] : []).sort((a, b) => worth(g, b) - worth(g, a))[0];
+      if (from !== undefined) {
+        id = g.players[from].moments.pop();
+        g.players[from].points[D.moments[id].strand] -= D.points.moment;
+        log(g, name(g.current) + " took a life moment from " + name(from));
+      }
+    }
+    if (id === undefined) return log(g, name(g.current) + " enjoyed a quiet day");
+    p.moments.push(id);
+    if (classic) p.points[D.moments[id].strand] += D.points.moment;
+    g.card = { deck:"moment", id };
+    events.push({ deck:"moment", id });
+    log(g, D.moments[id].text + " Worth " + money(D.moments[id].value) + ".");
+  }
+  function drawTurn(g, card) {
+    const p = g.players[g.current];
+    if (card.turn === "boom") {
+      const free = freeShares(g), number = free[(g.spin * 3 + g.round) % free.length];
+      p.shares.push(number);
+      return log(g, name(g.current) + " was given a share in number " + number);
+    }
+    if (card.turn === "slump") return log(g, p.shares.length ? name(g.current) + " lost the share in number " + p.shares.pop() : name(g.current) + " had no shares to lose");
+    const deck = p.degree ? "degree" : "plain", [next] = deal(g, deck, 1), old = p.wage;
+    leaveJob(g, p);
+    takeJob(g, p, next);
+    p.wage = null;
+    takeWage(g, p, 1);
+    giveBack(g, "wage", [old]);
+    log(g, name(g.current) + " became " + article(careers[next].name) + " on " + money(salary(p)));
+  }
+  // What a drawn card did, for the screens: good or bad news, and the result in a few words.
+  function cardResult(card, safe) {
+    const amount = card.cash || card.each || card.house || card.raise, good = !!safe || (card.turn ? card.good : amount > 0);
+    const label = safe || card.label || (card.house ? "House " : card.raise ? "Salary " : "") + (card.house || card.raise ? (good ? "+" : "−") : good ? "You collect " : "You pay ") + money(amount) + (card.each ? " each" : "");
+    return { good, label };
+  }
+  const article = word => (/^[AEIOU]/.test(word) ? "an " : "a ") + word;
+
   function draw(g, deck, events) {
     const list = deck === "risky" ? D.risky : D.actions, p = g.players[g.current];
-    const id = g.decks[deck].shift(), card = list[id];
-    g.decks[deck].push(id);
+    // In Classic the event is printed on the space.
+    const id = classic ? spaces[p.pos].card : g.decks[deck].shift(), card = list[id];
+    if (!classic) g.decks[deck].push(id);
     g.card = { deck, id };
-    events.push({ deck, id });
+    const owner = card.job ? g.players.findIndex(q => !q.home && q.career !== null && careers[q.career].name === card.job) : -1;
+    const safe = card.cover && p.cover[card.cover] ? "Insured: nothing to pay" : card.turn === "slump" && !p.shares.length ? "No shares: nothing to lose" : owner === g.current ? "Your own job: nothing to pay" : "";
+    events.push({ deck, id, ...(safe && { safe }) });
     log(g, card.text);
+    if (card.strand) p.points[card.strand] += D.points.event;
+    if (card.turn) return drawTurn(g, card);
+    if (safe) return log(g, name(g.current) + (owner === g.current ? " did the job themselves and paid nothing" : " was insured and paid nothing"));
+    if (owner >= 0) {
+      pay(g, g.current, -card.cash, owner);
+      return log(g, name(owner) + " earned a " + money(card.cash) + " fee");
+    }
     if (card.cash > 0) p.cash += card.cash;
     else if (card.cash < 0) pay(g, g.current, -card.cash);
     if (card.each) {
@@ -96,23 +193,43 @@ globalThis.GamesBoardRoad = (() => {
     if (card.house && p.house !== null) p.houseMod = Math.max(-houses[p.house].sale, p.houseMod + card.house);
     if (card.raise && p.career !== null) p.raise += card.raise;
   }
+  // Classic: every spin of the wheel pays the shares in its number, for retired players too. It also costs
+  // the spinner a fee if it is the lucky number of a rival's job.
+  function wheelPays(g, events) {
+    if (!classic) return;
+    g.players.forEach((q, i) => {
+      if (!q.shares.includes(g.spin)) return;
+      q.cash += D.share.pays;
+      log(g, name(i) + "’s share paid " + money(D.share.pays));
+    });
+    const holder = others(g).find(i => g.players[i].lucky === g.spin);
+    if (holder === undefined) return;
+    pay(g, g.current, D.luckyPays, holder);
+    events.push({ lucky:holder, number:g.spin });
+    log(g, name(g.current) + " paid " + name(holder) + " " + money(D.luckyPays) + " for spinning lucky number " + g.spin);
+  }
   function land(g, events) {
     const p = g.players[g.current], sp = spaces[p.pos];
     g.phase = "end";
     switch (sp.kind) {
       case "action": case "risky": return draw(g, sp.kind, events);
-      case "moment": {
-        // A memory is kept, so the pile can run out in a long match.
-        const id = g.decks.moment.shift();
-        if (id === undefined) return log(g, name(g.current) + " enjoyed a quiet day");
-        p.moments.push(id);
-        g.card = { deck:"moment", id };
-        events.push({ deck:"moment", id });
-        return log(g, D.moments[id].text);
+      case "moment": return takeMoment(g, events);
+      case "tax": {
+        const accountant = others(g).find(i => careers[g.players[i].career]?.name === "Accountant") ?? -1, bill = tax(p);
+        if (careers[p.career]?.name === "Accountant") return log(g, name(g.current) + " did their own accounts and paid no tax");
+        pay(g, g.current, bill, accountant);
+        return log(g, name(g.current) + " paid " + money(bill) + " in tax" + (accountant < 0 ? "" : " to " + name(accountant) + ", the accountant"));
       }
+      case "night": g.phase = "night"; return;
+      case "wager": g.phase = "wager"; return;
       case "baby": case "twins":
         p.kids += sp.kind === "baby" ? 1 : 2;
-        return log(g, name(g.current) + (sp.kind === "baby" ? " welcomed a baby" : " welcomed twins"));
+        log(g, name(g.current) + (sp.kind === "baby" ? " welcomed a baby" : " welcomed twins"));
+        if (classic) {
+          p.points.hearts += D.points.child * (sp.kind === "baby" ? 1 : 2);
+          takeMoment(g, events);
+        }
+        return;
       case "lawsuit":
         if (others(g).length) g.phase = "lawsuit";
         return;
@@ -120,26 +237,38 @@ globalThis.GamesBoardRoad = (() => {
         if (p.career !== null && others(g).some(i => g.players[i].career !== null)) g.phase = "swap";
         return;
       case "grad":
-        g.offer = { kind:"career", deck:"degree", cards:deal(g, "degree", 2), after:"end" };
+        g.offer = { kind:"career", deck:"degree", cards:deal(g, "degree", dealt.degree), after:again };
+        if (classic) {
+          p.degree = true;
+          p.points.learning += D.points.college;
+        }
         g.phase = "career";
         return;
       case "marriage": {
         p.spouse = true;
+        if (classic) {
+          p.points.hearts += D.points.wedding;
+          g.phase = again;
+          log(g, name(g.current) + " got married");
+          return takeMoment(g, events);
+        }
         const guests = others(g);
         for (const other of guests) pay(g, other, D.giftPerTeam, g.current);
         return log(g, name(g.current) + " got married and received " + money(guests.length * D.giftPerTeam) + " in gifts");
       }
       case "house":
-        g.offer = { kind:"house", cards:deal(g, "house", 3) };
+        g.offer = { kind:"house", cards:deal(g, "house", dealt.house) };
         g.phase = "house";
         return;
       case "fork": g.phase = "road"; return;
-      case "retire": g.phase = "retire"; return;
+      case "retire": g.phase = classic && p.house !== null ? "sell" : "retire"; return;
     }
   }
   function move(g, steps, events) {
     const p = g.players[g.current];
-    for (let i = 0; i < steps; i++) {
+    // In Classic only one car fits on a space, so a car drives on to the next free one. Stops have room for all.
+    const taken = () => classic && g.players.some((q, i) => i !== g.current && q.pos === p.pos);
+    for (let i = 0; i < steps || taken(); i++) {
       const here = spaces[p.pos];
       const to = here.next.length > 1 ? here.next.find(n => spaces[n].lane === p.choice) : here.next[0];
       check(to !== undefined);
@@ -148,6 +277,7 @@ globalThis.GamesBoardRoad = (() => {
       const sp = spaces[to];
       if (sp.kind === "payday") {
         p.cash += salary(p);
+        if (classic) p.points.skills += D.points.payday;
         log(g, name(g.current) + " collected " + money(salary(p)) + " on Pay Day");
       }
       if (kinds[sp.kind].stop) break;
@@ -155,6 +285,12 @@ globalThis.GamesBoardRoad = (() => {
     land(g, events);
   }
 
+  // Classic extras, bought before a spin and only with cash in hand.
+  const canInsure = (p, cover) => ["car","home"].includes(cover) && !p.cover[cover] && (cover === "car" || p.house !== null) && p.cash >= coverPrice(p, cover);
+  const coverPrice = (p, cover) => cover === "home" ? houses[p.house].insurance : D.insurance.car.price;
+  const freeShares = g => Array.from({ length:10 }, (_, i) => i + 1).filter(n => !g.players.some(p => p.shares.includes(n)));
+  const canShare = p => !p.shares.length && p.cash >= D.share.price;
+  const houseSells = (house, spin) => houses[house].sells[spin < 4 ? 0 : spin < 8 ? 1 : 2];
   function retireBonus(dest, spin) {
     const choice = D.retirement[dest];
     return choice.bonus ?? choice.spin.find(([upTo]) => spin <= upTo)[1];
@@ -162,6 +298,11 @@ globalThis.GamesBoardRoad = (() => {
   function apply(state, action) {
     const g = structuredClone(state), events = [], id = g.current, p = g.players[id], { type } = action;
     check(g.phase !== "over" && phases.includes(g.phase));
+    const spun = () => {
+      check(Number.isInteger(action.spin) && action.spin >= 1 && action.spin <= 10);
+      g.spin = action.spin;
+      events.push({ spin:g.spin });
+    };
     const target = (ok = () => true) => {
       check(others(g).includes(action.target) && ok(g.players[action.target]));
       return action.target;
@@ -176,32 +317,68 @@ globalThis.GamesBoardRoad = (() => {
           log(g, name(id) + " enrolled and borrowed " + money(D.tuitionLoans * loanUnit) + " for tuition");
           g.phase = "spin";
         } else {
-          g.offer = { kind:"career", deck:"plain", cards:deal(g, "plain", 2), after:"spin" };
+          g.offer = { kind:"career", deck:"plain", cards:deal(g, "plain", dealt.plain), after:"spin" };
+          if (classic) p.points.skills += D.points.early;
           g.phase = "career";
         }
         break;
       case "career": {
         const { cards, deck, after } = g.offer;
-        check(type === "career" && cards.includes(action.card));
-        p.career = action.card;
+        const night = p.career !== null;
+        check(type === "career" && cards.includes(action.card) || night && type === "keep");
+        if (classic) {
+          if (type === "career") {
+            leaveJob(g, p);
+            takeJob(g, p, action.card);
+          }
+          takeWage(g, p, D.wageDeal[night ? "night" : deck]);
+        } else p.career = action.card;
         giveBack(g, deck, cards.filter(c => c !== action.card));
-        log(g, name(id) + " became " + (/^[AEIOU]/.test(careers[p.career].name) ? "an " : "a ") + careers[p.career].name + " on " + money(salary(p)));
+        log(g, name(id) + (type === "keep" ? " is still " : " became ") + article(careers[p.career].name) + " on " + money(salary(p)) + (classic ? ", lucky number " + p.lucky : ""));
         g.offer = null;
         g.phase = after;
         break;
       }
       case "spin":
-        check(type === "spin" && Number.isInteger(action.spin) && action.spin >= 1 && action.spin <= 10);
-        g.spin = action.spin;
-        events.push({ spin:g.spin });
+        if (classic && type === "insure") {
+          check(canInsure(p, action.cover));
+          pay(g, id, coverPrice(p, action.cover));
+          p.cover[action.cover] = true;
+          log(g, name(id) + " bought " + D.insurance[action.cover].name.toLowerCase());
+          break;
+        }
+        if (classic && type === "share") {
+          check(freeShares(g).includes(action.number) && canShare(p));
+          pay(g, id, D.share.price);
+          p.shares.push(action.number);
+          log(g, name(id) + " bought the share in number " + action.number);
+          break;
+        }
+        if (classic && type === "repay") {
+          check(p.loans && p.cash >= loanRepay);
+          p.cash -= loanRepay;
+          p.loans--;
+          log(g, name(id) + " repaid a loan with " + money(loanRepay));
+          break;
+        }
+        if (classic && type === "borrow") {
+          check(p.loans < 40);
+          p.cash += loanUnit;
+          p.loans++;
+          log(g, name(id) + " borrowed " + money(loanUnit) + " from the bank");
+          break;
+        }
+        check(type === "spin");
+        spun();
         log(g, name(id) + " spun " + g.spin);
+        wheelPays(g, events);
         move(g, g.spin, events);
         break;
       case "road":
         check(type === "road" && lanes[spaces[p.pos].lane].next.includes(action.lane));
         p.choice = action.lane;
         log(g, name(id) + " took the " + lanes[action.lane].title.toLowerCase());
-        g.phase = "end";
+        g.phase = again;
         break;
       case "house": {
         const { cards } = g.offer;
@@ -213,7 +390,7 @@ globalThis.GamesBoardRoad = (() => {
         giveBack(g, "house", cards.filter(c => c !== action.card));
         log(g, name(id) + " bought the " + house.name.toLowerCase() + " for " + money(house.price));
         g.offer = null;
-        g.phase = "end";
+        g.phase = again;
         break;
       }
       case "lawsuit": {
@@ -229,20 +406,86 @@ globalThis.GamesBoardRoad = (() => {
         else {
           check(type === "swap");
           const to = target(o => o.career !== null), other = g.players[to];
-          [p.career, other.career] = [other.career, p.career];
-          [p.raise, other.raise] = [other.raise, p.raise];
-          log(g, name(id) + " traded careers with " + name(to));
+          if (classic) {
+            [p.wage, other.wage] = [other.wage, p.wage];
+            log(g, name(id) + " swapped wages with " + name(to) + " and now earns " + money(salary(p)));
+          } else {
+            [p.career, other.career] = [other.career, p.career];
+            [p.raise, other.raise] = [other.raise, p.raise];
+            log(g, name(id) + " traded careers with " + name(to));
+          }
         }
         g.phase = "end";
         break;
-      case "retire": {
-        check(type === "retire" && [0, 1].includes(action.dest) &&
-          (action.dest === 0 || (Number.isInteger(action.spin) && action.spin >= 1 && action.spin <= 10)));
-        if (action.dest) {
-          g.spin = action.spin;
-          events.push({ spin:g.spin });
+      case "night":
+        g.phase = "end";
+        if (type === "keep") {
+          log(g, name(id) + " stayed at home with a good book");
+          break;
         }
+        check(type === "study");
+        pay(g, id, D.nightFee, others(g).find(i => careers[g.players[i].career]?.name === "Teacher") ?? -1);
+        log(g, name(id) + " paid " + money(D.nightFee) + " for night school");
+        p.degree = true;
+        p.points.learning += D.points.night;
+        g.offer = { kind:"career", deck:"degree", cards:deal(g, "degree", dealt.night), after:"end" };
+        g.phase = "career";
+        break;
+      case "wager": {
+        g.phase = "end";
+        if (type === "keep") {
+          log(g, name(id) + " kept their money");
+          break;
+        }
+        check(type === "wager" && Number.isInteger(action.number) && action.number >= 1 && action.number <= 10);
+        pay(g, id, D.wager.stake);
+        spun();
+        log(g, name(id) + " bet on " + action.number + " and spun " + g.spin);
+        wheelPays(g, events);
+        const won = g.spin === action.number;
+        if (won) p.cash += D.wager.wins;
+        events.push({ wager:won });
+        log(g, name(id) + (won ? " won " + money(D.wager.wins) : " lost the " + money(D.wager.stake) + " bet"));
+        break;
+      }
+      case "sell": {
+        check(type === "sell");
+        spun();
+        wheelPays(g, events);
+        const got = houseSells(p.house, g.spin);
+        p.cash += got;
+        events.push({ sold:got });
+        log(g, name(id) + " spun " + g.spin + " and sold the " + houses[p.house].name.toLowerCase() + " for " + money(got));
+        giveBack(g, "house", [p.house]);
+        p.house = null;
+        p.cover.home = false;
+        g.phase = "retire";
+        break;
+      }
+      case "retire": {
+        check(type === "retire" && [0, 1].includes(action.dest));
         const home = spaces[laneStart[["meadow","summit"][action.dest]]];
+        if (classic) {
+          const owed = p.loans;
+          while (p.loans && p.cash >= loanRepay) {
+            p.cash -= loanRepay;
+            p.loans--;
+          }
+          if (owed > p.loans) log(g, name(id) + " repaid " + (owed - p.loans) + (owed - p.loans === 1 ? " loan" : " loans"));
+          leaveJob(g, p);
+          giveBack(g, "wage", [p.wage]);
+          p.wage = null;
+          p.cover = { car:false, home:false };
+          p.pos = home.id;
+          events.push({ hop:home.id });
+          log(g, name(id) + " retired to " + D.retirement[action.dest].name);
+          p.home = { dest:action.dest, order:g.retired, bonus:0, arrival:0 };
+          if (!action.dest) takeMoment(g, events);
+          g.retired++;
+          g.phase = "end";
+          break;
+        }
+        if (action.dest) spun();
         p.pos = home.id;
         events.push({ hop:home.id });
         p.home = { dest:action.dest, order:g.retired,
@@ -290,7 +533,8 @@ globalThis.GamesBoardRoad = (() => {
         return { type:"start", lane:rng() < .5 ? "college" : "career" };
       }
       case "career": {
-        const sorted = [...g.offer.cards].sort((a, b) => careers[b].salary - careers[a].salary);
+        const sorted = [...g.offer.cards].sort((a, b) => appeal(b) - appeal(a));
+        if (p.career !== null && appeal(p.career) >= appeal(sorted[0])) return { type:"keep" };
         const card = tier === 0 && sorted.length > 1 && rng() < .45 ? sorted[1] : sorted[0];
         return { type:"career", card };
       }
@@ -301,6 +545,7 @@ globalThis.GamesBoardRoad = (() => {
         // Expert: dynamic EV comparing Family (babies + mild cards) vs Risky (shorter path for arrival bonus + higher mean risky cards, penalized if low cash risks 25% loans).
         const familyPay = remainingPayDays(laneStart.family, "family");
         const riskyPay = remainingPayDays(laneStart.risky, "risky");
+        if (classic) return { type:"road", lane:behind > 60000 ? "risky" : "family" };
         const payDiff = (riskyPay - familyPay) * salary(p);
         const cashRiskPenalty = p.cash < 20000 ? 6000 : p.cash < 35000 ? 2500 : 0;
         const arrivalEdge = g.players.some((q, i) => i !== id && !q.home && q.pos >= p.pos - 8) ? 7000 : 2000;
@@ -370,7 +615,15 @@ globalThis.GamesBoardRoad = (() => {
           (salary(g.players[a]) + (worth(g, a) >= topRival ? 3000 : 0)) || worth(g, b) - worth(g, a))[0];
         return { type:"swap", target:best };
       }
+      case "night": return { type:p.cash >= D.nightFee && (tier ? p.wage < 5 : rng() < .5) ? "study" : "keep" };
+      case "wager": return p.cash >= D.wager.stake * 3 && rng() < .6 ? { type:"wager", number:1 + Math.floor(rng() * 10) } : { type:"keep" };
+      case "sell": return { type:"sell" };
       case "retire": {
+        if (classic && tier) {
+          // The estate only pays the richest team there, so it is for whoever is ahead.
+          const rich = g.players.every((q, i) => i === id || q.home?.dest === 0 || worth(g, i) + (q.home || tier < 2 ? 0 : remainingPayDays(q.pos, q.choice) * salary(q)) < worth(g, id));
+          return { type:"retire", dest:rich ? 1 : 0 };
+        }
         if (tier === 0) return { type:"retire", dest:rng() < .5 ? 0 : 1 };
         if (tier === 1) return { type:"retire", dest:0 };
         const arrival = D.arrivalBonus[Math.min(g.retired, D.arrivalBonus.length - 1)];
@@ -400,13 +653,28 @@ globalThis.GamesBoardRoad = (() => {
         return { type:"retire", dest:mySafe - maxExpected > 35000 ? 0 : 1 };
       }
       case "end": return { type:"end" };
-      default: return { type:"spin" };
+      default: {
+        // Insurance and a share pay off over a long road, so they are bought early and never with the last of the cash.
+        if (classic && tier && laneStart.road4 + 8 > p.pos) {
+          const cover = ["car","home"].find(c => canInsure(p, c) && p.cash >= coverPrice(p, c) + 10000 && coverPrice(p, c) <= 30000);
+          if (cover) return { type:"insure", cover };
+          // A share needs about fifty more spins, by everyone together, to earn its price back.
+          const spins = g.players.reduce((sum, q) => sum + (q.home ? 0 : Math.max(0, laneStart.meadow - q.pos) / 5), 0);
+          if (tier > 1 && canShare(p) && p.cash >= D.share.price + 15000 && spins * D.share.pays / 10 > D.share.price) {
+            const free = freeShares(g);
+            return { type:"share", number:free[Math.floor(rng() * free.length)] };
+          }
+        }
+        return { type:"spin" };
+      }
     }
   }
 
   // Smooth the authored route and drop each lane's spaces evenly along it.
-  function layout() {
-    const result = new Array(spaces.length);
+  const layout = () => trace().points;
+  // The places of all spaces, and each lane's curve: at(s) is the point s along it. A space keeps its own s.
+  function trace() {
+    const result = new Array(spaces.length), curves = {};
     for (const [lane, points] of Object.entries(route)) {
       const n = lanes[lane].spaces.length, first = laneStart[lane];
       if (points.length === 1) {
@@ -425,16 +693,17 @@ globalThis.GamesBoardRoad = (() => {
           curve.push({ x, z, s:total });
         }
       }
-      for (let k = 0; k < n; k++) {
-        const s = total * (k + 1) / n;
+      const at = s => {
         let j = 1;
         while (j < curve.length - 1 && curve[j].s < s) j++;
         const a = curve[j - 1], b = curve[j], f = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0;
-        result[first + k] = { x:a.x + (b.x - a.x) * f, z:a.z + (b.z - a.z) * f, angle:Math.atan2(b.z - a.z, b.x - a.x) };
-      }
+        return { x:a.x + (b.x - a.x) * f, z:a.z + (b.z - a.z) * f, angle:Math.atan2(b.z - a.z, b.x - a.x) };
+      };
+      curves[lane] = { at };
+      for (let k = 0; k < n; k++) result[first + k] = { ...at(total * (k + 1) / n), s:total * (k + 1) / n };
     }
     result[0].angle = Math.atan2(result[laneStart.career].z - result[0].z, result[laneStart.career].x - result[0].x);
-    return result;
+    return { points:result, curves };
   }
 
   function valid(g, count) {
@@ -455,6 +724,17 @@ globalThis.GamesBoardRoad = (() => {
           (p.home === null || (spaces[p.pos].kind === "home" && spaces[p.pos].dest === p.home.dest &&
             int(p.home.order, count) && int(p.home.bonus) && int(p.home.arrival)))) ||
         g.players.filter(p => p.home).length !== g.retired || (g.players[g.current].home && g.phase !== "end")) return false;
+    if (classic) {
+      const bool = x => typeof x === "boolean";
+      if (g.edition !== "classic" || g.rules !== 2 || !["rich","life"].includes(g.goal) || !g.players.every(p => (p.career === null ? p.wage === null && p.lucky === null :
+          int(p.wage, D.wages.length) && int(p.lucky, 11) && (p.lucky === D.police) === (careers[p.career].name === "Police officer")) &&
+          bool(p.degree) && p.cover && bool(p.cover.car) && bool(p.cover.home) && Array.isArray(p.shares) && p.shares.every(n => int(n, 11) && n > 0) &&
+          p.points && Object.keys(D.strands).every(key => int(p.points[key], 1e4)))) return false;
+      const shares = g.players.flatMap(p => p.shares), pile = key => Array.isArray(g.decks?.[key]) ? g.decks[key] : [null];
+      if (new Set(shares).size !== shares.length || pile("estate").length !== D.estateMoments ||
+        !whole([...pile("wage"), ...g.players.map(p => p.wage).filter(w => w !== null)], D.wages.map((_, i) => i)) ||
+        !whole([...pile("lucky"), ...g.players.map(p => p.lucky).filter(n => n !== null && n !== D.police)], [1, 2, 3, 4, 5, 6, 7, 8, 9])) return false;
+    } else if (g.edition !== undefined) return false;
     for (const key of ["career","house"]) {
       const held = g.players.map(p => p[key]).filter(x => x !== null);
       if (new Set(held).size !== held.length) return false;
@@ -462,9 +742,9 @@ globalThis.GamesBoardRoad = (() => {
     for (const [key, size] of Object.entries(deckSizes)) {
       if (!whole(g.decks?.[key], Array.from({length:size}, (_, i) => i))) return false;
     }
-    if (!whole([...(Array.isArray(g.decks?.moment) ? g.decks.moment : [null]), ...g.players.flatMap(p => p.moments)], D.moments.map((_, i) => i))) return false;
+    if (!whole([...(Array.isArray(g.decks?.moment) ? g.decks.moment : [null]), ...(classic ? g.decks.estate : []), ...g.players.flatMap(p => p.moments)], D.moments.map((_, i) => i))) return false;
     const offer = g.offer;
-    if (offer && (!["career","house"].includes(offer.kind) || !list(offer.cards, offer.kind === "house" ? 3 : 2, x => int(x)))) return false;
+    if (offer && (!["career","house"].includes(offer.kind) || !list(offer.cards, offer.kind === "house" ? dealt.house : offer.after === "end" && classic ? dealt.night : dealt[offer.deck], x => int(x)))) return false;
     for (const [deck, ids, field] of [["degree", degreeIds, "career"], ["plain", plainIds, "career"],
         ["house", houses.map((_, i) => i), "house"]]) {
       const mine = g.players.map(p => p[field]).filter(x => x !== null && ids.includes(x));
@@ -478,20 +758,30 @@ globalThis.GamesBoardRoad = (() => {
       case "fork": return !p.started && p.pos === 0;
       case "career":
         return ["spin","end"].includes(offer.after) &&
-          (offer.after === "spin" ? p.started && p.pos === 0 && p.career === null && offer.deck === "plain"
-            : here.kind === "grad" && offer.deck === "degree") &&
+          (offer.after === "spin" && !p.pos ? p.started && p.pos === 0 && p.career === null && offer.deck === "plain"
+            : here.kind === "grad" && offer.deck === "degree" && offer.after === again || here.kind === "night" && offer.after === "end" && p.career !== null) &&
           offer.cards.every(c => (offer.deck === "degree" ? degreeIds : plainIds).includes(c)) &&
           !offer.cards.includes(p.career) && new Set(offer.cards).size === offer.cards.length;
-      case "house": return here.kind === "house" && new Set(offer.cards).size === 3;
+      case "house": return here.kind === "house" && new Set(offer.cards).size === dealt.house;
       case "road": return here.kind === "fork";
       case "lawsuit": return here.kind === "lawsuit";
       case "swap": return here.kind === "trade";
-      case "retire": return here.kind === "retire";
+      case "night": return here.kind === "night";
+      case "wager": return here.kind === "wager";
+      case "sell": return here.kind === "retire" && p.house !== null;
+      case "retire": return here.kind === "retire" && (!classic || p.house === null);
       case "spin":
         return p.started && (here.next.length < 2 || lanes[p.choice] && here.next.some(n => spaces[n].lane === p.choice));
       default: return true;
     }
   }
-  return { create, apply, valid, ai, actor, layout, salary, sale, breakdown, worth, finalScores,
-    passengers, memories, retireBonus, others, ...D };
-})();
+  return { create, apply, valid, ai, actor, layout, trace, salary, sale, breakdown, worth, finalScores,
+    passengers, memories, retireBonus, others, tax, canInsure, coverPrice, canShare, freeShares, houseSells, lifePoints, cardResult, ...D };
+}
+globalThis.GamesBoardRoads = {
+  scenic:roadRules(RoadOfLifeData), classic:roadRules(RoadOfLifeClassic),
+  // The rules a match was started with, and the way to switch to an edition.
+  of(match) { return match?.edition === "classic" ? this.classic : this.scenic; },
+  use(edition) { return globalThis.GamesBoardRoad = edition === "classic" ? this.classic : this.scenic; },
+};
+GamesBoardRoads.use("scenic");

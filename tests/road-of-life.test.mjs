@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "../src/games/scenic-route/board-data.js";
+import "../src/games/scenic-route/classic-data.js";
 import "../src/games/scenic-route/engine.js";
 
 const R = GamesBoardRoad;
@@ -474,4 +475,204 @@ test("college and a career at once are worth about the same", () => {
     college += lanes[a > b ? 0 : 1] === "college";
   }
   assert.ok(college > played * .41 && college < played * .59, college + " of " + played);
+});
+
+const C = GamesBoardRoads.classic;
+const go = (g, action) => C.apply(g, action).state;
+function classicAt(kind, patch = {}, test = () => true) {
+  const g = C.create(3), stop = C.spaces.find(s => s.kind === kind && test(s)).id;
+  Object.assign(g.players[0], { started:true, choice:"college", cash:100000, pos:C.spaces.find(s => s.next.includes(stop)).id }, patch);
+  g.phase = "spin";
+  return g;
+}
+
+test("Classic keeps the roads and hills of our edition but has its own spaces, events and jobs", () => {
+  assert.deepEqual(C.spaces.map(s => [s.lane, s.k, s.next]), R.spaces.map(s => [s.lane, s.k, s.next]));
+  assert.notDeepEqual(C.spaces.map(s => s.kind), R.spaces.map(s => s.kind));
+  assert.ok(C.spaces.every(s => s.kind && s.icon && s.name));
+  for (const [kind, list] of [["action", C.actions], ["risky", C.risky]])
+    assert.deepEqual(C.spaces.filter(s => s.kind === kind).map(s => s.card), list.map((_, i) => i));
+  assert.ok([...C.actions, ...C.risky].every(card => Number.isInteger(card.cash) && (card.cash || card.turn) && (!card.job || C.careers.some(c => c.name === card.job))));
+});
+
+const jobNamed = name => C.careers.findIndex(c => c.name === name);
+// Give a seat a job, a wage and a lucky number out of the piles, as the rules would.
+function hire(g, seat, name, wage, lucky) {
+  const job = jobNamed(name), take = (deck, card) => g.decks[deck].splice(g.decks[deck].indexOf(card), 1);
+  take(C.careers[job].degree ? "degree" : "plain", job);
+  take("wage", wage);
+  if (lucky !== C.police) take("lucky", lucky);
+  Object.assign(g.players[seat], { career:job, wage, lucky, started:true, choice:g.players[seat].choice || "career" });
+  return g;
+}
+const eventAt = test => s => test(C.actions[s.card]);
+
+test("Classic: a job is dealt with a wage and a lucky number, and graduates choose from three jobs and three wages", () => {
+  let g = go(C.create(2, { wage:[2,5,0,8,1,3,4,6,7] }), { type:"start", lane:"career" });
+  assert.equal(g.offer.cards.length, 2);
+  g = go(g, { type:"career", card:g.offer.cards[0] });
+  assert.equal(C.salary(g.players[0]), C.wages[2]);
+  assert.equal(g.players[0].lucky, 1);
+  assert.equal(g.current, 0, "the same team spins next");
+  let h = go(classicAt("grad"), { type:"spin", spin:1 });
+  assert.equal(h.offer.cards.length, 3);
+  h = go(h, { type:"career", card:h.offer.cards[1] });
+  assert.equal(h.players[0].wage, 2, "the best of the first three wages");
+  assert.deepEqual([h.phase, h.current], ["spin", 0], "a stop is followed by another spin");
+  assert.ok(C.valid(h, 3));
+});
+
+test("Classic: college is £40,000 of loans, and loans can be taken and repaid before a spin", () => {
+  let g = go(C.create(2), { type:"start", lane:"college" });
+  assert.equal(g.players[0].loans * C.loanUnit, 40000);
+  assert.throws(() => go(g, { type:"repay" }), "only with the cash in hand");
+  g = go(g, { type:"borrow" });
+  assert.deepEqual([g.players[0].cash, g.players[0].loans], [30000, 3]);
+  g = go(g, { type:"repay" });
+  assert.deepEqual([g.players[0].cash, g.players[0].loans, g.phase], [5000, 2, "spin"]);
+});
+
+test("Classic: a rival who spins a job’s lucky number pays its holder, and the police officer is paid on 10", () => {
+  const g = hire(hire(classicAt("tax"), 1, "Doctor", 3, 4), 2, "Police officer", 5, C.police), pays = n => C.apply(g, { type:"spin", spin:n });
+  const four = pays(4);
+  assert.equal(four.state.players[1].cash, 10000 + C.luckyPays);
+  assert.ok(four.events.some(e => e.lucky === 1 && e.number === 4));
+  assert.equal(pays(C.police).state.players[2].cash, 10000 + C.luckyPays);
+  assert.equal(pays(3).events.some(e => e.lucky !== undefined), false);
+  const own = hire(classicAt("tax"), 0, "Doctor", 3, 4);
+  assert.equal(C.apply(own, { type:"spin", spin:4 }).events.some(e => e.lucky !== undefined), false, "nobody pays themselves");
+  assert.ok(C.valid(four.state, 3));
+});
+
+test("Classic: fees go to whoever holds the job, cost the holder nothing, and stop at retirement", () => {
+  const vet = eventAt(card => card.job === "Vet"), g = hire(classicAt("action", {}, vet), 1, "Vet", 0, 9), fee = -C.actions[C.spaces.find(s => s.kind === "action" && vet(s)).card].cash;
+  assert.deepEqual(go(g, { type:"spin", spin:1 }).players.map(p => p.cash), [100000 - fee, 10000 + fee, 10000]);
+  assert.equal(go(hire(classicAt("action", {}, vet), 0, "Vet", 0, 9), { type:"spin", spin:1 }).players[0].cash, 100000);
+  Object.assign(g.players[1], { home:{ dest:0, order:0, bonus:0, arrival:0 }, shares:[1] });
+  assert.deepEqual(go(g, { type:"spin", spin:1 }).players.map(p => p.cash), [100000 - fee, 10000 + C.share.pays, 10000], "a share still pays a retired team");
+});
+
+test("Classic: insurance covers accidents, one share can be bought, and tax goes to the accountant", () => {
+  const crash = eventAt(card => card.cover === "car");
+  let g = classicAt("action", {}, crash);
+  assert.ok(go(g, { type:"spin", spin:1 }).players[0].cash < 100000);
+  assert.throws(() => go(g, { type:"insure", cover:"home" }), "home insurance needs a house");
+  g = go(g, { type:"insure", cover:"car" });
+  assert.throws(() => go(g, { type:"insure", cover:"car" }));
+  assert.equal(go(g, { type:"spin", spin:1 }).players[0].cash, 90000);
+  g = go(g, { type:"share", number:1 });
+  assert.equal(go(g, { type:"spin", spin:1 }).players[0].cash, 90000 - C.share.price + C.share.pays);
+  assert.throws(() => go(g, { type:"share", number:2 }), "one share each");
+  const taxed = hire(hire(classicAt("tax"), 0, "Baker", 5, 8), 1, "Accountant", 0, 9), bill = C.wages[5] / 2 - 5000;
+  assert.deepEqual(go(taxed, { type:"spin", spin:1 }).players.map(p => p.cash), [100000 - bill, 10000 + bill, 10000]);
+  assert.throws(() => step(at(R.create(2), 1), { type:"insure", cover:"car" }), "our edition has no insurance");
+});
+
+test("Classic: a car drives past a taken space, but any number can wait at a stop", () => {
+  const g = classicAt("tax"), tax = C.spaces.find(s => s.kind === "tax").id;
+  Object.assign(g.players[1], { started:true, choice:"college", pos:tax });
+  assert.equal(go(g, { type:"spin", spin:1 }).players[0].pos, tax + 1);
+  const stop = classicAt("marriage"), wedding = C.spaces.find(s => s.kind === "marriage").id;
+  Object.assign(stop.players[1], { started:true, choice:"college", pos:wedding - 1 });
+  assert.equal(go(stop, { type:"spin", spin:10 }).players[0].pos, wedding);
+});
+
+test("Classic: night school, spin to win and swapping wages", () => {
+  let g = go(hire(hire(classicAt("night"), 0, "Baker", 2, 1), 1, "Teacher", 0, 2), { type:"spin", spin:1 });
+  g = go(g, { type:"study" });
+  assert.equal(g.players[1].cash, 10000 + C.nightFee, "the teacher is paid");
+  assert.equal(g.offer.cards.length, 2);
+  assert.ok(C.valid(g, 3));
+  const kept = go(g, { type:"keep" });
+  assert.equal(kept.players[0].career, jobNamed("Baker"));
+  assert.ok(kept.players[0].wage >= 2, "the wage never gets worse");
+  assert.ok(C.valid(go(g, { type:"career", card:g.offer.cards[0] }), 3));
+  const bet = classicAt("wager");
+  bet.phase = "wager";
+  assert.equal(go(bet, { type:"wager", number:7, spin:7 }).players[0].cash, 100000 - C.wager.stake + C.wager.wins);
+  assert.equal(go(bet, { type:"wager", number:7, spin:6 }).players[0].cash, 100000 - C.wager.stake);
+  assert.equal(go(bet, { type:"keep" }).players[0].cash, 100000);
+  const swap = hire(hire(classicAt("trade"), 0, "Baker", 1, 1), 1, "Doctor", 8, 2);
+  swap.phase = "swap";
+  const after = go(swap, { type:"swap", target:1 });
+  assert.deepEqual(after.players.map(p => p.wage), [8, 1, null]);
+  assert.equal(after.players[0].career, jobNamed("Baker"), "only the wages move");
+});
+
+// Take a seat to the last stop with a house, ready to sell it.
+function lastStop(house, patch) {
+  const g = hire(classicAt("retire", { house, ...patch }), 0, "Baker", 4, 3);
+  g.decks.house.splice(g.decks.house.indexOf(house), 1);
+  return go(g, { type:"spin", spin:5 });
+}
+test("Classic: a spin sets the price of the house, loans are repaid, and the estate goes to the richest team there", () => {
+  const g = lastStop(3, { cash:0, loans:2 });
+  assert.equal(g.phase, "sell");
+  for (const [spin, i] of [[1,0],[3,0],[4,1],[7,1],[8,2],[10,2]]) assert.equal(go(g, { type:"sell", spin }).players[0].cash, C.houses[3].sells[i]);
+  const home = go(go(g, { type:"sell", spin:4 }), { type:"retire", dest:1 }), p = home.players[0];
+  assert.deepEqual([p.cash, p.loans, p.career, p.house, p.lucky], [C.houses[3].sells[1] - 2 * C.loanRepay, 0, null, null, null]);
+  assert.ok(C.valid(home, 3));
+  Object.assign(home.players[1], { started:true, choice:"college", pos:p.pos, cash:900000, home:{ dest:1, order:1, bonus:0, arrival:0 } });
+  Object.assign(home.players[2], { started:true, choice:"college", pos:p.pos, home:{ dest:0, order:2, bonus:0, arrival:0 } });
+  home.retired = 3;
+  const over = go(home, { type:"end" }), prize = over.decks.estate.reduce((sum, id) => sum + C.moments[id].value, 0);
+  assert.equal(over.phase, "over");
+  assert.deepEqual(over.players.map(q => q.home.bonus), [0, prize, 0]);
+});
+
+test("Classic: when the life moments run out, one is taken from the richest rival who is not at the safe home", () => {
+  const g = classicAt("moment");
+  g.players[1].moments = g.decks.moment.splice(0, 3);
+  g.players[2].moments = g.decks.moment.splice(0);
+  Object.assign(g.players[2], { cash:500000, home:{ dest:0, order:0, bonus:0, arrival:0 } });
+  const after = go(g, { type:"spin", spin:1 });
+  assert.deepEqual(after.players.map(p => p.moments.length), [1, 2, g.players[2].moments.length]);
+});
+
+test("Classic: Full life counts money, hearts, learning and skills, and the richest way counts only money", () => {
+  let g = C.create(2, {}, "life");
+  g = go(g, { type:"start", lane:"career" });
+  g = go(g, { type:"career", card:g.offer.cards[0] });
+  assert.equal(g.players[0].points.skills, C.points.early + C.points.job);
+  const wed = classicAt("marriage", { cash:200000 });
+  wed.goal = "life";
+  const after = go(wed, { type:"spin", spin:1 }), parts = C.lifePoints(after, 0), memory = C.moments[after.players[0].moments[0]];
+  assert.equal(parts.hearts, C.points.wedding + (memory.strand === "hearts" ? C.points.moment : 0));
+  assert.equal(parts.total, parts.wealth + parts.hearts + parts.learning + parts.skills);
+  assert.equal(C.finalScores(after)[0], parts.total);
+  assert.equal(C.finalScores({ ...after, goal:"rich" })[0], C.worth(after, 0));
+});
+
+test("Classic: every card says plainly whether it is good or bad and what it does", () => {
+  for (const card of [...C.actions, ...C.risky]) {
+    const { good, label } = C.cardResult(card);
+    assert.equal(good, card.cash ? card.cash > 0 : card.turn === "boom", card.text);
+    assert.match(label, /£[\d,]+|share|job/i);
+    assert.doesNotMatch(card.text + label, /\?\s*\?|undefined|NaN/);
+  }
+  assert.equal(C.cardResult({ cash:-5000 }, "Insured: nothing to pay").good, true);
+});
+
+test("Classic: every computer level finishes valid games, starts are fair, and saves stay with their edition", () => {
+  let seed = 5, college = 0, played = 600;
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32);
+  const mix = list => { for (let i = list.length; i > 1;) { const j = Math.floor(random() * i--); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+  for (let m = 0; m < played; m++) {
+    const lanes = m % 2 ? ["college","career"] : ["career","college"], fresh = C.create(2).decks;
+    let g = C.create(2, { ...Object.fromEntries(Object.entries(fresh).map(([k, v]) => [k, mix(v)])), moment:mix([...fresh.moment, ...fresh.estate]) }, m % 4 < 2 ? "rich" : "life"), turns = 0;
+    while (g.phase !== "over") {
+      const move = g.phase === "fork" ? { type:"start", lane:lanes[g.current] } : C.ai(g, m % 4, random);
+      if (["spin","sell","wager"].includes(move.type)) move.spin = 1 + Math.floor(random() * 10);
+      g = go(g, move);
+      if (m < 40 && g.phase !== "over") assert.ok(C.valid(g, 2), JSON.stringify(move));
+      assert.ok(++turns < 3000);
+    }
+    const [a, b] = C.finalScores(g);
+    college += lanes[a > b ? 0 : 1] === "college";
+  }
+  assert.ok(college > played * .41 && college < played * .59, college + " of " + played);
+  assert.equal(R.valid(C.create(2), 2), false);
+  assert.equal(C.valid(R.create(2), 2), false);
+  assert.equal(GamesBoardRoads.of(C.create(2)), C);
+  assert.equal(GamesBoardRoads.of(R.create(2)), R);
 });

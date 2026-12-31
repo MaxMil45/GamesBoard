@@ -11,6 +11,7 @@ load("src/core/cover.js");
 load("src/games/harbour-street/board-data.js");
 load("src/games/harbour-street/engine.js");
 load("src/games/scenic-route/board-data.js");
+load("src/games/scenic-route/classic-data.js");
 load("src/games/scenic-route/engine.js");
 load("src/games/crown-isles/board-data.js");
 load("src/games/crown-isles/lost-data.js");

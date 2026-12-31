@@ -320,7 +320,8 @@
         "The Road of Life",
         "Life path · 2–4 teams",
         "#ff9b91",
-        "Spin and drive through eleven places, from the college campus to retirement. Pick a career, collect your pay, marry, buy a house and take the family road or the risky one. The richest life wins.",
+        () => "Spin and drive through eleven places, from the college campus to retirement. Pick a career, collect your pay, marry, buy a house and take the family road or the risky one. The " +
+          (roadEdition() === "classic" && roadGoal() === "life" ? "fullest" : "richest") + " life wins.",
       ],
       [
         "Risky Isles",
@@ -379,7 +380,7 @@
       }
       $.dataset.game = game;
       $.dataset.table = Number.isInteger(s.step) && !s.completed ? tables[game] : "";
-      document.body.style.setProperty("--back", GamesBoardBoxArt[game] ? "url(" + GamesBoardBoxArt[game] + ")" : "none");
+      document.body.style.setProperty("--back", coverArt(game) ? "url(" + coverArt(game) + ")" : "none");
       document.body.style.setProperty(
         "--accent",
         games[game]?.[2] || "#ffdb82",
@@ -479,7 +480,7 @@
       }
       if (game === 2 || game === 3) {
         if (runnerVal > 0 && gap / best <= 0.15) {
-          return { winners:winnerNames, runnerUp:runnerNames, ratio:gap / best, detail:"£" + gap.toLocaleString("en-GB") };
+          return { winners:winnerNames, runnerUp:runnerNames, ratio:gap / best, detail:s.match?.goal === "life" ? gap + (gap === 1 ? " point" : " points") : "£" + gap.toLocaleString("en-GB") };
         }
         return null;
       }
@@ -640,7 +641,7 @@
               '">' +
               player(i) +
               " · " +
-              (game === 1 && s.match?.show ? x.toLocaleString("en-GB") + " points" : game === 3 ? "£" + x.toLocaleString("en-GB") : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > gGoal ? "Champion · " + gGoal + "/" + gGoal + " gems" : x + "/" + gGoal + " gems") : x) +
+              (game === 1 && s.match?.show ? x.toLocaleString("en-GB") + " points" : game === 3 ? (s.match?.phase === "over" && s.match.goal === "life" ? x + " points" : "£" + x.toLocaleString("en-GB")) : game === 2 ? (x < 0 ? "Bankrupt" : "£" + x) : game === 1 ? (x > gGoal ? "Champion · " + gGoal + "/" + gGoal + " gems" : x + "/" + gGoal + " gems") : x) +
               "</b>",
           )
           .join(""),

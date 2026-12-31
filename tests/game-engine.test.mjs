@@ -51,7 +51,7 @@ test("console validSave enforces solo constraints and optional Road of Life skil
       },
     },
     games: Array.from({ length: 8 }, (_, i) => ["Game " + i]),
-    GamesBoardRoad: { valid: () => true },
+    GamesBoardRoads: { of: () => ({ valid: () => true }) },
     GamesBoardIsles: { valid: () => true },
   };
   vm.runInNewContext(readFileSync(new URL("../src/core/console.js", import.meta.url), "utf8"), context);
