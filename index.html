@@ -288,20 +288,21 @@
       // The phones playing for one team, when a game lets several share it.
       crew = (i) => (companion?.session === s && companion.members?.(i)) || [],
       sharedName = (i) => {
-        const names = crew(i).map((seat) => phoneNames[seat]);
+        const names = crew(i).map((seat) => faced(phoneNames[seat], seat));
         return names.length > 2 ? names[0] + " +" + (names.length - 1) : names.join(" & ");
       },
+      plainName = (i) => phoneNames[i] || (game >= 0 && !s.completed ? GamesBoardCover.awayName(i) || seatNames[i] : "") || "",
       seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
       player = (i = turn) => isBot(i)
         ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
-        : sharedName(i) || phoneNames[i] || (game >= 0 && !s.completed ? GamesBoardCover.awayName(i) || seatNames[i] : "") || (game > 6 ? "Player " : "Team ") + (i + 1),
+        : sharedName(i) || faced(plainName(i), i) || (game > 6 ? "Player " : "Team ") + (i + 1),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
         "Codewords",
         "Word spy · 2 teams",
         "#bba5ff",
-        "25 words, and a spy hides behind most of them. Your clue-giver knows which are yours and gives one word and a number. Find all your agents first, and never touch the Blackout. Play it classic or with movies, celebrities, music and more.",
+        "25 words, and a spy hides behind most of them. Your clue-giver knows which are yours and gives one word and a number. Find all your agents first, and never touch the Blackout. Every card is a real dictionary word. Play it classic or with a theme: movies, food, animals and more.",
       ],
       [
         "Trivial Chase",
@@ -509,7 +510,7 @@
     // `winners` lists the winning seats, for the evening's score. Leave it out when nobody competed.
     function end(msg, summary, winners) {
       const again = { n: teams, solo: !!s.solo, bots: s.bots || null, seats: [...GamesBoardCover.empty(), ...roomNames().keys()] },
-        people = (i) => crew(i).length ? crew(i).map((seat) => phoneNames[seat]) : [teams === 1 && !phoneNames[0] ? "You" : player(i)],
+        people = (i) => crew(i).length ? crew(i).map((seat) => phoneNames[seat]) : [teams === 1 && !phoneNames[0] ? "You" : !isBot(i) && plainName(i) || player(i)],
         names = Array.from({ length: teams }, (_, i) => people(i)).flat();
       if (teams === 1 && (game === 5 || game === 6)) names.push("Computer");
       const botNames = Array.from({ length: teams }, (_, i) => isBot(i) ? people(i) : []).flat();
@@ -1125,7 +1126,7 @@
     function cheered(seat, value) {
       // In Codewords a pulled face from the team that is playing could give a word away.
       if (mutedSeats().includes(seat)) return;
-      GamesBoardParty.cheer(phoneNames[seat - 1] || "Player " + seat, GamesBoardParty.seats[(seat - 1) % 10], value);
+      GamesBoardParty.cheer(faced(phoneNames[seat - 1], seat - 1) || "Player " + seat, GamesBoardParty.seats[(seat - 1) % 10], value);
       sfx(value === 5 ? "hurry" : "pop");
     }
     const SEEN_ACTS_MAX = 500;

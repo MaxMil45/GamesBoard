@@ -7,6 +7,7 @@
     "controllers": "node tests/controllers.cjs",
     "oligopoly": "node tests/oligopoly.cjs && node tests/oligopoly-takeover.cjs && node tests/oligopoly-table.cjs",
     "road-classic": "node tests/road-classic.cjs",
+    "round-games": "node tests/round-games.cjs",
     "mafia": "node tests/mafia.cjs",
     "seats": "node tests/seats.cjs",
     "quiz-show": "node tests/quiz-show.cjs",

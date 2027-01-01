@@ -234,11 +234,13 @@ test("save validation rejects tampered keys, duplicate board words and impossibl
   assert.equal(G.valid(badGuessPhase, 2), false);
 });
 
-test("every theme fills a board, names may have two words, and no part of a name can be the clue", () => {
+test("every theme fills a board with single plain words, and no part of a player's own name can be the clue", () => {
   for (const id of CodewordsThemes.ids) {
     const { words } = CodewordsThemes.themes[id];
     if (!words) continue;
-    assert.ok(words.length >= 75, id);
+    assert.ok(words.length >= 80, id);
+    // Names of films, people, brands and places are not in the dictionary, so they are not on the cards.
+    for (const word of words) assert.match(word, /^[A-Z][a-z]+$/, `${id}: ${word}`);
     assert.equal(new Set(words.map(w => w.toLowerCase())).size, words.length, id);
     const first = G.create({ theme: id, pool: words });
     assert.ok(G.valid(first, 2) && first.theme === id);

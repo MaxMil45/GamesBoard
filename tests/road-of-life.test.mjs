@@ -21,7 +21,7 @@ const careerIndex = name => R.careers.findIndex(c => c.name === name);
 test("board has 100–150 spaces, one winding road, three real forks and the required stops", () => {
   assert.ok(R.spaces.length >= 100 && R.spaces.length <= 150);
   assert.deepEqual(R.spaces.filter(s => s.next.length === 2).map(s => s.kind), ["start","fork","retire"]);
-  for (const kind of ["grad","marriage","house","fork","retire","payday","action","moment","baby","twins","lawsuit","trade","risky"])
+  for (const kind of ["grad","marriage","house","fork","retire","payday","action","moment","baby","twins","lawsuit","trade","risky","study"])
     assert.ok(ids(kind).length >= 1, kind);
   // Order of the mandatory stops on the main road.
   assert.ok(first("grad") < first("marriage") && first("marriage") < first("house") && first("house") < first("fork") && first("fork") < first("retire"));
@@ -58,9 +58,9 @@ test("teams start with £10,000, then go to college with a tuition loan or pick 
   assert.equal(college.players[0].career, null);
   const job = step(g, { type:"start", lane:"career" });
   assert.equal(job.phase, "career");
-  assert.equal(job.offer.cards.length, 2);
+  assert.equal(job.offer.cards.length, 3);
   assert.ok(job.offer.cards.every(c => !R.careers[c].degree));
-  const [keep, other] = job.offer.cards, hired = step(job, { type:"career", card:keep });
+  const [keep, , other] = job.offer.cards, hired = step(job, { type:"career", card:keep });
   assert.equal(hired.players[0].career, keep);
   assert.equal(hired.phase, "spin");
   assert.equal(hired.decks.plain.at(-1), other);
@@ -86,7 +86,7 @@ test("the spinner counts 1–10 spaces, one hop each, along the chosen start roa
 });
 
 test("every mandatory stop halts the car even with spaces left, and the rest of the spin is lost", () => {
-  for (const [kind, phase] of [["grad","career"],["marriage","end"],["house","house"],["fork","road"],["retire","retire"]]) {
+  for (const [kind, phase] of [["grad","career"],["marriage","end"],["house","house"],["study","study"],["fork","road"],["retire","retire"]]) {
     const stop = first(kind), g = at(R.create(2), stop - 3, kind === "grad" ? {} : { career:careerIndex("Teacher") });
     if (kind === "retire") g.players[0].choice = "family";
     const r = spin(g, 9);
@@ -104,8 +104,13 @@ test("Pay Day pays the salary when passed or landed on, once per space, and noth
   const g = at(R.create(2), days[0] - 1, { career:teacher, choice:"college" });
   const passed = spin(g, days[1] - days[0] + 1).state;  // passes the first and lands on the second
   assert.equal(passed.players[0].cash, 10000 + 2 * salary);
-  const landed = spin(g, 1).state;
+  const landing = spin(g, 1), landed = landing.state;
   assert.equal(landed.players[0].cash, 10000 + salary);
+  // Stopping on it is a promotion, and the yellow space gives another spin.
+  assert.equal(landed.players[0].raise, R.promotion);
+  assert.deepEqual(landing.events.at(-1), { promoted:teacher });
+  assert.deepEqual([landed.phase, landed.current], ["spin", 0]);
+  assert.equal(passed.players[0].raise, R.promotion, "driving past is not a promotion");
   assert.equal(spin(at(R.create(2), days[0] - 1, { career:null }), 1).state.players[0].cash, 10000);
   // A raise lifts the salary on later Pay Days.
   const raised = at(R.create(2), days[0] - 1, { career:teacher, raise:3000 });
@@ -135,16 +140,17 @@ test("the fork in the road is chosen on the stop, and the next spin follows the 
   assert.throws(() => spin(at(R.create(2), first("retire"), { choice:"road4" }), 1));
 });
 
-test("college graduates choose a degree career; the other card goes to the bottom of the deck", () => {
+test("college graduates choose a degree career; the other cards go to the bottom of the deck", () => {
   const stop = first("grad");
   const g = spin(at(R.create(2), stop - 1), 5).state;
   assert.equal(g.phase, "career");
   assert.ok(g.offer.cards.every(c => R.careers[c].degree));
-  const [a, b] = g.offer.cards;
+  assert.equal(g.offer.cards.length, 3);
+  const [a, b, c] = g.offer.cards;
   assert.throws(() => step(g, { type:"career", card:99 }));
   const done = step(g, { type:"career", card:b });
   assert.equal(done.players[0].career, b);
-  assert.equal(done.decks.degree.at(-1), a);
+  assert.deepEqual(done.decks.degree.slice(-2), [a, c]);
   assert.equal(done.phase, "end");
   assert.equal(done.decks.degree.length + 1, R.careers.filter(c => c.degree).length);
 });
@@ -220,9 +226,10 @@ test("a team that cannot pay borrows £10,000 loans and repays £12,500 each at 
 });
 
 test("babies and twins add children and peg seats; each child is worth £10,000", () => {
-  const baby = first("baby"), twins = first("twins");
-  const one = spin(at(R.create(2), baby - 1), 1).state.players[0];
+  const lane = id => ({ choice:R.spaces[id].lane in { family:1, risky:1 } ? R.spaces[id].lane : "college" }), baby = first("baby"), twins = first("twins");
+  const one = spin(at(R.create(2), baby - 1, lane(baby)), 1).state.players[0];
   assert.equal(one.kids, 1);
+  assert.deepEqual(spin(at(R.create(2), baby - 1, lane(baby)), 1).events.at(-1), { kids:1 }, "the table shows the baby arriving");
   const two = spin(at(R.create(2), twins - 1, { kids:1, spouse:true }), 1).state.players[0];
   assert.equal(two.kids, 3);
   assert.equal(R.passengers(two), 4);
@@ -238,7 +245,7 @@ test("lawsuits and career trades work between teams, and a trade can be refused"
   assert.equal(offer.phase, "swap");
   assert.throws(() => step(offer, { type:"swap", target:2 }), "a team without a career cannot swap");
   const swapped = step(offer, { type:"swap", target:1 }).players;
-  assert.deepEqual([swapped[0].career, swapped[1].career, swapped[0].raise, swapped[1].raise], [surgeon, teacher, 0, 2000]);
+  assert.deepEqual([swapped[0].career, swapped[1].career, swapped[0].raise, swapped[1].raise], [surgeon, teacher, 2000, 0], "the job moves and the pay rises stay");
   assert.equal(step(offer, { type:"keep" }).players[0].career, teacher);
   // Nothing to trade with: the space is skipped.
   const alone = at(R.create(2), first("trade") - 1, { career:teacher });
@@ -345,10 +352,10 @@ test("money arrives slowly: nobody is paid in the first three spaces, and Pay Da
 
 test("risky road cards are bigger and cycle through their own deck", () => {
   const g = at(R.create(2), first("fork"), { choice:"risky" });
-  const win = R.risky.findIndex(c => c.cash === 48000);
+  const win = R.risky.findIndex(c => c.cash === 60000);
   g.decks.risky = [win, ...g.decks.risky.filter(c => c !== win)];
   const r = spin(g, 1);
-  assert.equal(r.state.players[0].cash, 58000);
+  assert.equal(r.state.players[0].cash, 70000);
   assert.deepEqual(r.events.at(-1), { deck:"risky", id:win });
   assert.equal(r.state.decks.risky.at(-1), win);
   assert.ok(Math.max(...R.risky.map(c => Math.abs(c.cash ?? 0))) > 2 * Math.max(...R.actions.map(c => Math.abs(c.cash ?? 0))) * .9);
@@ -361,7 +368,7 @@ function play(count, seed, limit = 4000) {
   const log = [];
   while (g.phase !== "over" && n++ < limit) {
     const action = R.ai(g);
-    if (action.type === "spin" || (action.type === "retire" && action.dest)) action.spin = spinner();
+    if (action.type === "spin" || action.type === "family" || (action.type === "retire" && action.dest)) action.spin = spinner();
     log.push(action);
     g = step(g, action);
     if (g.phase !== "over") assert.ok(R.valid(g, count), "invalid state after " + JSON.stringify(action));
@@ -422,7 +429,7 @@ test("all four AI skill levels finish valid games and Expert beats Beginner", ()
     let g = R.create(3);
     for (let i = 0; i < 4000 && g.phase !== "over"; i++) {
       const action = R.ai(g, skill);
-      if (action.type === "spin" || (action.type === "retire" && action.dest)) action.spin = spinner();
+      if (action.type === "spin" || action.type === "family" || (action.type === "retire" && action.dest)) action.spin = spinner();
       g = step(g, action);
       if (g.phase !== "over") assert.ok(R.valid(g, 3), `skill ${skill} invalid after ${JSON.stringify(action)}`);
     }
@@ -442,7 +449,7 @@ test("all four AI skill levels finish valid games and Expert beats Beginner", ()
     });
     for (let i = 0; i < 3000 && g.phase !== "over"; i++) {
       const action = R.ai(g, skills[g.current]);
-      if (action.type === "spin" || (action.type === "retire" && action.dest)) action.spin = 1 + Math.floor(rng() * 10);
+      if (action.type === "spin" || action.type === "family" || (action.type === "retire" && action.dest)) action.spin = 1 + Math.floor(rng() * 10);
       g = step(g, action);
     }
     const [a, b] = R.finalScores(g);
@@ -496,28 +503,27 @@ test("Classic keeps the roads and hills of our edition but has its own spaces, e
 });
 
 const jobNamed = name => C.careers.findIndex(c => c.name === name);
-// Give a seat a job, a wage and a lucky number out of the piles, as the rules would.
-function hire(g, seat, name, wage, lucky) {
+// Give a seat a job and a lucky number out of the piles, as the rules would.
+function hire(g, seat, name, lucky) {
   const job = jobNamed(name), take = (deck, card) => g.decks[deck].splice(g.decks[deck].indexOf(card), 1);
   take(C.careers[job].degree ? "degree" : "plain", job);
-  take("wage", wage);
   if (lucky !== C.police) take("lucky", lucky);
-  Object.assign(g.players[seat], { career:job, wage, lucky, started:true, choice:g.players[seat].choice || "career" });
+  Object.assign(g.players[seat], { career:job, lucky, started:true, choice:g.players[seat].choice || "career" });
   return g;
 }
 const eventAt = test => s => test(C.actions[s.card]);
 
-test("Classic: a job is dealt with a wage and a lucky number, and graduates choose from three jobs and three wages", () => {
-  let g = go(C.create(2, { wage:[2,5,0,8,1,3,4,6,7] }), { type:"start", lane:"career" });
-  assert.equal(g.offer.cards.length, 2);
+test("Classic: a job has its own salary and lucky number, and graduates choose from three jobs", () => {
+  let g = go(C.create(2), { type:"start", lane:"career" });
+  assert.equal(g.offer.cards.length, 3);
   g = go(g, { type:"career", card:g.offer.cards[0] });
-  assert.equal(C.salary(g.players[0]), C.wages[2]);
+  assert.equal(C.salary(g.players[0]), C.careers[g.players[0].career].salary);
+  assert.ok(C.careers.every(c => c.salary >= 20000) && Math.min(...C.careers.filter(c => c.degree).map(c => c.salary)) > Math.max(...C.careers.filter(c => !c.degree).map(c => c.salary)), "a degree pays");
   assert.equal(g.players[0].lucky, 1);
   assert.equal(g.current, 0, "the same team spins next");
   let h = go(classicAt("grad"), { type:"spin", spin:1 });
   assert.equal(h.offer.cards.length, 3);
   h = go(h, { type:"career", card:h.offer.cards[1] });
-  assert.equal(h.players[0].wage, 2, "the best of the first three wages");
   assert.deepEqual([h.phase, h.current], ["spin", 0], "a stop is followed by another spin");
   assert.ok(C.valid(h, 3));
 });
@@ -533,21 +539,21 @@ test("Classic: college is £40,000 of loans, and loans can be taken and repaid b
 });
 
 test("Classic: a rival who spins a job’s lucky number pays its holder, and the police officer is paid on 10", () => {
-  const g = hire(hire(classicAt("tax"), 1, "Doctor", 3, 4), 2, "Police officer", 5, C.police), pays = n => C.apply(g, { type:"spin", spin:n });
+  const g = hire(hire(classicAt("tax"), 1, "Doctor", 4), 2, "Police officer", C.police), pays = n => C.apply(g, { type:"spin", spin:n });
   const four = pays(4);
   assert.equal(four.state.players[1].cash, 10000 + C.luckyPays);
   assert.ok(four.events.some(e => e.lucky === 1 && e.number === 4));
   assert.equal(pays(C.police).state.players[2].cash, 10000 + C.luckyPays);
   assert.equal(pays(3).events.some(e => e.lucky !== undefined), false);
-  const own = hire(classicAt("tax"), 0, "Doctor", 3, 4);
+  const own = hire(classicAt("tax"), 0, "Doctor", 4);
   assert.equal(C.apply(own, { type:"spin", spin:4 }).events.some(e => e.lucky !== undefined), false, "nobody pays themselves");
   assert.ok(C.valid(four.state, 3));
 });
 
 test("Classic: fees go to whoever holds the job, cost the holder nothing, and stop at retirement", () => {
-  const vet = eventAt(card => card.job === "Vet"), g = hire(classicAt("action", {}, vet), 1, "Vet", 0, 9), fee = -C.actions[C.spaces.find(s => s.kind === "action" && vet(s)).card].cash;
+  const vet = eventAt(card => card.job === "Vet"), g = hire(classicAt("action", {}, vet), 1, "Vet", 9), fee = -C.actions[C.spaces.find(s => s.kind === "action" && vet(s)).card].cash;
   assert.deepEqual(go(g, { type:"spin", spin:1 }).players.map(p => p.cash), [100000 - fee, 10000 + fee, 10000]);
-  assert.equal(go(hire(classicAt("action", {}, vet), 0, "Vet", 0, 9), { type:"spin", spin:1 }).players[0].cash, 100000);
+  assert.equal(go(hire(classicAt("action", {}, vet), 0, "Vet", 9), { type:"spin", spin:1 }).players[0].cash, 100000);
   Object.assign(g.players[1], { home:{ dest:0, order:0, bonus:0, arrival:0 }, shares:[1] });
   assert.deepEqual(go(g, { type:"spin", spin:1 }).players.map(p => p.cash), [100000 - fee, 10000 + C.share.pays, 10000], "a share still pays a retired team");
 });
@@ -563,7 +569,7 @@ test("Classic: insurance covers accidents, one share can be bought, and tax goes
   g = go(g, { type:"share", number:1 });
   assert.equal(go(g, { type:"spin", spin:1 }).players[0].cash, 90000 - C.share.price + C.share.pays);
   assert.throws(() => go(g, { type:"share", number:2 }), "one share each");
-  const taxed = hire(hire(classicAt("tax"), 0, "Baker", 5, 8), 1, "Accountant", 0, 9), bill = C.wages[5] / 2 - 5000;
+  const taxed = hire(hire(classicAt("tax"), 0, "Baker", 8), 1, "Accountant", 9), bill = C.careers[jobNamed("Baker")].salary / 2 - 5000;
   assert.deepEqual(go(taxed, { type:"spin", spin:1 }).players.map(p => p.cash), [100000 - bill, 10000 + bill, 10000]);
   assert.throws(() => step(at(R.create(2), 1), { type:"insure", cover:"car" }), "our edition has no insurance");
 });
@@ -577,31 +583,30 @@ test("Classic: a car drives past a taken space, but any number can wait at a sto
   assert.equal(go(stop, { type:"spin", spin:10 }).players[0].pos, wedding);
 });
 
-test("Classic: night school, spin to win and swapping wages", () => {
-  let g = go(hire(hire(classicAt("night"), 0, "Baker", 2, 1), 1, "Teacher", 0, 2), { type:"spin", spin:1 });
+test("Classic: retraining, spin to win and swapping jobs", () => {
+  let g = go(hire(hire(classicAt("night"), 0, "Baker", 1), 1, "Teacher", 2), { type:"spin", spin:1 });
   g = go(g, { type:"study" });
   assert.equal(g.players[1].cash, 10000 + C.nightFee, "the teacher is paid");
-  assert.equal(g.offer.cards.length, 2);
+  assert.equal(g.offer.cards.length, 3);
   assert.ok(C.valid(g, 3));
   const kept = go(g, { type:"keep" });
   assert.equal(kept.players[0].career, jobNamed("Baker"));
-  assert.ok(kept.players[0].wage >= 2, "the wage never gets worse");
   assert.ok(C.valid(go(g, { type:"career", card:g.offer.cards[0] }), 3));
   const bet = classicAt("wager");
   bet.phase = "wager";
   assert.equal(go(bet, { type:"wager", number:7, spin:7 }).players[0].cash, 100000 - C.wager.stake + C.wager.wins);
   assert.equal(go(bet, { type:"wager", number:7, spin:6 }).players[0].cash, 100000 - C.wager.stake);
   assert.equal(go(bet, { type:"keep" }).players[0].cash, 100000);
-  const swap = hire(hire(classicAt("trade"), 0, "Baker", 1, 1), 1, "Doctor", 8, 2);
+  const swap = hire(hire(classicAt("trade"), 0, "Baker", 1), 1, "Doctor", 2);
   swap.phase = "swap";
   const after = go(swap, { type:"swap", target:1 });
-  assert.deepEqual(after.players.map(p => p.wage), [8, 1, null]);
-  assert.equal(after.players[0].career, jobNamed("Baker"), "only the wages move");
+  assert.deepEqual(after.players.map(p => [p.career, p.lucky]), [[jobNamed("Doctor"), 2], [jobNamed("Baker"), 1], [null, null]], "the lucky number goes with the job");
+  assert.ok(C.valid(after, 3));
 });
 
 // Take a seat to the last stop with a house, ready to sell it.
 function lastStop(house, patch) {
-  const g = hire(classicAt("retire", { house, ...patch }), 0, "Baker", 4, 3);
+  const g = hire(classicAt("retire", { house, ...patch }), 0, "Baker", 3);
   g.decks.house.splice(g.decks.house.indexOf(house), 1);
   return go(g, { type:"spin", spin:5 });
 }
@@ -662,7 +667,7 @@ test("Classic: every computer level finishes valid games, starts are fair, and s
     let g = C.create(2, { ...Object.fromEntries(Object.entries(fresh).map(([k, v]) => [k, mix(v)])), moment:mix([...fresh.moment, ...fresh.estate]) }, m % 4 < 2 ? "rich" : "life"), turns = 0;
     while (g.phase !== "over") {
       const move = g.phase === "fork" ? { type:"start", lane:lanes[g.current] } : C.ai(g, m % 4, random);
-      if (["spin","sell","wager"].includes(move.type)) move.spin = 1 + Math.floor(random() * 10);
+      if (["spin","sell","wager","family"].includes(move.type)) move.spin = 1 + Math.floor(random() * 10);
       g = go(g, move);
       if (m < 40 && g.phase !== "over") assert.ok(C.valid(g, 2), JSON.stringify(move));
       assert.ok(++turns < 3000);
@@ -675,4 +680,66 @@ test("Classic: every computer level finishes valid games, starts are fair, and s
   assert.equal(C.valid(R.create(2), 2), false);
   assert.equal(GamesBoardRoads.of(C.create(2)), C);
   assert.equal(GamesBoardRoads.of(R.create(2)), R);
+});
+
+test("landing on yellow gives another spin: Pay Day in our edition, events in Classic", () => {
+  assert.equal(spin(at(R.create(2), first("payday") - 1, { career:9 }), 1).state.phase, "spin");
+  assert.equal(spin(at(R.create(2), first("action") - 1), 1).state.phase, "end");
+  const yellow = go(classicAt("action"), { type:"spin", spin:1 });
+  assert.deepEqual([yellow.phase, yellow.current], ["spin", 0]);
+  assert.ok(C.valid(yellow, 3));
+  assert.equal(go(classicAt("risky", { choice:"risky" }), { type:"spin", spin:1 }).phase, "end");
+});
+
+test("more family or night school: both editions stop everyone for the choice", () => {
+  for (const [E, begin, next] of [[R, () => { const g = R.create(3); return at(g, first("study") - 1, { career:g.decks.plain.pop(), cash:100000 }); }, "end"], [C, () => hire(classicAt("study"), 0, "Baker", 3), "spin"]]) {
+    const offer = E.apply(begin(), { type:"spin", spin:6 }).state, before = offer.players[0], play = action => E.apply(offer, action);
+    assert.equal(offer.phase, "study");
+    assert.ok(E.valid(offer, 3));
+    const study = play({ type:"study" }), learned = study.state.players[0];
+    assert.deepEqual([learned.cash, learned.raise, learned.kids], [before.cash - E.study.fee, before.raise + E.study.raise, before.kids]);
+    assert.deepEqual([study.state.phase, study.events.at(-1)], [next, { studied:E.study.raise }]);
+    for (const [spin, kids] of [[1, 1], [5, 1], [6, 2], [10, 2]]) {
+      const family = play({ type:"family", spin }), p = family.state.players[0];
+      assert.deepEqual([p.kids, p.moments.length, family.state.phase], [kids, 1, next]);
+      assert.ok(family.events.some(e => e.kids === kids));
+      assert.ok(E.valid(family.state, 3));
+    }
+    assert.throws(() => play({ type:"family" }), "it needs its spin");
+  }
+});
+
+test("a little game follows every full round, and everybody answers it", () => {
+  const round = kind => {
+    const g = at(R.create(3, {}, "rich", true), 1);
+    g.round = R.rounds.kinds.indexOf(kind) + 1;
+    g.current = 2;
+    Object.assign(g.players[2], { started:true, choice:"college", pos:1 });
+    g.phase = "end";
+    return step(g, { type:"end" });
+  };
+  const answer = (g, picks, spin) => picks.reduce((now, pick, seat) => act(now.state, { type:"play", seat, pick, spin }), { state:g });
+  const cash = (kind, picks, spin) => answer(round(kind), picks, spin).state.players.map(p => p.cash - 10000);
+  const { prize, spots } = R.rounds;
+  assert.deepEqual(cash("taps", [20, 31, 31]), [0, prize, prize]);
+  assert.deepEqual(cash("taps", [0, 0, 0]), [0, 0, 0]);
+  assert.deepEqual(cash("guess", [2, 9, 5], 4), [0, 0, prize]);
+  assert.deepEqual(cash("light", [0, 340, 280]), [0, 0, prize]);
+  assert.deepEqual(cash("light", [0, 0, 0]), [0, 0, 0]);
+  assert.deepEqual(cash("share", [0, 0, 0]), [prize, prize, prize]);
+  assert.deepEqual(cash("share", [0, 1, 0]), [0, prize * 2, 0]);
+  assert.deepEqual(cash("share", [1, 1, 0]), [0, 0, 0]);
+  assert.deepEqual(cash("park", [0, 0, 1]), [0, 0, spots[1]]);
+  const g = round("share");
+  assert.deepEqual([g.phase, g.round, g.game.picks], ["game", 5, [null, null, null]]);
+  assert.ok(R.valid(g, 3));
+  assert.equal(R.valid({ ...g, game:{ kind:"share", picks:[2, null, null] } }, 3), false);
+  assert.equal(R.valid({ ...g, game:undefined }, 3), false);
+  assert.throws(() => step(g, { type:"end" }));
+  assert.throws(() => step(step(g, { type:"play", seat:1, pick:0 }), { type:"play", seat:1, pick:1 }), "one answer each");
+  // Answers may come in any order, and then the first team drives on.
+  const done = [2, 0, 1].reduce((now, seat) => step(now, { type:"play", seat, pick:0 }), g);
+  assert.deepEqual([done.phase, done.current, done.game], ["spin", 0, undefined]);
+  assert.ok(R.valid(done, 3));
+  assert.equal(step(Object.assign(at(R.create(2), 1), { current:1, phase:"end" }), { type:"end" }).phase, "spin", "switched off, nothing happens between rounds");
 });

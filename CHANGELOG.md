@@ -1,8 +1,20 @@
 # Changelog
 
+## Real words and familiar faces
+
+- **Codewords deals only real dictionary words**, in the theme packs too.
+- **Your picture goes where your name goes.** The badge you pick on your phone now shows beside your name on the TV and on the other phones.
+
 ## Two editions of The Road of Life
 
-- **Our edition or Classic.** Pick one on the setup page. Classic keeps the same world with traditional rules: an event on every space, wage cards, job fees, insurance, shares, tax, and prices on the traditional scale.
+- **Spin again.** In Classic, landing on a yellow event lets you spin again. In our edition, landing exactly on a Pay Day brings a promotion and another spin.
+- **A little game after every round.** Everyone plays at once: race the horns, guess the wheel, wait for the green light, share or grab, or pick a parking spot. Switch them off on the setup page if you like.
+- **Family or night school?** A new stop on the road: spin for a baby or twins, or pay to study and earn more on every Pay Day.
+- **Babies arrive in style.** They float down under balloons and into the car, and your phone announces them.
+- **Every job and its salary.** One button on the TV and a list on each phone, with a drawing of every workplace and who has the job. Salaries and roads are rebalanced, so no single choice is best.
+- **Pictures for every choice.** Houses, workplaces, college or career, family or risky road, cottage or castle.
+- **Classic's areas look different.** Each has its own ground, trees and road edge: a brick campus, a grey city, a green valley, snowy peaks, a pink funfair, an orange desert and a sandy coast. Big coloured signs stand where the road divides.
+- **Our edition or Classic.** Pick one on the setup page. Classic keeps the same world with traditional rules: an event on every space, job fees, insurance, shares, tax, and prices on the traditional scale.
 - **Lucky numbers.** In Classic every job has a number on the wheel. Spin a rival's number and you pay them £10,000.
 - **Hearts, learning and skills.** Switch this on in Classic to win on points for a full life, instead of on cash alone.
 - **Good news is green and bad news is red**, on the big screen and on phones.

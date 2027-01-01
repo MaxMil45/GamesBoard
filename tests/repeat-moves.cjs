@@ -477,7 +477,7 @@ httpd.serve_forever()
       });
       // Sam sends trade offer from real phone UI
       p1.clearSent();
-      await p1.page.getByRole("button", { name: "Trade with Ben" }).click();
+      await p1.page.getByRole("button", { name: /^Trade with .*Ben$/ }).click();
       await p1.page.locator("#deal .pick").nth(0).locator("button").first().click();
       await p1.page.locator("#deal .pick").nth(1).locator("button").first().click();
       await p1.page.getByRole("button", { name: "Send offer" }).click();
@@ -502,7 +502,7 @@ httpd.serve_forever()
         }
       });
       await pause(250);
-      await p1.page.getByRole("button", { name: "Trade with Ben" }).click();
+      await p1.page.getByRole("button", { name: /^Trade with .*Ben$/ }).click();
       await p1.page.locator("#deal .pick").nth(0).locator("button").first().click();
       await p1.page.locator("#deal .pick").nth(1).locator("button").first().click();
       await p1.page.getByRole("button", { name: "Send offer" }).click();
@@ -609,7 +609,7 @@ httpd.serve_forever()
         resumeMatchSnapshot(matchSnapshot());
       }, [streetA, streetB]);
       await pause(250);
-      await p1.page.getByRole("button", { name: "Trade with Ben" }).click();
+      await p1.page.getByRole("button", { name: /^Trade with .*Ben$/ }).click();
       await p1.page.locator("#deal .pick").nth(0).locator("button").first().click();
       await p1.page.locator("#deal .pick").nth(1).locator("button").first().click();
       await p1.page.getByRole("button", { name: "Send offer" }).click();

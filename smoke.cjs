@@ -60,7 +60,8 @@
         if (i === 0 || i === 1 || i === 5 || i === 6 || i === 7) document.body.classList.add("reduced-motion");
         if (i === 4) localStorage.setItem("strategy:4length","0");
         if (i === 2) { localStorage.setItem("strategy:2length","0"); document.body.classList.add("reduced-motion"); }
-        if (i === 3) document.body.classList.add("reduced-motion");
+        // The little games between rounds run on a clock, so tests/round-games plays them.
+        if (i === 3) { localStorage.setItem("strategy:3games", "0"); document.body.classList.add("reduced-motion"); }
         if (i === 8) localStorage.setItem("gamesboard:mf-talk", "0");
         // The last guess can end level by luck, so tests/guess-which plays that rule.
         if (i === 5) localStorage.setItem("gamesboard:gw-fair", "0");
@@ -159,15 +160,15 @@
       intro(3);
       start(2);
     });
-    await page.getByRole("button", { name: /College · borrow/ }).click();
+    await page.getByRole("button", { name: /College/ }).click();
     await page.reload();
     await page.evaluate(() => GamesBoardLoader.all());
     await page.getByRole("button", { name: /Settings/ }).click();
     await page.getByRole("button", { name: /Resume snapshot/ }).click();
     assert.match(await page.locator("main").innerText(), /Team 1\s+£10,000/);
     await page.getByRole("button", { name: "Spin the wheel", exact: true }).click();
-    // The spin may land on a bill that adds a loan, so only the three tuition loans are certain.
-    assert.match(await page.locator("main").innerText(), /Loans [3-9]/);
+    // The spin may land on a bill that adds a loan, so only the tuition loans are certain.
+    assert.match(await page.locator("main").innerText(), /Owes £[6-9]/);
     await page.evaluate(() => {
       document.body.classList.add("reduced-motion");
       localStorage.setItem("gamesboard:quiz-style", "wheel");
@@ -288,7 +289,7 @@
           response.url().endsWith("/save") &&
           response.request().method() === "POST",
       );
-      await page.getByRole("button", { name: /College · borrow/ }).click();
+      await page.getByRole("button", { name: /College/ }).click();
       await savedSnapshot;
       await page.evaluate(() =>
         localStorage.removeItem("gamesboard:last-match"),

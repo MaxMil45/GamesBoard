@@ -26,6 +26,7 @@ main.has-lobby > footer, main.has-setup > footer { display: none; }
 .lobby-join small, .lobby-join a { color: #46606a; }
 .lobby-seats { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .6em; }
 .seat-pill { padding: .18em .65em; border-radius: .5em; background: #14272e; color: #fff; font-weight: 700; font-size: .92em; border-left: .3em solid var(--team); white-space: nowrap; }
+.seat-pill i { display: inline-block; font: 1.5em/1 "Segoe UI Emoji", "Noto Color Emoji", sans-serif; vertical-align: -.16em; }
 .seat-pill.covered { background: #3b2d12; color: #ffe4a3; }
 .cover-bar { position: fixed; top: .7vh; left: 50%; z-index: 17; padding: .35em 1.1em; border-radius: 99em; background: #2d230d; color: #ffe4a3; border: 2px solid #ffd98a; font-weight: 750; font-size: clamp(14px, 1.25vw, 48px); line-height: 1.15; text-align: center; letter-spacing: 0; pointer-events: none; transform: translateX(-50%); box-shadow: 0 .25em 1em #0009; width: max-content; max-width: 62vw; }
 .cover-bar.waking { background: #ffd98a; color: #14272e; font-size: clamp(18px, 1.7vw, 40px); }

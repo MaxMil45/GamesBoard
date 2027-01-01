@@ -40,7 +40,10 @@ const GamesBoardBeat = (() => {
     if (next) {
       const turn = make("div", "beat-next");
       turn.style.setProperty("--who", nextColor || "#ffd98a");
-      turn.append(make("span", "", "Next up"), make("b", "", next));
+      // Whoever is next is told by the badge they chose, as big as the news allows.
+      const [, face, words] = next.match(/^(\p{Extended_Pictographic}) (.+)$/u) || [, "", next];
+      if (face) turn.append(make("i", "beat-face", face));
+      turn.append(make("span", "", "Next up"), make("b", "", words));
       box.append(turn);
     }
     return box;

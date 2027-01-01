@@ -38,7 +38,7 @@ server.stderr.pipe(process.stderr);
       await tv.locator(".setup-start").click();
       await tv.waitForFunction(() => Number.isInteger(s.step) && !s.completed);
     };
-    const table = () => tv.evaluate(() => ({ teams, names:Array.from({ length:teams }, (_, i) => player(i)), computers:Array.from({ length:teams }, (_, i) => i).filter(playsAsBot) }));
+    const table = () => tv.evaluate(() => ({ teams, names:Array.from({ length:teams }, (_, i) => player(i).replace(/^\p{Extended_Pictographic} /u, "")), computers:Array.from({ length:teams }, (_, i) => i).filter(playsAsBot) }));
     // With only 7 seconds allowed, one late signal on a slow computer hands a seat to the computer until the phone is heard
     // again. So give the phones time to get their seats back; if they never do, the check after this fails.
     const settled = async computers => {

@@ -82,3 +82,30 @@
 .road .rival small {grid-column:1/-1}
 .road .now {box-shadow:0 0 0 2px var(--tint)}
 @media (prefers-reduced-motion:reduce) {.road .going {animation:none}}
+/* Pictures of houses and workplaces */
+.road .art {display:block;width:100%;max-width:170px}
+.road .art svg {display:block;width:100%;height:auto;border-radius:10px}
+.road .life-cards:not(.list) > .life-card:last-child:nth-child(odd) {grid-column:1/-1}
+.road .fact .art {max-width:110px;margin-bottom:6px}
+/* Every job with its salary */
+.road .jobs {border-radius:16px;background:var(--card);padding:0 12px}
+.road .jobs summary {padding:16px 2px;font-weight:800;font-size:18px;cursor:pointer}
+.road .job {display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:9px 0 9px 8px;border-top:1px solid #ffffff24;border-left:6px solid var(--tint,transparent)}
+.road .job .art {grid-row:span 2}
+.road .job strong {font:21px/1.1 Harbour,sans-serif;color:#ffe08a}
+.road .job small {grid-column:2/-1;color:var(--soft)}
+/* The little game after every round */
+.road .big {min-height:46vh;border-radius:28px;background:#ffd257;color:#2c2106;font:44px/1.1 Harbour,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.road .big:active {transform:scale(.97)}
+.road .big.light {background:#b3121c;color:#fff}
+.road .big.light.go {background:#1d9a4f}
+.road .big-answer {padding:22px;border-radius:18px;background:#fffdf7;color:#14272e;text-align:center;font:30px/1.15 Harbour,sans-serif}
+/* A new child floats in, and the peg pops up in the car */
+.road .arrival {display:flex;flex-wrap:wrap;justify-content:center;gap:0 26px;padding:12px;border-radius:18px;background:linear-gradient(#bfe6ff,#fff3dc);color:#3a1d06;text-align:center;overflow:hidden}
+.road .arrival span {font-size:46px;line-height:1.05;animation:road-float 2.4s cubic-bezier(.3,.7,.4,1) both}
+.road .arrival span + span {animation-delay:.35s}
+.road .arrival b {flex-basis:100%;font:22px/1.3 Harbour,sans-serif}
+.road .born {animation:road-born .6s 1.9s cubic-bezier(.2,1.9,.4,1) both}
+@keyframes road-float {from {transform:translateY(-170px) rotate(-9deg)} 50% {transform:translateY(-60px) rotate(8deg)}}
+@keyframes road-born {from {transform:scale(0)}}
+@media (prefers-reduced-motion:reduce) {.road .arrival span, .road .born {animation:none}}

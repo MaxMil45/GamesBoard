@@ -100,6 +100,7 @@ header .help-open + .help-open { margin-left: 0; }
 .beat-words p { margin: 0; font-size: .86em; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .beat-words p:last-child { font-size: 1.3em; font-weight: 850; line-height: 1.16; }
 .beat-next { --who: #ffd98a; flex: none; max-width: 100%; padding: .5em .9em; border-radius: .8em; background: #14272e; color: #fff6e0; border-bottom: .25em solid var(--who); opacity: .85; transition: opacity .25s, transform .3s cubic-bezier(.2, 1.6, .4, 1); }
+.beat-face { float: left; margin-right: .3em; font: 2.1em/1.05 "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .beat-next span { display: block; font-size: .68em; font-weight: 700; opacity: .8; }
 .beat-next b { font-size: 1.05em; }
 .beat.handing .beat-next { opacity: 1; transform: scale(1.06); }

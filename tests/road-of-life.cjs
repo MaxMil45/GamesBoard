@@ -21,7 +21,7 @@ const assert = require("node:assert/strict");
       let match = R.create(4), step = 0;
       while (step++ < 420 && match.phase !== "over") {
         const action = R.ai(match);
-        if (action.type === "spin" || (action.type === "retire" && action.dest)) action.spin = spin();
+        if (["spin","family"].includes(action.type) || (action.type === "retire" && action.dest)) action.spin = spin();
         const next = R.apply(match,action).state;
         // Stop on the first spin of a team that is in the middle of the board.
         if (next.phase === "spin" && next.round >= 8 && next.players.filter(p => p.house !== null).length >= 3) {
@@ -46,7 +46,7 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => GamesBoardLoader.all());
     await click("Continue · The Road of Life");
     await click("Spin the wheel");
-    await page.getByRole("button",{name:/End turn|Family road|Buy|Sue|Retire|College|Career|Surgeon|Meadow/}).first().waitFor({timeout:12000});
+    await page.getByRole("button",{name:/End turn|Family road|Buy|Sue|Retire|College|Career|Surgeon|More family|Keep my job|Meadow/}).first().waitFor({timeout:12000});
     assert.ok(await page.evaluate(() => validSave(matchSnapshot())));
     await page.evaluate(() => resumeMatchSnapshot({version:1,game:3,payload:{}}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version of The Road of Life/);
@@ -70,7 +70,7 @@ const assert = require("node:assert/strict");
       start(2,true);
     });
     assert.equal(await page.locator("canvas[aria-label*='flat']").count(),1);
-    await click("🎓 College · borrow £50,000");
+    await page.locator(".rl-pic").filter({hasText:"College"}).click();
     await page.getByRole("button",{name:"Spin the wheel",exact:true}).waitFor({timeout:5000});
     assert.ok(await page.evaluate(() => validSave(matchSnapshot())));
     assert.deepEqual(errors,[]);

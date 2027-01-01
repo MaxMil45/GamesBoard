@@ -308,7 +308,7 @@ async function testOligopoly(browser, run) {
       const { apply } = GamesBoardHarbour;
       GamesBoardHarbour.apply = (g, action, random) => {
         const res = apply(g, action, random);
-        window.opMoves.push({ type: action.type, seat: action.seat ?? g.current, round: g.round, step: s.step });
+        window.opMoves.push({ type: action.type, seat: g.current, round: g.round, step: s.step });
         return res;
       };
     });
@@ -566,7 +566,7 @@ async function testRoadOfLife(browser, run) {
       const { apply } = GamesBoardRoad;
       GamesBoardRoad.apply = (g, action) => {
         const res = apply(g, action);
-        window.rlMoves.push({ type: action.type, seat: g.current, round: g.round, step: s.step });
+        window.rlMoves.push({ type: action.type, seat: action.seat ?? g.current, round: g.round, step: s.step });
         return res;
       };
     });
@@ -858,13 +858,13 @@ async function testMafia(browser, run) {
       return true;
     };
     // Wait for Ana's night screen to render before arming the break timer (slow CI runners).
-    await ana.page.locator(".mafia button:enabled").filter({ hasText: /^(Ben|Cy|Dee|Eli)/ }).first().waitFor({ timeout: 30000 });
+    await ana.page.locator(".mafia button:enabled").filter({ hasText: /^(\S+ )?(Ben|Cy|Dee|Eli)/ }).first().waitFor({ timeout: 30000 });
     // Cut Ana on her Night 1 pick.
     const accepted = ana.net.breakOnAct("pick");
     let act;
     accepted.then(v => { act = v; });
     for (const end = Date.now() + 30000; Date.now() < end && !act; await pause(150)) {
-      await pickTarget(ana, /^(Ben|Cy|Dee|Eli)/).catch(() => {});
+      await pickTarget(ana, /^(\S+ )?(Ben|Cy|Dee|Eli)/).catch(() => {});
     }
     await accepted;
     await ana.page.context().setOffline(true);
@@ -885,7 +885,7 @@ async function testMafia(browser, run) {
       if (info.completed) return true;
       for (const p of phones) {
         if (info.phase === "night" && info.waiting.includes(p.seat - 1)) {
-          await pickTarget(p, /^(Ana|Ben|Cy|Dee|Eli)/).catch(() => {});
+          await pickTarget(p, /^(\S+ )?(Ana|Ben|Cy|Dee|Eli)/).catch(() => {});
         } else if (info.phase === "morning") {
           const b = p.page.getByRole("button", { name: /Talk about it|See who won/ }).first();
           if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 1000 }).catch(() => {}); break; }
@@ -893,7 +893,7 @@ async function testMafia(browser, run) {
           const b = p.page.getByRole("button", { name: "I am ready to vote" }).first();
           if (await b.isVisible().catch(() => false)) await b.click({ timeout: 1000 }).catch(() => {});
         } else if (info.phase === "vote" && info.waiting.includes(p.seat - 1)) {
-          await pickTarget(p, /^(Ana|Ben|Cy|Dee|Eli|Nobody)/).catch(() => {});
+          await pickTarget(p, /^(\S+ )?(Ana|Ben|Cy|Dee|Eli|Nobody)/).catch(() => {});
         } else if (info.phase === "verdict") {
           const b = p.page.getByRole("button", { name: /Go to sleep|See who won/ }).first();
           if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 1000 }).catch(() => {}); break; }
@@ -942,7 +942,7 @@ async function testUnusual(browser) {
         const { apply } = GamesBoardRoad;
         GamesBoardRoad.apply = (g, action) => {
           const res = apply(g, action);
-          window.rlMoves.push({ type: action.type, seat: g.current, step: s.step });
+          window.rlMoves.push({ type: action.type, seat: action.seat ?? g.current, step: s.step });
           return res;
         };
       });

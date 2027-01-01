@@ -35,8 +35,12 @@ const GamesBoardParty = (() => {
       ["Goal", "Retire with the most money."],
       ["Start", "College costs a loan but leads to better jobs. A career starts paying straight away. Over a whole game they are worth about the same."],
       ["Turn", "Spin and drive. You are paid only when you reach or pass a Pay Day. Red spaces make every car stop."],
+      ["Spin again", "Stop exactly on a Pay Day in our edition for a promotion and another spin. In Classic, yellow event spaces and red stops let you spin again."],
+      ["Family or night school", "Halfway along you choose: spin for a baby or twins, or pay for night school and earn more every Pay Day."],
+      ["Round games", "After every full round everyone plays a little game for a prize. You can switch these off before a match."],
+      ["Jobs", "Press All jobs and salaries on the TV, or open the list on your phone, to see what every job pays."],
       ["Life moments", "Star spaces give you a memory to keep. The card shows what it is worth at the end."],
-      ["Classic", "Choose Classic before a match for the traditional rules: wages, insurance, shares, loans you can repay early and a spin for your house. Every job has a lucky number, and a rival who spins it pays you."],
+      ["Classic", "Choose Classic before a match for the traditional rules: insurance, shares, loans you can repay early and a spin for your house. Every job has a lucky number, and a rival who spins it pays you."],
       ["Hearts, learning and skills", "Turn this on in Classic to win on points instead of cash alone. Family, study, work and money all count."],
       ["At the end", "Cash, your house, your children and your life moments count for you. Loans count against you."]],
     "Risky Isles": [

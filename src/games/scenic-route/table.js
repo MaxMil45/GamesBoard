@@ -61,6 +61,14 @@ function roadGlyph(ctx, kind, cx, cy, r, ink) {
         ctx.fill();
       }
       break;
+    case "study":
+      // A moon and a star: an evening at home, or an evening class.
+      ctx.beginPath();
+      ctx.arc(cx - r * .1, cy, r * .95, .5, Math.PI * 2 - .9);
+      ctx.arc(cx + r * .28, cy - r * .12, r * .72, Math.PI * 2 - 1.05, .75, true);
+      ctx.fill();
+      heart(cx + r * .62, cy + r * .02, r * .36);
+      break;
     case "trade":
       for (const s of [-1, 1]) {
         line(cx - s * r * .85, cy + s * r * .38, cx + s * r * .85, cy + s * r * .38);
@@ -383,6 +391,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
       return { piece, ring, seats, index };
     });
     function seatPegs(car, player) {
+      car.player = player;
       const list = ["#ffffff"];
       if (player.spouse) list.push(pegColors[1]);
       for (let i = 0; i < player.kids; i++) list.push(pegColors[2 + i % 2]);
@@ -392,6 +401,23 @@ function roadTable(colors, onPick, onLost, onSpin) {
         head.material = peg.children[0].material = paint(list[i]);
       });
     }
+
+    // A new child floats down to the car in a basket under three balloons. There are two, for twins.
+    const baskets = [0, 1].map(n => {
+      const all = group(scene), ball = new T.DodecahedronGeometry(.2, 2);
+      for (const [k, color] of [n ? "#ff88c0" : "#5ab6ff", "#ffd45c", "#ffffff"].entries()) {
+        const x = (k - 1) * .24, y = 1.05 + (k % 2) * .16;
+        mesh(all, ball, color, x, y, k % 2 ? -.08 : .08).scale.y = 1.2;
+        const string = disc(all, "#fff3cf", .008, .62, x / 2, y - .5, 0, .008, 5);
+        string.rotation.z = -x * .8;
+      }
+      disc(all, "#b9824a", .2, .2, 0, .3, 0, .15, 16);
+      disc(all, "#fff6e0", .215, .05, 0, .41, 0, .215, 16);
+      mesh(all, new T.DodecahedronGeometry(.11, 2), "#f6cfa8", 0, .47, 0);
+      disc(all, n ? "#ff88c0" : "#5ab6ff", .07, .05, 0, .57, 0, .1, 12);
+      all.visible = false;
+      return all;
+    });
 
     let focus = layout[0], close = true;
     // Aims at the point of the table behind which a raised space appears.
@@ -449,7 +475,7 @@ function roadTable(colors, onPick, onLost, onSpin) {
     // One clock drives spin, hops, cards and moments so frames cannot overtake each other.
     // `pace` shortens the spin, drive and moments, never the time to read a card.
     // onEvent hears { spin }, { hop }, { deck, id }, { moment } and { clear } as each one happens.
-    const moments = ["baby", "twins", "marriage", "grad"];
+    const moments = ["marriage", "grad"];
     function play(events, active, done, onEvent = () => {}, pace = 1) {
       const { piece } = cars[active], path = [];
       let time = 0, from = { x:piece.position.x, y:piece.position.y - .24, z:piece.position.z };
@@ -466,6 +492,40 @@ function roadTable(colors, onPick, onLost, onSpin) {
           // Classic: somebody's lucky number, a bet, or a house sold on the wheel.
           say(event, time);
           time += 1900;
+          say({ clear:true }, time);
+        } else if (event.kids) {
+          // Down float the balloons, and a new peg pops up in the car for each child.
+          const car = cars[active], first = 1 + (car.player.spouse ? 1 : 0) + car.player.kids, at = from, fall = 1700;
+          const after = { ...car.player, kids:car.player.kids + event.kids };
+          say({ clear:true }, time);
+          path.push({ start:time, run:() => look(at, CLOSE * 1.35) });
+          baskets.slice(0, event.kids).forEach((basket, n) => {
+            const begins = time + n * 450, side = event.kids > 1 ? (n - .5) * .9 : 0;
+            path.push({ start:begins, duration:fall, tick:t => {
+              const k = 1 - (1 - t) ** 2;
+              basket.visible = t < 1;
+              basket.position.set(at.x + side * (1 - k) + Math.sin(t * 9) * .16 * (1 - t), at.y + .25 + 4.2 * (1 - k), at.z);
+              basket.rotation.z = Math.sin(t * 9) * .14 * (1 - t);
+              basket.scale.setScalar(1.5 - .6 * k);
+            } });
+            const seat = car.seats[first + n];
+            path.push({ start:begins + fall, duration:520, tick:t => {
+              if (!seat.peg.visible) seatPegs(car, { ...after, kids:after.kids - event.kids + n + 1 });
+              seat.peg.scale.setScalar(t < 1 ? 1 + 1.6 * Math.sin(Math.PI * t) * (1 - t) : 1);
+              piece.position.y = at.y + .24 + .22 * Math.abs(Math.sin(Math.PI * 2 * t)) * (1 - t);
+            } });
+          });
+          time += fall + (event.kids - 1) * 450 - 200;
+          say(event, time);
+          time += 2300;
+          say({ clear:true }, time);
+        } else if (event.promoted !== undefined || event.studied) {
+          say(event, time);
+          time += 2400;
+          say({ clear:true }, time);
+        } else if (event.game) {
+          say(event, time);
+          time += 4200;
           say({ clear:true }, time);
         } else if (event.deck) {
           say(event, time);

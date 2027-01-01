@@ -1,7 +1,9 @@
 // How the Classic edition looks on the table: one bright ribbon of coloured spaces with white edges, red stop signs
 // and a tall white wheel. world.js gives it daylight. The flat board uses the same ribbon and faces.
 const roadIsDay = () => GamesBoardRoad.edition === "classic";
-const roadRibbonHalf = .64;
+const roadRibbonHalf = .64, roadKerb = .34;
+// A road belongs to the place it leaves, except out of a fork, where each way has the colour of where it goes.
+const roadKerbColor = (from, to, { spaces, places } = GamesBoardRoad) => places[spaces[spaces[from].next.length > 1 ? to : from].lane].color;
 
 // The road as smooth pieces. Each space owns the road from halfway to the space before to halfway to the next.
 // legs join two spaces; tiles[i] lists the points down the middle of space i; { x, z, y, nx, nz } with n to the right.
@@ -86,7 +88,7 @@ function roadClassicFace(ctx, space, size) {
 // Lays the ribbon on the hills. `cell(i, u, v)` finds a point of space i's face on the shared sheet.
 // Returns outline(i), the shape of the light round a chosen space.
 function roadClassicTrack(kit, track, layout, land, lean, sheet, cell, onPick) {
-  const T = TableThree, { spaces } = GamesBoardRoad, { legs, tiles, slab } = roadRibbon(layout, land), { mesh } = kit;
+  const T = TableThree, { spaces, places } = GamesBoardRoad, { legs, tiles, slab } = roadRibbon(layout, land), { mesh } = kit;
   // A band between two rows of [x, y, z] points, seen from the side where `a` is on the left of the way along.
   // The picture is kept in shape by crossing the band in several `rows`: only its plain edge may stretch.
   const band = (a, b, uv, rows = 1) => {
@@ -118,7 +120,9 @@ function roadClassicTrack(kit, track, layout, land, lean, sheet, cell, onPick) {
     const inside = n => Math.max(.04, Math.min(.96, n));
     return (px, pz) => cell(i, inside(.5 + ((px - x) * c + (pz - z) * s) / view), inside(.5 - (-(px - x) * s + (pz - z) * c) / view));
   };
-  for (const { points } of legs) for (const shape of strip(points, roadRibbonHalf + .11, .15, -.42)) mesh(track, shape, "#ffffff", 0, 0, 0);
+  // A white line, and outside it a broad kerb in the colour of the place the road runs through.
+  for (const { from, to, points } of legs) for (const [half, top, color] of [[.11, .15, "#ffffff"], [roadKerb, .1, roadKerbColor(from, to)]])
+    for (const shape of strip(points, roadRibbonHalf + half, top, -.42)) mesh(track, shape, color, 0, 0, 0);
   spaces.forEach((sp, i) => {
     const pick = obj => (kit.pickable(obj, () => onPick(i)), obj);
     const uv = face(i);
@@ -138,6 +142,7 @@ function roadClassicTrack(kit, track, layout, land, lean, sheet, cell, onPick) {
       return piece;
     };
     plate("#ffffff", roadSignSize + .13, .62, -.09);
+    plate(places[sp.lane].color, roadSignSize + roadKerb, .58, -.12);
     const top = plate(sheet, roadSignSize, .14, .2), at = top.geometry.attributes.position, map = top.geometry.attributes.uv;
     const c = Math.cos(turn), s = Math.sin(turn);
     for (let k = 0; k < at.count; k++) {
@@ -297,9 +302,9 @@ function roadClassicFlat(ctx, layout, X, Z, scale, highlight) {
     for (const p of [...points].reverse()) ctx.lineTo(X(p.x + p.nx * half), Z(p.z + p.nz * half));
     ctx.closePath();
   };
-  for (const [color, half] of [["#00000030", roadRibbonHalf + .2], ["#ffffff", roadRibbonHalf + .1]]) for (const { points } of legs) {
+  for (const [color, half] of [["#00000030", roadRibbonHalf + .42], [null, roadRibbonHalf + roadKerb], ["#ffffff", roadRibbonHalf + .1]]) for (const { from, to, points } of legs) {
     outline(points, half);
-    ctx.fillStyle = color;
+    ctx.fillStyle = color || roadKerbColor(from, to);
     ctx.fill();
   }
   // Signs are drawn last: they lie across the ends of their neighbours.

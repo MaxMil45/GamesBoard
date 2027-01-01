@@ -5,11 +5,11 @@
 function roadRules(D) {
   const { spaces, careers, houses, lanes, kinds, laneStart, route, loanUnit, loanRepay } = D;
   const classic = D.edition === "classic";
-  const phases = ["fork","career","spin","road","house","lawsuit","swap","retire","end", ...(classic ? ["night","wager","sell"] : [])];
+  const phases = ["fork","career","spin","road","house","lawsuit","swap","retire","end","study","game", ...(classic ? ["night","wager","sell"] : [])];
   const deckSizes = { action:D.actions.length, risky:D.risky.length };
   const degreeIds = careers.flatMap((c,i) => c.degree ? [i] : []);
   // How many cards are dealt to choose from.
-  const dealt = classic ? { plain:2, degree:3, night:2, house:2 } : { plain:2, degree:2, house:3 };
+  const dealt = classic ? { plain:3, degree:3, house:2 } : { plain:3, degree:3, house:3 };
   const again = classic ? "spin" : "end"; // in Classic a stop is followed by another spin
   const plainIds = careers.flatMap((c,i) => c.degree ? [] : [i]);
   const check = ok => {
@@ -18,9 +18,9 @@ function roadRules(D) {
   const money = n => "£" + Math.abs(n).toLocaleString("en-GB");
   const name = i => "Team " + (i + 1);
 
-  const salary = p => p.career === null ? 0 : (classic ? D.wages[p.wage] : careers[p.career].salary) + p.raise;
-  // What makes one job better than another when choosing: its salary, or in Classic the fees it can collect.
-  const appeal = c => classic ? careers[c].fees : careers[c].salary;
+  const salary = p => p.career === null ? 0 : careers[p.career].salary + p.raise;
+  // What makes one job better than another when choosing: its salary, and in Classic a little for the fees it can collect.
+  const appeal = c => careers[c].salary + (classic ? careers[c].fees / 10 : 0);
   const tax = p => Math.max(0, salary(p) / 2 - 5000);
   const sale = p => p.house === null ? 0 : Math.max(0, houses[p.house].sale + p.houseMod);
   const memories = p => p.moments.reduce((sum, id) => sum + D.moments[id].value, 0);
@@ -41,19 +41,19 @@ function roadRules(D) {
   const actor = g => g.current;
   const passengers = p => p.kids + (p.spouse ? 1 : 0);
 
-  function create(count, order = {}, goal = "rich") {
+  function create(count, order = {}, goal = "rich", games = false) {
     check(Number.isInteger(count) && count >= 2 && count <= 4);
     const fresh = (key, ids) => (order[key] ?? ids).slice();
     const moments = fresh("moment", D.moments.map((_, i) => i));
     const players = Array.from({length:count}, () => ({ pos:0, cash:D.startCash, loans:0,
       career:null, raise:0, choice:null, started:false, kids:0, spouse:false,
-      house:null, houseMod:0, moments:[], home:null, ...(classic && { wage:null, lucky:null, degree:false, cover:{ car:false, home:false }, shares:[],
+      house:null, houseMod:0, moments:[], home:null, ...(classic && { lucky:null, degree:false, cover:{ car:false, home:false }, shares:[],
         points:{ hearts:0, learning:0, skills:0 } }) }));
-    return { ...(classic && { edition:"classic", rules:2, goal }), players, current:0, round:1, phase:"fork", spin:1, retired:0, offer:null, card:null,
+    return { ...(classic && { edition:"classic", rules:3, goal }), ...(games && { games:true }), players, current:0, round:1, phase:"fork", spin:1, retired:0, offer:null, card:null,
       decks:{ action:fresh("action", D.actions.map((_, i) => i)), risky:fresh("risky", D.risky.map((_, i) => i)),
         moment:classic ? moments.slice(0, -D.estateMoments) : moments,
         degree:fresh("degree", degreeIds), plain:fresh("plain", plainIds), house:fresh("house", houses.map((_, i) => i)),
-        ...(classic && { estate:moments.slice(-D.estateMoments), wage:fresh("wage", D.wages.map((_, i) => i)), lucky:fresh("lucky", [1, 2, 3, 4, 5, 6, 7, 8, 9]) }) },
+        ...(classic && { estate:moments.slice(-D.estateMoments), lucky:fresh("lucky", [1, 2, 3, 4, 5, 6, 7, 8, 9]) }) },
       log:[] };
   }
   const log = (g, message) => {
@@ -81,11 +81,54 @@ function roadRules(D) {
       if (classic) settleEstate(g);
       return;
     }
+    const round = g.round;
     do {
       g.current = (g.current + 1) % g.players.length;
       if (!g.current) g.round++;
     } while (g.players[g.current].home);
+    // After a full round everybody plays a little game, retired teams too.
+    if (g.games && g.round !== round) {
+      g.game = { kind:D.rounds.kinds[(round - 1) % D.rounds.kinds.length], picks:g.players.map(() => null) };
+      g.phase = "game";
+    } else g.phase = g.players[g.current].started ? "spin" : "fork";
+  }
+  // What a team may answer: honks, a number on the wheel, thousandths of a second (0 is out), share or grab, a space.
+  const spots = g => D.rounds.spots.slice(0, g.players.length + 1);
+  function legalPick(g, pick) {
+    const [low, high] = { taps:[0, 99], guess:[1, 10], light:[0, 9999], share:[0, 1], park:[0, g.players.length] }[g.game.kind];
+    return Number.isInteger(pick) && pick >= low && pick <= high;
+  }
+  // Who won a finished round game, as pounds for each team.
+  function gamePays(g, spin) {
+    const { kind, picks } = g.game, { prize } = D.rounds, best = scores => {
+      const top = Math.max(...scores);
+      return scores.map(score => score === top && top > -Infinity ? prize : 0);
+    };
+    if (kind === "taps") return best(picks.map(n => n || -Infinity));
+    if (kind === "guess") return best(picks.map(n => -Math.abs(n - spin)));
+    if (kind === "light") return best(picks.map(ms => ms ? -ms : -Infinity));
+    if (kind === "park") return picks.map((n, i) => picks.some((other, j) => j !== i && other === n) ? 0 : spots(g)[n]);
+    const grabbers = picks.filter(Boolean).length;
+    return picks.map(n => !grabbers ? prize : grabbers === 1 && n ? prize * 2 : 0);
+  }
+  function finishGame(g, events) {
+    const { kind, picks } = g.game, pays = gamePays(g, g.spin), won = pays.flatMap((n, i) => n ? [i] : []);
+    pays.forEach((n, i) => g.players[i].cash += n);
+    events.push({ game:{ kind, picks, pays, ...(kind === "guess" && { spin:g.spin }) } });
+    const about = D.roundGames[kind].name;
+    log(g, !won.length ? about + ": nobody won" : new Set(won.map(i => pays[i])).size === 1
+      ? about + ": " + won.map(name).join(" and ") + " won " + money(pays[won[0]]) + (won.length > 1 ? " each" : "")
+      : about + ": " + won.map(i => name(i) + " won " + money(pays[i])).join(", "));
+    delete g.game;
     g.phase = g.players[g.current].started ? "spin" : "fork";
+  }
+  // Children arrive in the car, for the count and for the table to show.
+  function welcome(g, count, events) {
+    const p = g.players[g.current];
+    p.kids += count;
+    if (classic) p.points.hearts += D.points.child * count;
+    events.push({ kids:count });
+    log(g, name(g.current) + (count === 1 ? " welcomed a baby" : " welcomed twins"));
   }
   function deal(g, deck, count) {
     return g.decks[deck].splice(0, count);
@@ -115,12 +158,6 @@ function roadRules(D) {
     if (p.lucky !== D.police) giveBack(g, "lucky", [p.lucky]);
     p.career = p.lucky = null;
   }
-  // The best of the wages dealt and the one already held.
-  function takeWage(g, p, count) {
-    const cards = [...deal(g, "wage", count), ...(p.wage === null ? [] : [p.wage])].sort((a, b) => b - a);
-    p.wage = cards.shift();
-    giveBack(g, "wage", cards);
-  }
   // A memory is kept, so the pile can run out. In Classic one is then taken from the richest rival who has not
   // retired to the safe home.
   function takeMoment(g, events) {
@@ -149,12 +186,9 @@ function roadRules(D) {
       return log(g, name(g.current) + " was given a share in number " + number);
     }
     if (card.turn === "slump") return log(g, p.shares.length ? name(g.current) + " lost the share in number " + p.shares.pop() : name(g.current) + " had no shares to lose");
-    const deck = p.degree ? "degree" : "plain", [next] = deal(g, deck, 1), old = p.wage;
+    const deck = p.degree ? "degree" : "plain", [next] = deal(g, deck, 1);
     leaveJob(g, p);
     takeJob(g, p, next);
-    p.wage = null;
-    takeWage(g, p, 1);
-    giveBack(g, "wage", [old]);
     log(g, name(g.current) + " became " + article(careers[next].name) + " on " + money(salary(p)));
   }
   // What a drawn card did, for the screens: good or bad news, and the result in a few words.
@@ -212,7 +246,18 @@ function roadRules(D) {
     const p = g.players[g.current], sp = spaces[p.pos];
     g.phase = "end";
     switch (sp.kind) {
-      case "action": case "risky": return draw(g, sp.kind, events);
+      case "action": case "risky":
+        // A yellow space is followed by another spin: events in Classic, Pay Day in our edition.
+        if (classic && sp.kind === "action") g.phase = "spin";
+        return draw(g, sp.kind, events);
+      case "payday":
+        if (!classic) g.phase = "spin";
+        if (p.career === null) return;
+        p.raise += D.promotion;
+        events.push({ promoted:p.career });
+        log(g, name(g.current) + " stopped on Pay Day and was promoted: " + money(D.promotion) + " more every Pay Day");
+        return;
+      case "study": g.phase = "study"; return;
       case "moment": return takeMoment(g, events);
       case "tax": {
         const accountant = others(g).find(i => careers[g.players[i].career]?.name === "Accountant") ?? -1, bill = tax(p);
@@ -223,12 +268,8 @@ function roadRules(D) {
       case "night": g.phase = "night"; return;
       case "wager": g.phase = "wager"; return;
       case "baby": case "twins":
-        p.kids += sp.kind === "baby" ? 1 : 2;
-        log(g, name(g.current) + (sp.kind === "baby" ? " welcomed a baby" : " welcomed twins"));
-        if (classic) {
-          p.points.hearts += D.points.child * (sp.kind === "baby" ? 1 : 2);
-          takeMoment(g, events);
-        }
+        welcome(g, sp.kind === "baby" ? 1 : 2, events);
+        if (classic) takeMoment(g, events);
         return;
       case "lawsuit":
         if (others(g).length) g.phase = "lawsuit";
@@ -331,7 +372,6 @@ function roadRules(D) {
             leaveJob(g, p);
             takeJob(g, p, action.card);
           }
-          takeWage(g, p, D.wageDeal[night ? "night" : deck]);
         } else p.career = action.card;
         giveBack(g, deck, cards.filter(c => c !== action.card));
         log(g, name(id) + (type === "keep" ? " is still " : " became ") + article(careers[p.career].name) + " on " + money(salary(p)) + (classic ? ", lucky number " + p.lucky : ""));
@@ -406,29 +446,51 @@ function roadRules(D) {
         else {
           check(type === "swap");
           const to = target(o => o.career !== null), other = g.players[to];
-          if (classic) {
-            [p.wage, other.wage] = [other.wage, p.wage];
-            log(g, name(id) + " swapped wages with " + name(to) + " and now earns " + money(salary(p)));
-          } else {
-            [p.career, other.career] = [other.career, p.career];
-            [p.raise, other.raise] = [other.raise, p.raise];
-            log(g, name(id) + " traded careers with " + name(to));
-          }
+          // The job moves, with its lucky number in Classic. Pay rises stay with whoever earned them.
+          [p.career, other.career] = [other.career, p.career];
+          if (classic) [p.lucky, other.lucky] = [other.lucky, p.lucky];
+          log(g, name(id) + " swapped jobs with " + name(to) + " and is now " + article(careers[p.career].name) + " on " + money(salary(p)));
         }
         g.phase = "end";
         break;
+      case "study":
+        g.phase = again;
+        if (type === "study") {
+          pay(g, id, D.study.fee, others(g).find(i => careers[g.players[i].career]?.name === "Teacher") ?? -1);
+          p.raise += D.study.raise;
+          if (classic) p.points.learning += D.points.night;
+          events.push({ studied:D.study.raise });
+          log(g, name(id) + " went to night school: " + money(D.study.raise) + " more every Pay Day");
+          break;
+        }
+        check(type === "family");
+        spun();
+        wheelPays(g, events);
+        welcome(g, g.spin <= D.study.one ? 1 : 2, events);
+        takeMoment(g, events);
+        break;
+      case "game": {
+        const { picks } = g.game;
+        check(type === "play" && Number.isInteger(action.seat) && picks[action.seat] === null && legalPick(g, action.pick));
+        picks[action.seat] = action.pick;
+        if (picks.includes(null)) break;
+        // The wheel only spins once every guess is in.
+        if (g.game.kind === "guess") spun();
+        finishGame(g, events);
+        break;
+      }
       case "night":
         g.phase = "end";
         if (type === "keep") {
-          log(g, name(id) + " stayed at home with a good book");
+          log(g, name(id) + " turned the course down");
           break;
         }
         check(type === "study");
         pay(g, id, D.nightFee, others(g).find(i => careers[g.players[i].career]?.name === "Teacher") ?? -1);
-        log(g, name(id) + " paid " + money(D.nightFee) + " for night school");
+        log(g, name(id) + " paid " + money(D.nightFee) + " to retrain");
         p.degree = true;
         p.points.learning += D.points.night;
-        g.offer = { kind:"career", deck:"degree", cards:deal(g, "degree", dealt.night), after:"end" };
+        g.offer = { kind:"career", deck:"degree", cards:deal(g, "degree", dealt.degree), after:"end" };
         g.phase = "career";
         break;
       case "wager": {
@@ -473,8 +535,6 @@ function roadRules(D) {
           }
           if (owed > p.loans) log(g, name(id) + " repaid " + (owed - p.loans) + (owed - p.loans === 1 ? " loan" : " loans"));
           leaveJob(g, p);
-          giveBack(g, "wage", [p.wage]);
-          p.wage = null;
           p.cover = { car:false, home:false };
           p.pos = home.id;
           events.push({ hop:home.id });
@@ -503,6 +563,18 @@ function roadRules(D) {
     return { state:g, events };
   }
 
+  // A computer's answer to a round game. Better players tap faster and grab a little more often.
+  function gamePick(g, seat, tier = 1, random = Math.random) {
+    const within = (low, high) => low + Math.floor(random() * (high - low + 1));
+    switch (g.game.kind) {
+      case "taps": return within(16 + tier * 4, 30 + tier * 4);
+      case "guess": return tier ? within(3, 8) : within(1, 10);
+      case "light": return tier < 2 && random() < .1 ? 0 : within(300 - tier * 30, 560 - tier * 50);
+      case "share": return random() < .25 + tier * .05 ? 1 : 0;
+      default: return within(0, g.players.length);
+    }
+  }
+
   // Four AI skill levels: 0 Beginner, 1 Casual, 2 Experienced, 3 Expert.
   // Deterministic given state `g` (unless a custom `random` is passed) so replays match identically.
   function ai(g, skill = 1, random) {
@@ -527,7 +599,18 @@ function roadRules(D) {
     };
     const houseNet = c => houses[c].sale - houses[c].price -
       Math.ceil(Math.max(0, houses[c].price - p.cash) / loanUnit) * (loanRepay - loanUnit);
+    const base = i => careers[g.players[i].career].salary;
     switch (g.phase) {
+      case "game": {
+        const seat = g.game.picks.indexOf(null);
+        return { type:"play", seat, pick:gamePick(g, seat, tier, rng) };
+      }
+      case "study": {
+        // A bigger family is worth the same on the day. Night school pays back over every Pay Day still ahead.
+        if (tier < 2) return { type:rng() < .5 ? "study" : "family" };
+        const gain = remainingPayDays(p.pos, "family") * D.study.raise - D.study.fee - (p.cash < D.study.fee ? loanRepay - loanUnit : 0);
+        return { type:gain > (classic ? 45000 : 24000) ? "study" : "family" };
+      }
       case "fork": {
         // Both starts are worth the same, so the computer mixes them.
         return { type:"start", lane:rng() < .5 ? "college" : "career" };
@@ -600,22 +683,22 @@ function roadRules(D) {
           return { type:"keep" };
         }
         if (tier === 1) {
-          const best = [...candidates].sort((a, b) => salary(g.players[b]) - salary(g.players[a]))[0];
-          return salary(g.players[best]) >= salary(p) + 4000 ? { type:"swap", target:best } : { type:"keep" };
+          const best = [...candidates].sort((a, b) => base(b) - base(a))[0];
+          return base(best) >= base(id) + 4000 ? { type:"swap", target:best } : { type:"keep" };
         }
         if (tier === 2) {
-          const best = [...candidates].sort((a, b) => salary(g.players[b]) - salary(g.players[a]))[0];
-          return salary(g.players[best]) > salary(p) ? { type:"swap", target:best } : { type:"keep" };
+          const best = [...candidates].sort((a, b) => base(b) - base(a))[0];
+          return base(best) > base(id) ? { type:"swap", target:best } : { type:"keep" };
         }
         // Expert: swap for any strictly higher salary, favoring taking the top career from the leading rival.
-        const better = candidates.filter(i => salary(g.players[i]) > salary(p));
+        const better = candidates.filter(i => base(i) > base(id));
         if (!better.length) return { type:"keep" };
         const best = better.sort((a, b) =>
-          (salary(g.players[b]) + (worth(g, b) >= topRival ? 3000 : 0)) -
-          (salary(g.players[a]) + (worth(g, a) >= topRival ? 3000 : 0)) || worth(g, b) - worth(g, a))[0];
+          (base(b) + (worth(g, b) >= topRival ? 3000 : 0)) -
+          (base(a) + (worth(g, a) >= topRival ? 3000 : 0)) || worth(g, b) - worth(g, a))[0];
         return { type:"swap", target:best };
       }
-      case "night": return { type:p.cash >= D.nightFee && (tier ? p.wage < 5 : rng() < .5) ? "study" : "keep" };
+      case "night": return { type:p.cash >= D.nightFee && (tier ? !careers[p.career].degree : rng() < .5) ? "study" : "keep" };
       case "wager": return p.cash >= D.wager.stake * 3 && rng() < .6 ? { type:"wager", number:1 + Math.floor(rng() * 10) } : { type:"keep" };
       case "sell": return { type:"sell" };
       case "retire": {
@@ -726,13 +809,12 @@ function roadRules(D) {
         g.players.filter(p => p.home).length !== g.retired || (g.players[g.current].home && g.phase !== "end")) return false;
     if (classic) {
       const bool = x => typeof x === "boolean";
-      if (g.edition !== "classic" || g.rules !== 2 || !["rich","life"].includes(g.goal) || !g.players.every(p => (p.career === null ? p.wage === null && p.lucky === null :
-          int(p.wage, D.wages.length) && int(p.lucky, 11) && (p.lucky === D.police) === (careers[p.career].name === "Police officer")) &&
+      if (g.edition !== "classic" || g.rules !== 3 || !["rich","life"].includes(g.goal) || !g.players.every(p => (p.career === null ? p.lucky === null :
+          int(p.lucky, 11) && (p.lucky === D.police) === (careers[p.career].name === "Police officer")) &&
           bool(p.degree) && p.cover && bool(p.cover.car) && bool(p.cover.home) && Array.isArray(p.shares) && p.shares.every(n => int(n, 11) && n > 0) &&
           p.points && Object.keys(D.strands).every(key => int(p.points[key], 1e4)))) return false;
       const shares = g.players.flatMap(p => p.shares), pile = key => Array.isArray(g.decks?.[key]) ? g.decks[key] : [null];
       if (new Set(shares).size !== shares.length || pile("estate").length !== D.estateMoments ||
-        !whole([...pile("wage"), ...g.players.map(p => p.wage).filter(w => w !== null)], D.wages.map((_, i) => i)) ||
         !whole([...pile("lucky"), ...g.players.map(p => p.lucky).filter(n => n !== null && n !== D.police)], [1, 2, 3, 4, 5, 6, 7, 8, 9])) return false;
     } else if (g.edition !== undefined) return false;
     for (const key of ["career","house"]) {
@@ -744,7 +826,9 @@ function roadRules(D) {
     }
     if (!whole([...(Array.isArray(g.decks?.moment) ? g.decks.moment : [null]), ...(classic ? g.decks.estate : []), ...g.players.flatMap(p => p.moments)], D.moments.map((_, i) => i))) return false;
     const offer = g.offer;
-    if (offer && (!["career","house"].includes(offer.kind) || !list(offer.cards, offer.kind === "house" ? dealt.house : offer.after === "end" && classic ? dealt.night : dealt[offer.deck], x => int(x)))) return false;
+    if (offer && (!["career","house"].includes(offer.kind) || !Array.isArray(offer.cards) || !offer.cards.every(x => int(x)) ||
+        // An older match of our edition was dealt two jobs to choose from.
+        offer.cards.length !== (offer.kind === "house" ? dealt.house : dealt[offer.deck]) && !(!classic && offer.kind === "career" && offer.cards.length === 2))) return false;
     for (const [deck, ids, field] of [["degree", degreeIds, "career"], ["plain", plainIds, "career"],
         ["house", houses.map((_, i) => i), "house"]]) {
       const mine = g.players.map(p => p[field]).filter(x => x !== null && ids.includes(x));
@@ -754,7 +838,11 @@ function roadRules(D) {
     const p = g.players[g.current], here = spaces[p.pos];
     const needsOffer = g.phase === "career" || g.phase === "house";
     if (needsOffer !== !!offer || (offer && (offer.kind === "house") !== (g.phase === "house"))) return false;
+    if (g.games !== undefined && g.games !== true) return false;
+    if ((g.phase === "game") !== !!g.game) return false;
+    if (g.game && !(D.rounds.kinds.includes(g.game.kind) && list(g.game.picks, count, n => n === null || legalPick(g, n)) && g.game.picks.includes(null))) return false;
     switch (g.phase) {
+      case "study": return here.kind === "study";
       case "fork": return !p.started && p.pos === 0;
       case "career":
         return ["spin","end"].includes(offer.after) &&
@@ -775,7 +863,7 @@ function roadRules(D) {
       default: return true;
     }
   }
-  return { create, apply, valid, ai, actor, layout, trace, salary, sale, breakdown, worth, finalScores,
+  return { gamePick, gamePays, spots, create, apply, valid, ai, actor, layout, trace, salary, sale, breakdown, worth, finalScores,
     passengers, memories, retireBonus, others, tax, canInsure, coverPrice, canShare, freeShares, houseSells, lifePoints, cardResult, ...D };
 }
 globalThis.GamesBoardRoads = {

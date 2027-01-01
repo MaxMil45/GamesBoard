@@ -1,17 +1,17 @@
 // EDIT ME. The Classic edition of The Road of Life: the same world and roads as board-data.js, with the
-// traditional rules. Every space tells you what happens on it, wages are dealt separately from jobs, every job
-// has a lucky number on the wheel, and teams can use the bank, buy insurance and buy a share in a number.
-// - Lanes use the letters of board-data.js, plus K tax bill, N night school and W spin to win. X swaps wages.
+// traditional rules. Every space tells you what happens on it, every job has a salary and a lucky number on the
+// wheel, and teams can use the bank, buy insurance and buy a share in a number.
+// - Lanes use the letters of board-data.js, plus K tax bill, N retraining and W spin to win.
 //   Each lane keeps the same number of spaces, because the hills and landmarks are built around them.
 // - events lists the A and R spaces of a lane in travel order: picture | name | what happens | pounds | extras.
 //   Extras, split by commas: "car" or "home" if that insurance covers it, a job if whoever holds that job is
 //   paid, "hearts", "learning" or "skills" for a point-scoring moment in a Full life match, "boom" for a free
-//   share, "slump" to lose one, "sacked" for a new job and wage.
+//   share, "slump" to lose one, "sacked" for a new job.
 // All wording is original to this game.
 globalThis.RoadOfLifeClassic = (() => {
   const base = RoadOfLifeData;
   const spacesOf = {
-    start:"S", college:"AAOAAAOAAG", career:"APAOAP", road1:"AOAPAWAAKPANAPAM", road2:"AOAPABAAPAH", road3:"AOPAKALF",
+    start:"S", college:"AAOAAAOAAG", career:"APAOAP", road1:"AOAPAWAAKPANAPAM", road2:"AOAPAQAAPAH", road3:"AOPAKALF",
     family:"BAOPATABAPAOABPB", risky:"RWRPRORXRPRORP", road4:"APAAOKAPAAAAAPAAOLAPAKAOAPE", meadow:"D", summit:"D",
   };
   const events = {
@@ -46,14 +46,14 @@ globalThis.RoadOfLifeClassic = (() => {
       "📐|Dream extension|You want a sunroom. The plans include a turret.|-45000|Architect", "🚗|Harbour scrape|You reverse into a very solid mooring post.|-20000|car",
       "📚|Evening classes|You finally discover what algebra was for.|-20000|Teacher,learning", "🎁|Leaving collection|The office has been passing the hat round for weeks.|50000|hearts"],
   };
-  const plain = { payday:"💷|Pay Day", moment:"⭐|Life moment", baby:"👶|New baby", twins:"👯|Twins", lawsuit:"⚖️|Day in court", trade:"💱|Swap wages",
-    tax:"🧾|Tax bill", night:"🌙|Night school", wager:"🎯|Spin to win", start:"🏁|Start", grad:"🎓|Graduation", marriage:"💒|Wedding", house:"🏡|Buy a house",
+  const plain = { payday:"💷|Pay Day", moment:"⭐|Life moment", baby:"👶|New baby", twins:"👯|Twins", lawsuit:"⚖️|Day in court", trade:"💼|Swap jobs", study:"🌙|Family or night school",
+    tax:"🧾|Tax bill", night:"📒|Retraining", wager:"🎯|Spin to win", start:"🏁|Start", grad:"🎓|Graduation", marriage:"💒|Wedding", house:"🏡|Buy a house",
     fork:"🔀|The fork", retire:"🌅|Retire" };
   const letters = { ...base.letters, K:"tax", N:"night", W:"wager" };
-  const kinds = Object.fromEntries(Object.entries({ ...base.kinds, tax:{ name:"Tax bill" }, night:{ name:"Night school" }, wager:{ name:"Spin to win" } }).map(([kind, value]) => [kind, { ...value }]));
+  const kinds = Object.fromEntries(Object.entries({ ...base.kinds, tax:{ name:"Tax bill" }, night:{ name:"Retraining" }, wager:{ name:"Spin to win" } }).map(([kind, value]) => [kind, { ...value }]));
   kinds.action.name = "Event";
   kinds.risky.name = "Risky event";
-  kinds.trade.name = "Swap wages";
+  kinds.trade.name = "Swap jobs";
   // Every kind of space has its own bright colour, and everywhere a car must stop is red.
   Object.entries({ start:"#23955a", payday:"#2fa84f", action:"#ffd21f", moment:"#9ad43c", risky:"#f26a21", baby:"#4db8f5", twins:"#ff7ebb",
     lawsuit:"#9a5bd6", trade:"#21b5ab", tax:"#8c9db5", night:"#3d5fe0", wager:"#c23bd6", home:"#17a398" }).forEach(([kind, color]) => kinds[kind].color = color);
@@ -64,7 +64,7 @@ globalThis.RoadOfLifeClassic = (() => {
   const actions = [], risky = [], scenes = {}, lanes = {};
   const covers = { car:"Car insurance covers this.", home:"Home insurance covers this." };
   const turns = { boom:{ text:"Take a free share.", label:"Free share", good:true }, slump:{ text:"Lose one share, if you have any.", label:"Lose a share" },
-    sacked:{ text:"You are dealt a new job and a new wage.", label:"New job" } };
+    sacked:{ text:"You are dealt a new job.", label:"New job" } };
   for (const [name, letterList] of Object.entries(spacesOf)) {
     let n = 0;
     lanes[name] = { ...base.lanes[name], spaces:letterList };
@@ -88,14 +88,16 @@ globalThis.RoadOfLifeClassic = (() => {
 
   const luckyPays = 10000;
   const careers = [
-    ["Vet", "🐾", true], ["Dentist", "🦷", true], ["Lawyer", "⚖️", true], ["Architect", "📐", true],
-    ["Journalist", "📰", true], ["Doctor", "🩺", true], ["Teacher", "🍎", true], ["Accountant", "🧮", true],
-    ["Baker", "🥐", false], ["Gardener", "🌻", false], ["Bus driver", "🚌", false], ["Builder", "🧱", false],
-    ["Musician", "🎺", false], ["Hairdresser", "💇", false], ["Photographer", "📸", false], ["Police officer", "👮", false],
-  ].map(([name, icon, degree]) => {
+    // A job that collects big fees from the other teams has a smaller salary.
+    ["Vet", "🐾", 80000], ["Dentist", "🦷", 85000], ["Lawyer", "⚖️", 85000], ["Architect", "📐", 80000],
+    ["Journalist", "📰", 80000], ["Doctor", "🩺", 90000], ["Teacher", "🍎", 80000], ["Accountant", "🧮", 75000],
+    ["Baker", "🥐", 65000], ["Gardener", "🌻", 65000], ["Bus driver", "🚌", 65000], ["Builder", "🧱", 70000],
+    ["Musician", "🎺", 65000], ["Hairdresser", "💇", 70000], ["Photographer", "📸", 60000], ["Police officer", "👮", 60000],
+  ].map(([name, icon, salary], i) => {
+    const degree = i < 8;
     const fees = actions.filter(card => card.job === name).reduce((sum, card) => sum - card.cash, 0);
-    return { name, icon, degree, fees:name === "Accountant" ? 40000 : name === "Teacher" ? fees + 20000 : fees,
-      perk:name === "Accountant" ? "Collects every rival’s tax bill" : name === "Teacher" ? "Collects night school and class fees" : name === "Police officer" ? "Collects when a rival spins 10" :
+    return { name, icon, degree, salary, fees:name === "Accountant" ? 40000 : name === "Teacher" ? fees + 20000 : fees,
+      perk:name === "Accountant" ? "Collects every rival’s tax bill" : name === "Teacher" ? "Collects retraining, night school and class fees" : name === "Police officer" ? "Collects when a rival spins 10" :
         "Rivals pay up to £" + fees.toLocaleString("en-GB") + " in fees" };
   });
 
@@ -111,12 +113,12 @@ globalThis.RoadOfLifeClassic = (() => {
 
   return { ...base, ...built, edition:"classic", letters, kinds, lanes, actions, risky, careers, houses, moments, strands, luckyPays,
     loanUnit:20000, loanRepay:25000, tuitionLoans:2, lawsuit:50000, nightFee:20000, childBonus:10000, giftPerTeam:0,
-    // Nine wages. A graduate is dealt several and keeps the best.
-    wages:[20000,30000,40000,50000,60000,70000,80000,90000,100000], wageDeal:{ plain:1, degree:3, night:2 },
+    promotion:5000, study:{ fee:20000, raise:8000, one:5 },
+    rounds:{ ...base.rounds, prize:10000, spots:[16000, 12000, 8000, 4000, 2000] },
     insurance:{ car:{ name:"Car insurance", icon:"🚗", price:10000 }, home:{ name:"Home insurance", icon:"🏠" } },
     share:{ price:50000, pays:10000 }, wager:{ stake:10000, wins:100000 }, police:10, estateMoments:4,
     // Points in a Full life match. Money counts too: one point for every `wealth` pounds.
-    points:{ wealth:20000, wedding:10, child:3, college:10, early:10, night:5, job:5, payday:1, event:5, moment:5 },
+    points:{ wealth:20000, wedding:10, child:2, college:10, early:10, night:8, job:5, payday:1, event:5, moment:5 },
     retirement:[
       { name:"Meadow Cottage", note:"One more life moment, and nobody can take yours." },
       { name:"Summit Estate", note:"The richest team here at the end wins 4 hidden life moments." },

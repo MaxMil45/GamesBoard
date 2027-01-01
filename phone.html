@@ -54,7 +54,7 @@
   /* Playing */
   #strip {display:flex;align-items:center;gap:8px;margin-bottom:14px}
   #identity {min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #strip #face {font-size:26px;flex:none}
+  #strip #face {display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:3px solid var(--me);background:#fffdf7;font-size:29px;flex:none}
   #cheer {display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
   #cheer button {padding:0;font-size:26px}
   #connection {margin-left:auto;color:#8fe3bd;font-size:13px;white-space:nowrap;flex:none}
@@ -973,7 +973,7 @@
     codewords:{ folder:"word-orbit", files:["board-data","phone"], ready:() => wordsPhone },
     mafia:{ folder:"mafia", files:["engine","phone"], ready:() => mafiaPhone },
     quiz:{ folder:"bright-sparks", files:["show-phone"], ready:() => quizPhone },
-    road:{ folder:"scenic-route", files:["board-data","classic-data","engine","phone"], ready:() => roadPhone },
+    road:{ folder:"scenic-route", files:["board-data","classic-data","engine","art","phone"], ready:() => roadPhone },
   };
   let screenNow = null;
   function drawScreen(d) {

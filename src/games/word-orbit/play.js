@@ -140,9 +140,9 @@ function words() {
       return {
         kind: "codewords", step: s.step, seat: i, busy, team, teams: g.teams, current: state.current, phase: state.phase, several: members(state.current).length > 1,
         turn: state.turnNumber, maxTurns: state.maxTurns, theme: CodewordsThemes.of(g.theme).name,
-        names: Array.from({ length: g.teams }, (_, t) => player(t)), mates: members(team).filter(k => k !== i).map(k => phoneNames[k]),
-        giver: mine ? "me" : giver < 0 ? "" : phoneNames[giver], away: giver < 0 && s.givers[team] ? s.givers[team].name : "",
-        rivalGiver: g.teams === 2 && giverOf(1 - team) >= 0 ? phoneNames[giverOf(1 - team)] : "",
+        names: Array.from({ length: g.teams }, (_, t) => player(t)), mates: members(team).filter(k => k !== i).map(k => faced(phoneNames[k], k)),
+        giver: mine ? "me" : giver < 0 ? "" : faced(phoneNames[giver], giver), away: giver < 0 && s.givers[team] ? s.givers[team].name : "",
+        rivalGiver: g.teams === 2 && giverOf(1 - team) >= 0 ? faced(phoneNames[giverOf(1 - team)], giverOf(1 - team)) : "",
         clue: state.clue ? { word: state.clue.word, number: G.numberText(state.clue.number), left: left(state) } : null,
         left: Array.from({ length: g.teams }, (_, t) => G.teamRemaining(state, t)),
         board: state.board, revealed: state.revealed, roles: state.key.map((role, n) => mine || state.revealed[n] ? role : null),
@@ -347,7 +347,7 @@ function words() {
       if (giver >= 0 && !s.clueHere) {
         return `<section class="cw-panel cw-action" style="--team:${activeTeam.color};--ink:${activeTeam.ink}">
           <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Clue phase</span></div>
-          <div class="cw-prompt"><b>${safeText(phoneNames[giver])}</b> is thinking of a clue. The key is on their phone.</div>
+          <div class="cw-prompt"><b>${safeText(faced(phoneNames[giver], giver))}</b> is thinking of a clue. The key is on their phone.</div>
           <div class="cw-controls">${btn("Type the clue here instead", () => { s.clueHere = true; render(); })}</div>
         </section>`;
       }

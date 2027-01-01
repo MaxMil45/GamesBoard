@@ -338,7 +338,7 @@ relay.stderr.pipe(process.stderr);
       await pause(2500);
       const late = await message();
       check("the message is still there after a long wait", /Waiting for Sam/.test(late), late || "nothing");
-      check("the match waited for Sam", await tv.evaluate(step => s.step === step && s.match.phase === "flip" && s.match.current === 0 && player(0) === "Sam", step));
+      check("the match waited for Sam", await tv.evaluate(step => s.step === step && s.match.phase === "flip" && s.match.current === 0 && player(0).endsWith("Sam"), step));
       check("no mystery face was shown on the TV", await tv.evaluate(() => !document.querySelector(".gw-secret")));
       await picture(tv, "wait-3-long-tv");
       await oneOwner("while Sam is away", claims, stranger);

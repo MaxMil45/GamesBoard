@@ -4,6 +4,7 @@
 //     S start    P pay day   A action card   R risky-road action card
 //     O life moment (a memory to keep, counted at the end)
 //     B baby     T twins     L lawsuit       X trade careers
+//     Q family or night school (stop)
 //     G graduation (stop)    M marriage (stop)    H buy a house (stop)
 //     F fork in the road (stop)    E retirement choice (stop)    D retirement home
 // - "next" joins lanes. A lane with two entries is a visible split in the road.
@@ -34,6 +35,7 @@ globalThis.RoadOfLifeData = (() => {
     twins:{ name:"Twins", color:"#ff86c8" },
     lawsuit:{ name:"Lawsuit", color:"#8a4fd0" },
     trade:{ name:"Trade careers", color:"#1fb5b0" },
+    study:{ name:"Family or night school", color:"#ff8f5a", stop:true },
     grad:{ name:"Graduation", color:"#3b6fd6", stop:true },
     marriage:{ name:"Wedding", color:"#ff6fa8", stop:true },
     house:{ name:"Buy a house", color:"#4cb86a", stop:true },
@@ -42,7 +44,7 @@ globalThis.RoadOfLifeData = (() => {
     home:{ name:"Retirement home", color:"#17a398" },
   };
   const letters = { S:"start", P:"payday", A:"action", O:"moment", R:"risky", B:"baby", T:"twins",
-    L:"lawsuit", X:"trade", G:"grad", M:"marriage", H:"house", F:"fork", E:"retire", D:"home" };
+    L:"lawsuit", X:"trade", Q:"study", G:"grad", M:"marriage", H:"house", F:"fork", E:"retire", D:"home" };
 
   // `next` names the lane(s) that follow. Two names means the road splits.
   const lanes = {
@@ -50,7 +52,7 @@ globalThis.RoadOfLifeData = (() => {
     college: { spaces:"OAAOAOAAOG", next:["road1"], title:"College road" },
     career:  { spaces:"AOAPOA", next:["road1"], title:"Career road" },
     road1:   { spaces:"AOAPALOAOAXPAOAM", next:["road2"], title:"High street" },
-    road2:   { spaces:"OAPABOAOAAH", next:["road3"], title:"Rolling hills" },
+    road2:   { spaces:"OAPAQOAOAAH", next:["road3"], title:"Rolling hills" },
     road3:   { spaces:"OAAPAOLF", next:["family","risky"], title:"Hill road" },
     family:  { spaces:"BOAPTOAOABPOAOPA", next:["road4"], title:"Family road" },
     risky:   { spaces:"RORLPORXRRPROR", next:["road4"], title:"Risky road" },
@@ -98,13 +100,28 @@ globalThis.RoadOfLifeData = (() => {
     college: ["🎉|Freshers’ week","🛏️|Halls","📚|Library","🧪|Science lab","☕|Union café","🏃|Sports day","🎨|Art studio","📝|Exam hall","🎸|Open mic","🎓|Graduation"],
     career:  ["👔|Interview","🚌|First commute","🧰|Tool shop",pay,"🥇|First big job","🥾|New boots"],
     road1:   ["🔑|Flat hunt","🎬|Cinema","🧺|Market",pay,"🏋️|City gym","⚖️|Courthouse","🎤|Concert","🌮|Food trucks","🐕|Dog park","🚇|Rush hour","💼|Job fair",pay,"🛋️|Flat-pack sofa","🍝|First date","💍|Ring shop","💒|Wedding"],
-    road2:   ["✈️|Honeymoon","🚐|Road trip",pay,"🐑|Sheep farm","👶|New baby","🌾|Windmill","🧀|Picnic","🎪|Village fête","☔|Muddy walk","📦|Moving day","🏡|Buy a house"],
+    road2:   ["✈️|Honeymoon","🚐|Road trip",pay,"🐑|Sheep farm","🌙|Family or night school","🌾|Windmill","🧀|Picnic","🎪|Village fête","☔|Muddy walk","📦|Moving day","🏡|Buy a house"],
     road3:   ["🚡|Cable car","⛷️|Ski lesson","☕|Hot cocoa",pay,"⛄|Snowball fight","🌌|Northern lights","⚖️|Ski-slope row","🔀|The fork"],
     family:  ["👶|New baby","🤸|Playground","🚸|School run",pay,"👯|Twins","🦒|Zoo trip","⚽|Football club","🎭|School play","🎂|Birthday","🍼|New baby",pay,"🎡|Big wheel","🍦|Ice creams","🐶|New puppy",pay,"🏰|Bouncy castle"],
     risky:   ["🎰|Casino","🪂|Skydive","🃏|Poker night","⚖️|Contract row",pay,"🐪|Camel trek","⛏️|Gold rush","💼|Headhunter","🚀|Rocket launch","🏎️|Race day",pay,"🎲|Lucky dice","🌋|Volcano tour","📈|Stock tip"],
     road4:   ["⛵|Harbour","🐟|Fish supper",pay,"🏖️|Beach hut","👶|New baby","🌊|Lighthouse","🎨|Art class","🥕|Allotment","🏅|Half marathon","💼|New career",pay,"⛳|Golf club","🍇|Vineyard","🏺|Antiques fair","🥂|Reunion","🚲|Bike ride",pay,"⚖️|Fence dispute","🧳|Lost luggage","🛳️|Cruise","📖|Book club","🧸|Adoption day","🎺|Bandstand",pay,"🎈|Balloon ride","🎁|Leaving party","🌅|Retire"],
     meadow:  ["🏡|Meadow Cottage"],
     summit:  ["🏰|Summit Estate"],
+  };
+
+  // Landing exactly on Pay Day is a promotion: this much more on every Pay Day to come.
+  const promotion = 1000;
+  // The choice in Green Valley. Night school costs a fee and adds to every later Pay Day. Family is a spin:
+  // up to `one` is one child, higher is twins, and a life moment comes too.
+  const study = { fee:10000, raise:4000, one:5 };
+  // The little games after a full round, in turn, and what they pay.
+  const rounds = { prize:5000, spots:[8000, 6000, 4000, 2000, 1000], kinds:["taps","guess","light","share","park"] };
+  const roundGames = {
+    taps:{ name:"Horn race", icon:"📯", how:"Tap the horn as fast as you can for five seconds.", wins:"Most honks wins" },
+    guess:{ name:"Guess the wheel", icon:"🎡", how:"Pick a number. Then the wheel spins.", wins:"Closest wins" },
+    light:{ name:"Green light", icon:"🚦", how:"Wait for green, then tap. Too soon and you are out.", wins:"Fastest wins" },
+    share:{ name:"Share or grab", icon:"🤝", how:"If everyone shares, everyone is paid. One grabber takes it all. Two grabbers and nobody is paid.", wins:"Choose in secret" },
+    park:{ name:"Parking spot", icon:"🅿️", how:"Pick a space in secret. If two cars pick the same one, neither is paid.", wins:"Have a space to yourself" },
   };
 
   // Building the board once keeps the engine, table and tests in step.
@@ -127,21 +144,21 @@ globalThis.RoadOfLifeData = (() => {
 
   // Salary is paid on every Pay Day passed or landed on. A degree is needed for the first deck.
   const careers = [
-    { name:"Surgeon", icon:"🩺", salary:29000, degree:true }, { name:"Barrister", icon:"⚖️", salary:45000, degree:true },
-    { name:"Pilot", icon:"✈️", salary:26000, degree:true }, { name:"Engineer", icon:"🏗️", salary:39000, degree:true },
-    { name:"Architect", icon:"📐", salary:36000, degree:true }, { name:"Accountant", icon:"🧮", salary:33000, degree:true },
-    { name:"Teacher", icon:"🍎", salary:50000, degree:true }, { name:"Librarian", icon:"📚", salary:42000, degree:true },
-    { name:"Electrician", icon:"💡", salary:30000, degree:false }, { name:"Plumber", icon:"🔧", salary:29000, degree:false },
-    { name:"Chef", icon:"🍳", salary:27000, degree:false }, { name:"Carpenter", icon:"🪚", salary:26000, degree:false },
-    { name:"Mechanic", icon:"🚗", salary:25000, degree:false }, { name:"Farmer", icon:"🚜", salary:23000, degree:false },
-    { name:"Postal worker", icon:"📮", salary:21000, degree:false }, { name:"Shop assistant", icon:"🛍️", salary:20000, degree:false },
+    { name:"Surgeon", icon:"🩺", salary:43000, degree:true }, { name:"Barrister", icon:"⚖️", salary:45000, degree:true },
+    { name:"Pilot", icon:"✈️", salary:42000, degree:true }, { name:"Engineer", icon:"🏗️", salary:41000, degree:true },
+    { name:"Architect", icon:"📐", salary:40000, degree:true }, { name:"Accountant", icon:"🧮", salary:39000, degree:true },
+    { name:"Teacher", icon:"🍎", salary:46000, degree:true }, { name:"Librarian", icon:"📚", salary:44000, degree:true },
+    { name:"Electrician", icon:"💡", salary:33000, degree:false }, { name:"Plumber", icon:"🔧", salary:32000, degree:false },
+    { name:"Chef", icon:"🍳", salary:31000, degree:false }, { name:"Carpenter", icon:"🪚", salary:31000, degree:false },
+    { name:"Mechanic", icon:"🚗", salary:30000, degree:false }, { name:"Farmer", icon:"🚜", salary:29000, degree:false },
+    { name:"Postal worker", icon:"📮", salary:28000, degree:false }, { name:"Shop assistant", icon:"🛍️", salary:27000, degree:false },
   ];
   // House cards: what you pay now, and the sale value counted when you retire.
   const houses = [
-    { name:"Studio flat", icon:"🏢", price:30000, sale:40000 }, { name:"Terraced cottage", icon:"🏘️", price:45000, sale:60000 },
-    { name:"Garden maisonette", icon:"🌷", price:60000, sale:75000 }, { name:"Town semi", icon:"🏠", price:75000, sale:100000 },
+    { name:"Studio flat", icon:"🏢", price:30000, sale:45000 }, { name:"Terraced cottage", icon:"🏘️", price:45000, sale:65000 },
+    { name:"Garden maisonette", icon:"🌷", price:60000, sale:80000 }, { name:"Town semi", icon:"🏠", price:75000, sale:100000 },
     { name:"Farmhouse", icon:"🐄", price:100000, sale:120000 }, { name:"Lakeside lodge", icon:"🛶", price:120000, sale:150000 },
-    { name:"Clifftop villa", icon:"🌴", price:150000, sale:175000 }, { name:"Country manor", icon:"🏛️", price:200000, sale:250000 },
+    { name:"Clifftop villa", icon:"🌴", price:150000, sale:180000 }, { name:"Country manor", icon:"🏛️", price:200000, sale:240000 },
   ];
 
   // cash: you collect (+) or pay (−). each: every other team pays you (+) or you pay each (−).
@@ -177,17 +194,17 @@ globalThis.RoadOfLifeData = (() => {
     cash("Your sourdough stall wins a regional award.", 4000),
   ];
   const risky = [
-    cash("A bold venture pays off handsomely.", 36000),
+    cash("A bold venture pays off handsomely.", 44000),
     cash("Your risky investment collapses.", -20000),
-    cash("You back a start-up that soars.", 48000),
+    cash("You back a start-up that soars.", 60000),
     cash("A late night at the casino goes badly.", -16000),
-    cash("A scratch card pays out big.", 24000),
+    cash("A scratch card pays out big.", 32000),
     cash("Your insurer refuses a large claim.", -14000),
     each("Your lottery syndicate wins a share.", 4000),
-    cash("A fraudster empties your account.", -28000),
-    cash("A vintage car you restored sells at auction.", 32000),
+    cash("A fraudster empties your account.", -24000),
+    cash("A vintage car you restored sells at auction.", 40000),
     cash("A business partner vanishes with the deposit.", -24000),
-    cash("A venture capitalist buys into your idea.", 40000),
+    cash("A venture capitalist buys into your idea.", 50000),
     cash("A speculative flat flip goes wrong.", -18000),
   ];
 
@@ -211,7 +228,7 @@ globalThis.RoadOfLifeData = (() => {
     ["🚂","You rode the night train and saw the sunrise.",11000], ["🕊️","You ended a family feud over a trifle.",12000],
   ].map(([icon, text, value]) => ({ icon, text, value }));
 
-  return { moments, startCash, loanUnit, loanRepay, tuitionLoans, giftPerTeam, lawsuit, childBonus,
+  return { moments, startCash, loanUnit, loanRepay, tuitionLoans, giftPerTeam, lawsuit, childBonus, promotion, study, rounds, roundGames,
     arrivalBonus, retirement, kinds, letters, lanes, route, places, spaces, laneStart, laneEnd, build,
     careers, houses, actions, risky };
 })();

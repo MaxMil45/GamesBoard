@@ -262,18 +262,23 @@ function joinCode() {
 
 // Phones at the table, shown on the start screen and in every game's header.
 const seatBadges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
+// The badge each person chose, by name, so that it stays with them while their phone is asleep.
+const seatFaces = new Map();
+const seatFace = (name, i) => seatBadges[lobbyPlayers[i + 1] && seatName(lobbyPlayers[i + 1].name) === name ? lobbyPlayers[i + 1].badge : seatFaces.get(name)] || "";
+// A name with its owner's badge in front, the way games show players on the TV and on the phones.
+const faced = (name, i) => name ? (seatFace(name, i) + " " + name).trim() : "";
 const seatName = name => String(name).replace(/[<>&"'`]/g, "").trim().slice(0, 16) || "Player";
 function seatPills() {
   const pills = Object.entries(lobbyPlayers).map(([seat, p]) => {
     const idx = Number(seat) - 1, covered = game >= 0 && !s.completed && isCovered(idx);
     return '<span class="seat-pill' + (covered ? " covered" : "") + '" style="--team:' + GamesBoardParty.seats[idx % 10] + '">' +
-      seatBadges[p.badge] + " " + seatName(p.name) + (covered ? " · Computer covering" : "") + "</span>";
+      "<i>" + seatBadges[p.badge] + "</i> " + seatName(p.name) + (covered ? " · Computer covering" : "") + "</span>";
   });
   if (game >= 0 && !s.completed) {
     for (const idx of GamesBoardCover.covered()) {
       if (lobbyPlayers[idx + 1]) continue;
       pills.push('<span class="seat-pill covered" style="--team:' + GamesBoardParty.seats[idx % 10] + '">' +
-        "🤖 " + seatName(player(idx)) + " · Computer covering</span>");
+        "🤖 " + (plainName(idx) || player(idx)) + " · Computer covering</span>");
     }
   }
   return pills.join("");
@@ -326,7 +331,10 @@ function seatsChanged(players, seats) {
     for (const { seat, name } of seats) seatNames[seat - 1] = seatName(name);
   }
   phoneNames = [];
-  for (const [seat, p] of Object.entries(players)) phoneNames[seat - 1] = seatName(p.name);
+  for (const [seat, p] of Object.entries(players)) {
+    phoneNames[seat - 1] = seatName(p.name);
+    seatFaces.set(seatName(p.name), p.badge);
+  }
   // Teammates come and go while a match is on, and each phone lists them.
   if (companion?.seats && companion.session === s && !s.completed && phoneNames.join() !== named) broadcast();
   const same = JSON.stringify(players) + seatNames === before;
@@ -360,6 +368,8 @@ const roadQuick = () => localStorage.getItem("strategy:3pace") === "1";
 const roadEdition = () => localStorage.getItem("strategy:3edition") === "classic" ? "classic" : "scenic";
 // How a Classic match is won: on money alone, or on points for a full life.
 const roadGoal = () => localStorage.getItem("strategy:3goal") === "life" ? "life" : "rich";
+// The little games after every round.
+const roadGames = () => localStorage.getItem("strategy:3games") !== "0";
 function roadSetup() {
   const skill = roadSkill(), quick = roadQuick(), edition = roadEdition();
   GamesBoardRoads.use(edition);
@@ -367,11 +377,14 @@ function roadSetup() {
     localStorage.setItem("strategy:3edition", id);
     intro(3);
   }, edition === id ? "on" : "");
-  return '<div class="yk-house">' + choose("scenic", "Our edition", "Action cards, and a salary printed on every career.") +
-    choose("classic", "Classic", "The traditional rules: wage cards, lucky numbers, loans, shares and insurance.") + "</div>" + row((edition === "classic" ? btn("Hearts, learning and skills · " + (roadGoal() === "life" ? "On" : "Off"), () => {
+  return '<div class="yk-house">' + choose("scenic", "Our edition", "Action cards, Pay Day promotions and a risky road.") +
+    choose("classic", "Classic", "The traditional rules: lucky numbers, loans, shares and insurance.") + "</div>" + row((edition === "classic" ? btn("Hearts, learning and skills · " + (roadGoal() === "life" ? "On" : "Off"), () => {
     localStorage.setItem("strategy:3goal", roadGoal() === "life" ? "rich" : "life");
     intro(3);
-  }) : "") + btn("Driving · " + (quick ? "Quick" : "Full"), () => {
+  }) : "") + btn("Round games · " + (roadGames() ? "On" : "Off"), () => {
+    localStorage.setItem("strategy:3games", roadGames() ? 0 : 1);
+    intro(3);
+  }) + btn("Driving · " + (quick ? "Quick" : "Full"), () => {
     localStorage.setItem("strategy:3pace", quick ? 0 : 1);
     intro(3);
   }) + btn("Computer · " + ["Beginner", "Casual", "Experienced", "Expert"][skill], () => {

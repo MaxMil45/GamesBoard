@@ -45,12 +45,19 @@ server.stderr.pipe(process.stderr);
     await capture(tv, "classic-setup");
     await tv.evaluate(() => { document.body.classList.add("reduced-motion"); start(2, true); });
     assert.deepEqual(await tv.evaluate(() => [s.match.edition, s.match.goal]), ["classic", "life"]);
+    // Each way to go is a picture on both screens.
+    for (const screen of [tv.locator(".rl-pic"), phone.locator(".road .life-card")]) {
+      await screen.filter({hasText:"College"}).locator("svg").waitFor();
+      assert.equal(await screen.count(), 2);
+    }
+    await capture(tv, "classic-start");
+    await capture(phone, "classic-start-phone");
     await phone.locator(".road").getByRole("button", {name:/Career now/}).click();
     await tv.waitForFunction(() => s.match.phase === "career");
-    await phone.locator(".road .life-card").filter({hasText:/Rivals pay up to|Collects when/}).first().waitFor();
+    await phone.locator(".road .life-card").filter({hasText:/£[\d,]+ every Pay Day/}).first().waitFor();
     await capture(phone, "classic-jobs");
     await phone.locator(".road .life-card").first().click();
-    await tv.waitForFunction(() => s.match.phase === "spin" && s.match.players[0].wage !== null);
+    await tv.waitForFunction(() => s.match.phase === "spin" && s.match.players[0].career !== null);
 
     // Set out the middle of a match, with cash to spend.
     await tv.evaluate(() => {
@@ -80,7 +87,7 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(() => s.match.players[0].cover.car);
     await own.getByRole("button", {name:/Home insurance/}).click();
     await tv.waitForFunction(() => s.match.players[0].cover.home);
-    await own.locator("summary").click();
+    await own.locator("summary").filter({hasText:"Buy a share"}).click();
     await capture(phone, "classic-shares");
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await own.locator(".numbers").getByRole("button", {name:"7", exact:true}).click();
@@ -94,7 +101,7 @@ server.stderr.pipe(process.stderr);
     const middle = await tv.evaluate(() => structuredClone(s.match));
     for (const [width, height] of [[1920,1080], [1366,768]]) {
       await tv.setViewportSize({width, height});
-      for (const scene of ["house", "shop", "lawsuit", "swap", "career", "wager", "night", "sell", "retire", "good", "bad"]) {
+      for (const scene of ["house", "shop", "lawsuit", "swap", "career", "wager", "night", "sell", "fork", "retire", "study", "game", "jobs", "good", "bad"]) {
         const cut = await tv.evaluate(scene => {
           const R = GamesBoardRoad, take = (deck, id) => m.decks[deck].splice(m.decks[deck].indexOf(id), 1)[0];
           teams = 4;
@@ -102,7 +109,7 @@ server.stderr.pipe(process.stderr);
           m.players.forEach((p, i) => {
             const job = [8,9,10,11][i];
             Object.assign(p, {started:true, choice:"career", pos:R.laneStart.road3 + i, cash:185000, loans:2, spouse:true, kids:4, shares:[i + 7], points:{hearts:20, learning:15, skills:22}, cover:{car:true, home:true},
-              career:take(R.careers[job].degree ? "degree" : "plain", job), wage:take("wage", i), lucky:take("lucky", i + 1), degree:true, house:take("house", i), moments:[m.decks.moment.shift(), m.decks.moment.shift()]});
+              career:take(R.careers[job].degree ? "degree" : "plain", job), lucky:take("lucky", i + 1), degree:true, house:take("house", i), moments:[m.decks.moment.shift(), m.decks.moment.shift()]});
           });
           const me = m.players[0];
           m.goal = "life";
@@ -116,9 +123,12 @@ server.stderr.pipe(process.stderr);
             Object.assign(m, {phase:"house", offer:{kind:"house", cards:m.decks.house.splice(0, 2)}});
           }
           const at = kind => me.pos = R.spaces.find(sp => sp.kind === kind).id;
-          if (scene === "career") Object.assign(m, {phase:"career", offer:{kind:"career", deck:"degree", cards:m.decks.degree.splice(0, 2), after:"end"}}), at("night");
+          if (scene === "career") Object.assign(m, {phase:"career", offer:{kind:"career", deck:"degree", cards:m.decks.degree.splice(0, 3), after:"end"}}), at("night");
+          if (scene === "study") m.phase = scene, at("study");
+          if (scene === "game") Object.assign(m, {phase:"game", game:{kind:"share", picks:[null, null, null, null]}});
           if (scene === "wager" || scene === "night") m.phase = scene, at(scene);
           if (scene === "sell") m.phase = "sell", at("retire");
+          if (scene === "fork") m.phase = "road", at("fork");
           if (scene === "retire") m.phase = "retire", at("retire"), m.decks.house.push(me.house), me.house = null, me.cover.home = false;
           if (scene === "good" || scene === "bad") {
             const sp = R.spaces.find(sp => sp.kind === "action" && R.actions[sp.card].strand && R.cardResult(R.actions[sp.card]).good === (scene === "good"));
@@ -134,7 +144,17 @@ server.stderr.pipe(process.stderr);
             Math.floor = () => 0;
             try { companion.act(0, "go", [s.step, 0]); } finally { Math.floor = floor; }
           }
+          if (scene === "jobs") [...document.querySelectorAll(".rl-camera button")].find(b => /All jobs/.test(b.textContent)).click();
           const out = [];
+          // The pictures to choose from, and the list of jobs, stay between the side panels.
+          const [from, to] = [".rl-left", ".rl-right"].map(side => document.querySelector(side).getBoundingClientRect());
+          for (const item of document.querySelectorAll(".rl-pic, .rl-jobs, .rl-ask section")) {
+            const box = item.getBoundingClientRect();
+            if (box.top < 0 || box.bottom > innerHeight + 1 || box.left < from.right || box.right > to.left) out.push("picture " + item.textContent.trim().slice(0, 30));
+          }
+          const list = document.querySelector(".rl-jobs > div");
+          if (list && list.scrollHeight > list.clientHeight + 1) out.push("the list of jobs is cut by " + (list.scrollHeight - list.clientHeight) + "px");
+          if (scene === "jobs" && document.querySelectorAll(".rl-jobs article").length !== R.careers.length) out.push("a job is missing from the list");
           for (const panel of document.querySelectorAll(".rl-right .rl-panel, .rl-left .rl-panel")) {
             const edge = Math.min(innerHeight, panel.getBoundingClientRect().bottom) + 1;
             for (const item of panel.querySelectorAll("button, .rl-player, .rl-bank")) {
@@ -147,10 +167,10 @@ server.stderr.pipe(process.stderr);
         await capture(tv, "classic-full-" + scene + "-" + height);
         // The phone shows the same choice, with nothing unfinished on it and nothing off the side.
         if (height === 1080) {
-          const heading = {house:"Buy a house", shop:"Your turn: spin!", lawsuit:"Who will you sue?", swap:"Swap wages?", career:"Pick a career", wager:"Spin to win",
-            night:"Night school", sell:"Sell your house", retire:"Time to retire", good:"", bad:""}[scene];
+          const heading = {house:"Buy a house", shop:"Spin again!", lawsuit:"Who will you sue?", swap:"Swap jobs?", career:"Pick a career", wager:"Spin to win",
+            night:"Retraining", study:"Family or night school?", game:"Share or grab", jobs:"", sell:"Sell your house", fork:"Fork in the road", retire:"Time to retire", good:"", bad:""}[scene];
           await phone.locator(".road h2").filter({hasText:heading || /./}).waitFor();
-          if (!heading) {
+          if (scene === "good" || scene === "bad") {
             const card = phone.locator(".road .drawn." + scene);
             await card.waitFor();
             const [red, green] = (await card.evaluate(node => getComputedStyle(node).backgroundImage)).match(/\d+/g).map(Number);

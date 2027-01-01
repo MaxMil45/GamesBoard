@@ -61,7 +61,7 @@ server.stderr.pipe(process.stderr);
     assert(await phones[1].evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await capture(phones[1],'table-talk');
     await phones[1].getByRole('button',{name:'On fire'}).click();
-    await tv.locator('.cheers').getByText('Ben',{exact:true}).waitFor();
+    await tv.locator('.cheers').getByText(/^\S+ Ben$/).waitFor();
     await capture(tv,'table-talk-tv');
     await phones[1].getByRole('button',{name:'Table talk'}).click();
     // In Codewords the team that is playing cannot pull faces, but the other team can.
@@ -106,7 +106,7 @@ server.stderr.pipe(process.stderr);
     await capture(phones[0],'wallet');
     // It is Ana's turn, but Ben can offer for the hub from his own phone. Ana turns down the first price.
     const deal = (i,name) => phones[i].locator('#deal').getByRole('button',{name}).click();
-    await phones[1].getByRole('button',{name:'Trade with Ana'}).click();
+    await phones[1].getByRole('button',{name:/^Trade with .*Ana$/}).click();
     await deal(1,hub);
     await deal(1,/^\+£10$/);
     await capture(phones[1],'trade');
@@ -117,8 +117,8 @@ server.stderr.pipe(process.stderr);
     await deal(0,'Decline');
     await tv.waitForFunction(()=>!s.match.offer);
     // One refusal is final until the next turn. Ana can still make an offer herself.
-    await phones[1].getByRole('button',{name:'Trade with Ana'}).waitFor({state:'detached'});
-    await phones[0].getByRole('button',{name:'Trade with Ben'}).click();
+    await phones[1].getByRole('button',{name:/^Trade with .*Ana$/}).waitFor({state:'detached'});
+    await phones[0].getByRole('button',{name:/^Trade with .*Ben$/}).click();
     await deal(0,hub);
     await deal(0,/−£100$/);
     await phones[0].locator('#deal').getByText('Ben pays £100').waitFor();
@@ -166,7 +166,7 @@ server.stderr.pipe(process.stderr);
     await tv.evaluate(()=>{intro(4);teams=2;s={match:GamesBoardIsles.create(2),settings:strategyPreferences(4),step:0,randomState:27};isles();});
     await phones[0].getByText('Place your armies').waitFor();
     await land(1,'Place for me');
-    await phones[1].getByText('Waiting for Ana.').waitFor();
+    await phones[1].getByText(/Waiting for \S+ Ana\./).waitFor();
     await land(0,'Place for me');
     await phones[0].getByText('Reinforce',{exact:true}).waitFor();
     // Choosing countries in turns, then an auto-attack that settles a border in one order.
@@ -277,12 +277,12 @@ server.stderr.pipe(process.stderr);
     await road(0,/Terraced cottage/).click();
     await tv.waitForFunction(()=>s.match.players[0].house===1);
     await at('swap',{});
-    await road(0,/Take Ben’s job/).click();
+    await road(0,/Take .*Ben’s job/).click();
     await tv.waitForFunction(()=>s.match.players[0].career===10);
     await at('lawsuit',{});
     await road(0,/Ben/).click();
     await tv.waitForFunction(()=>s.match.players[0].cash===30000);
-    await tv.locator('.rl-history').getByText('Ana won £20,000 from Ben').waitFor();
+    await tv.locator('.rl-history').getByText(/Ana won £20,000 from \S+ Ben/).waitFor();
     console.log('Road of Life phone choices, spin, flick and turn handoff passed');
     // Codewords: seats 1, 3 and 5 against 2, 4 and 6. One phone on each team takes the key, and no other phone is sent it.
     await tv.evaluate(()=>{
@@ -349,7 +349,7 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(()=>s.completed);
     assert.deepEqual(await tv.evaluate(()=>s.winners),[1,3,5]);
     for (const n of [0,2,4]) await phones[n].getByText('You win! 🏆').waitFor();
-    await phones[1].locator('#night').getByText('👑 Cy').waitFor();
+    await phones[1].locator('#night').getByText(/👑 (\S+ )?Cy/).waitFor();
     await capture(phones[1],'tonight');
     console.log('Codewords team phones, private key, clues, guesses and shared wins passed');
     // Guess Which: every phone has its own secret face, question box and board, and never learns the other face.
@@ -453,7 +453,7 @@ server.stderr.pipe(process.stderr);
     await capture(phones[0],'know-turn');
     await inHand(0,'Play Red 2').click();
     const shout=await phones[1].locator('.know .grab').innerText();
-    assert.equal(shout,'Catch Ana!');
+    assert.match(shout,/^Catch (\S+ )?Ana!$/);
     await phones[1].locator('.know .grab').click();
     await tv.waitForFunction(()=>s.match.hands[0].length===3);
     // Too late to catch twice, to act out of turn or to repeat an old order.

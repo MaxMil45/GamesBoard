@@ -151,14 +151,23 @@ function roadPlan(ctx, layout, flat = true) {
   ctx.save();
   shore(.9);
   ctx.clip();
-  ground("college", day ? "#76c94c" : "#8ecb68", 2.6, [[-15.7,-7.2,4.2,3.6]]);
-  ground("career", day ? "#a9c26b" : "#c3bdb4", 3.4, [[-15,-14,4.6,1.6]]);
-  ground("road1", day ? "#7fbb4c" : "#aab4c0", 3.6, [[-6.7,-8.8,2.4,1.6],[0,-9,2.4,1.6],[7,-8.8,2.4,1.6],[-3.4,-13,3,2],[3.4,-13,3,2],[9,-13.4,2,1.6],[-9,-13.4,2,1.6]]);
-  ground("road2", day ? "#8dcc43" : "#9bd05a", 4, [[15.5,-7.4,4,3.4],[15.4,-3,2.4,2]]);
+  ground("college", day ? "#e9c79a" : "#8ecb68", 2.6, [[-15.7,-7.2,4.2,3.6]]);
+  ground("career", day ? "#d9a24e" : "#c3bdb4", 3.4, [[-15,-14,4.6,1.6]]);
+  ground("road1", day ? "#a9b7c9" : "#aab4c0", 3.6, [[-6.7,-8.8,2.4,1.6],[0,-9,2.4,1.6],[7,-8.8,2.4,1.6],[-3.4,-13,3,2],[3.4,-13,3,2],[9,-13.4,2,1.6],[-9,-13.4,2,1.6]]);
+  ground("road2", day ? "#9fe03c" : "#9bd05a", 4, [[15.5,-7.4,4,3.4],[15.4,-3,2.4,2]]);
   ground("road3", "#eef5fb", 4.2, [[14.6,1.8,3.2,2.6],[21,3,1.8,5]]);
-  ground("risky", "#e8a45e", 3.4, [[7,3.6,6,2.4]]);
-  ground("family", day ? "#69c653" : "#a6e3b4", 3.6, [[8,10,8,2]]);
-  ground("road4", day ? "#8bc850" : "#f3dda6", 3, [[-10,14.2,3,1.4],[-17,9.8,2.6,2]]);
+  ground("risky", day ? "#f2a04a" : "#e8a45e", 3.4, [[7,3.6,6,2.4]]);
+  ground("family", day ? "#f9b7d3" : "#a6e3b4", 3.6, [[8,10,8,2]]);
+  ground("road4", day ? "#f6dc9c" : "#f3dda6", 3, [[-10,14.2,3,1.4],[-17,9.8,2.6,2]]);
+  if (day) {
+    // The two homes at the end: a flower meadow, and lilac lawns below the castle.
+    for (const [k, alpha] of [[1.25, .3], [1.1, .5], [1, 1]]) {
+      ctx.globalAlpha = alpha;
+      blob(-20.2, 4.2, 2.1 * k, 1.7 * k, "#8fe3b4");
+      blob(-20.2, .3, 2.1 * k, 1.7 * k, "#cdb4ee");
+    }
+    ctx.globalAlpha = 1;
+  }
   // Speckled turf and drifting tone keep large areas from looking flat.
   for (let i = 0; i < 1500; i++) {
     const x = (rnd() - .5) * 43, z = (rnd() - .5) * 29;
@@ -367,11 +376,11 @@ function roadPlan(ctx, layout, flat = true) {
 
 // One name board: cream letters on dark enamel, in its place's colour.
 function roadBoard(ctx, icon, text, color, w, h) {
-  // By day boards are pale, except the ones that point the way.
+  // By day boards are pale. The ones that point the way at a choice are filled with the colour of that road.
   const pale = roadIsDay() && !/[←→↑↓]/.test(text);
-  ctx.fillStyle = pale ? "#fff9e8" : "#101524";
+  ctx.fillStyle = pale ? "#fff9e8" : roadIsDay() ? color : "#101524";
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = color;
+  ctx.strokeStyle = pale || !roadIsDay() ? color : "#ffffff";
   ctx.lineWidth = h * .09;
   ctx.strokeRect(h * .045, h * .045, w - h * .09, h * .91);
   ctx.textBaseline = "middle";
@@ -382,7 +391,7 @@ function roadBoard(ctx, icon, text, color, w, h) {
   const full = ctx.measureText(text).width, fit = Math.min(1, room / full);
   if (fit < 1) font(h * .62 * fit);
   const start = (w - full * fit - mark) / 2;
-  ctx.fillStyle = pale ? "#203653" : "#fff3cf";
+  ctx.fillStyle = pale ? "#203653" : roadIsDay() ? "#ffffff" : "#fff3cf";
   ctx.fillText(text, start + mark, h * .53);
   if (icon) {
     ctx.font = h * .5 + "px " + roadEmoji;
@@ -464,7 +473,7 @@ function roadWorld(kit, layout, land) {
     for (let n = 0, tries = 0; n < count && tries < 400; tries++) {
       const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
       if (Math.abs(x) > 21.4 || Math.abs(z) > 14.6 || ((x - .8) / 7.6) ** 2 + ((z + 2.2) / 4.2) ** 2 < 1 || !free(x, z, room) || inTheWay(x, z, room)) continue;
-      at(x, z, room, draw, rnd() * 6, .85 + rnd() * .4);
+      at(x, z, room, () => draw(x, z), rnd() * 6, .85 + rnd() * .4);
       n++;
     }
   }
@@ -615,7 +624,7 @@ function roadWorld(kit, layout, land) {
     }, turn);
   }
   // The name of a place, on two posts.
-  const nameBoard = (lane, [x, z, w, y = .75] = roadNameSpots[lane]) => sign(places[lane].name.toUpperCase(), x, day ? lane === "road3" ? 2.1 : Math.max(y, y < .6 ? 1.05 : 0) : y, z, w, { icon:places[lane].icon, color:places[lane].color, posts:true });
+  const nameBoard = (lane, [x, z, w, y = .75] = roadNameSpots[lane]) => sign(places[lane].name.toUpperCase(), x, day ? lane === "road3" ? 2.1 : Math.max(y, y < .6 ? 1.05 : 0) : y, z, day && GamesBoardRoad.spaces[layout.findIndex((p, i) => GamesBoardRoad.spaces[i].lane === lane)].kind === "home" ? 2.2 : w, { icon:places[lane].icon, color:places[lane].color, posts:true });
   // A hoop of short bars, standing up and facing the camera.
   const hoop = (color, r, thick, x, y, z, n = 16) => {
     for (let i = 0; i < n; i++) {
@@ -682,8 +691,8 @@ function roadWorld(kit, layout, land) {
       ball(["#e4572e","#ffd447","#3b6fd6","#ff6fa8","#4cb86a","#8a4fd0"][i % 6], .22, 0, 1.2 + i % 3 * .2, 0);
     });
     sites.push([-21.6, -10.8, .7]);
-    sign("COLLEGE ↓", -17.75, .8, -10.35, 1.8, { icon:"🎓", color:"#b8543f", posts:true });
-    sign("CAREER →", -17.7, .95, -14.15, 2, { icon:"🧰", color:"#d08a2c", posts:true });
+    sign("COLLEGE ↓", -17.75, .8, -10.35, day ? 2.4 : 1.8, { icon:"🎓", color:"#b8543f", posts:true });
+    sign("CAREER →", -17.7, .95, -14.15, day ? 2.5 : 2, { icon:"🧰", color:"#d08a2c", posts:true });
     sites.push([-18, -10.3, .8], [-17.7, -14.2, .9]);
   });
 
@@ -1230,10 +1239,10 @@ function roadWorld(kit, layout, land) {
     // The fork: two boards on one tall post.
     at(21.35, 9.1, .9, () => {
       box("#4a3324", .14, 2.1, .14, 0, 1.05, -.1);
-      sign("← RISKY", -.1, 1.75, 0, 1.9, { icon:"🎲", color:"#d8342c" });
-      sign("FAMILY ↓", .1, 1.1, .1, 1.9, { icon:"🎈", color:"#ff6fa8" });
-      ["#ff6fa8","#ffd447","#69c7ff"].forEach((c, i) => ball(c, .17, .75 + i * .12, 2.15 + i % 2 * .2, 0));
-      box("#ffffff", .3, .3, .3, -.75, 2.2, 0, .3, .5, .2);
+      sign("← RISKY", -.1, day ? 1.95 : 1.75, 0, day ? 2.6 : 1.9, { icon:"🎲", color:day ? places.risky.color : "#d8342c" });
+      sign("FAMILY ↓", .1, 1.1, .1, day ? 2.6 : 1.9, { icon:"🎈", color:day ? places.family.color : "#ff6fa8" });
+      ["#ff6fa8","#ffd447","#69c7ff"].forEach((c, i) => ball(c, .17, .75 + i * .12, (day ? 2.5 : 2.15) + i % 2 * .2, 0));
+      box("#ffffff", .3, .3, .3, -.75, day ? 2.5 : 2.2, 0, .3, .5, .2);
     });
     // The snow melts into a waterfall that feeds the lake, under a rainbow of its own.
     at(9.5, -.9, 1, () => {
@@ -1762,12 +1771,21 @@ function roadWorld(kit, layout, land) {
       scatter(3, -20, -5, 3, 14, .62, house(wall, roof));
       scatter(1, 9, 21, -9, -1, .62, house(wall, roof));
     }
-    for (const leaf of ["#3f9440","#57ad3f","#2f7f43","#7cbf3a","#d9902f","#c4562f"]) {
-      const many = leaf < "#a" ? 1 : .4;
-      scatter(Math.round(12 * many), -21.4, 9, -5.6, 2, .28, tree(leaf));
-      scatter(Math.round(12 * many), -21, -4, 3, 14.4, .28, tree(leaf));
-      scatter(Math.round(8 * many), 1, 21.4, 9, 14.4, .28, tree(leaf));
-      scatter(Math.round(6 * many), 9, 21.4, -14, -2, .28, tree(leaf));
+    // Each place grows its own trees: blossom at college, autumn in Workshop Row, palms on the coast and so on.
+    const woods = { college:["#f79fc4","#ffc4dc","#e86fa4"], career:["#d9902f","#c4562f","#e8b13a"], road1:["#2f8f7a","#3aa88c"], road2:["#57ad3f","#7cbf3a","#3f9440"],
+      family:["#ff8fc0","#ffd447","#7fdcc0","#b795f2"], road4:[palm, palm, "#57ad3f"], risky:[cactus], road3:[pine] };
+    let planted = 0;
+    const local = leaf => (x, z) => {
+      const near = layout.reduce((best, p, i) => Math.hypot(p.x - x, p.z - z) < best[0] ? [Math.hypot(p.x - x, p.z - z), i] : best, [3.6, -1])[1];
+      const own = near < 0 ? null : woods[GamesBoardRoad.spaces[near].lane], pick = own ? own[planted++ % own.length] : leaf;
+      (typeof pick === "string" ? tree(pick) : pick)();
+    };
+    for (const leaf of ["#3f9440","#57ad3f","#2f7f43","#7cbf3a","#4aa04a"]) {
+      const many = leaf === "#4aa04a" ? .8 : 1;
+      scatter(Math.round(12 * many), -21.4, 9, -5.6, 2, .28, local(leaf));
+      scatter(Math.round(12 * many), -21, -4, 3, 14.4, .28, local(leaf));
+      scatter(Math.round(8 * many), 1, 21.4, 9, 14.4, .28, local(leaf));
+      scatter(Math.round(6 * many), 9, 21.4, -14, -2, .28, local(leaf));
     }
     scatter(16, -21, 9, -7.5, 2, .2, () => { bush(0, 0); bush(.24, .1, .16, "#57ad3f"); });
   });
