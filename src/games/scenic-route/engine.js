@@ -305,29 +305,54 @@ function roadRules(D) {
       case "retire": g.phase = classic && p.house !== null ? "sell" : "retire"; return;
     }
   }
+  // The controller and the game use the same route, including occupied spaces.
+  function drive(players, seat, steps) {
+    const p = players[seat], path = [];
+    let at = p.pos;
+    const taken = () => classic && players.some((q, i) => i !== seat && q.pos === at);
+    while (path.length < steps || taken()) {
+      const next = spaces[at].next;
+      at = next.length > 1 ? next.find(n => spaces[n].lane === p.choice) : next[0];
+      if (at === undefined) break; // waiting for a fork or retirement decision
+      path.push(spaces[at]);
+      if (kinds[spaces[at].kind].stop) break;
+    }
+    return path;
+  }
   function move(g, steps, events) {
-    const p = g.players[g.current];
-    // In Classic only one car fits on a space, so a car drives on to the next free one. Stops have room for all.
-    const taken = () => classic && g.players.some((q, i) => i !== g.current && q.pos === p.pos);
-    for (let i = 0; i < steps || taken(); i++) {
-      const here = spaces[p.pos];
-      const to = here.next.length > 1 ? here.next.find(n => spaces[n].lane === p.choice) : here.next[0];
-      check(to !== undefined);
-      p.pos = to;
-      events.push({ hop:to });
-      const sp = spaces[to];
+    const p = g.players[g.current], path = drive(g.players, g.current, steps);
+    check(path.length >= steps || kinds[path.at(-1)?.kind]?.stop);
+    for (const sp of path) {
+      p.pos = sp.id;
+      events.push({ hop:p.pos });
       if (sp.kind === "payday") {
         p.cash += salary(p);
         if (classic) p.points.skills += D.points.payday;
         log(g, name(g.current) + " collected " + money(salary(p)) + " on Pay Day");
       }
-      if (kinds[sp.kind].stop) break;
     }
     land(g, events);
   }
 
   // Classic extras, bought before a spin and only with cash in hand.
-  const canInsure = (p, cover) => ["car","home"].includes(cover) && !p.cover[cover] && (cover === "car" || p.house !== null) && p.cash >= coverPrice(p, cover);
+  // Classic bills are printed on the board. Follow the chosen fork, then consider
+  // both roads at future forks. A policy cannot protect a space already passed.
+  function largestBill(p, cover) {
+    const seen = new Set(), ahead = [...spaces[p.pos].next];
+    const chosen = ahead.find(id => spaces[id].lane === p.choice);
+    if (chosen !== undefined) ahead.splice(0, ahead.length, chosen);
+    let bill = 0;
+    for (const id of ahead) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const sp = spaces[id], card = (sp.kind === "risky" ? D.risky : D.actions)[sp.card];
+      if (card?.cover === cover) bill = Math.max(bill, -card.cash);
+      ahead.push(...sp.next);
+    }
+    return bill;
+  }
+  const canBorrow = p => p.loans < 40;
+  const canInsure = (p, cover) => ["car","home"].includes(cover) && !p.cover[cover] && (cover === "car" || p.house !== null) && p.cash >= coverPrice(p, cover) && largestBill(p, cover) > 0;
   const coverPrice = (p, cover) => cover === "home" ? houses[p.house].insurance : D.insurance.car.price;
   const freeShares = g => Array.from({ length:10 }, (_, i) => i + 1).filter(n => !g.players.some(p => p.shares.includes(n)));
   const canShare = p => !p.shares.length && p.cash >= D.share.price;
@@ -402,7 +427,7 @@ function roadRules(D) {
           break;
         }
         if (classic && type === "borrow") {
-          check(p.loans < 40);
+          check(canBorrow(p));
           p.cash += loanUnit;
           p.loans++;
           log(g, name(id) + " borrowed " + money(loanUnit) + " from the bank");
@@ -745,7 +770,7 @@ function roadRules(D) {
           const spins = g.players.reduce((sum, q) => sum + (q.home ? 0 : Math.max(0, laneStart.meadow - q.pos) / 5), 0);
           if (tier > 1 && canShare(p) && p.cash >= D.share.price + 15000 && spins * D.share.pays / 10 > D.share.price) {
             const free = freeShares(g);
-            return { type:"share", number:free[Math.floor(rng() * free.length)] };
+            if (free.length) return { type:"share", number:free[Math.floor(rng() * free.length)] };
           }
         }
         return { type:"spin" };
@@ -864,7 +889,7 @@ function roadRules(D) {
     }
   }
   return { gamePick, gamePays, spots, create, apply, valid, ai, actor, layout, trace, salary, sale, breakdown, worth, finalScores,
-    passengers, memories, retireBonus, others, tax, canInsure, coverPrice, canShare, freeShares, houseSells, lifePoints, cardResult, ...D };
+    drive, passengers, memories, retireBonus, others, tax, canBorrow, largestBill, canInsure, coverPrice, canShare, freeShares, houseSells, lifePoints, cardResult, ...D };
 }
 globalThis.GamesBoardRoads = {
   scenic:roadRules(RoadOfLifeData), classic:roadRules(RoadOfLifeClassic),

@@ -60,11 +60,31 @@
   #connection {margin-left:auto;color:#8fe3bd;font-size:13px;white-space:nowrap;flex:none}
   #rules,#talk,#edit {min-height:40px;height:40px;padding:0 12px;font-size:14px;flex:none;white-space:nowrap}
   #rules,#talk {min-width:40px;padding:0 10px;font-size:17px}
+  #strip {flex-wrap:wrap;gap:6px}
+  #identity {flex:1 1 44px}
+  #rules,#talk,#edit {min-height:44px;padding:0 9px;font-size:14px}
+  #rules {background:var(--me);color:var(--ink)}
+  #talk[aria-expanded=true] {background:#fff3ce;color:var(--ink)}
+  #connection:empty {display:none}
+  @media (max-width:370px) {
+    #strip #face {width:36px;height:36px;font-size:22px}
+    #strip {gap:4px}
+    #identity {font-size:15px;flex-basis:28px}
+    #rules,#talk,#edit {padding:0 7px}
+  }
+  summary:focus-visible {outline:3px solid var(--me);outline-offset:2px}
   #night ol {margin:0;padding:0;list-style:none}
   #night li {display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card)}
   #night li + li {margin-top:6px}
   #night .top {background:var(--me);color:#0b1d25;font-weight:800}
   #pad .box {display:grid;justify-items:center;align-content:center;gap:4px;min-height:104px;font-size:17px;font-weight:800;box-shadow:inset 0 -6px 0 #0004}
+  #pad .box {position:relative;isolation:isolate;overflow:hidden;line-height:1.15;padding:12px 6px 16px}
+  #pad .box::before {content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at top,#fff3,transparent 55%),linear-gradient(transparent,#0004)}
+  #pad .box small {color:white;font-size:13px;font-weight:550;line-height:1.25}
+  @media (prefers-reduced-motion:no-preference) {
+    #pad .box:active i {transform:rotate(-12deg) scale(1.12)}
+    #pad .box i {transition:transform .15s}
+  }
   #pad .box i {font:38px/1.15 "Segoe UI Emoji","Apple Color Emoji",sans-serif}
   #pad.shelf .box:last-child:nth-child(odd) {grid-column:1/-1}
   /* Before a match: how the game works, one big button, and the options tucked away */
@@ -267,7 +287,7 @@
   <label class="inline"><span>Vibrate on my turn</span><input id="buzz" type="checkbox"></label>
 </section>
 <div id="play" hidden>
-  <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="rules" hidden aria-label="How to play">?</button><button id="talk" aria-label="Table talk" aria-expanded="false" aria-controls="cheer">😀</button><button id="edit">Edit</button></div>
+  <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="rules" hidden aria-label="How to play">Rules</button><button id="talk" aria-label="Table talk" aria-expanded="false" aria-controls="cheer">😀 React</button><button id="edit">Edit</button></div>
   <div id="cheer" role="group" aria-label="Send to the TV" hidden></div>
   <main>
     <h2>GamesBoard</h2>
@@ -348,8 +368,15 @@
     b.onclick = () => { badge = i; identity(); };
     el("badges").append(b);
   });
-  el("rules").onclick = () => GamesBoardParty.howTo(gameTitle);
-  let gameTitle = "", cheered = "";
+  el("rules").onclick = () => GamesBoardParty.howTo(gameTitle, guide);
+  let gameTitle = "", guide = "", cheered = "";
+  const shelfHints = {
+    "Codewords":"Give clues · Find agents", "Trivial Chase":"Answer · Collect gems",
+    "Oligopoly":"Buy · Trade · Build", "The Road of Life":"Spin · Choose your path",
+    "Risky Isles":"Deploy · Conquer", "Guess Which":"Ask · Eliminate faces",
+    "Battlefleet":"Hide ships · Take aim", "You Know":"Match · Empty your hand",
+    "Mafia":"Bluff · Find the Mafia",
+  };
   el("edit").onclick = () => { wanted = mySeat; identity(); showProfile(true); };
   nameInput.onkeydown = e => { if (e.key === "Enter") el("join").click(); };
   el("join").onclick = () => {
@@ -1087,7 +1114,11 @@
     document.body.classList.toggle("myturn", !!n && data.seat === n);
     msg.textContent = data.title === "GamesBoard" ? "Pick a game here or on the TV." :
       data.seat ? (data.seat === n ? "Your turn" : (who || "Team " + data.seat) + " to play") : "Follow the TV";
+    if (gameTitle !== data.title && profile.hidden) scrollTo(0, 0);
     gameTitle = data.title;
+    guide = gameTitle;
+    if (gameTitle === "Trivial Chase" && (data.dashboard?.kind === "trivial" || data.controls.some(c => c.label.startsWith("Style · Gem wheel")))) guide += " wheel";
+    if (gameTitle === "The Road of Life" && (data.dashboard?.goal === "life" || data.controls.some(c => c.label.startsWith("Hearts, learning and skills · On")))) guide += " for a full life";
     el("rules").hidden = !GamesBoardParty.rules[gameTitle];
     const quiet = Array.isArray(data.noCheer) && data.noCheer.includes(n);
     const talkBtn = el("talk");
@@ -1197,7 +1228,7 @@
     if (setup) {
       msg.textContent = "Up next. Follow the TV, or start from here.";
       const page = make("div", "waiting");
-      page.append(GamesBoardParty.steps(data.title + (data.controls.some(c => c.label.startsWith("Style · Gem wheel")) ? " wheel" : "")));
+      page.append(GamesBoardParty.steps(guide));
       el("game").replaceChildren(page);
       const more = make("details", "", make("summary", "", "Change players or options"), options);
       more.open = optionsOpen;
@@ -1214,11 +1245,17 @@
       if (about.length) b.append(make("small", "", about.join(" ")));
       b.disabled = c.off;
       b.className = c.style;
-      const badge = data.title === "GamesBoard" && GamesBoardParty.badges[label];
+      const boxTitle = label.replace(/ ★$/, "");
+      const badge = data.title === "GamesBoard" && GamesBoardParty.badges[boxTitle];
       if (badge) {
         b.classList.add("box");
         b.style.background = badge[1];
         b.prepend(make("i", "", badge[0]));
+        b.setAttribute("aria-label", label);
+        if (shelfHints[boxTitle]) {
+          b.setAttribute("aria-description", shelfHints[boxTitle]);
+          b.append(make("small", "", shelfHints[boxTitle]));
+        }
       }
       const sendMove = async () => {
         if (busy || joined !== n || data.id !== last) return;

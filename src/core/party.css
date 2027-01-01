@@ -25,7 +25,10 @@ dialog.how .how-foot { position: sticky; bottom: -1.4em; display: flex; flex-wra
 .steps-at-a-glance b { font-size: 1.12em; line-height: 1.15; letter-spacing: 0; }
 .steps-at-a-glance span { font-size: .92em; line-height: 1.3; }
 @media (max-width: 700px) {
-  .steps-at-a-glance { grid-template-columns: none; gap: .65em; }
+  dialog.how { max-height: 92dvh; overflow-wrap: anywhere; padding: 1em; }
+  dialog.how .how-foot { bottom: -1em; margin: 0 -1em -1em; padding: .65em 1em max(.65em, env(safe-area-inset-bottom)); }
+  dialog.how .how-foot button { flex: 1; padding-inline: .4em; }
+  .steps-at-a-glance { grid-template-columns: minmax(0, 1fr); gap: .65em; }
   .steps-at-a-glance li { grid-template-columns: 3.4em 1fr; justify-items: start; column-gap: .7em; padding: .6em .9em .6em .6em; text-align: left; border-bottom: 0; border-left: .4em solid var(--ink); }
   .steps-at-a-glance i { grid-row: 1 / 3; align-self: center; justify-self: center; }
   .steps-at-a-glance span { align-self: start; }

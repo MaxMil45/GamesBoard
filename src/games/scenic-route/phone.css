@@ -33,7 +33,7 @@
 .road .tile b {font-size:10.5px;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere}
 .road .tile.good {background:#d6f5df}
 .road .tile.bad {background:#ffd3d3}
-.road .tile em {font-style:normal;font-weight:900;font-size:12px;color:#0f6a38}
+.road .tile em {overflow-wrap:anywhere;max-width:100%;font-style:normal;font-weight:900;font-size:12px;color:#0f6a38}
 .road .tile.bad em {color:#b3121c}
 .road .tile.stop {background:#c4282d;color:#fff;border-color:#fff}
 .road .tile.stop small {color:#fff}
@@ -109,3 +109,13 @@
 @keyframes road-float {from {transform:translateY(-170px) rotate(-9deg)} 50% {transform:translateY(-60px) rotate(8deg)}}
 @keyframes road-born {from {transform:scale(0)}}
 @media (prefers-reduced-motion:reduce) {.road .arrival span, .road .born {animation:none}}
+
+.road .shop {background:#15303b;border:1px solid #41616c;border-radius:18px;padding:0 12px}
+.road .shop summary {cursor:pointer;padding:14px 2px;font-weight:750}
+.road .shop summary small {display:block;margin-top:4px;font-weight:500}
+.road .shop .shares {border-block:1px solid #41616c;margin:10px 0;color:#ffdf93}
+.road .shop .numbers {margin:12px 0;color:#fff}
+.road .shop .bank {margin:10px 0}
+.road .shop[open] > summary {color:var(--me)}
+.road .numbers button {padding-inline:2px}
+.road .shop .bank div {grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr))}

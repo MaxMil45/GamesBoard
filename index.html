@@ -401,7 +401,11 @@
         const help = document.createElement("button");
         help.className = "help-open";
         help.textContent = "How to play";
-        help.onclick = () => GamesBoardParty.howTo(games[game][0]);
+        help.onclick = () => {
+          const title = games[game][0];
+          GamesBoardParty.howTo(title, game === 1 && s.match && !s.match.show ? "Trivial Chase wheel" :
+            game === 3 && s.match?.goal === "life" ? "The Road of Life for a full life" : title);
+        };
         $.querySelector("header strong").after(help);
         if (host && !s.completed && GamesBoardCover.supported(game)) {
           const players = document.createElement("button");

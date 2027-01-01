@@ -445,15 +445,20 @@ function life() {
         return [b.icon + " " + b.name, last, command("End turn", "end", {}, true)];
       default:
         const back = btn("Back", () => { menu = ""; render(); }), open = (label, name, className = "") => btn(label, () => { menu = name; render(); }, className);
-        if (menu === "share") return ["Buy a share", "It costs " + money(R.share.price) + " and pays " + money(R.share.pays) + " whenever anyone spins your number.",
+        if (menu === "car" || menu === "home") {
+          const price = R.coverPrice(p, menu);
+          return [R.insurance[menu].name, "Pay once to skip " + menu + " accident bills up to " + money(R.largestBill(p, menu)) + " on the road ahead. You’ll have " + money(p.cash - price) + " left.",
+            command("Buy cover · " + money(price), "insure", { cover:menu }, true) + back];
+        }
+        if (menu === "share") return ["Buy a share", "It costs " + money(R.share.price) + " and pays " + money(R.share.pays) + " on anyone’s matching spin, even after retirement. " + Math.ceil(R.share.price / R.share.pays) + " hits recover the cost.",
           `<div class="rl-grid rl-numbers">${R.freeShares(g).map(n => command(String(n), "share", { number:n })).join("")}</div>` + back];
         if (menu === "bank") return ["The bank", (p.loans ? "You have " + p.loans + (p.loans === 1 ? " loan" : " loans") + " and owe " + money(p.loans * R.loanRepay) + ". " : "You owe nothing. ") + "Each loan lends " + money(R.loanUnit) + " and costs " + money(R.loanRepay) + " to repay, now or when you retire.",
-          command("Repay a loan · " + money(R.loanRepay), "repay", {}, true, !p.loans || p.cash < R.loanRepay) + command("Borrow " + money(R.loanUnit), "borrow") + back];
+          command("Repay a loan · " + money(R.loanRepay), "repay", {}, true, !p.loans || p.cash < R.loanRepay) + command("Borrow " + money(R.loanUnit), "borrow", {}, false, !R.canBorrow(p)) + back];
         const shop = classic ? ["car","home"].filter(c => R.canInsure(p, c)).map(c =>
-          command(R.insurance[c].icon + " " + R.insurance[c].name.split(" ")[0] + "<br>" + money(R.coverPrice(p, c)), "insure", { cover:c })).join("") +
-          (R.canShare(p) ? open("📈 Share<br>" + money(R.share.price), "share") : "") +
+          open(R.insurance[c].icon + " " + R.insurance[c].name.split(" ")[0] + " cover<br>" + money(R.coverPrice(p, c)), c)).join("") +
+          (R.canShare(p) && R.freeShares(g).length ? open("📈 Share<br>" + money(R.share.price), "share") : "") +
           open("🏦 Bank<br>" + (p.loans ? "Owe " + money(p.loans * R.loanRepay) : "No loans"), "bank", p.loans ? "rl-owing" : "") : "";
-        return [again(p, b) ? "Spin again!" : classic ? "Your spin" : "Spin the wheel", (classic ? "Use the shop or the bank first if you like. " : "Spin 1–10 and drive that many spaces. You must stop at every stop sign. ") +
+        return [again(p, b) ? "Spin again!" : classic ? "Your spin" : "Spin the wheel", (classic ? "Spin now or check optional extras below. " : "Spin 1–10 and drive that many spaces. You must stop at every stop sign. ") +
           (p.career === null ? "No Pay Day yet." : "Pay Day collects " + money(R.salary(p)) + "."),
           command("Spin the wheel", "spin", {}, true) + (shop && '<div class="rl-grid rl-shop">' + shop + "</div>")];
     }

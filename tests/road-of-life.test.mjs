@@ -558,6 +558,35 @@ test("Classic: fees go to whoever holds the job, cost the holder nothing, and st
   assert.deepEqual(go(g, { type:"spin", spin:1 }).players.map(p => p.cash), [100000 - fee, 10000 + C.share.pays, 10000], "a share still pays a retired team");
 });
 
+test("phone destinations match the drive past parked cars and stop at a shared stop", () => {
+  const g = go(C.create(3), { type:"start", lane:"college" });
+  const path = C.drive(g.players, 0, 3);
+  g.players[1].pos = path[0].id;
+  g.players[2].pos = path[1].id;
+  assert.equal(C.drive(g.players, 0, 1).at(-1).id, path[2].id);
+  assert.equal(go(g, { type:"spin", spin:1 }).players[0].pos, path[2].id);
+  const h = classicAt("grad");
+  const stop = C.drive(h.players, 0, 1)[0];
+  h.players[1].pos = stop.id;
+  assert.deepEqual(C.drive(h.players, 0, 10).map(sp => sp.id), [stop.id]);
+  assert.equal(go(h, { type:"spin", spin:10 }).players[0].pos, stop.id);
+});
+
+test("Classic only sells cover for bills still ahead and enforces the bank limit", () => {
+  const g = classicAt("fork", { house:2 }), p = g.players[0];
+  p.pos = C.spaces.find(sp => sp.kind === "fork").id;
+  p.choice = "family";
+  assert.equal(C.largestBill(p, "car"), 20000);
+  p.choice = "risky";
+  assert.equal(C.largestBill(p, "car"), 25000);
+  p.pos = C.spaces.findLast(sp => sp.kind === "action" && C.actions[sp.card].cover === "car").id;
+  assert.equal(C.canInsure(p, "car"), false);
+  assert.throws(() => go(g, { type:"insure", cover:"car" }));
+  p.loans = 40;
+  assert.equal(C.canBorrow(p), false);
+  assert.throws(() => go(g, { type:"borrow" }));
+});
+
 test("Classic: insurance covers accidents, one share can be bought, and tax goes to the accountant", () => {
   const crash = eventAt(card => card.cover === "car");
   let g = classicAt("action", {}, crash);

@@ -10,7 +10,7 @@ const GamesBoardParty = (() => {
       ["Clue", "One player on each team takes the secret key on their phone and gives one word and a number."],
       ["Guess", "The rest of the team picks words, at least one and up to one more than the number. A wrong pick ends the turn."],
       ["0 and ∞", "A clue can be for 0 words, meaning none of yours fit it, or for ∞. Both let the team guess as often as they dare."],
-      ["Phones", "Seats 1, 3 and 5 play together against seats 2, 4 and 6. Everyone but the clue-giver can tap the words."],
+      ["Phones", "Seats 1, 3 and 5 play together against seats 2, 4 and 6. Guessers tap the words. If your team shares one phone, pass it back after hiding the key."],
       ["Careful", "Pick the Blackout card and your team loses at once."],
       ["Themes", "Before a match, choose a topic or type your own words. Turn on Mix in classic words for 13 topic cards and 12 everyday words."]],
     "Trivial Chase": [
@@ -41,6 +41,7 @@ const GamesBoardParty = (() => {
       ["Jobs", "Press All jobs and salaries on the TV, or open the list on your phone, to see what every job pays."],
       ["Life moments", "Star spaces give you a memory to keep. The card shows what it is worth at the end."],
       ["Classic", "Choose Classic before a match for the traditional rules: insurance, shares, loans you can repay early and a spin for your house. Every job has a lucky number, and a rival who spins it pays you."],
+      ["Classic extras", "Before spinning, you can pay once to cover matching accident bills. A share pays £10,000 whenever anyone spins its number, even after retirement. Five hits recover the £50,000 price. A slump can take a share away."],
       ["Hearts, learning and skills", "Turn this on in Classic to win on points instead of cash alone. Family, study, work and money all count."],
       ["At the end", "Cash, your house, your children and your life moments count for you. Loans count against you."]],
     "Risky Isles": [
@@ -68,7 +69,7 @@ const GamesBoardParty = (() => {
       ["Goal", "Get rid of all your cards first."],
       ["Turn", "Match the colour, number or symbol on the pile, or draw a card."],
       ["One card left", "Press You know! before the next player starts, or anyone can catch you."],
-      ["Wild Draw Four", "Only allowed without a card in the current colour. The next player may challenge."],
+      ["Wild Draw Four", "Without stacking, playing it while holding the current colour is a bluff. Accept and draw four, or challenge. Catch a bluff and they draw four. Guess wrong and you draw six."],
       ["Same numbers", "Switch this house rule on to put down every card you hold of one number in a single turn. The last one sets the colour."],
       ["House rules", "Stacking, sevens and zeros, jump in and more can be switched on before a match."],
       ["Extra packs", "Mischief adds 16 cards. Carnival adds eight more. Spotlight targets the rival with fewest cards. Wild Gust passes one random card from each hand to the next."]],
@@ -123,17 +124,26 @@ const GamesBoardParty = (() => {
     return list;
   }
 
-  function howTo(title) {
+  const wheelRules = [
+      ["Goal", "Collect the target number of different gems, then win a final question in the centre."],
+      ["Move", "Roll and choose a highlighted destination. Roll Again spaces give you another roll."],
+      ["Answer", "A correct answer keeps your turn going. A miss or a timeout passes the dice."],
+      ["Gems", "Answer correctly on a large topic space for its gem. A repeat colour never counts twice."],
+      ["Centre", "Before you have enough gems, choose any topic here. Once you have enough, the next player picks your final topic in a multiplayer game."],
+      ["Final", "Get it right to win. Miss and you must leave the centre and return for another try."]];
+
+  function howTo(title, guide = title) {
     if (!rules[title] || document.querySelector("dialog[open]")) return;
     const dialog = document.createElement("dialog");
     dialog.className = "how";
     dialog.dataset.tv = "";
     const heading = document.createElement("h2"), list = document.createElement("dl"), close = document.createElement("button"), listen = document.createElement("button"), foot = document.createElement("div");
     heading.textContent = "How to play " + title;
-    for (const [term, text] of rules[title]) {
+    const wheel = guide === "Trivial Chase wheel", full = guide === "The Road of Life for a full life";
+    for (const [term, text] of wheel ? wheelRules : rules[title]) {
       const name = document.createElement("dt"), about = document.createElement("dd");
       name.textContent = term;
-      about.textContent = text;
+      about.textContent = full && term === "Goal" ? "Score the most points from money, hearts, learning and skills." : text;
       list.append(name, about);
     }
     close.textContent = "Got it";
@@ -152,8 +162,10 @@ const GamesBoardParty = (() => {
       dialog.remove();
     };
     foot.className = "how-foot";
-    foot.append(close, listen);
-    dialog.append(heading, steps(title), list, foot);
+    foot.append(close);
+    // The recorded quiz show guide describes a different game.
+    if (!wheel) foot.append(listen);
+    dialog.append(heading, steps(guide), list, foot);
     document.body.append(dialog);
     dialog.showModal();
     // The buttons stay in view at the bottom, and reading starts at the top.

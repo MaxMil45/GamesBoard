@@ -24,7 +24,7 @@ http.serve_forever()`], { windowsHide:true });
     await tv.goto(url);
     await tv.evaluate(() => GamesBoardLoader.all());
     for (const name of ["Ann","Bob","Cat","Dan"]) {
-      const page = watch(await (await browser.newContext({ viewport:{ width:360, height:640 } })).newPage(), "PHONE");
+      const page = watch(await (await browser.newContext({ viewport:{ width:[320,360,390,412][phones.length], height:640 } })).newPage(), "PHONE");
       await page.goto(base);
       await page.locator("#name").fill(name);
       await page.locator("#join").click();
