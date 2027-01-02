@@ -7,7 +7,7 @@ const GamesBoardLoader = (() => {
     table:table && [...three, ...table.map(f => f.includes("/") ? f : G + folder + "/" + f + ".js")] });
   // In game order. A file listed twice is loaded once.
   const games = [
-    files("word-orbit", ["board-data", "themes", "names", "engine", "src/vendor/words/english.js", "dictionary", "play"], ["table"]),
+    files("word-orbit", ["board-data", "themes", "names", "engine", "play"], ["src/vendor/words/english.js", "dictionary", "table"]),
     files("bright-sparks", ["board-data", "questions", "more-questions", "engine", "src/games/harbour-street/flags.js", "formats", "show", "stage", "show-play", "play"], ["table"]),
     files("harbour-street", ["board-data", "flags", "engine", "src/core/strategy.js", "play"],
       [G + "crown-isles/map.js", "landmarks", "takeover", "metropolis", "streets", "table"]),

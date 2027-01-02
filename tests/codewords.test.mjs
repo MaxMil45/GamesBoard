@@ -446,3 +446,16 @@ test("a pack is used up before a name comes back", () => {
   // The linked modes still fill a board when nearly every word has been seen.
   for (const theme of ["easy", "normal"]) assert.ok(G.valid(G.create({ theme, size: 36, seen: G.families.flat() }), 2));
 });
+
+test("save validation rejects malformed clue text, team, history and log", () => {
+  const g = G.create({ teams: 2, starter: 0, randomise: copy });
+  const playing = G.apply(g, { type: "giveClue", word: "Zephyr", number: 2 }).state;
+  assert.ok(G.valid(playing, 2));
+  assert.equal(G.valid({ ...playing, clue: { ...playing.clue, word: "x".repeat(21) } }, 2), false);
+  assert.equal(G.valid({ ...playing, clue: { ...playing.clue, word: "<b>" } }, 2), false);
+  assert.equal(G.valid({ ...playing, clue: { ...playing.clue, team: 2 } }, 2), false);
+  assert.equal(G.valid({ ...g, history: null }, 2), false);
+  assert.equal(G.valid({ ...g, log: null }, 2), false);
+  assert.equal(G.valid({ ...g, history: [{}] }, 2), false);
+  assert.equal(G.valid({ ...g, log: [123] }, 2), false);
+});

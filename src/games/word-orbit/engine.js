@@ -614,6 +614,8 @@ Torch Lamp Bulb Chandelier Floodlight`.split("\n").map(line => line.split(" "));
     if (!Array.isArray(state.revealed) || state.revealed.length !== SIZE || !state.revealed.every(r => typeof r === "boolean")) {
       return false;
     }
+    if (!Array.isArray(state.history) || !state.history.every(h => h && typeof h === "object" && Array.isArray(h.guesses))) return false;
+    if (!Array.isArray(state.log) || !state.log.every(line => typeof line === "string")) return false;
 
     const counts = { 0: 0, 1: 0, neutral: 0, loss: 0 };
     for (const role of state.key) {
@@ -643,6 +645,9 @@ Torch Lamp Bulb Chandelier Floodlight`.split("\n").map(line => line.split(" "));
         !state.clue ||
         typeof state.clue.word !== "string" ||
         !state.clue.word.length ||
+        state.clue.word.length > 20 ||
+        /[<>]/.test(state.clue.word) ||
+        (state.clue.team !== undefined && state.clue.team !== 0 && state.clue.team !== 1) ||
         !Number.isInteger(state.clue.number) ||
         state.clue.number < 0 ||
         state.clue.number > UNLIMITED ||

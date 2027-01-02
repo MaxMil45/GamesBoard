@@ -171,8 +171,10 @@ def valid_state(data):
         return False
     # "open" lists what each seat may do right now, whoever's turn it is.
     allowed = data.get("open", {})
-    if not isinstance(allowed, dict) or not all(
-            isinstance(kinds, list) and all(isinstance(k, str) for k in kinds) for kinds in allowed.values()):
+    if not isinstance(allowed, dict) or len(allowed) > 12 or not all(
+            isinstance(seat, str) and seat.isdigit() and 1 <= int(seat) <= 12
+            and isinstance(kinds, list) and len(kinds) <= 16
+            and all(isinstance(k, str) and len(k) <= 24 for k in kinds) for seat, kinds in allowed.items()):
         return False
     return all(
         isinstance(c, dict) and type(c.get("i")) is int and c["i"] >= 0 and
@@ -225,6 +227,9 @@ def knock(request, port):
     phone, now = request.client_address[0], time.monotonic()
     if url.path == "/join":
         with count_lock:
+            if len(wrong_codes) > 128:
+                for addr in [k for k, v in wrong_codes.items() if not v or now - v[-1] >= 60]:
+                    del wrong_codes[addr]
             tries = wrong_codes[phone] = [t for t in wrong_codes.get(phone, []) if now - t < 60]
             typed = parse_qs(url.query).get("code", [""])[0]
             if len(tries) >= CODE_TRIES:
@@ -537,9 +542,10 @@ class Relay(BaseHTTPRequestHandler):
             app.open_firewall()
             return self.reply({"firewall": app.firewall})
         save_dirty = False
+        max_bytes = 524288 if self.path in (ROOM + "state", ROOM + "save") else 4096
         try:
             length = int(self.headers["Content-Length"])
-            if not 0 < length <= 524288:
+            if not 0 < length <= max_bytes:
                 raise ValueError
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
