@@ -123,7 +123,8 @@ const { join } = require("node:path");
     await shot("sunk");
 
     // A settled table is redrawn in finer detail than a moving one, and then left alone.
-    await page.evaluate(() => { intro(4); start(2); });
+    // Automatic leaves the finer detail out on a slow machine, such as one without a graphics chip, so ask for High.
+    await page.evaluate(() => { GamesBoardQuality.choose("High"); intro(4); start(2); });
     const size = () => page.evaluate(() => { const c = document.querySelector(".ri-stage canvas"); return c.width / c.clientWidth; });
     await page.waitForFunction(() => { const c = document.querySelector(".ri-stage canvas"); return c.width > c.clientWidth * 1.4; });
     assert.ok(await size() <= 2);

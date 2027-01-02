@@ -7,6 +7,8 @@ const assert = require("node:assert/strict");
 
 // A runner without a graphics chip draws so slowly that each step can take far longer than usual.
 const WAIT = 60000;
+// The whole answer, as "C" is also a letter on a button and a part of "Ca" and "Cl".
+const exactly = text => new RegExp("^\\s*" + text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$");
 
 (async () => {
   const browser = await chromium.launch({ channel: "msedge", args: ["--enable-unsafe-swiftshader"] });
@@ -82,7 +84,7 @@ const WAIT = 60000;
 
     // Answer the active HQ question correctly -> earn 4th gem!
     const correctAnswer = await page.evaluate(() => s.match.question.line.split("|")[2]);
-    await page.locator(".tc-controls button", { hasText: correctAnswer }).click();
+    await page.locator(".tc-controls button span", { hasText: exactly(correctAnswer) }).click();
     await page.getByRole("button", { name: "Roll again", exact: true }).waitFor({ timeout: WAIT });
     assert.equal(await page.evaluate(() => s.match.players[2].tokens.length), 4);
 
@@ -159,14 +161,14 @@ http.serve_forever()`], { windowsHide: true });
     // The question stays off a phone it is not for until its player asks to join in.
     assert.equal(await phones[1].locator(".choices").count(), 0);
     await phones[1].locator("#along").click({ timeout: WAIT });
-    await phones[1].locator(".choices button", { hasText: finalRight }).click({ timeout: WAIT });
+    await phones[1].locator(".choices button span", { hasText: exactly(finalRight) }).click({ timeout: WAIT });
     await tv.locator(".tq-player em", { hasText: "Locked in" }).waitFor({ timeout: WAIT });
     assert.equal(await tv.evaluate(() => JSON.stringify(s.match)), before);
     // The phone is never told the answer early, and a tap meant for an older question is ignored.
     assert.equal(await tv.evaluate(() => companion.view(0).result), null);
     await tv.evaluate(() => companion.act(0, "answer", (s.step - 1) * 100));
     assert.equal(await tv.evaluate(() => s.match.phase), "question");
-    await phones[0].locator(".choices button", { hasText: finalRight }).click({ timeout: WAIT });
+    await phones[0].locator(".choices button span", { hasText: exactly(finalRight) }).click({ timeout: WAIT });
     await tv.waitForFunction(() => s.completed === true, null, { timeout: WAIT });
     assert.match(await tv.locator("main").innerText(), /Player 1 wins!/);
 
