@@ -210,7 +210,7 @@ function words() {
         kind: "codewords", step: s.step, seat: i, busy, team, teams: g.teams, current: state.current, phase: state.phase, several: members(state.current).length > 1,
         turn: state.turnNumber, round: roundOf(state), maxTurns: state.maxTurns, theme: CodewordsThemes.of(g.theme).name,
         names: Array.from({ length: g.teams }, (_, t) => player(t)), mates: members(team).filter(k => k !== i).map(k => faced(phoneNames[k], k)),
-        giver: mine ? "me" : giver < 0 ? "" : faced(phoneNames[giver], giver), away: giver < 0 && s.givers[team] ? plainName(s.givers[team].seat) || s.givers[team].name : "",
+        giver: mine ? "me" : giver < 0 ? "" : faced(phoneNames[giver], giver), away: giver < 0 && s.givers[team] ? s.givers[team].name : "",
         rivalGiver: g.teams === 2 && giverOf(1 - team) >= 0 ? faced(phoneNames[giverOf(1 - team)], giverOf(1 - team)) : "",
         clue: state.clue ? { word: state.clue.word, number: G.numberText(state.clue.number), left: left(state) } : null,
         left: Array.from({ length: g.teams }, (_, t) => G.teamRemaining(state, t)),

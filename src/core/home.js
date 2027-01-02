@@ -351,9 +351,8 @@ function seatsChanged(players, seats) {
     for (const k of [...seatFaces.keys()]) if (!present.has(k)) seatFaces.delete(k);
   }
   const entryMap = new Map();
-  if (seats) {
-    for (const { seat, name, claim, order } of seats) entryMap.set(seat - 1, { seat:seat - 1, name, claim, order });
-  }
+  // When the room could not say who holds seats, sleeping phones keep the names it gave last time.
+  for (const { seat, name, claim, order } of lastSeatEntries || []) entryMap.set(seat - 1, { seat:seat - 1, name, claim, order });
   for (const [seat, p] of Object.entries(players)) {
     const idx = Number(seat) - 1;
     if (!entryMap.has(idx)) entryMap.set(idx, { seat:idx, name:p.name, claim:seatClaims[idx], order:seatOrders[idx] });

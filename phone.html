@@ -336,12 +336,13 @@
   const withTimeout = (ms = 6000) => typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
   const badges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
   const myName = () => nameInput.value.trim() || "Player " + (wanted || mySeat || 1);
-  const shownName = seat => (seat > 0 && shownNames[seat - 1]) || taken[seat]?.name || "";
+  const shownName = seat => taken[seat] ? shownNames[seat - 1] || taken[seat].name : "";
   const namesMe = (text, seat) => {
     const me = shownName(seat);
     if (!me) return false;
-    const word = n => new RegExp("(?<![\\p{L}\\p{N}])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "gu");
-    for (const other of shownNames) if (other && other.length > me.length && word(me).test(other)) text = text.replace(word(other), "·");
+    // Older iPhones cannot look behind a match, so the letter before it is matched and put back.
+    const word = n => new RegExp("(^|[^\\p{L}\\p{N}])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "gu");
+    for (const other of shownNames) if (other && other.length > me.length && word(me).test(other)) text = text.replace(word(other), "$1·");
     return word(me).test(text);
   };
   function identity() {

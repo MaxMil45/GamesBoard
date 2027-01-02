@@ -156,6 +156,13 @@ server.stderr.pipe(process.stderr);
     assert.equal(await tv.evaluate(() => player(0)), sam0BadgeBefore);
     assert.match(await tv.evaluate(() => player(1)), /Sam \(2\)/);
     assert.match(await phones[1].locator("#identity").innerText(), /^Sam \(2\)$/);
+    // A phone choosing a seat still sees that the sleeping one is away.
+    await phones[2].locator("#edit").click();
+    await phones[2].locator("#seats [data-seat='1'] small", { hasText:/^Away$/ }).waitFor();
+    await phones[2].locator("#seats [data-seat='2'] small", { hasText:/^Sam \(2\)$/ }).waitFor();
+    await phones[2].locator("#join").click();
+    // One failed check of who holds the seats must not lose the sleeping player's name.
+    assert.deepEqual(await tv.evaluate(() => { seatsChanged(lobbyPlayers); return roomNames().slice(0, 3); }), ["Sam", "Sam (2)", "Jo"]);
     await phones[0].context().setOffline(false);
     await tv.waitForFunction(() => phoneNames[0] === "Sam" && phoneNames[1] === "Sam (2)");
 
@@ -188,6 +195,22 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(() => companion?.session === s && companion.view(1).giver === "me");
     assert.equal(await tv.evaluate(() => companion.view(0).rivalGiver.includes("Sam (2)")), true);
     assert.equal(await tv.evaluate(() => companion.view(1).giver), "me");
+    // A newcomer in that seat reads that Sam has left, not that they have left themselves.
+    const newcomer = await tv.evaluate(() => {
+      seatsChanged({ ...lobbyPlayers, 2:{ ...lobbyPlayers[2], name:"Max" } }, lastSeatEntries.map(x => x.seat === 2 ? { ...x, name:"Max", claim:"newcomer", order:99 } : x));
+      const { giver, away } = companion.view(1);
+      return { giver, away, name:phoneNames[1] };
+    });
+    assert.equal(newcomer.name, "Max");
+    assert.equal(newcomer.giver, "");
+    assert.match(newcomer.away, /^Sam/);
+    await tv.waitForFunction(() => phoneNames[1]?.startsWith("Sam"));
+    // A name made only of emoji takes two places a letter, and its match must still open again.
+    assert.equal(await tv.evaluate(() => {
+      const snap = JSON.parse(JSON.stringify(matchSnapshot())), name = GamesBoardParty.seatName("🦊".repeat(20));
+      snap.payload.seatLabels = [{ key:name, name }, null, null];
+      return validSave(snap);
+    }), true);
 
     // 8b. Mafia cast and results keep both Sams distinct, and award celebration targets only the winner.
     await play(8, 5);
