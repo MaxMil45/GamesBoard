@@ -41,6 +41,7 @@ const shot = (page, name) => process.env.GAMESBOARD_CAPTURES && page.screenshot(
     await tv.waitForFunction(() => seatClaims[0]);
     await phone.getByRole("button", { name:/give the clues/i }).click();
     await small.filter({ hasText:/0:5\d/ }).waitFor();
+    await tv.waitForFunction(() => companion.view(0).giver === "me");
 
     // Another phone with the same name in the same seat must not get the key. After a restart every phone has a new claim,
     // so the saved clue-giver goes by name and keeps the job.

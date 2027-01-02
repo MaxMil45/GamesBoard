@@ -138,7 +138,8 @@ http.serve_forever()`], { windowsHide:true });
     await shot("road");
 
     // You Know: what Sam plays is not news for a player it does nothing to.
-    await play(7, 3, 'g.current = 1; g.phase = "play"; g.event = { type:"draw", seat:0, count:1 };');
+    // A wild card on top has no colour until somebody picks one, and a turn cannot be played without it.
+    await play(7, 3, 'g.current = 1; g.phase = "play"; g.color ??= 0; g.event = { type:"draw", seat:0, count:1 };');
     await lacks(2, /Sam drew/);
     await has(0, /Sam drew a card/);
     await shot("know");
