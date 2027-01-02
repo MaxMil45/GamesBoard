@@ -86,8 +86,10 @@ const WAIT = 60000;
       s.match.decks.Fortune.sort((a,b) => Number(b === 8) - Number(a === 8));
       s.randomState = 19;
     });
-    await click("Roll dice");
-    await page.getByRole("button",{name:"End turn",exact:true}).waitFor({timeout:WAIT});
+    // A mouse click waits for the table to be drawn. Without a graphics chip that has taken over a minute, so press it
+    // from the page and give the turn longer to finish.
+    await page.getByRole("button",{name:"Roll dice",exact:true}).evaluate(button => button.click());
+    await page.getByRole("button",{name:"End turn",exact:true}).waitFor({timeout:3 * WAIT});
     assert.match(await page.locator(".op-history").innerText(),/French office/);
     await page.evaluate(() => resumeMatchSnapshot({version:2,game:2,payload:{auction:{}}}));
     assert.match(await page.locator(".shelf small").innerText(),/previous version/);

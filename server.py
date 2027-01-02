@@ -60,6 +60,7 @@ as_app = False
 wrong_codes = {}  # When each phone sent a wrong code, by address.
 request_count = 0
 lobby = {}
+lobby_seq = 0
 room_save = None
 save_path = None
 save_failed = False
@@ -149,6 +150,9 @@ def valid_state(data):
                 return False
     sides = data.get("sides", [])
     if not (isinstance(sides, list) and len(sides) <= 12 and all(isinstance(side, str) and len(side) <= 20 for side in sides)):
+        return False
+    names = data.get("names", [])
+    if not (isinstance(names, list) and len(names) <= 12 and all(isinstance(name, str) and len(name) <= 24 for name in names)):
         return False
     night = data.get("night", [])
     if not (isinstance(night, list) and len(night) <= 12 and all(
@@ -446,6 +450,7 @@ class Relay(BaseHTTPRequestHandler):
                 now = time.monotonic()
                 active = active_players()
                 seats = [{"seat": n, "name": p["name"], "claim": p["claim"],
+                          "order": p.get("order", n),
                           "online": str(n) in active,
                           "away": round(max(0, now - p["seen"]), 1)} for n, p in sorted(lobby.items())]
             return self.reply(seats)
@@ -511,6 +516,8 @@ class Relay(BaseHTTPRequestHandler):
                         view["beat"] = state["beat"]
                     # Which team each seat is on, for phones that are choosing one.
                     view["sides"] = state.get("sides", [])
+                    if "names" in state:
+                        view["names"] = state["names"]
                     if "awards" in state:
                         view["awards"] = state["awards"]
                     if "winners" in state:
@@ -563,7 +570,7 @@ class Relay(BaseHTTPRequestHandler):
         self.reply(status=status, extra_headers=extra)
 
     def update(self, data):
-        global state, state_time, move, room_save, moves_taken, acts_taken
+        global state, state_time, move, room_save, moves_taken, acts_taken, lobby_seq
         save_dirty = False
         if self.path == ROOM + "state":
             if not valid_state(data) or not isinstance(data.get("dashboards", {}), dict):
@@ -644,16 +651,27 @@ class Relay(BaseHTTPRequestHandler):
                 return 403, False
             if seat in lobby and not self.owns(seat):
                 return 409, False
+            moved_from = None
             for previous in list(lobby):
                 if previous != seat and self.owns(previous):
-                    del lobby[previous]
+                    moved_from = lobby.pop(previous)
                     discard_seat_actions(previous)
                     changed.notify_all()
             if seat:
+                old = lobby.get(seat) or moved_from
+                raw_name = name.strip()
+                name_key = " ".join(raw_name.split()).casefold()
+                old_key = " ".join(old["name"].split()).casefold() if old else None
+                if old and old_key == name_key and "order" in old:
+                    order = old["order"]
+                else:
+                    lobby_seq += 1
+                    order = lobby_seq
                 lobby[seat] = {
-                    "claim": lobby[seat]["claim"] if seat in lobby else secrets.token_hex(8),
-                    "name": name.strip(), "token": token, "badge": badge,
+                    "claim": old["claim"] if old else secrets.token_hex(8),
+                    "name": raw_name, "token": token, "badge": badge,
                     "ready": data.get("ready") is True, "seen": time.monotonic(),
+                    "order": order,
                 }
         elif self.path == ROOM + "save":
             if not isinstance(data.get("payload"), dict):

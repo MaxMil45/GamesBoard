@@ -292,7 +292,7 @@
         const names = crew(i).map((seat) => faced(phoneNames[seat], seat));
         return names.length > 2 ? names[0] + " +" + (names.length - 1) : names.join(" & ");
       },
-      plainName = (i) => phoneNames[i] || (game >= 0 && !s.completed ? GamesBoardCover.awayName(i) || seatNames[i] : "") || "",
+      plainName = (i) => phoneNames[i] || (game >= 0 && !s.completed ? seatNames[i] || s.seatLabels?.[i]?.name || GamesBoardCover.awayName(i) : "") || "",
       seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
       player = (i = turn) => isBot(i)
         ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
@@ -760,6 +760,7 @@
             : { step: 0, log: "" };
         GamesBoardCover.reset(s, game);
         GamesBoardCover.coverEmpty(Array.isArray(s.empty) ? s.empty.filter((i) => Number.isInteger(i) && i >= 0 && i < teams) : []);
+        refreshSeatLabels();
         playGame();
       } catch (error) {
         home();
@@ -848,12 +849,14 @@
       teams = n;
       turn = 0;
       score = Array(n).fill(0);
+      const seatLabels = currentSeatLabels();
       s = {
         step: 0,
         log: "",
         solo,
         ...(bots && { bots }),
         ...(localOrder && { localOrder }),
+        ...(seatLabels.some(Boolean) && { seatLabels }),
         ...(game === 3 && { settings: { skill: roadSkill() } }),
       };
       actions = [];
@@ -1123,6 +1126,8 @@
         for (const n in state.dashboards) state.dashboards[n] = { ...state.dashboards[n], whose: moment(n - 1) };
       }
       if (game === 0 && !s.completed && codewordsTeams() === 2) state.sides = Array.from({ length: CODEWORDS_SEATS }, (_, i) => "Team " + (i % 2 + 1));
+      const shown = roomNames().slice(0, 12).map((name) => (name || "").slice(0, 24));
+      if (shown.some(Boolean)) state.names = shown;
       const night = GamesBoardParty.night();
       if (night.games) state.night = GamesBoardParty.standing(night).slice(0, 8).map(([name, wins]) => [name.slice(0, 40), Math.floor(wins)]);
       const now = JSON.stringify([game, s.step, state.seat, state.controls]);

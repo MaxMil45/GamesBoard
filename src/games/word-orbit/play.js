@@ -159,10 +159,12 @@ function words() {
   s.givers ||= {};
   function giverOf(team) {
     const giver = s.givers[team];
-    if (!giver || phoneNames[giver.seat] !== giver.name) return -1;
+    if (!giver || !phoneNames[giver.seat]) return -1;
     // If a seat changed hands after a release, a newcomer with the same name must not inherit the key.
     const claim = giverClaims.get(giver);
-    if (claim && seatClaims[giver.seat] && seatClaims[giver.seat] !== claim) return -1;
+    if (claim && seatClaims[giver.seat]) return seatClaims[giver.seat] === claim ? giver.seat : -1;
+    // Old saves stored the raw typed name before duplicate numbering.
+    if (phoneNames[giver.seat] !== giver.name && rawSeatName(giver.seat) !== giver.name) return -1;
     return giver.seat;
   }
   const phoneError = {}; // why a phone's clue was turned down, by seat

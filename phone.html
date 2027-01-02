@@ -331,29 +331,38 @@
   el("buzz").onchange = () => localStorage.setItem("gamesboard-buzz", el("buzz").checked ? "yes" : "no");
   const buzz = pattern => { if (el("buzz").checked) navigator.vibrate?.(pattern); };
   let badge = Number(localStorage.getItem("gamesboard-badge") ?? Math.floor(Math.random() * 6)) || 0;
-  let wanted = mySeat, taken = {}, held = [], blocked = [], sides = [], lobbyLoaded = false, eager = false, chosen = false;
-  let joined = -1, last = "", busy = false, polling, queue = Promise.resolve(), seatSig = "", beating = false, beatAgain = false;
+  let wanted = mySeat, taken = {}, shownNames = [], held = [], blocked = [], sides = [], lobbyLoaded = false, eager = false, chosen = false;
+  let joined = -1, last = "", drawn = "", busy = false, polling, queue = Promise.resolve(), seatSig = "", beating = false, beatAgain = false;
   const withTimeout = (ms = 6000) => typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
   const badges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
   const myName = () => nameInput.value.trim() || "Player " + (wanted || mySeat || 1);
+  const shownName = seat => taken[seat] ? shownNames[seat - 1] || taken[seat].name : "";
+  const namesMe = (text, seat) => {
+    const me = shownName(seat);
+    if (!me) return false;
+    // Older iPhones cannot look behind a match, so the letter before it is matched and put back.
+    const word = n => new RegExp("(^|[^\\p{L}\\p{N}])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "gu");
+    for (const other of shownNames) if (other && other.length > me.length && word(me).test(other)) text = text.replace(word(other), "$1·");
+    return word(me).test(text);
+  };
   function identity() {
     document.body.dataset.seat = mySeat;
     document.documentElement.style.setProperty("--me", seatColors[mySeat - 1] || "#ffd98a");
     el("face").textContent = badges[badge];
-    el("identity").textContent = myName();
+    el("identity").textContent = (mySeat && shownName(mySeat)) || myName();
     [...el("badges").children].forEach((b, i) => b.setAttribute("aria-pressed", i === badge));
     // Codewords has room for six in each team, two more than the other games.
     const places = Array.from({ length:Math.max(seatColors.length, sides.length) }, (_, i) => seatColors[i % seatColors.length]);
-    const sig = JSON.stringify([mySeat, wanted, held, blocked, sides, places.map((_, i) => taken[i + 1]?.name || "")]);
+    const sig = JSON.stringify([mySeat, wanted, held, blocked, sides, places.map((_, i) => shownName(i + 1))]);
     if (sig !== seatSig) {
       seatSig = sig;
       el("seats").replaceChildren(...places.map((color, i) => {
-        const seat = i + 1, b = document.createElement("button"), who = taken[seat], mine = seat === mySeat;
+        const seat = i + 1, b = document.createElement("button"), who = shownName(seat), mine = seat === mySeat;
         const isBlocked = blocked.includes(seat) && !mine;
         b.dataset.seat = seat;
         b.style.setProperty("--seat", color);
         b.append("Seat " + seat, Object.assign(document.createElement("small"), {
-          textContent: mine ? "You" : isBlocked ? "Released" : who?.name || (held.includes(seat) ? "Away" : "Free"),
+          textContent: mine ? "You" : isBlocked ? "Released" : who || (held.includes(seat) ? "Away" : "Free"),
         }));
         if (sides[i]) b.append(Object.assign(document.createElement("small"), { textContent:sides[i] }));
         b.disabled = (held.includes(seat) || isBlocked) && !mine;
@@ -1128,7 +1137,7 @@
     clearTimeout(beatTimer);
     const about = !whose || whose.told || whose.all;
     if (news && whose) news = !about && !whose.next ? null : { ...news, ...(about ? {} : { who:"", icon:"", lines:[] }),
-      next:!whose.next ? "" : taken[mySeat]?.name && news.next.includes(taken[mySeat].name) ? "You! " + news.next.replace(/^.*?, /, "").replace(/^./, c => c.toUpperCase()) : news.next };
+      next:!whose.next ? "" : namesMe(news.next, mySeat) ? "You! " + news.next.replace(/^.*?, /, "").replace(/^./, c => c.toUpperCase()) : news.next };
     const sheet = el("beat"), left = news ? news.left - age : 0;
     if (left <= 0) {
       sheet.hidden = true;
@@ -1167,11 +1176,12 @@
     drawWhose(data.headline ? null : whose);
     drawBeat(data.beat, data.age || 0, whose);
     if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road","mafia","quiz"].includes(data.dashboard?.kind)) buzz(35);
-    last = data.id;
+    last = drawn = data.id;
     sides = Array.isArray(data.sides) ? data.sides : [];
+    shownNames = Array.isArray(data.names) ? data.names : [];
     identity();
     box.replaceChildren();
-    const heading = document.querySelector("main > h2"), who = taken[data.seat]?.name;
+    const heading = document.querySelector("main > h2"), who = shownName(data.seat);
     heading.hidden = msg.hidden = false;
     heading.textContent = data.title === "GamesBoard" ? "You’re in" : data.title;
     document.body.classList.toggle("myturn", !!n && data.seat === n);
@@ -1194,7 +1204,7 @@
     }
     // The match is over: say who won, and celebrate on the winner's phone.
     if (data.title === "Tonight’s Awards") {
-      const me = taken[n]?.name;
+      const me = shownName(n);
       const list = Array.isArray(data.awards) ? data.awards : [];
       const mine = me ? list.filter(([, who]) => Array.isArray(who) && who.includes(me)).map(([title]) => title) : [];
       heading.textContent = mine.length ? "You got an award! 🏆" : "Tonight’s Awards";
@@ -1204,7 +1214,7 @@
         GamesBoardParty.confetti();
       }
     } else if (data.headline) {
-      const me = taken[n]?.name;
+      const me = shownName(n);
       const mine = Array.isArray(data.winners)
         ? data.winners.includes(n)
         : !!me && (data.headline + " ").includes(me + " wins");
@@ -1321,13 +1331,14 @@
         }
       }
       const sendMove = async () => {
-        if (busy || joined !== n || data.id !== last) return;
+        // Checked against the page on show, as losing the network forgets `last` while these buttons are still there.
+        if (busy || joined !== n || data.id !== drawn) return;
         busy = true;
         try {
           const res = await request("moves", {id:data.id, i:c.i, seat:n});
-          if (!res.ok && last === data.id) msg.textContent = "Move unavailable · check the TV";
+          if (!res.ok && drawn === data.id) (msg.hidden ? statusNote : msg).textContent = "Move unavailable · check the TV";
         } catch {
-          msg.textContent = "Connection interrupted · check the TV";
+          (msg.hidden ? statusNote : msg).textContent = "Connection interrupted · check the TV";
         } finally {
           busy = false;
         }
