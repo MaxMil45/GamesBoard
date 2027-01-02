@@ -5,7 +5,8 @@ function oligopoly() {
   const prefs = s.settings ||= strategyPreferences(2);
   if (!s.match) {
     const order = {};
-    for (const [key, cards] of Object.entries(H.decks)) order[key] = shuffle(cards.map((_,i) => i));
+    // Each card has two tellings of the same joke slot. Pick one, so no two evenings read alike.
+    for (const key of Object.keys(H.decks)) order[key] = shuffle(Array.from({length:16},(_,i) => i + (gameRandom() < .5 ? 16 : 0)));
     s.match = H.create(teams, prefs.rounds, order, { quick: !!prefs.quick, random: gameRandom,
       startingCash:[1500,2000,2500][prefs.cash], doubleStart:prefs.doubleStart, bonus:prefs.bonus, fair:prefs.fair });
   }
@@ -153,7 +154,7 @@ function oligopoly() {
       if (Array.isArray(page) && page.includes(action.type) && !auto && !(before.debt && !g.debt) &&
         H.owned(g,g.current).some(b => H.options(g,b.index).some(type => page.includes(type)))) menu = page;
       react(action, before, fresh, auto);
-      tell(action, mover, fresh);
+      tell(action, before, mover, fresh);
       render();
     };
     if (table && result.events.length) {
@@ -214,9 +215,13 @@ function oligopoly() {
   }
   // The turn in words: what each move did, and again as the next team takes over. Buying, bidding and offers are left alone.
   let turnLines = [];
-  function tell(action, mover, fresh) {
+  const heard = tidings();
+  function tell(action, before, mover, fresh) {
     const news = fresh.filter(line => !/ rolled | dealt /.test(line)).map(line => plain(named(line)));
     turnLines.push(...news);
+    // Cards such as a birthday take money from everyone without naming them.
+    const gain = i => g.players[i].cash - before.players[i].cash;
+    if (news.length) heard.add(mover, news, i => action.type === "roll" && gain(i) ? player(mover) + "’s card: you " + (gain(i) > 0 ? "collected " : "paid ") + money(Math.abs(gain(i))) + "." : "");
     if (g.phase === "over" || g.auction || g.offer || g.phase === "buy" && g.current === mover) return;
     const done = () => {
       if (takeover && takeover.kind !== "auction") takeover = null;
@@ -255,7 +260,7 @@ function oligopoly() {
       `<i style="--team:${colors[d.owner]}"></i>` + player(d.owner) + (d.mortgaged ? " · Mortgaged" : "");
     return `<article class="op-deed ${d.mortgaged ? "op-lapsed" : ""}" style="--band:${color(b)}">
       <header><small>${b.kind === "street" ? H.sets[b.set][0] + " set · " + H.sets[b.set][3] : b.kind === "station" ? "Rail hub" : "Utility"}</small><b>${GamesBoardFlags.image(b.country)}${b.name}</b></header>
-      ${rows.join("")}
+      ${b.blurb ? `<em>${b.blurb}</em>` : ""}${rows.join("")}
       <footer><span>Price <b>${money(b.price)}</b></span>${b.cost ? `<span>House <b>${money(b.cost)}</b></span>` : ""}<span>Mortgage <b>${money(H.loan(b))}</b></span></footer>
       <p>${owner}</p></article>`;
   }
@@ -374,7 +379,7 @@ function oligopoly() {
   function deedFacts(b, id, state = g) {
     const d = state.deeds[b.index], peers = kin(b);
     return { index:b.index, free:H.tradable(state,d.owner).includes(b), name:b.name, country:b.country || "", color:color(b), group:b.kind === "street" ? H.sets[b.set][0] + " set" : b.kind === "station" ? "Rail hub" : "Utility",
-      price:b.price, level:d.level, mortgaged:d.mortgaged, rent:b.kind === "utility" ? 0 : H.rent(state,b.index), loan:H.loan(b), cost:H.rates(state,b).cost || 0,
+      blurb:b.blurb, price:b.price, level:d.level, mortgaged:d.mortgaged, rent:b.kind === "utility" ? 0 : H.rent(state,b.index), loan:H.loan(b), cost:H.rates(state,b).cost || 0,
       held:peers.filter(c => c.index !== b.index && state.deeds[c.index].owner === id).length, total:peers.length,
       table:b.kind === "station" ? H.stationRents.map((r,i) => [(i + 1) + (i ? " hubs" : " hub"),money(r)]) :
         b.kind === "utility" ? H.utilityRates.map((r,i) => [i ? "Both utilities" : "One utility","dice × " + r]) :
@@ -481,7 +486,7 @@ function oligopoly() {
           get:side(from === i ? o.takes : o.gives), give:side(from === i ? o.gives : o.takes),
           cash:from === i ? -o.cash : o.cash, fee:H.transferFee(view,from === i ? o.takes : o.gives),
           sets:completed(i,o) } : null,
-        buying:buying ? deedFacts(H.board[p.pos],i,view) : null, news:plain(named(view.log.at(-1) || "")),
+        buying:buying ? deedFacts(H.board[p.pos],i,view) : null, news:heard.of(i),
         sale:a ? { id:a.id ?? 0, lot:a.lots[0], deed:deedFacts(H.board[a.lots[0]],i,view), bid:a.bid, steps:STEPS, leading:a.leader === i, passed:a.passed.includes(i),
           leader:a.bid ? player(a.leader) : "", color:a.bid ? colors[a.leader] : "", left:sale ? Math.round(sale.ends - performance.now()) : 0, total:sale?.total || 1 } : null };
     },
@@ -850,7 +855,7 @@ function oligopoly() {
       </aside>
       <aside class="op-left">
         <section class="op-panel op-teams">
-          <div class="op-label op-round">Round ${Math.min(view.round, view.limit || view.round)}${view.limit ? " / " + view.limit : ""}
+          <div class="op-label op-round"><b>Round ${Math.min(view.round, view.limit || view.round)}${view.limit ? " / " + view.limit : ""}</b>
             <span title="Left in the bank">Bank ${bank.houses} 🏠 ${bank.hotels} 🏨</span></div>
           ${view.players.map((p,i) => ledger(view,p,i)).join("")}
         </section>

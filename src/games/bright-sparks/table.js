@@ -239,6 +239,7 @@ function trivialTable(colors, onPick, onLost, onDice) {
     zoom: 0.97,
     height: 11.2,
     width: 12.6,
+    big: { height: 10.2, width: 11.5 },
   });
   if (!kit) return null;
   try {

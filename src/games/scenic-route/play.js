@@ -109,7 +109,7 @@ function life() {
       return { kind:"road", edition:R.edition, goal:g.goal, step:s.step, seat:i, busy:busy || GamesBoardBeat.holding(s), current:state.current, phase:state.phase, round:state.round, bot:playsAsBot(state.current),
         game:state.phase === "game" ? { kind:state.game.kind, round:state.round, mine:state.game.picks[i], done:state.game.picks.map(n => n !== null) } : null,
         offer:state.current === i ? state.offer?.cards || [] : [], card:!busy && drawn?.seat === i && state.current === i ? drawn : null,
-        news:named(state.log.at(-1) || ""), players:state.players.map((p, k) => ({ ...p, moments:p.moments.length, memories:R.memories(p), name:player(k), color:colors[k], worth:R.worth(state, k), life:life ? R.lifePoints(state, k) : null })) };
+        news:heard.of(i), players:state.players.map((p, k) => ({ ...p, moments:p.moments.length, memories:R.memories(p), name:player(k), color:colors[k], worth:R.worth(state, k), life:life ? R.lifePoints(state, k) : null })) };
     },
   };
   // The rules call everyone Team 1 to Team 4. Show the names the table uses.
@@ -117,6 +117,11 @@ function life() {
 
   function act(action) {
     if (busy || GamesBoardBeat.holding(s) || s !== session) return;
+    // Both the phone and the table ask the host to draw at the moment of play.
+    if (action.target === 98 && (action.type === "sue" || action.type === "swap")) {
+      const eligible = R.others(g).filter(i => action.type === "sue" || g.players[i].career !== null);
+      action = { ...action, target:eligible[rand(eligible.length)] };
+    }
     clearTimeout(bannerTimer);
     const guessed = action.type === "play" && g.game.kind === "guess" && g.game.picks.filter(n => n === null).length === 1;
     if (["spin","sell","wager","family"].includes(action.type) || guessed || (!classic && action.type === "retire" && action.dest === 1)) action.spin = rand(10) + 1;
@@ -156,9 +161,13 @@ function life() {
   }
   // The turn in words, once the car has stopped and again as the next team takes over.
   let turnLines = [];
+  const heard = tidings();
   function tell(action, mover) {
     const fresh = GamesBoardBeat.fresh(prior.log, g.log).map(named);
     turnLines.push(...fresh);
+    // An event can move everyone's money without naming them, such as a birthday.
+    const paid = i => g.players[i].cash - prior.players[i].cash, told = fresh.filter(line => !/ spun \d+$/.test(line));
+    if (told.length) heard.add(mover, told, i => paid(i) ? player(mover) + "’s turn: you " + (paid(i) > 0 ? "received £" : "paid £") + Math.abs(paid(i)).toLocaleString("en-GB") + "." : "");
     if (g.phase === "over") return;
     const what = g.phase === "game" ? "play " + R.roundGames[g.game.kind].name + "!" : g.phase === "fork" ? "choose your road!" : "spin the wheel!";
     if (action.type === "play") {
@@ -319,7 +328,7 @@ function life() {
       picture(Art.job(job), job.icon + " " + job.name, money(job.salary), classic ? job.perk : "every Pay Day", { type:"career", card:g.offer.cards[i] })).join("");
     if (g.phase === "house") return g.offer.cards.map(c => R.houses[c]).map((house, i) =>
       picture(Art.house(g.offer.cards[i]), house.icon + " " + house.name, money(house.price), classic ? "Sells for " + house.sells.map(money).join(", ") : "Sells for " + money(house.sale), { type:"house", card:g.offer.cards[i] }, "#4cb86a")).join("");
-    if (g.phase === "swap") return R.others(g).filter(i => g.players[i].career !== null).map(i => {
+    if (g.phase === "swap") return picture(Art.job(R.careers[p.career]), "🎲 Random swap", "Draw a player", "With a job", { type:"swap", target:98 }, colors[g.current]) + R.others(g).filter(i => g.players[i].career !== null).map(i => {
       const job = R.careers[g.players[i].career];
       return picture(Art.job(job), "Take " + player(i) + "’s job", money(job.salary + p.raise), job.icon + " " + job.name, { type:"swap", target:i }, colors[i]);
     }).join("") + picture(Art.job(R.careers[p.career]), "Keep my job", money(R.salary(p)), R.careers[p.career].icon + " " + R.careers[p.career].name, { type:"keep" }, colors[g.current]);
@@ -427,7 +436,7 @@ function life() {
         return ["Family or night school?", "Would you rather have more family, or go to night school?" + (classic ? " You spin again afterwards." : ""), " "];
       case "lawsuit":
         return ["Lawsuit", "Sue one team and collect " + money(R.lawsuit) + ".",
-          others.map(i => command("Sue " + player(i) + " · " + money(g.players[i].cash), "sue", { target:i }, true)).join("")];
+          command("🎲 Random player", "sue", { target:98 }) + others.map(i => command("Sue " + player(i) + " · " + money(g.players[i].cash), "sue", { target:i }, true)).join("")];
       case "swap":
         return ["Swap jobs", "Take another team’s job and they get yours, or keep it." + (classic ? " The lucky number goes with the job." : "") + (p.raise ? " Your pay rises stay with you." : ""), " "];
       case "night":

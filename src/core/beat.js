@@ -36,7 +36,7 @@ const GamesBoardBeat = (() => {
     if (who) words.append(make("small", "", who));
     for (const line of lines.slice(-3)) words.append(make("p", "", line));
     told.append(words);
-    box.append(told);
+    if (lines.length) box.append(told);
     if (next) {
       const turn = make("div", "beat-next");
       turn.style.setProperty("--who", nextColor || "#ffd98a");

@@ -56,7 +56,14 @@ http.serve_forever()`], { windowsHide:true });
         seen = now.n;
         if (now.next || game === 8) handed++;
         // The phone tells the same story, and nothing on the TV or a phone moves the match on.
-        const told = await phones[0].waitForFunction(() => !document.querySelector("#beat").hidden && document.querySelector("#beat").innerText.trim(), null, { timeout:2500 }).catch(() => null);
+        // News about somebody else stays off the phones it does not involve.
+        const involved = await tv.evaluate(() => {
+          if (!GamesBoardBeat.holding(s)) return null;
+          const views = Object.fromEntries(phoneNames.map((_, i) => [i + 1, companion.view(i)])), news = newsAbout(views);
+          return phoneNames.map((_, i) => news.told.includes(i) || news.next.includes(i));
+        });
+        const shows = (page, yes) => page.waitForFunction(yes => yes === !!(!document.querySelector("#beat").hidden && document.querySelector("#beat").innerText.trim()), yes, { timeout:2500 }).catch(() => null);
+        const told = !involved || (await Promise.all(phones.slice(0, 2).map((page, i) => shows(page, !!involved[i])))).every(Boolean);
         if (shots && kinds.size < 9) {
           const kind = [now.next, now.big, kinds.size].join();
           kinds.add(kind);
@@ -70,7 +77,7 @@ http.serve_forever()`], { windowsHide:true });
           return { step, now:s.step, still:GamesBoardBeat.holding(s), open:Array.from({ length:teams }, (_, i) => companion?.open(i) || []).flat() };
         });
         if (during) {
-          assert.ok(told, "the phone says what happened");
+          assert.ok(told, "the phones it involves say what happened, and the others stay quiet");
           assert.equal(during.now, during.step, "a press on the table waits");
           assert.ok(during.still, "the news stays up");
           assert.deepEqual(during.open.filter(k => !["jump", "call", "catch", "trade", "withdraw"].includes(k)), [], "no phone may move yet");

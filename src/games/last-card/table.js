@@ -2,7 +2,7 @@
 // being played, with arrows for the direction. It is told the new match and works out what to move.
 function knowTable(names, colors, onLost) {
   const n = names.length;
-  const kit = GamesBoardTable.createScene(onLost, { yaw:0, elevation:1.02, zoom:1, height:14, width:22.5, slack:1, haze:"#0b0c13" });
+  const kit = GamesBoardTable.createScene(onLost, { yaw:0, elevation:1.02, zoom:1, height:14, width:22.5, slack:1, big:{ height:12.6, width:20.2 }, haze:"#0b0c13" });
   if (!kit) return null;
   const T = TableThree, { scene, print, disc, decal, group, animate } = kit;
   const CW = 1.3, CH = 1.82, flat = new T.PlaneGeometry(CW, CH);

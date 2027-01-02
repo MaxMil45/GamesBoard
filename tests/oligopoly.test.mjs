@@ -24,7 +24,16 @@ test("40 spaces, eight sets, two complete decks and four larger corners", () => 
   assert.deepEqual(H.sets.map((_, i) => H.board.filter(b => b.set === i).length), [2,3,3,3,3,3,3,2]);
   for (const [kind,count] of [["station",4],["utility",2],["tax",2],["event",6]])
     assert.equal(H.board.filter(b => b.kind === kind).length, count);
-  for (const cards of Object.values(H.decks)) assert.equal(cards.length, 16);
+  for (const cards of Object.values(H.decks)) {
+    assert.equal(cards.length, 32);
+    assert.equal(new Set(cards.map(c => c.text)).size, 32);
+    // The second telling changes the joke and nothing else.
+    for (let i = 0; i < 16; i++) assert.deepEqual({ ...cards[i + 16], text:"" }, { ...cards[i], text:"" });
+    for (const c of cards) assert.ok(c.text.length <= 190 && !/undefined|[{}]/.test(c.text), c.text);
+  }
+  const mixed = [...Array(16).keys()].map(i => i % 3 ? i : i + 16);
+  assert.ok(H.valid(H.create(2, 0, { Fortune:mixed, Treasury:mixed.slice().reverse() }), 2));
+  assert.ok(!H.valid(H.create(2, 0, { Fortune:[16, ...Array(15).keys()] }), 2), "both tellings of one card")
   const points = GamesBoardTable.squareLoop(40);
   assert.equal(points.length, 40);
   points.forEach(({x,z,w,d},i) => {
@@ -407,7 +416,7 @@ function duel(a, b, matches) {
   const shuffled = cards => cards.map((_,i) => [random(),i]).sort((x,y) => x[0]-y[0]).map(x => x[1]);
   for (let m = 0; m < matches; m++) {
     const skills = m % 2 ? [a,b] : [b,a];
-    let g = H.create(2,60,Object.fromEntries(Object.entries(H.decks).map(([key,cards]) => [key,shuffled(cards)])));
+    let g = H.create(2,60,Object.fromEntries(Object.entries(H.decks).map(([key,cards]) => [key,shuffled(cards.slice(0,16))])));
     while (g.phase !== "over") {
       const action = H.ai(g,skills[H.actor(g)]);
       if (action.type === "roll") action.dice = [die(),die()];

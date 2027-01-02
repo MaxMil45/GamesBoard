@@ -27,7 +27,7 @@ globalThis.RiskyIslesRules = data => {
   // rules.wild: now and then the world itself takes a hand. See surprise().
   // rules.even: later teams start with a few more armies, because moving first is worth so much.
   // rules.quick: defenders always roll every die they may, so an attack never waits for them.
-  function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i), { draft = false, quick = false, wild = false, even = false } = {}) {
+  function create(count, limit = 0, deal = ids, deck = cards.map((_,i) => i), { draft = false, quick = false, wild = false, even = false, missions = null } = {}) {
     check(between(count,2,4) && between(limit,0,1000) && permutation(deal,ids.length) &&
       permutation(deck,cards.length));
     const seats = count === 2 ? 3 : count, owners = [], reserve = Array.from({length:count},(_,i) => startingArmies[count] + (even ? evenStart[count][i] : 0));
@@ -44,7 +44,48 @@ globalThis.RiskyIslesRules = data => {
       armies[id] = Math.floor(startingArmies[2]/list.length) + (k < startingArmies[2] % list.length ? 1 : 0));
     return { map:data.id, current:0, phase:draft ? "claim" : "setup", quick, round:1, limit, owners, armies, reserve,
       hands:reserve.map(() => []), deck:deck.slice(), discard:[], trades:0, pool:0,
-      conquered:false, forced:false, battle:null, last:null, log:[], ...(wild ? { wild:{ calm:0 } } : {}), ...(even ? { even:true } : {}) };
+      conquered:false, forced:false, battle:null, last:null, log:[], ...(wild ? { wild:{ calm:0 } } : {}), ...(even ? { even:true } : {}), ...(missions ? { missions:missions.map(m => ({ ...m })) } : {}) };
+  }
+
+  // Secret missions, for a match that asked for them. Each team has one, and the first to finish its own wins.
+  // They are kept in the match, so whoever draws the screen must show a team only its own.
+  const share = part => Math.round(ids.length*part);
+  // Two teams begin with a third of the map each, so they need more of it. On the world map: 24 and 18 lands, or 28 and 23 for two.
+  const many = n => share(n === 2 ? .67 : .57), strong = n => share(n === 2 ? .55 : .43);
+  const pairs = continents.flatMap((a,i) => continents.slice(i+1).map((b,k) => [i,i+1+k])).filter(pair => {
+    const size = pair.reduce((sum,i) => sum+continents[i].ids.length,0)/ids.length;
+    return size >= .29 && size <= .45;
+  });
+  function dealMissions(count,random) {
+    const pick = list => list.splice(Math.floor(random()*list.length),1)[0], holds = pairs.slice();
+    const plain = [{ kind:"lands", count:many(count) },{ kind:"strong", count:strong(count) }];
+    const targets = count > 2 ? Array.from({length:count},(_,i) => i) : [];
+    return Array.from({length:count},(_,p) => {
+      const rivals = targets.filter(t => t !== p), roll = random();
+      if (roll < .3 && rivals.length) {
+        const team = pick(rivals);
+        targets.splice(targets.indexOf(team),1);
+        return { kind:"defeat", team };
+      }
+      return roll < .45 && plain.length ? pick(plain) : { kind:"hold", ids:pick(holds) };
+    });
+  }
+  const validMission = (m,p,n) => !!m && (m.kind === "lands" || m.kind === "strong" ? between(m.count,1,ids.length) :
+    m.kind === "defeat" ? n > 2 && between(m.team,0,n-1) && m.team !== p :
+    m.kind === "hold" && Array.isArray(m.ids) && m.ids.length === 2 && m.ids[0] !== m.ids[1] && m.ids.every(i => between(i,0,continents.length-1)));
+  // A mission in words, and how far along it is. Teams are T1 to T4, as they are in the log.
+  function mission(g,p) {
+    const m = g.missions?.[p];
+    if (!m) return null;
+    const mine = owned(g,p), of = (done,total) => ({ done:Math.min(done,total), total, met:done >= total });
+    if (m.kind === "hold") {
+      const [a,b] = m.ids.map(i => continents[i]), need = [...a.ids,...b.ids];
+      return { text:"Hold all of " + a.name + " and " + b.name + ".", ...of(need.filter(i => g.owners[i] === p).length,need.length), ids:need };
+    }
+    if (m.kind === "strong") return { text:"Hold " + m.count + " lands with at least 2 armies in each.", ...of(mine.filter(i => g.armies[i] > 1).length,m.count), ids:[] };
+    if (m.kind === "lands") return { text:"Hold " + m.count + " lands.", ...of(mine.length,m.count), ids:[] };
+    const left = owned(g,m.team);
+    return { text:"Knock T" + (m.team+1) + " out of the match yourself.", left:left.length, met:!left.length, ids:left };
   }
 
   function reinforcements(g,p = g.current) {
@@ -209,6 +250,8 @@ globalThis.RiskyIslesRules = data => {
       hand.push(...g.hands[defeated]);
       g.hands[defeated] = [];
       g.log.unshift("T" + (defeated+1) + " eliminated");
+      // Another team got there first, so whoever was after them now needs a wide empire instead.
+      if (g.missions) g.missions = g.missions.map((m,i) => m.kind === "defeat" && m.team === defeated && i !== g.current ? { kind:"lands", count:many(g.hands.length) } : m);
       if (g.owners.every(p => p === g.current || p === neutralSeat(g))) {
         g.phase = "over";
         return;
@@ -221,9 +264,18 @@ globalThis.RiskyIslesRules = data => {
   // Surprises, for a match that asked for them. They come between actions, never in a battle, and nobody is ever knocked out by one.
   const CALM = 12, CHANCE = .06;
   const TALES = {
-    world:{ storm:["Volcano!","Great storm!","Earthquake!"], aid:"Help arrives!", harvest:"Golden harvest!", desert:"Deserters!", revolt:"Uprising!" },
-    lost:{ storm:["Kraken!","Cursed fog!","Volcano!"], aid:"The lost fleet returns!", harvest:"Treasure tide!", desert:"Mutiny!", revolt:"Uprising!" },
-    orbit:{ storm:["Meteor strike!","Solar flare!","Rogue comet!"], aid:"Supply ship!", harvest:"Power surge!", desert:"Crew walkout!", revolt:"Docks rebel!" },
+    world:{ storm:["Volcano!","Great storm!","Earthquake!","Wildfire!","Flash flood!"], aid:["Help arrives!","Old friends turn up!","Secret supplies!"],
+      harvest:["Golden harvest!","Market day!","Summer festival!"], desert:["Deserters!","Free ferry home!","Nobody paid them!"],
+      revolt:["Uprising!","A change of heart!","The people decide!"], winter:["Hard winter!","Bad mushrooms!","The boots ran out!"],
+      rally:["Volunteers!","Call to arms!","Farmers with forks!"], treaty:["Land swap!","A royal wedding!","The map was upside down!"] },
+    lost:{ storm:["Kraken!","Cursed fog!","Volcano!","Dragon!","Giant wave!"], aid:["The lost fleet returns!","Friendly whales!","A ghost crew signs up!"],
+      harvest:["Treasure tide!","Moon feast!","Magic beans!"], desert:["Mutiny!","Mermaids!","Rum shortage!"],
+      revolt:["Uprising!","New flag, who dis?","The villagers decide!"], winter:["Ice spell!","Bad mushrooms!","Sleeping curse!"],
+      rally:["Volunteers!","Hidden heroes!","The goblins join in!"], treaty:["Land swap!","A royal wedding!","The map was upside down!"] },
+    orbit:{ storm:["Meteor strike!","Solar flare!","Rogue comet!","Space junk!","Gravity glitch!"], aid:["Supply ship!","Friendly aliens!","Spare robots!"],
+      harvest:["Power surge!","Fresh space salad!","Clone day!"], desert:["Crew walkout!","Shore leave!","Airlock left open!"],
+      revolt:["Docks rebel!","Robot revolt!","The crew decides!"], winter:["Heating failure!","Bad space noodles!","Oxygen bill!"],
+      rally:["Volunteers!","Cadets report in!","Robots wake up!"], treaty:["Dock swap!","A space wedding!","Wrong coordinates!"] },
   };
   const teamsLeft = g => g.hands.flatMap((_,i) => g.owners.includes(i) ? [i] : []);
   const inOrder = g => teamsLeft(g).sort((a,b) => owned(g,a).length - owned(g,b).length || a-b);
@@ -242,27 +294,46 @@ globalThis.RiskyIslesRules = data => {
       return [keep(e.at,g.armies[e.at]-Math.floor(g.armies[e.at]/3))];
     if (e.kind === "revolt" && site(e.at) && g.owners[e.at] === leader && owned(g,leader).length > owned(g,weakest).length+2 &&
         territories[e.at].neighbours.some(i => g.owners[i] === weakest)) return [[e.at,Math.ceil(g.armies[e.at]/2),weakest]];
+    // A whole continent at once: big garrisons shrink, or lonely ones get company.
+    if (e.kind === "winter" && between(e.at,0,continents.length-1)) {
+      const hit = continents[e.at].ids.filter(i => g.armies[i] > 3).map(i => keep(i,g.armies[i]-Math.floor(g.armies[i]/4)));
+      return hit.length > 1 ? hit : null;
+    }
+    if (e.kind === "rally" && between(e.at,0,continents.length-1)) {
+      const hit = continents[e.at].ids.filter(i => g.armies[i] === 1).map(i => keep(i,3));
+      return hit.length > 1 ? hit : null;
+    }
+    // Two neighbours change hands, armies and all. Nobody loses a land, and a whole continent is never split up.
+    if (e.kind === "treaty" && site(e.at)) {
+      const loose = i => !neutral(g,i) && !controls(g,continents[territories[i].continent],g.owners[i]);
+      const other = loose(e.at) ? enemies(g,e.at).find(loose) : undefined;
+      return other === undefined ? null : [[e.at,g.armies[e.at],g.owners[other]],[other,g.armies[other],g.owners[e.at]]];
+    }
     return null;
   }
+  const WIDE = ["harvest","winter","rally"];
   // The words that go with an event. Teams are T1 to T4, as they are in the log.
   function tale(g,e) {
-    const words = TALES[data.id === "routes" ? "world" : data.id], [first] = effect(g,e) || [], team = i => neutral(g,i) ? "The neutral army" : "T" + (g.owners[i]+1);
-    const place = e.kind === "harvest" ? continents[e.at].name : territories[e.at].name;
-    return { title:e.kind === "storm" ? words.storm[e.at%3] : words[e.kind], text:{
+    const words = TALES[data.id === "routes" ? "world" : data.id], [first,second] = effect(g,e) || [], team = i => neutral(g,i) ? "The neutral army" : "T" + (g.owners[i]+1);
+    const place = WIDE.includes(e.kind) ? continents[e.at].name : territories[e.at].name;
+    return { title:words[e.kind][e.at%words[e.kind].length], text:{
       storm:() => place + " and its neighbours lose half their armies",
       aid:() => team(e.at) + " gets " + (first[1]-g.armies[e.at]) + " new armies in " + place,
       harvest:() => "One more army for every land in " + place,
       desert:() => team(e.at) + " loses " + (g.armies[e.at]-first[1]) + " armies in " + place,
       revolt:() => place + " leaves " + team(e.at) + " and joins T" + (first[2]+1),
+      winter:() => "Every land in " + place + " with 4 or more armies loses a quarter of them",
+      rally:() => "Every land in " + place + " with one army gets 2 more",
+      treaty:() => place + " goes to T" + (first[2]+1) + ", and " + territories[second[0]].name + " to T" + (second[2]+1),
     }[e.kind]() };
   }
   // Perhaps something happens. Quiet at first, then a small chance after every action.
   function surprise(g,random) {
     if (!g.wild || g.wild.calm < CALM || random() >= CHANCE) return null;
-    const kinds = ["storm","storm","aid","harvest","desert","revolt"];
+    const kinds = ["storm","storm","aid","harvest","desert","revolt","winter","rally","treaty"];
     while (kinds.length) {
       const kind = kinds.splice(Math.floor(random()*kinds.length),1)[0];
-      const list = (kind === "harvest" ? continents.map((_,i) => i) : ids).map(at => ({ type:"event",kind,at })).filter(e => effect(g,e));
+      const list = (WIDE.includes(kind) ? continents.map((_,i) => i) : ids).map(at => ({ type:"event",kind,at })).filter(e => effect(g,e));
       if (list.length) return list[Math.floor(random()*list.length)];
     }
     return null;
@@ -408,6 +479,14 @@ globalThis.RiskyIslesRules = data => {
       default: check(false);
     }
     if (g.wild && !["claim","claimAll","deploy"].includes(type)) g.wild.calm++;
+    // A mission counts the moment it is done, on that team's own turn, from round 2 on. Never while dice are out or a team still has armies to place.
+    if (g.missions && g.round > 1 && !["claim","setup","defend"].includes(g.phase) && !(type === "place" && g.pool)) {
+      const done = (g.phase === "over" || type === "event" ? [p] : [p,g.current]).find(i => g.owners.includes(i) && mission(g,i).met);
+      if (done !== undefined) {
+        g.phase = "over";
+        g.winner = done;
+      }
+    }
     g.log.length = Math.min(g.log.length,4);
     return g;
   }
@@ -468,7 +547,8 @@ globalThis.RiskyIslesRules = data => {
       const enemyArmies = c.ids.reduce((s,i) => s + (g.owners[i] === p ? 0 : g.armies[i]),0);
       const reachable = ownCount > 0 && c.ids.some(i => g.owners[i] === p && enemies(g,i).some(j => territories[j].continent === idx));
       const score = missing === 0 ? 0 : !reachable ? -10 :
-        (c.bonus * 3.5 + ownCount * .6) / (1 + missing * 1.4 + enemyArmies * .35) + (missing === 1 ? 4 : missing === 2 ? 1.5 : 0);
+        (c.bonus * 3.5 + ownCount * .6) / (1 + missing * 1.4 + enemyArmies * .35) + (missing === 1 ? 4 : missing === 2 ? 1.5 : 0) +
+          (g.missions?.[p].kind === "hold" && g.missions[p].ids.includes(idx) ? 5 : 0);
       return { idx, c, ownCount, missing, enemyArmies, reachable, score };
     });
     const targetCont = continentPlan.reduce((a,b) => b.score > a.score ? b : a, continentPlan[0]);
@@ -491,8 +571,13 @@ globalThis.RiskyIslesRules = data => {
         }
       }
     }
+    // Lands this team's own secret mission needs. It never looks at anyone else's.
+    const quest = new Set(tier && g.missions ? mission(g,p).ids : []), goal = tier && g.missions?.[p];
     const contValue = i => {
       if (tier === 0) return 0;
+      return landValue(i) + (quest.has(i) ? [0,2,3,4][tier] : 0);
+    };
+    const landValue = i => {
       const c = region(i), missing = c.ids.filter(j => g.owners[j] !== p).length;
       const base = c.bonus / (1 + missing) ** 2 + (missing === 1 ? 3.2 : 0);
       if (tier === 1) return base * .45;
@@ -621,6 +706,9 @@ globalThis.RiskyIslesRules = data => {
           const m = matches(g,set);
           return {type:"trade",set,to:m.length ? best(m,reinforceScore) : undefined};
         }
+        // A mission that wants two armies in every land is finished one lonely land at a time.
+        const lonely = goal?.kind === "strong" && mine.length >= goal.count ? mine.filter(i => g.armies[i] === 1) : [];
+        if (lonely.length) return {type:"place",to:lonely[0],amount:1};
         const to = best(tier === 0 ? mine : activeFront,reinforceScore);
         const amount = tier === 0 ? Math.min(g.pool,1 + Math.floor(random() * 2))
           : tier === 1 ? Math.min(g.pool,3)
@@ -687,6 +775,7 @@ globalThis.RiskyIslesRules = data => {
             let minProb = g.conquered ? .66 : .48;
             if (breaksCont) minProb = Math.min(minProb, cont.bonus >= 5 ? .40 : .48);
             if (completesCont) minProb = Math.min(minProb, .46);
+            if (quest.has(to)) minProb = Math.min(minProb, .50);
             if (isLast) minProb = Math.min(minProb, .40);
             else if (et && et.cardsHeld >= 3) {
               const pChain = conquest(a, et.totalDef + Math.max(0,et.lands.length - 1));
@@ -717,6 +806,7 @@ globalThis.RiskyIslesRules = data => {
             }
             if (isNeutral) rating -= completesCont ? .5 : advancesTarget ? 2.5 : 7;
             else rating += 2.2;
+            if (quest.has(to)) rating += 5;
             if (!g.conquered) rating += 2.4;
             const keep = breaksCont || completesCont || isLast || et ? 1 : (isChoke(from) && maxThreat(from) > 0 ? Math.min(a - 1,3) : 2);
             moves.push({type:"attack",from,to,count,rating,keep});
@@ -809,6 +899,7 @@ globalThis.RiskyIslesRules = data => {
         !between(g.limit,0,1000) || !between(g.round,1,g.limit || 1000000) ||
         g.quick !== undefined && typeof g.quick !== "boolean" || g.matched !== undefined && g.matched !== true ||
         g.wild !== undefined && !integer(g.wild?.calm) || g.even !== undefined && g.even !== true ||
+        g.missions !== undefined && !list(g.missions,n,(m,i) => validMission(m,i,n)) ||
         !list(g.owners,ids.length,x => between(x,g.phase === "claim" ? -1 : 0,n === 2 ? 2 : n-1)) ||
         g.phase !== "claim" && !g.owners.includes(g.current) || new Set(g.owners).size < 2 && g.phase !== "claim" ||
         !list(g.armies,ids.length,(x,i) => integer(x) && (x>0) === (g.owners[i] >= 0)) ||
@@ -834,7 +925,7 @@ globalThis.RiskyIslesRules = data => {
       g.pool > 0 || g.hands[g.current].length >= 5 : g.pool === 0);
   }
   return { ...data, route, create, apply, prepare, ai, valid, actor, connected, owned, enemies,
-    reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, conquest, canBlitz, attackDice, defenceDice, open, effect, tale, surprise };
+    reinforcements, controls, tradeValue, validSet, sets, matches, combat, odds, conquest, canBlitz, attackDice, defenceDice, open, effect, tale, surprise, dealMissions, mission };
 };
 // Every map with its rules. A match remembers its map, and one saved before there was a choice is on the world map.
 globalThis.GamesBoardIsles = (() => {

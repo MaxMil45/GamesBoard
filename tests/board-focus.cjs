@@ -24,6 +24,9 @@ const {pathToFileURL}=require("node:url");
    if(game===0){
      const clue = await page.evaluate(() => ["Moonbeam","Sunbeam","Starlight","Daybreak"].find(word =>
        GamesBoardOrbit.validateClue(s.match,word,2).ok));
+     await page.locator(".cw-action input").fill("blorptastic");
+     await page.getByRole("button",{name:"Give clue",exact:true}).click();
+     await page.getByText(/"blorptastic" is not in the dictionary/).waitFor({timeout:5000});
      await page.locator(".cw-action input").fill(clue);
      await page.getByRole("button",{name:"Give clue",exact:true}).click();
    }

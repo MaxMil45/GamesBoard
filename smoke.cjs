@@ -32,7 +32,7 @@
     assert.equal(await focused(), "quality");
     assert.ok(await page.locator(".settings-overlay").evaluate(el =>
       el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1));
-    for (const key of ["ArrowDown","ArrowDown","ArrowDown","Enter"])
+    for (const key of ["ArrowDown","ArrowDown","ArrowDown","ArrowRight","Enter"])
       await page.keyboard.press(key);
     assert.equal(await focused(), "mix-effects");
     assert.equal(await page.locator("#mix-effects").innerText(), "Effects · 0%");

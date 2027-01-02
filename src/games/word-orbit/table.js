@@ -262,13 +262,14 @@ function codewordsPlacardFace(ctx, state, width, height) {
   ctx.fillText("CLUE-GIVER PREPARING CLUE", width / 2 + 12, 126, width - 90);
 }
 
-function codewordsKeyCover(ctx, starter, teams, width, height) {
+function codewordsKeyCover(ctx, state, width, height) {
+  const { starter, teams } = state, agents = GamesBoardOrbit.teamTotal(state, starter);
   const starterStyle = CodewordsData.teams[starter] || CodewordsData.teams[0];
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#171f2e";
   ctx.fillRect(0, 0, width, height);
 
-  // Four starting-team edge lights (classic indicator of which team starts with 9 cards).
+  // Four starting-team edge lights (classic indicator of which team starts, with one card more).
   ctx.fillStyle = starterStyle.color;
   ctx.fillRect(width * 0.25, 10, width * 0.5, 18);
   ctx.fillRect(width * 0.25, height - 28, width * 0.5, 18);
@@ -288,7 +289,7 @@ function codewordsKeyCover(ctx, starter, teams, width, height) {
 
   ctx.fillStyle = starterStyle.light;
   ctx.font = "800 22px Arial, sans-serif";
-  ctx.fillText(teams === 1 ? "9 AGENTS" : `${starterStyle.symbol} ${starterStyle.label.toUpperCase()} · 9`, width / 2, height * 0.74);
+  ctx.fillText(teams === 1 ? agents + " AGENTS" : `${starterStyle.symbol} ${starterStyle.label.toUpperCase()} · ${agents}`, width / 2, height * 0.74);
 }
 
 function codewordsKeyGrid(ctx, state, width, height) {
@@ -306,9 +307,9 @@ function codewordsKeyGrid(ctx, state, width, height) {
 
   const pad = 34;
   const gap = 8;
-  const cell = (width - pad * 2 - gap * 4) / 5;
-  for (let i = 0; i < 25; i++) {
-    const r = Math.floor(i / 5), c = i % 5;
+  const { cols } = GamesBoardOrbit.layout(state.key.length), cell = (width - pad * 2 - gap * (cols - 1)) / cols;
+  for (let i = 0; i < state.key.length; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
     const x = pad + c * (cell + gap), y = pad + r * (cell + gap);
     const st = codewordsRoleStyle(state.key[i]);
     ctx.fillStyle = st.color;
@@ -367,10 +368,11 @@ function codewordsMatSurface(ctx, theme = "classic") {
   ctx.strokeRect(40, 40, W - 80, H - 80);
 }
 
-function codewordsTable(onPick, onLost, theme = "classic") {
+function codewordsTable(onPick, onLost, theme = "classic", size = CodewordsData.size) {
   const T = TableThree;
   const D = CodewordsData;
-  const points = GamesBoardTable.cardGrid(D.rows, D.cols, 11.2, 6.75, 0.2, 0.18, 0.88);
+  const shape = GamesBoardOrbit.layout(size);
+  const points = GamesBoardTable.cardGrid(shape.rows, shape.cols, 11.2, 6.75, 0.2, 0.18, 0.88);
   const kit = GamesBoardTable.createScene(onLost, {
     // Nearly overhead and square on, because the words are the game.
     yaw: 0,
@@ -378,6 +380,7 @@ function codewordsTable(onPick, onLost, theme = "classic") {
     zoom: 1.0,
     width: 20.6,
     height: 9.9,
+    big: { width: 17.6, height: 8.7 },
   });
   if (!kit) return null;
   try {
@@ -467,14 +470,14 @@ function codewordsTable(onPick, onLost, theme = "classic") {
       const tray = group(scene, sx, 0.03, -3.56);
       box(tray, "#2e1a13", 0.96, 0.07, 0.68, 0, 0.035, 0, 0.02);
       box(tray, "#d9a74f", 0.9, 0.02, 0.62, 0, 0.075, 0, 0.006);
-      const chips = Array.from({ length: 9 }, (_, k) =>
+      const chips = Array.from({ length: shape.classic.starter }, (_, k) =>
         box(tray, team.color, 0.78, 0.052, 0.48, 0, 0.11 + k * 0.056, 0, 0.012)
       );
       return { tray, chips };
     });
 
-    // 25 Tactile 3D Word Cards arranged in a 5x5 grid.
-    const cols = ["A", "B", "C", "D", "E"];
+    // Tactile 3D word cards in a grid.
+    const cols = "ABCDEF";
     const baseY = 0.085;
     const cards = points.map((pt, i) => {
       const coord = cols[pt.col] + (pt.row + 1);
@@ -538,12 +541,12 @@ function codewordsTable(onPick, onLost, theme = "classic") {
 
     function paintKeyStand(state, peek = false) {
       const coverCtx = keyCoverMat.map.image.getContext("2d");
-      codewordsKeyCover(coverCtx, state.starter, state.teams, 320, 320);
+      codewordsKeyCover(coverCtx, state, 320, 320);
       keyCoverMat.map.needsUpdate = true;
 
       const gridCtx = keyGridMat.map.image.getContext("2d");
       if (peek) codewordsKeyGrid(gridCtx, state, 320, 320);
-      else codewordsKeyCover(gridCtx, state.starter, state.teams, 320, 320);
+      else codewordsKeyCover(gridCtx, state, 320, 320);
       keyGridMat.map.needsUpdate = true;
       keyBackPlane.visible = !!peek;
     }

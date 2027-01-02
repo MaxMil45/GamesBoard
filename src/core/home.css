@@ -66,6 +66,42 @@ body.has-save-warning .cover-bar { top: calc(var(--save-bar-h, 2.2em) + .7vh); }
 .setup .seat.person { background: color-mix(in srgb, var(--team) 26%, #16303a); }
 @supports not (color: color-mix(in srgb, red, red)) { .setup .seat.person { background: var(--team-26-16303a); } }
 .setup .seat.open { border-top-color: #35535e; color: #b9cbcc; background: transparent; box-shadow: inset 0 0 0 .1em #35535e; }
+/* One column for each team. People are dragged between them. */
+.team-columns { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .6em; max-width: 48em; margin: .5em 0; }
+.team-column { min-width: 0; display: flex; flex-direction: column; gap: .4em; padding: .55em; border-radius: .8em; border-top: .32em solid var(--team); background: #16303acc; }
+.team-column h3 { margin: 0; font-size: 1em; letter-spacing: 0; text-align: center; color: #fff6e0; }
+.team-column p { margin: auto; padding: .3em; font-size: .86em; text-align: center; }
+.setup .place-card { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.setup .team-column .place-card { min-width: 0; width: 100%; padding: .5em .4em; background: #24505f; }
+.place-card b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-column .place-card small { display: block; color: #cfdcdb; }
+.setup .place-card.dragging { position: relative; z-index: 9; pointer-events: none; cursor: grabbing; opacity: .92; box-shadow: 0 .6em 1.6em #000c; transition: none; }
+.setup .drop-here, .setup .place-card.picked { outline: .2em solid #ffd98a; outline-offset: .1em; }
+/* One seat in each column: its number stands beside the name, to leave room for the options below. */
+.team-columns.in-line .team-column { flex-direction: row; align-items: center; padding: .4em .55em; }
+.team-columns.in-line h3 { padding: 0 .3em; }
+.team-columns.in-line .place-card { flex: 1; width: auto; }
+.setup-who { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.2em; margin: 1.15em 0 .45em; }
+.setup .setup-who h2 { margin: 0; }
+.setup .place-tools { align-items: center; margin: 0; }
+.setup-card.tight { padding-top: 9vh; padding-bottom: 3.5vh; }
+.setup .tight p { max-width: none; }
+.setup .tight .place-tools { margin: 0; }
+.setup .tight .setup-start { padding: .45em 1.6em; }
+.setup .tight h1 { font-size: 2.8em; margin: .05em 0 .1em; }
+.setup .tight h2 { margin: .6em 0 .3em; }
+.setup .tight .setup-who { margin: .5em 0 .3em; }
+.setup .tight p { line-height: 1.35; }
+.setup .tight .team-columns { max-width: none; }
+.setup[data-game="4"] .tight .yk-house { max-width: none; }
+.setup .tight .ri-maps { max-width: none; }
+.setup .tight .ri-maps button { grid-template-columns: 4.4em 1fr; }
+.setup .tight .row { margin-bottom: .3em; }
+.setup .tight .team-columns { margin: .3em 0; }
+.setup .tight .place-tools button { padding: .3em 1em; }
+.setup .tight .setup-go { margin-top: .8em !important; }
+.setup .place-tools button { padding: .45em 1em; }
+.place-tools small { color: #cfdcdb; }
 .setup-go { margin-top: 1.7em !important; }
 .setup-start { font-size: 1.3em; padding: .65em 1.8em; font-weight: 800; }
 header .lobby-status { display: flex; gap: .4em; max-width: 60vw; overflow: hidden; margin-left: auto; margin-right: 1em; order: 1; }

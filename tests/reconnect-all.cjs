@@ -746,6 +746,9 @@ async function testCodewords(browser, run) {
       await p.page.locator(`.codewords .numbers button`).nth(num).click();
       await p.page.getByRole("button", { name: "Give clue" }).click();
     };
+    await giveClue(sam, "blorptastic", 1);
+    await sam.page.getByText(/not in the dictionary/).first().waitFor({ timeout: 10000 });
+    room.check("phone says a made-up clue is not in the dictionary", await room.tv.evaluate(() => s.match.phase === "clue"));
     // Cut Sam on their first clue.
     const accepted = sam.net.breakOnAct("clue");
     // Not a word from the board list: the game refuses a clue that is on the board.

@@ -7,12 +7,13 @@ const GamesBoardParty = (() => {
   const rules = {
     "Codewords": [
       ["Goal", "Find all of your team’s agents on the grid before the other team finds theirs."],
-      ["Clue", "One player on each team takes the secret key on their phone and gives one word and a number."],
+      ["Clue", "One player on each team takes the secret key on their phone and gives one dictionary word and a number. Switch Names on before the match to allow names like Paris or Einstein, or to put famous people and characters on some of the cards."],
       ["Guess", "The rest of the team picks words, at least one and up to one more than the number. A wrong pick ends the turn."],
       ["0 and ∞", "A clue can be for 0 words, meaning none of yours fit it, or for ∞. Both let the team guess as often as they dare."],
-      ["Phones", "Seats 1, 3 and 5 play together against seats 2, 4 and 6. Guessers tap the words. If your team shares one phone, pass it back after hiding the key."],
+      ["Phones", "Drag people into Team 1 or Team 2 before you start, up to six phones each. Guessers tap the words. If your team shares one phone, pass it back after hiding the key. My notes, under the words, is a private notepad."],
+      ["Timer", "If it is on, each clue and each set of guesses has its own time. Run out and the turn ends."],
       ["Careful", "Pick the Blackout card and your team loses at once."],
-      ["Themes", "Before a match, choose a topic or type your own words. Turn on Mix in classic words for 13 topic cards and 12 everyday words."]],
+      ["Themes", "Before a match, choose a topic or type your own words. Press Words for 25 or 36 cards. Mix in classic makes about half of them everyday words."]],
     "Trivial Chase": [
       ["Goal", "Collect six gems, one for each topic. Points win the first few, and the final hands out the rest."],
       ["Quick Fire", "Everyone answers at once, and faster is worth more. Every question is a different kind, from hidden pictures to true or false. A run of right answers and harder questions score more."],
@@ -33,17 +34,17 @@ const GamesBoardParty = (() => {
       ["Fair start", "Teams that move later begin with a little more cash. You can switch this off before a match."]],
     "The Road of Life": [
       ["Goal", "Retire with the most money."],
-      ["Start", "College costs a loan but leads to better jobs. A career starts paying straight away. Over a whole game they are worth about the same."],
+      ["Start", "College costs a loan but leads to better jobs. A career pays straight away. Both are worth about the same."],
       ["Turn", "Spin and drive. You are paid only when you reach or pass a Pay Day. Red spaces make every car stop."],
       ["Spin again", "Stop exactly on a Pay Day in our edition for a promotion and another spin. In Classic, yellow event spaces and red stops let you spin again."],
       ["Family or night school", "Halfway along you choose: spin for a baby or twins, or pay for night school and earn more every Pay Day."],
       ["Round games", "After every full round everyone plays a little game for a prize. You can switch these off before a match."],
-      ["Jobs", "Press All jobs and salaries on the TV, or open the list on your phone, to see what every job pays."],
+      ["Jobs", "See what every job pays under All jobs and salaries on the TV, or on your phone."],
       ["Life moments", "Star spaces give you a memory to keep. The card shows what it is worth at the end."],
-      ["Classic", "Choose Classic before a match for the traditional rules: insurance, shares, loans you can repay early and a spin for your house. Every job has a lucky number, and a rival who spins it pays you."],
-      ["Classic extras", "Before spinning, you can pay once to cover matching accident bills. A share pays £10,000 whenever anyone spins its number, even after retirement. Five hits recover the £50,000 price. A slump can take a share away."],
-      ["Hearts, learning and skills", "Turn this on in Classic to win on points instead of cash alone. Family, study, work and money all count."],
-      ["At the end", "Cash, your house, your children and your life moments count for you. Loans count against you."]],
+      ["Classic", "Traditional rules: insurance, shares, early loan repayment and a spin for your house. A rival who spins your job’s lucky number pays you."],
+      ["Classic extras", "Before spinning, you can pay once to cover matching accident bills. A £50,000 share pays £10,000 whenever anyone spins its number, even after retirement. A slump can take it away."],
+      ["Hearts, learning and skills", "A Classic option: win on points from family, study, work and money."],
+      ["At the end", "Cash, house, children and life moments add up. Loans count against you."]],
     "Risky Isles": [
       ["Goal", "Take over the world, or hold the most when the rounds run out."],
       ["Reinforce", "You get armies for the lands you hold, with a bonus for a whole continent."],
@@ -52,6 +53,7 @@ const GamesBoardParty = (() => {
       ["Cards", "Conquer at least one land to earn a card. Trade sets of three for more armies."],
       ["Maps", "Before a match, choose the world with optional extra crossings, the Lost Isles with whirlpools, or Starfall with 24 docks across six stations."],
       ["Fair start", "Teams that move later begin with a few extra armies. You can switch this off."],
+      ["Secret missions", "Switch them on and every team gets its own goal: two whole continents, lots of land, or a rival to knock out. Yours is on your phone. Finish it on your turn, from round 2, to win."],
       ["Surprises", "Switch them on before a match and storms, uprisings or lucky breaks can strike at any time. They never knock a team out."]],
     "Guess Which": [
       ["Goal", "Name the other side’s mystery face first."],
@@ -168,6 +170,8 @@ const GamesBoardParty = (() => {
     dialog.append(heading, steps(guide), list, foot);
     document.body.append(dialog);
     dialog.showModal();
+    // A remote cannot scroll the rules, so on a big screen long ones are set a little smaller until they fit.
+    if (innerWidth >= 1000) for (let size = parseFloat(getComputedStyle(dialog).fontSize); size > 13 && dialog.scrollHeight > dialog.clientHeight + 1; size -= .5) dialog.style.fontSize = size - .5 + "px";
     // The buttons stay in view at the bottom, and reading starts at the top.
     close.focus({ preventScroll:true });
     dialog.scrollTop = 0;

@@ -11,7 +11,8 @@ function isles() {
   // The rules for this match's own map. Its cards, continents and routes come with them.
   const C = GamesBoardIsles.on(s.match ? s.match.map : islesMap(prefs));
   let g = s.match ||= autoDeploy(C.create(teams,prefs.rounds,shuffle(C.territories.map(t => t.id)),
-    shuffle(C.cards.map((_,i) => i)),{ draft:!!prefs.draft, quick:!prefs.defence, wild:!!prefs.wild, even:!!prefs.even }));
+    shuffle(C.cards.map((_,i) => i)),{ draft:!!prefs.draft, quick:!prefs.defence, wild:!!prefs.wild, even:!!prefs.even,
+      missions:prefs.missions ? C.dealMissions(teams,gameRandom) : null }));
   let table, timer, from, to, amount, count, keep, trading, notice, busy = false, announced = "";
   // Each part of a turn has its own colour, sign and question, on the map and in the panel.
   const PHASES = {
@@ -22,6 +23,7 @@ function isles() {
   let striking = null; // the surprise on show
   // While a scene plays, the map and the scores keep the old numbers.
   const unseen = () => busy || striking;
+  let peeking = false; // a team at this screen is reading its own secret mission
   let past = null; // what the phones may show while the dice are still rolling
   // Teams with a phone that asked for the controls on this screen instead. It lasts until the turn moves on.
   const hereFor = new Set();
@@ -82,6 +84,7 @@ function isles() {
     past = g;
     g = autoDeploy(C.apply(g,prepared));
     s.step++;
+    report(move);
     reset();
     if (["claim","place","deploy","fortify"].includes(move.type)) sfx("hop");
     const battled = !!(prepared.attack || prepared.rolls);
@@ -102,6 +105,20 @@ function isles() {
   }
   // What the move did, in words. The next team starts once everyone has read it.
   let taken = [];
+  // What touched each team, for its own phone, and the team whose land was last attacked.
+  const heard = tidings();
+  let foe = g.battle ? g.owners[g.battle.to] : null;
+  function report(move) {
+    const p = past.current, r = g.last, fought = r && r !== past.last;
+    if (g.battle) foe = g.owners[g.battle.to];
+    else if (fought) foe = past.owners[r.to];
+    else if (move.type !== "advance") foe = null;
+    const line = g.log[0] !== past.log[0] && g.log[0];
+    if (line || move.type === "place") heard.add(p, line ? [named(line)] : []);
+    if (!fought || foe === p || foe >= teams) return;
+    const lost = r.blitz ? r.blitz.killed : r.killed, fell = g.owners[r.to] !== foe;
+    heard.add(foe, [holder(p) + " attacked " + name(r.to) + (fell ? " and took it from you" : lost ? ". You held it, but lost " + armies(lost) : ". You held it and lost nothing")]);
+  }
   function after(move, before, battled) {
     const p = before.current, last = g.last, news = battled ? conquest(before) : null, lines = [];
     const next = () => { if (!news) wonder(); }, done = () => { render(); next(); };
@@ -129,17 +146,20 @@ function isles() {
     if (!event) return;
     clearTimeout(timer);
     const before = g, told = C.tale(g,event), changes = C.effect(g,event).map(([i,n,owner]) => ({ id:i, change:n-g.armies[i], turned:owner !== g.owners[i] }));
-    const good = ["aid","harvest"].includes(event.kind), color = good ? "#7dffb0" : event.kind === "revolt" ? "#ffd36b" : "#ff7a55";
+    const good = ["aid","harvest","rally"].includes(event.kind), color = good ? "#7dffb0" : ["revolt","treaty"].includes(event.kind) ? "#ffd36b" : "#ff7a55";
     const still = document.body.matches(".low-power,.reduced-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
     past = before;
     // The match moves on at once, so a page that closes during the scene resumes after it.
-    g = s.match = C.apply(g,event);
+    // A match that it ends keeps its last position until then, because a finished match cannot be continued.
+    g = C.apply(g,event);
+    s.match = g.phase === "over" ? before : g;
     s.step++;
     reset();
     striking = { title:told.title, text:named(told.text), lands:changes.map(c => c.id) };
+    heard.add(-1,[],i => changes.some(c => before.owners[c.id] === i || g.owners[c.id] === i) ? striking.title + " " + striking.text : "");
     GamesBoardCover.setBusy(true);
     render();
-    const at = event.kind === "harvest" ? changes[0].id : event.at, banner = document.createElement("div");
+    const at = ["harvest","winter","rally"].includes(event.kind) ? changes[0].id : event.at, banner = document.createElement("div");
     banner.className = "ri-event" + (still ? " still" : "") + (table.north(striking.lands) ? " low" : "");
     banner.style.setProperty("--tint",color);
     banner.setAttribute("role","status");
@@ -155,6 +175,7 @@ function isles() {
       const t = performance.now()-began;
       if (t >= END) {
         striking = null;
+        s.match = g;
         GamesBoardCover.setBusy(false);
         table.strike(null);
         table.zoom?.();
@@ -252,15 +273,18 @@ function isles() {
     },
     view(p) {
       const at = unseen() ? past : g, r = g.last, land = i => C.owned(at,i);
-      const b = at.battle || (busy || at.phase === "advance" ? r : null);
+      // A battle is for the two teams in it. Everyone else has the map, which shows who holds what.
+      const b = at.battle || (busy || at.phase === "advance" ? r : null), fighting = p === at.current || p === foe;
+      const touched = striking && striking.lands.some(i => past.owners[i] === p || g.owners[i] === p);
       return { kind:"isles", map:C.id, step:s.step, seat:p, busy, quick:!!at.quick, phase:at.phase, mine:this.open(p).length > 0, out:!claiming() && !land(p).length,
         current:at.current, round:at.round, limit:at.limit, owners:at.owners, armies:at.armies,
         colors, names:colors.map((_,i) => i < teams || i === teams && teams === 2 ? holder(i) : ""),
         reserve:at.reserve[p], waiting:at.reserve.flatMap((n,i) => n ? [holder(i)] : []), pool:at.pool, forced:at.forced, matched:at.matched, conquered:at.conquered,
-        hand:at.hands[p], tradeValue:C.tradeValue(at.trades), aim:[from,to].filter(i => i !== undefined),
-        battle:b ? [b.from,b.to] : [], dice:at.battle?.count || 0,
-        last:!busy && r && ["attack","advance"].includes(at.phase) ? { attack:r.attack, defence:r.defence, lost:r.lost, killed:r.killed, blitz:r.blitz || null } : null,
-        news:named(at.log[0] || ""), event:striking && { title:striking.title, text:striking.text, lands:striking.lands },
+        hand:at.hands[p], tradeValue:C.tradeValue(at.trades), aim:p === at.current || at.owners[to] === p ? [from,to].filter(i => i !== undefined) : [],
+        battle:b && fighting ? [b.from,b.to] : [], dice:at.battle?.count || 0,
+        last:fighting && !busy && r && ["attack","advance"].includes(at.phase) ? { attack:r.attack, defence:r.defence, lost:r.lost, killed:r.killed, blitz:r.blitz || null } : null,
+        news:heard.of(p), attacked:p !== at.current && p === foe, event:striking && !touched ? { title:"News from far away", text:"It does not touch your lands.", lands:[] } : striking && { title:striking.title, text:striking.text, lands:striking.lands },
+        mission:claiming() || setup() ? null : missionFor(p,at),
         players:at.hands.map((hand,i) => ({ name:holder(i), lands:land(i).length, armies:land(i).reduce((sum,j) => sum + at.armies[j],0),
           income:land(i).length ? C.reinforcements(at,i) : 0, cards:hand.length })) };
     },
@@ -481,6 +505,18 @@ function isles() {
         return `<div title="${islesCard(i,C)}"><b>${icon}</b>${card.territory == null ? "Wild" : name(card.territory)}</div>`;
       }).join("") || "<small>Conquer a territory to draw one card this turn.</small>"}</div></section>`;
   }
+  // One team's own mission, in words, for that team alone.
+  function missionFor(p,at = g) {
+    const m = C.mission(at,p);
+    return m && { text:named(m.text), progress:m.left !== undefined ? m.left + (m.left === 1 ? " land" : " lands") + " to go" : m.done + " of " + m.total, done:m.total ? m.done/m.total : 0, lands:m.ids };
+  }
+  // Teams with a phone read theirs there. A team at this screen asks to see it, and hides it again.
+  function missionPanel() {
+    if (!g.missions || claiming() || setup() || unseen() || auto() || g.phase === "defend" || remote()) return "";
+    const m = missionFor(g.current);
+    return `<section class="ri-hand ri-mission"><div class="ri-kicker">Secret mission <span>${peeking ? m.progress : player(g.current)+" only"}</span></div>
+      ${peeking ? "<p>"+m.text+"</p>" : ""}${btn(peeking ? "Hide it" : s.solo ? "Show my mission" : "🤫 Everyone else, look away",() => { peeking = !peeking; render(); })}</section>`;
+  }
   function results() {
     const r = g.last;
     if (!r || busy || stage() !== "attack") return "";
@@ -495,10 +531,15 @@ function isles() {
     clearTimeout(timer);
     actions = [];
     turn = C.actor(g);
-    if (g.current !== lastTurn) { lastTurn = g.current; hereFor.clear(); }
+    if (g.current !== lastTurn) { lastTurn = g.current; hereFor.clear(); peeking = false; }
     score = g.hands.map((_,i) => C.owned(g,i).length);
     if (g.phase === "over" && !unseen()) {
       const dominated = g.hands.filter((_,i) => C.owned(g,i).length > 0).length === 1;
+      if (g.winner !== undefined && !dominated) {
+        score = score.map((_,i) => Number(i === g.winner));
+        return finish("<small>Secret mission complete: " + named(C.mission(g,g.winner).text) + "</small>" + row(g.missions.map((_,i) =>
+          `<b class="ri-told" style="--team:${colors[i]}">${player(i)} · ${C.owned(g,i).length} lands<small>${named(C.mission(g,i).text)}</small></b>`).join("")),true);
+      }
       const line = dominated ? (Math.max(...score) === C.territories.length ? "World domination · All " + C.territories.length + " territories" : "World domination · All rivals defeated")
         : "Most territories after " + g.round + " rounds";
       return finish("<small>" + line + "</small>");
@@ -515,11 +556,11 @@ function isles() {
       btn("Close up",() => table.zoom(focus.to ?? focus.from ?? own()[0])) : "Flat map";
     draw(`<section class="ri-game" data-phase="${now}" style="--team:${colors[turn]};--tint:${tint}">
       <aside class="ri-rail">
-        <div class="ri-kicker">Round ${g.round}${g.limit ? " / "+g.limit : ""} <span>${g.limit ? "Most territories" : "World domination"}</span></div>
+        <div class="ri-kicker">Round ${g.round}${g.limit ? " / "+g.limit : ""} <span>${g.missions ? "Secret missions" : g.limit ? "Most territories" : "World domination"}</span></div>
         <section class="ri-orders"><div class="ri-kicker">${remote() && setup() ? "Everyone" : player(turn)}</div>
           <h2>${title}</h2><div class="ri-prompt" aria-live="polite">${hint}${notice ? "<br>"+notice : ""}</div>
           <div class="ri-controls">${controls}</div></section>
-        ${results()}${continentsPanel()}${claiming() || setup() ? "" : cardsPanel()}
+        ${missionPanel()}${results()}${continentsPanel()}${claiming() || setup() ? "" : cardsPanel()}
         ${g.log.length ? '<div class="ri-log">'+g.log.slice(0,2).map(line => named(safeText(line))).join("<br>")+"</div>" : ""}
       </aside>
       <div class="ri-board">

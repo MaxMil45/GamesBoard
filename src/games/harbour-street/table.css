@@ -141,7 +141,9 @@ main.has-op-scene > .row + .row, main.has-op-scene > footer { display: none; }
 .op-sets .op-held { background: var(--band); }
 .op-sets .op-owed { background: repeating-linear-gradient(90deg, var(--band) 0 .15em, transparent .15em .3em); }
 .op-sets .op-full { background: #fff3c4; box-shadow: 0 0 .5em #ffdf8a; }
-.op-round { display: flex; justify-content: space-between; }
+.op-round { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1em .6em; }
+.op-round > * { font-weight: inherit; white-space: nowrap; }
+.op-deed em { display: block; margin: .1em 0 .4em; padding: .3em 1.1em 0; font-size: .92em; line-height: 1.3; }
 .op-round span { color: #c0d9dc; letter-spacing: 0; text-transform: none; }
 .op-action { border-top: .36em solid var(--band); }
 .op-action h2 {

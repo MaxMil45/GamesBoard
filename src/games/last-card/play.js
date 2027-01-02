@@ -70,7 +70,7 @@ function know() {
   const colors = ["#42d8dc","#ff8059","#ce95ff","#ffda4c","#8fe07a","#ff9fc6"].slice(0, teams);
   s.settings ||= { level:knowOption("level", 1) };
   let g = s.match ||= K.create(teams, knowTargets[knowOption("target", 0)], gameRandom, knowHouse());
-  let table, timer, catcher, jumper, chosen = null, more = [], ink = null, shownTo = null, shownDismissed = -1, effect = null;
+  let table, timer, catcher, jumper, chosen = null, more = [], ink = null, shownTo = null, shownDismissed = -1, peeked = -1, effect = null;
   let here = false; // someone with a phone has asked to play on this screen instead
   const seats = Array.from({ length:teams }, (_, i) => i);
   const sharing = () => seats.filter(p => !playsAsBot(p) && (here || !phoneNames[p]));
@@ -231,6 +231,8 @@ function know() {
       }
     },
     view(p) {
+      // A move by somebody else is only news here when it names this player or reaches every hand.
+      const concerns = p => { const { type, seat, whirl, gust, storm, rotate } = g.event; return seat === p || type === "deal" || !!(whirl || gust || storm || rotate) || names(story(), p); };
       const { tick, phase, current, dir, color, exposed, round, target, result, event } = g;
       const struck = event.storm && p !== event.seat;
       const evHit = struck ? p : event.hit ?? (event.type === "catch" ? event.from : event.type === "take" ? event.seat : null);
@@ -238,7 +240,7 @@ function know() {
         (event.type === "play" && event.hit !== undefined && (event.count || 0) > 0) ? (event.count || 0) : 0;
       return { kind:"know", seat:p, rules:K.rules(g), pending:g.pending || 0, jumps:K.jumps(g, p), mayKeep:phase === "drawn" && p === current && K.mayKeep(g),
         hit:evHit, tick, phase, current, dir, color, exposed, round, target, result, top:K.top(g), hand:g.hands[p],
-        drawn:p === current ? g.drawn : null, canCall:canCall(p), called:g.called === p, news:story(), count:event.count || 0,
+        drawn:p === current ? g.drawn : null, canCall:canCall(p), called:g.called === p, news:concerns(p) ? story() : "", count:event.count || 0,
         event:{ tick:g.eventTick ?? s.step, type:event.type, seat:event.seat, hit:evHit, swap:event.swap ?? null, rotate:Boolean(event.rotate || event.whirl), gust:Boolean(event.gust), penalty,
           // Only the player who was handed the card may see which one it was.
           passed:event.gust ? event.gust[p] : event.to === p ? event.passed : null },
@@ -258,6 +260,9 @@ function know() {
     const caller = people.find(canCall), hunter = people.find(canCatch);
     const shouts = (caller !== undefined ? btn("You know!", doing({ type:"call", seat:caller }), "yk-shout") : "") +
       (hunter !== undefined ? btn("Catch " + player(g.exposed), doing({ type:"catch", seat:hunter }), "yk-shout") : "");
+    // Several people can see this screen, so the hand waits until the one who may look says so.
+    if (pendingShown() && needGate && peeked !== g.tick) return '<div class="yk-hand"><p>Pass the screen to ' + player(g.shown.to) + ". Only they may see " + player(g.shown.from) + "’s hand.</p>" +
+      '<div class="yk-moves">' + btn("Show me the hand", () => { peeked = g.tick; render(); }, "primary") + btn("Skip", () => { shownDismissed = g.tick; render(); }) + shouts + "</div></div>";
     if (pendingShown()) {
       const seenCards = KnowCards.sorted(g.shown.cards).map(id =>
         '<span class="yk-card"><img alt="' + K.label(id) + '" src="' + KnowCards.picture(id) + '"></span>'

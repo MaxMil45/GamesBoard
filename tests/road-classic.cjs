@@ -210,6 +210,12 @@ server.stderr.pipe(process.stderr);
           assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), scene + " fits the phone");
           if (shots) await phone.screenshot({path:path.join(shots, "classic-phone-" + scene + ".png"), fullPage:true});
         }
+        if (scene === "lawsuit" || scene === "swap") {
+          const label = scene === "lawsuit" ? "Random player" : "Random swap";
+          const screen = height === 1080 ? phone : tv;
+          await screen.getByText(label, {exact:screen === phone}).first().click();
+          await tv.waitForFunction(phase => s.match.phase !== phase, scene);
+        }
         if (cut.length) crowded.push(scene + " at " + height + ": " + cut.join(", "));
       }
     }

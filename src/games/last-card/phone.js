@@ -187,7 +187,7 @@ const knowPhone = (() => {
       return line;
     }));
     root.classList.toggle("mine", mine());
-    root.replaceChildren(make("h2", "", title), make("p", "news", d.news), make("div", "middle", pile, others),
+    root.replaceChildren(make("h2", "", title), ...(d.news ? [make("p", "news", d.news)] : []), make("div", "middle", pile, others),
       ...(d.shown ? [make("div", "label", d.shown.name + "’s hand, only for you"), fan(d.shown.cards, 6, id => picture(id))] : []),
       make("div", "label", "Your hand · " + d.hand.length + (d.hand.length > 3 ? " · swipe along, flick up to play" : "")), strip(can),
       make("div", "moves", ...shouts, ...moves));

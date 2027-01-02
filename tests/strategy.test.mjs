@@ -508,7 +508,9 @@ test("Surprises are off until asked for, and never break a match or knock a team
       g = next;
     }
   }
-  assert.equal(Object.keys(seen).length,20);
+  // Every kind of surprise turns up on every map.
+  for (const kind of ["storm","aid","harvest","desert","revolt","winter","rally","treaty"])
+    for (const map of ["world","routes","lost","orbit"]) assert.ok(seen[map+kind],map+" "+kind);
   const quiet = GamesBoardIsles.on("world").create(3);
   assert.throws(() => GamesBoardIsles.on("world").apply({...quiet,phase:"attack"},{type:"event",kind:"harvest",at:0}),RangeError);
 });
@@ -525,4 +527,79 @@ test("fair start gives later teams a few extra armies on every map, and only whe
       assert.equal(plain.even, undefined);
     }
   }
+});
+
+test("Secret missions are dealt fairly, stay private to their team and win the match", () => {
+  const seen = new Set();
+  for (const map of ["world","routes","lost","orbit"]) {
+    const M = GamesBoardIsles.on(map);
+    for (const n of [2,3,4]) for (let k = 0; k < 40; k++) {
+      let seed = k*997+n;
+      const random = () => (seed = (seed*16807)%2147483647)/2147483647;
+      const missions = M.dealMissions(n,random), g = M.create(n,0,undefined,undefined,{missions});
+      assert.equal(missions.length,n);
+      assert.ok(M.valid(g,n),map+" "+JSON.stringify(missions));
+      const targets = missions.flatMap(m => m.kind === "defeat" ? [m.team] : []);
+      assert.equal(new Set(targets).size,targets.length,"nobody is hunted twice");
+      missions.forEach((m,p) => {
+        seen.add(m.kind);
+        assert.ok(m.kind !== "defeat" || n > 2 && m.team !== p);
+        const told = M.mission(g,p);
+        assert.ok(told.text && !told.met,"no mission starts finished");
+      });
+    }
+  }
+  assert.deepEqual([...seen].sort(),["defeat","hold","lands","strong"]);
+
+  // Matches without missions, and saves from before there were any, carry on as they were.
+  const plain = C.create(3);
+  assert.equal(plain.missions,undefined);
+  assert.equal(C.mission(plain,0),null);
+  assert.ok(C.valid(plain,3));
+  for (const bad of [[], [{kind:"lands",count:24}], [{kind:"defeat",team:0},{kind:"lands",count:24},{kind:"lands",count:24}], [{kind:"hold",ids:[1,1]},{kind:"lands",count:24},{kind:"lands",count:24}]])
+    assert.ok(!C.valid({...plain,missions:bad},3),JSON.stringify(bad));
+});
+
+test("Finishing a secret mission ends the match from round two, and a stolen target becomes a land count", () => {
+  const start = (round,missions) => {
+    const g = C.create(3,0,undefined,undefined,{quick:true,missions});
+    Object.assign(g,{phase:"attack",round,reserve:[0,0,0],pool:0});
+    return g;
+  };
+  const lands = C.territories.map(t => t.id), others = [{kind:"lands",count:40},{kind:"lands",count:40}];
+  // Team 1 holds 23 lands and is about to take one more.
+  const near = round => {
+    const g = start(round,[{kind:"lands",count:24},...others]);
+    lands.forEach(i => { g.owners[i] = i < 23 ? 0 : 1+i%2; g.armies[i] = 1; });
+    const from = lands.find(i => g.owners[i] === 0 && C.enemies(g,i).length), to = C.enemies(g,from)[0];
+    g.armies[from] = 9;
+    const roll = C.prepare(g,{type:"attack",from,to,count:3},() => .5);
+    return C.apply(g,{...roll,attack:[6,6,6],defence:[1]});
+  };
+  const won = near(2);
+  assert.deepEqual([won.phase,won.winner],["over",0]);
+  assert.notEqual(near(1).phase,"over","a lucky first round is not a win");
+
+  // Placing armies can finish a mission too, but only once all of them are down: a phone sends the whole lot as one order.
+  let laying = start(2,[{kind:"strong",count:3},...others]);
+  Object.assign(laying,{phase:"reinforce",pool:3});
+  lands.forEach(i => { laying.owners[i] = i%3; laying.armies[i] = 1; });
+  const spots = lands.filter(i => laying.owners[i] === 0);
+  for (const i of [0,3,6].map(i => spots.indexOf(i))) laying.armies[spots[i]] = i < 2 ? 2 : 1;
+  laying = C.apply(laying,{type:"place",to:6,amount:1});
+  assert.equal(laying.phase,"reinforce","two armies are still in hand");
+  laying = C.apply(laying,{type:"place",to:0,amount:2});
+  assert.deepEqual([laying.phase,laying.winner],["over",0]);
+
+  // Team 2 finishes off team 3, which team 1 was sent after.
+  const g = start(2,[{kind:"defeat",team:2},...others]);
+  g.current = 1;
+  lands.forEach(i => { g.owners[i] = i % 2; g.armies[i] = 1; });
+  const to = lands.find(i => C.territories[i].neighbours.some(j => g.owners[j] === 1)), from = C.territories[to].neighbours.find(j => g.owners[j] === 1);
+  g.owners[to] = 2;
+  g.armies[from] = 9;
+  const next = C.apply(g,{...C.prepare(g,{type:"attack",from,to,count:3},() => .5),attack:[6,6,6],defence:[1]});
+  assert.equal(next.missions[0].kind,"lands");
+  assert.notEqual(next.phase,"over");
+  assert.equal(next.winner ?? null,null);
 });

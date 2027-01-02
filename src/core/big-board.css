@@ -1,0 +1,21 @@
+/* "Close-up view": a slimmer header and side panels, so the board gets the room. The tables also frame closer (framing.big). */
+@media (min-aspect-ratio: 4/3) and (min-width: 1000px) {
+  .big-board main:is(.has-cw-scene, .has-op-scene, .has-rl-scene, .has-bf-scene, .has-tc-scene, .has-yk-scene, .has-gw-scene, .has-ri-game) > header,
+  .big-board main:is(.has-cw-scene, .has-op-scene, .has-rl-scene, .has-bf-scene, .has-tc-scene, .has-yk-scene, .has-gw-scene, .has-ri-game) > header + .row {
+    height: 5.6vh;
+    min-height: 0;
+    font-size: max(13px, .8em);
+  }
+  .big-board :is(.cw-scene, .op-scene, .rl-scene, .bf-scene, .tc-scene, .yk-scene, .gw-scene, .ri-game) { height: 94.4vh; }
+  .big-board :is(.cw-left, .cw-right, .op-left, .op-right, .rl-left, .rl-right, .bf-left, .bf-right, .ri-rail) { font-size: max(12px, .84em); }
+  .big-board .cw-left { left: .8%; width: 15.6%; }
+  .big-board .cw-right { right: .8%; width: 16.8%; }
+  .big-board :is(.op-left, .rl-left) { left: .8%; width: 14.4%; }
+  .big-board :is(.op-right, .rl-right) { right: .8%; width: 14.8%; }
+  .big-board .bf-stage { top: 7%; right: 18.4%; bottom: 20.5%; }
+  .big-board .bf-left { right: 18.6%; height: 18%; }
+  .big-board .bf-right { right: .8%; width: 17.2%; }
+  .big-board .ri-game { grid-template-columns: 1fr 18em; }
+  .big-board .ri-board > :not(.ri-stage) { font-size: max(12px, .78em); }
+  .big-board .gw-scene { grid-template-columns: minmax(0, 1fr) 14em; grid-template-rows: auto minmax(0, 1fr) 9.5em; gap: .6em .9em; padding: .6em .9em .7em; }
+}

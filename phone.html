@@ -97,6 +97,14 @@
   .spectator {padding:18px;border-radius:18px;background:var(--card)}
   main > h2 {font-size:32px}
   #turn {margin:6px 0 12px;color:var(--soft)}
+  /* Is this moment about you? In your colour it is, and grey it is not. */
+  #whose {display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:11px 14px;border-radius:14px;background:var(--me);color:#0b1d25;font-size:19px;font-weight:850;line-height:1.2}
+  #whose[hidden] {display:none}
+  #whose i {font-size:24px;font-style:normal}
+  #whose small {display:block;font-size:14px;font-weight:600}
+  #whose.wait {background:none;border:2px dashed #ffffff3d;color:var(--soft);font-size:16px;font-weight:700}
+  #along {margin-top:14px}
+  .for-you-tag {align-self:flex-start;display:inline-block;width:auto;margin:0 0 8px;padding:5px 12px;border-radius:99px;background:var(--me);color:#0b1d25;font-size:14px;font-weight:850}
   .myturn #turn {color:var(--me);font-weight:750}
   #pad {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
   #pad .primary {grid-column:1/-1;min-height:64px;font-size:20px}
@@ -290,6 +298,7 @@
   <div id="strip"><span id="face"></span><b id="identity"></b><span id="connection" role="status">Connecting…</span><button id="rules" hidden aria-label="How to play">Rules</button><button id="talk" aria-label="Table talk" aria-expanded="false" aria-controls="cheer">😀 React</button><button id="edit">Edit</button></div>
   <div id="cheer" role="group" aria-label="Send to the TV" hidden></div>
   <main>
+    <div id="whose" role="status" hidden></div>
     <h2>GamesBoard</h2>
     <p id="turn" aria-live="polite">Waiting for the TV…</p>
     <div id="game"></div>
@@ -333,10 +342,12 @@
     el("face").textContent = badges[badge];
     el("identity").textContent = myName();
     [...el("badges").children].forEach((b, i) => b.setAttribute("aria-pressed", i === badge));
-    const sig = JSON.stringify([mySeat, wanted, held, blocked, sides, seatColors.map((_, i) => taken[i + 1]?.name || "")]);
+    // Codewords has room for six in each team, two more than the other games.
+    const places = Array.from({ length:Math.max(seatColors.length, sides.length) }, (_, i) => seatColors[i % seatColors.length]);
+    const sig = JSON.stringify([mySeat, wanted, held, blocked, sides, places.map((_, i) => taken[i + 1]?.name || "")]);
     if (sig !== seatSig) {
       seatSig = sig;
-      el("seats").replaceChildren(...seatColors.map((color, i) => {
+      el("seats").replaceChildren(...places.map((color, i) => {
         const seat = i + 1, b = document.createElement("button"), who = taken[seat], mine = seat === mySeat;
         const isBlocked = blocked.includes(seat) && !mine;
         b.dataset.seat = seat;
@@ -542,7 +553,7 @@
     card.append(title);
     if (open) {
       card.append(...d.table.map(([label, value], i) => make("div", d.color && d.cost && i === d.level && !full ? "now" : "", make("span", "", label), make("b", "", value))),
-        make("span", "", make("small", "", "Price " + money(d.price)), make("small", "", "Mortgage " + money(d.loan))));
+        ...(d.blurb ? [make("em", "", d.blurb)] : []), make("span", "", make("small", "", "Price " + money(d.price)), make("small", "", "Mortgage " + money(d.loan))));
       card.lastChild.querySelectorAll("small").forEach(x => x.style.color = "#4a5f69");
     } else card.append(make("span", "", d.mortgaged ? "Mortgaged" : d.rent ? "Rent " + money(d.rent) : "Rent by dice",
       make("b", "", d.level === 5 ? "🏨" : "🏠".repeat(d.level))));
@@ -560,7 +571,13 @@
       make("small", "", d.out ? "Thanks for playing" : "Worth " + money(d.worth) + " · " + (d.locked ? "Locked up" : "On " + d.place) + (d.keys ? " · Release card" : "")));
     wallet.id = "wallet";
     const say = d.mine ? make("div", "say", make("h2", "", d.title), make("p", "", d.prompt)) :
-      make("div", "say", make("h2", "", d.active + "’s turn"), make("p", "", d.news));
+      make("div", "say", make("h2", "", d.active + "’s turn"), ...(d.news ? [make("p", "", d.news)] : []));
+    if (d.sale?.passed && !d.sale.leading && !d.out) {
+      const back = make("button", "", "Auction: " + d.sale.deed.name + " · Jump back in");
+      back.id = "rejoin";
+      back.onclick = () => { rejoined = saleKey(d.sale); drawSale(latest); };
+      say.append(back);
+    }
     if (d.lapsed) say.append(make("p", "", "Your trade no longer adds up, so it was not sent."));
     el("game").replaceChildren(wallet, say, ...(d.buying ? [make("div", "deeds", deedCard(d.buying, true))] : []));
     if (d.buying) el("game").lastChild.style.marginTop = "14px";
@@ -580,8 +597,11 @@
     drawDeal(d);
     drawSale(d);
   }
-  let triviaKey = "";
+  // Somebody else's question stays off this phone unless its player asks to play along.
+  let triviaKey = "", playAlong = false;
+  let latestTrivia = null;
   function drawTrivial(d) {
+    latestTrivia = d;
     document.querySelector("main > h2").hidden = msg.hidden = true;
     clearInterval(clockTimer);
     const key = d.step + d.phase + d.mine;
@@ -622,7 +642,13 @@
     const mine = gems(d.players.find(p => p.me));
     mine.append(make("b", "", d.players.find(p => p.me).gems.length + " of " + d.goal + " gems"));
     const page = [mine], list = make("div", "choices");
-    if (d.ask) {
+    if (d.ask && !d.answering && !playAlong) {
+      const r = d.result, join = make("button", "", "Play along for fun");
+      join.id = "along";
+      join.onclick = () => { playAlong = true; if (latestTrivia) drawTrivial(latestTrivia); };
+      page.push(say(r && d.mine ? "Your turn" : r ? "Get ready" : d.active + " is answering", r ? "" : "This question is not for you."));
+      page.push(r && d.mine ? rollButton("Roll") : r ? make("div", "say", make("p", "", d.next + " rolls next.")) : join);
+    } else if (d.ask) {
       const c = d.categories[d.ask.category], r = d.result, live = !r && d.ask.picked < 0;
       page.push(tint(make("div", "tag", make("span", "", c.symbol + " " + c.name), make("span", "", d.answering ? "Your question" : d.active + "’s question")), c));
       page.push(make("div", "ask", d.ask.prompt));
@@ -644,7 +670,12 @@
         const own = d.answering ? r.title : d.ask.picked < 0 ? d.active + (r.hit ? " got it" : " missed it") : d.ask.picked === r.right ? "You knew it" : r.hit ? "You missed it" : "You missed it too";
         page.push(make("div", "verdict", make("h2", "", own), make("p", "", r.hint)));
         page.push(d.mine ? rollButton(r.hit ? "Roll again" : "Your turn · Roll") : make("div", "say", make("p", "", d.next + (r.hit ? " rolls again" : " is next"))));
-      } else page.push(make("div", "say", make("p", "", d.answering ? d.ask.stake : live ? "Play along. It’s just for fun and wins no gems." : "Locked in. Watch the TV.")));
+      } else page.push(make("div", "say", make("p", "", d.answering ? d.ask.stake : live ? "Playing along. It’s just for fun and wins no gems." : "Locked in. Watch the TV.")));
+      if (!d.answering) {
+        const leave = make("button", "", "Stop playing along");
+        leave.onclick = () => { playAlong = false; drawTrivial(latestTrivia); };
+        page.push(leave);
+      }
     } else if (d.mine && d.phase === "roll") {
       page.push(say("Your turn", "You’re on " + d.space), rollButton("Roll"));
     } else if (d.mine && d.phase === "choose") {
@@ -659,7 +690,7 @@
       page.push(list);
     } else {
       const title = d.phase === "moving" ? d.active + " is on the move" : d.phase === "finalCategory" ? d.chooser + " picks the final category" : d.active + (d.phase === "roll" ? " to roll" : " is choosing");
-      page.push(say(title, "The next question will show up here."));
+      page.push(say(title, "Your questions show up here when it is your turn."));
     }
     el("game").replaceChildren(...page);
     el("more").replaceChildren(...(d.players.length > 1 ? [make("div", "label", "Everyone else")] : []), ...d.players.filter(p => !p.me).map(p => {
@@ -951,6 +982,7 @@
     if (o || d.asking) {
       if (o && o.mine) deal = null;
       const body = !o ? [make("h2", "", "Offer ready"), make("p", "", "It goes to the table as soon as play pauses.")] : [
+        ...(o.mine ? [] : [make("span", "for-you-tag", "👉 This offer is for you")]),
         make("h2", "", o.mine ? "Waiting for " + o.other : o.other + " offers a deal"),
         make("div", "label", o.mine ? "You would get" : "You get"),
         make("div", "pick", ...o.get.map(x => row("div", x, x.group)), ...(o.cash > 0 ? [cashRow(o.cash)] : []), ...(!o.get.length && o.cash <= 0 ? [make("div", "", "Nothing")] : [])),
@@ -1028,10 +1060,14 @@
       statusNote.textContent = "The game did not load. Retrying on the next update, or reload.";
     });
   }
+  // Once you are out of an auction it leaves your screen, until you ask for it back.
+  let rejoined = "";
+  const saleKey = a => (a.id ?? 0) + ":" + a.deed.name;
   function drawSale(d) {
     const a = d.sale, page = el("sale");
     clearInterval(clockTimer);
-    page.hidden = !a || d.out;
+    if (a && (!a.passed || a.leading)) rejoined = "";
+    page.hidden = !a || d.out || a.passed && !a.leading && rejoined !== saleKey(a);
     if (page.hidden) { wasLeading = false; lastLot = ""; return; }
     const lost = wasLeading && !a.leading;
     const lotKey = (a.id ?? 0) + ":" + a.lot;
@@ -1066,7 +1102,7 @@
     out.disabled = a.passed || a.leading;
     out.hidden = a.leading;
     out.onclick = () => { out.disabled = true; send("pass", [a.id, a.lot]); };
-    page.replaceChildren(make("header", "", make("div", "", band, make("h2", "", a.deed.name), make("small", "", chance)),
+    page.replaceChildren(make("span", "for-you-tag", "👥 Auction for everyone, you too"), make("header", "", make("div", "", band, make("h2", "", a.deed.name), make("small", "", chance)),
       make("div", "cash", money(d.cash), make("small", "", "your cash"))), price, bar, call, bids, out);
     const tick = () => {
       const ms = Math.max(0, clockEnds - performance.now());
@@ -1087,8 +1123,12 @@
   }
   let optionsOpen = false, beatTimer;
   // The TV is telling everyone what just happened. The phone says it too, over buttons that are not in use yet.
-  function drawBeat(news, age) {
+  // It only interrupts the people it is about, and whoever plays next.
+  function drawBeat(news, age, whose) {
     clearTimeout(beatTimer);
+    const about = !whose || whose.told || whose.all;
+    if (news && whose) news = !about && !whose.next ? null : { ...news, ...(about ? {} : { who:"", icon:"", lines:[] }),
+      next:!whose.next ? "" : taken[mySeat]?.name && news.next.includes(taken[mySeat].name) ? "You! " + news.next.replace(/^.*?, /, "").replace(/^./, c => c.toUpperCase()) : news.next };
     const sheet = el("beat"), left = news ? news.left - age : 0;
     if (left <= 0) {
       sheet.hidden = true;
@@ -1096,13 +1136,36 @@
       return;
     }
     const told = JSON.stringify([news.who, news.lines, news.next]);
-    if (sheet.hidden || sheet.dataset.told !== told) sheet.replaceChildren(GamesBoardBeat.card(news));
+    if (sheet.hidden || sheet.dataset.told !== told) {
+      const card = GamesBoardBeat.card(news);
+      if (whose?.told && !whose.all) card.prepend(make("span", "for-you-tag", "👉 About you"));
+      sheet.replaceChildren(card);
+    }
     sheet.dataset.told = told;
     sheet.hidden = false;
     beatTimer = setTimeout(() => { sheet.hidden = true; }, left);
   }
+  // The line at the top of every game: is this about the person holding the phone?
+  function drawWhose(whose) {
+    const line = el("whose"), { is, who = [] } = whose || {};
+    line.hidden = !is;
+    document.body.classList.toggle("for-you", ["you","team","next","chance"].includes(is));
+    if (!is) return;
+    const names = who.join(" and ");
+    const [icon, title, note] = { you:["👉", "Your turn"], team:["👉", "Your team’s turn"], next:["👉", "You’re next"], chance:["⚡", "You can jump in"],
+      all:["👥", "Everyone plays, you too"], ghost:["👻", "You’re out", "Nothing you have to do."],
+      wait:["👀", "Not your turn", names ? names + (who.length > 1 ? " are" : " is") + " playing. Nothing for you to do." : "Nothing for you to do. Watch the TV."] }[is];
+    line.className = is === "ghost" ? "wait" : is;
+    const text = title + (note || "");
+    if (line.dataset.text === text) return;
+    line.dataset.text = text;
+    line.replaceChildren(make("i", "", icon), make("span", "", title, ...(note ? [make("small", "", note)] : [])));
+  }
   function render(data, n) {
-    drawBeat(data.beat, data.age || 0);
+    const { whose, ...board } = data.dashboard || {};
+    if (data.dashboard) data = { ...data, dashboard:board };
+    drawWhose(data.headline ? null : whose);
+    drawBeat(data.beat, data.age || 0, whose);
     if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road","mafia","quiz"].includes(data.dashboard?.kind)) buzz(35);
     last = data.id;
     sides = Array.isArray(data.sides) ? data.sides : [];

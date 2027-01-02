@@ -265,6 +265,7 @@ httpd.serve_forever()
         await tv.evaluate(step => s.step === step, stepAfterMove));
 
       // Play-along guess (seat 2)
+      await p2.page.locator("#along").click();
       await p2.page.locator(".choices button").first().click();
       await waitDrain();
       const playAlongMsg = p2.lastSent("acts");
@@ -444,6 +445,7 @@ httpd.serve_forever()
       await p1.page.locator("#out").click();
       await tv.waitForFunction(() => s.match.auction.passed.includes(0));
       const passMsg = p1.lastSent("acts");
+      await p1.page.locator("#rejoin").click();
       // Sam changes their mind and bids £50 (removes Sam from passed)
       await p1.page.locator("#bids button").nth(1).click();
       await tv.waitForFunction(() => s.match.auction.bid === 50 && !s.match.auction.passed.includes(0));

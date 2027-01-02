@@ -52,7 +52,7 @@ function openSettings() {
     button.textContent = pace();
   });
   for (const [key, label] of [["large-text","Large text"],["high-contrast","High contrast"],
-      ["reduced-motion","Reduce motion"],["low-power","Low power"]]) {
+      ["reduced-motion","Reduce motion"],["low-power","Low power"],["big-board","Close-up view"]]) {
     const update = button => {
       const on = document.body.classList.contains(key);
       button.textContent = label + (on ? " · On" : " · Off");

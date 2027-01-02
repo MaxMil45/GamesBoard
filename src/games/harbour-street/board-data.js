@@ -20,6 +20,23 @@ globalThis.OligopolyData = (() => {
   const station = (name, country) => ({ name, country, kind:"station", price:180 });
   const utility = name => ({ name, kind:"utility", price:160 });
   const event = deck => ({ name:deckNames[deck], kind:"event", deck });
+  // One true thing about each place, for its deed. The two utilities only have a joke.
+  const blurbs = {
+    Riga:"Hundreds of Art Nouveau buildings line its streets.", Sofia:"Hot mineral springs still feed public taps in the centre.",
+    "Doha Hub":"Its national museum is shaped like a desert rose.", Tunis:"Ancient Carthage stood just along the shore.",
+    Rabat:"Its great unfinished minaret has stood since the 1190s.", Cairo:"The Giza pyramids begin where the city ends.",
+    Quito:"One of the highest capitals in the world, close to the equator.", "Power Grid":"One big switch, and nobody admits to touching it.",
+    Lima:"A desert capital beside the ocean, where it hardly ever rains.", Bogotá:"On Sundays the main roads close to cars and fill with bicycles.",
+    "Oslo Hub":"The metro runs all the way up to the ski trails.", Lisbon:"Small yellow trams climb its steep hills.",
+    Prague:"Its astronomical clock has been ticking since 1410.", Vienna:"Home of the oldest zoo still open, from 1752.",
+    Hanoi:"One of its trains squeezes past front doors with no room to spare.", Manila:"Its Chinatown, from 1594, is the oldest in the world.",
+    Bangkok:"Its full ceremonial name has more than 160 letters.", "Dublin Hub":"Its name comes from the Irish for a black pool.",
+    Seoul:"Five grand palaces stand among its skyscrapers.", Canberra:"Built from scratch because Sydney and Melbourne both wanted to be the capital.",
+    "Water Network":"Every dripping tap on the board leads back here.", Tokyo:"At one crossing, over a thousand people can set off on a single green light.",
+    Rome:"A whole country, Vatican City, fits inside it.", Paris:"The Eiffel Tower was only meant to stay up for 20 years.",
+    Berlin:"It has more bridges than Venice.", "London Hub":"The world’s first underground railway opened here in 1863.",
+    Ottawa:"In winter its canal becomes one giant skating rink.", Washington:"Tall buildings are not allowed, so the monuments stand out.",
+  };
   // Each set is one part of the world, and a dearer set is a richer one: Eastern Europe, North Africa,
   // the Andes, historic Europe, South-East Asia, Asia-Pacific, Western Europe, North America.
   const board = [
@@ -63,7 +80,7 @@ globalThis.OligopolyData = (() => {
     city("Ottawa", "Canada", 7, 360, 40,220,640,1280,1530,1780),
     { name:"Estate Tax", kind:"tax", tax:100 },
     city("Washington", "United States", 7, 420, 54,260,740,1500,1800,2100),
-  ].map((space, index) => ({ ...space, index }));
+  ].map((space, index) => ({ ...space, index, ...(blurbs[space.name] && { blurb:blurbs[space.name] }) }));
   // Matches begun before rents and house prices were evened out keep the old ones to the end. They have no `fair` setting.
   const before = {
     costs:[50,50,100,100,150,150,200,200],
@@ -113,6 +130,51 @@ globalThis.OligopolyData = (() => {
       cash("A New Zealander says the hike is “a gentle stroll”. Helicopter home.", -125),
     ],
   };
+
+  // A second telling of every card: number 16 does exactly what number 0 does, and so on. Each match picks one of the two
+  // for every card, so a full deck is still sixteen cards with the same moves, however the jokes fall.
+  const again = {
+    Fortune: [
+      "Iceland sells you a jumper so warm you melt. Slide to {city} and take your salary.",
+      "Everyone in Brazil is dancing, even the dentist. Samba all the way to {city}.",
+      "A Texan lends you a hat. You rent out the shade.",
+      "India fits one more person on the train, then forty more. Go to the next rail hub. If it is taken, pay double rent.",
+      "You ask for directions in Ireland. “Well, I wouldn’t start from here.” Step back three spaces.",
+      "A Bangkok tuk-tuk driver knows a short cut through a wedding. Advance five spaces.",
+      "You put the milk in first. The British have a special court for this. Report directly to {cell}.",
+      "A Greek aunt brings the guards so much food that they fall asleep. Keep this card to leave {cell}.",
+      "You win a staring match with a guard in London. He is paid by the hour. So are you.",
+      "You say a whole Welsh village name in one breath. The crowd goes wild.",
+      "A kangaroo takes your sandwich. The video is a hit.",
+      "You eat breakfast in Turkey. There are forty-one dishes. You sell the leftovers.",
+      "You clap when the plane lands in Madrid. The pilot does it again. Encore fee.",
+      "You order a cappuccino after lunch in Rome. The whole café goes quiet.",
+      "A Dane sells you a very simple chair. It is so simple that it has no seat.",
+      "You join a Swiss cheese race. The cheese wins. So does the hospital.",
+    ],
+    Treasury: [
+      "A German sets your alarm for you. You are early for everything. March to {city} for your salary.",
+      "You find a tax office in Belgium behind another tax office. Advance to {city}. Pay the levy.",
+      "A Russian grandma says you will catch a cold and turns everything on. Go to the next utility. If it is taken, pay 10 times the dice.",
+      "You only came for a quick coffee in Ethiopia. Three hours later you own the pot. Go to {city} and lie down.",
+      "You chew gum in Singapore. It pops very loudly. Report directly to {cell}.",
+      "The Swedish cell has a sofa, a sauna and a book club. You are asked to leave. Keep this card to leave {cell}.",
+      "Gaudí’s grandson redraws your roofs. Nothing is straight now. Pay £20 per house and £85 per hotel.",
+      "You sell sand in Dubai. Nobody knows how, least of all you.",
+      "Your llama is Peru’s employee of the month.",
+      "A Parisian says your French is “not the worst”. You frame it and charge for entry.",
+      "You out-sing a whole Welsh rugby crowd. In the away end.",
+      "It is your name day in Poland. Nobody told you, but there is cake. Collect £10 from every team.",
+      "A Nigerian auntie finds you a job, a tailor and a husband by lunch. You keep the job.",
+      "You try every free cheese in a Dutch shop. It was not free.",
+      "You tell a Neapolitan that pizza is from New York. Flowers for the family.",
+      "You rent a tiny car in Italy. You park it well. Nobody has ever done that, so they tow it.",
+    ],
+  };
+  for (const [key, list] of Object.entries(decks)) list.push(...list.map((card, i) => {
+    const text = again[key][i].replace("{city}",board[card.to]?.name).replace("{cell}",cell);
+    return { ...card, text:card.amount === undefined ? text : cash(text,card.amount).text };
+  }));
 
   return { board, sets, decks, deckNames, stationRents, utilityRates, salary, fee, headStart, rates };
 })();

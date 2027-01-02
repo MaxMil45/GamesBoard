@@ -56,7 +56,7 @@ globalThis.GamesBoardHarbour = (() => {
     check([1500,2000,2500].includes(startingCash));
     const players = Array.from({length:count}, (_, i) => ({ cash:opening({startingCash, fair:opts.fair, players:{length:count}}, i), pos:0, cell:0, cards:[], out:false }));
     const decksInPlay = {};
-    for (const key of Object.keys(decks)) decksInPlay[key] = order[key]?.slice() ?? decks[key].map((_, i) => i);
+    for (const key of Object.keys(decks)) decksInPlay[key] = order[key]?.slice() ?? decks[key].slice(0,16).map((_, i) => i);
     const g = { players, startingCash, fair:!!opts.fair, doubleStart:!!opts.doubleStart, bonus:!!opts.bonus, limit, decks:decksInPlay, round:1, current:0, phase:"roll", doubles:0,
       dice:[1,1], deeds:board.map(() => ({ owner:-1, level:0, mortgaged:false })),
       log:[], traded:false, history:[], earned:{}, snubs:{} };
@@ -177,6 +177,7 @@ globalThis.GamesBoardHarbour = (() => {
     events.push({ hop:10 });
     log(g, "Sent to " + board[10].name);
   }
+  // Every card comes in two tellings, sixteen apart, and a match holds one of each pair.
   function drawCard(g, deck, events) {
     const id = g.decks[deck].shift(), card = decks[deck][id], p = g.players[g.current];
     events.push({ deck, id });
@@ -583,7 +584,7 @@ globalThis.GamesBoardHarbour = (() => {
       if (!Array.isArray(g.decks?.[key])) return false;
       const held = g.players.flatMap(p => p.cards.filter(k => k === key).map(() => cards.findIndex(c => c.release)));
       const ids = g.decks[key].concat(held);
-      if (!list(ids,16,n => integer(n,16)) || new Set(ids).size !== 16) return false;
+      if (!list(ids,16,n => integer(n,cards.length)) || new Set(ids.map(n => n % 16)).size !== 16) return false;
     }
     if (g.auctionSeq !== undefined && !integer(g.auctionSeq)) return false;
     const p = g.players[g.current], a = g.auction, debt = g.debt;

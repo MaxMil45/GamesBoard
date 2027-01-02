@@ -52,6 +52,18 @@ server.stderr.pipe(process.stderr);
     await sit(ben, "Ben", 2);
 
     if (part !== "asleep") {
+    // Swap two occupied places, including the controllers, before a new match.
+    await sit(cy, "Cy", 1);
+    await tv.evaluate(() => intro(3));
+    const places = tv.locator(".team-columns .place-card");
+    await places.filter({ hasText:"Cy" }).click();
+    await places.filter({ hasText:"Ben" }).click();
+    await tv.waitForFunction(() => /Ben/.test(document.querySelector(".team-columns .place-card")?.textContent));
+    await tv.locator(".setup-start").click();
+    await Promise.all([plays(ben, 1), plays(cy, 2)]);
+    assert.deepEqual(await settled([]), { teams:2, names:["Ben", "Cy"], computers:[] });
+    console.log("Manual phone order passed");
+    if (part === "order") return;
     // Trivial Chase and Guess Which have no computer for an empty seat, and Battlefleet has no third seat. Everyone moves down.
     for (const game of [1, 5, 6]) for (const seats of [[2, 3], [1, 3]]) {
       await tv.evaluate(() => home());
@@ -182,7 +194,7 @@ server.stderr.pipe(process.stderr);
     await warning.waitFor();
     await ana.locator("#edit").click();
     await ana.locator("#seats").getByText("Team 2").first().waitFor();
-    assert.deepEqual((await labels()).map(text => /Team \d/.exec(text)?.[0]), ["Team 1","Team 2","Team 1","Team 2","Team 1","Team 2",...Array(await ana.locator("#seats button").count() - 6)]);
+    assert.deepEqual((await labels()).map(text => /Team \d/.exec(text)?.[0]), [...Array(6).fill(["Team 1","Team 2"]).flat()]);
     if (process.env.SHOTS) { await tv.screenshot({ path:process.env.SHOTS + "/tv.png" }); await ana.screenshot({ path:process.env.SHOTS + "/phone.png" }); }
     // One team together needs no labels and no warning.
     await tv.getByRole("button", { name:"Co-operative" }).click();
@@ -196,6 +208,26 @@ server.stderr.pipe(process.stderr);
     await sit(ana, "Ana", 2);
     await tv.evaluate(() => { home(); intro(0); });
     await warning.waitFor({ state:"detached" });
+    // Three against one: dragged across on the TV, each phone plays for the column it was dropped in.
+    await sit(cy, "Cy", 1);
+    await sit(ben, "Ben", 3);
+    await tv.evaluate(() => { home(); intro(0); });
+    const column = n => tv.locator(".team-column").nth(n), card = name => tv.locator(".team-columns .place-card").filter({ hasText:name });
+    await column(0).getByText("Ben").waitFor();
+    const from = await card("Ben").boundingBox(), to = await column(1).locator("h3").boundingBox();
+    await tv.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await tv.mouse.down();
+    await tv.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps:6 });
+    await tv.mouse.up();
+    await column(1).getByText("Ben").waitFor();
+    await card("Cy").press("Enter");
+    await column(1).getByText("Cy").waitFor();
+    assert.equal(await column(0).locator(".place-card").count(), 0);
+    if (process.env.SHOTS) await tv.screenshot({ path:process.env.SHOTS + "/columns.png" });
+    await tv.locator(".setup-start").click();
+    await tv.waitForFunction(() => s.match?.board);
+    const sides = await tv.evaluate(async () => Object.fromEntries((await (await hostRequest("seats")).json()).map(p => [p.name, p.seat % 2])));
+    assert.deepEqual([sides.Ana, sides.Ben, sides.Cy], [0, 0, 0]);
     console.log("Codewords teams passed");
     }
     assert.deepEqual(errors, []);

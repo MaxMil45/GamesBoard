@@ -234,19 +234,21 @@ test("save validation rejects tampered keys, duplicate board words and impossibl
   assert.equal(G.valid(badGuessPhase, 2), false);
 });
 
-test("every theme fills a board with single plain words, and no part of a player's own name can be the clue", () => {
+test("every theme fills a board, and no part of a player's own name can be the clue", () => {
   for (const id of CodewordsThemes.ids) {
     const { words } = CodewordsThemes.themes[id];
     if (!words) continue;
     assert.ok(words.length >= 80, id);
-    // Names of films, people, brands and places are not in the dictionary, so they are not on the cards.
-    for (const word of words) assert.match(word, /^[A-Z][a-z]+$/, `${id}: ${word}`);
+    for (const word of words) assert.ok(word.length <= 22 && !/[<>]/.test(word), `${id}: ${word}`);
     assert.equal(new Set(words.map(w => w.toLowerCase())).size, words.length, id);
     const first = G.create({ theme: id, pool: words });
     assert.ok(G.valid(first, 2) && first.theme === id);
     // Two matches in a row never share a word.
     assert.ok(!G.create({ theme: id, pool: words, previous: first.board }).board.some(w => first.board.includes(w)));
   }
+  // The themes about famous things hold the real names.
+  for (const [id, name] of [["celebrities", "Taylor Swift"], ["movies", "Star Wars"], ["places", "Eiffel Tower"], ["music", "The Beatles"], ["games", "Mario Kart"], ["magic", "Snow White"]])
+    assert.ok(CodewordsThemes.themes[id].words.includes(name), name);
   const g = G.create({ pool: ["Star Wars", ...CodewordsThemes.themes.food.words], randomise: copy });
   assert.equal(G.validateClue(g, "star", 2).ok, false);
   assert.equal(G.validateClue(g, "galaxy", 2).ok, true);
@@ -378,4 +380,69 @@ test("extra topical packs (scifi, folklore, crafts) have 80+ short unique words 
   });
   assert.equal(G.validateClue(craftGame, "glass", 2).ok, false);
   assert.equal(G.validateClue(craftGame, "studio", 2).ok, true);
+});
+
+test("optional word modes keep links together, rotate words and preserve Classic", () => {
+  assert.deepEqual(G.create({ randomise: copy }).board, G.source.slice(0, 25));
+  assert.equal(new Set(G.families.flat()).size, G.families.length * 5);
+  for (const theme of ["easy", "normal", "hard"]) {
+    assert.ok(!CodewordsThemes.ids.includes(theme));
+    for (const teams of [1, 2]) {
+      let previous = [];
+      for (let i = 0; i < 30; i++) {
+        const g = G.create({ theme, teams, starter: i % 2, previous });
+        assert.ok(G.valid(JSON.parse(JSON.stringify(g)), teams));
+        assert.ok(g.board.every(w => !previous.includes(w)));
+        previous = g.board;
+        if (theme === "hard") {
+          assert.ok(g.board.every(w => G.hardWords.includes(w)));
+          continue;
+        }
+        const counts = Array(teams).fill(0);
+        for (const family of G.families) {
+          const roles = g.key.filter((_, j) => family.includes(g.board[j]));
+          if (roles.length < 2) continue;
+          assert.equal(roles.length, theme === "easy" ? 3 : 2);
+          assert.equal(new Set(roles).size, 1);
+          counts[roles[0]]++;
+        }
+        assert.deepEqual(counts, Array(teams).fill(2));
+      }
+    }
+  }
+});
+
+test("the big board deals 36 words with the same mix of cards, and plays by the same rules", () => {
+  for (const teams of [2, 1]) for (const theme of ["classic", "easy", "normal", "hard", "celebrities"]) {
+    const g = G.create({ teams, theme, size: 36, pool: CodewordsThemes.of(theme).words });
+    assert.equal(g.board.length, 36);
+    assert.ok(G.valid(g, teams), theme);
+    assert.deepEqual(G.remaining(g), teams === 2 ? { 0: 13, 1: 12, neutral: 10, loss: 1 } : { 0: 13, 1: 0, neutral: 22, loss: 1 });
+    const clue = G.apply(g, { type: "giveClue", word: "Zigzagging", number: G.UNLIMITED }).state;
+    assert.equal(clue.guessesMax, 36);
+    assert.ok(G.valid(clue, teams));
+  }
+  // Any other size is turned down, and the usual board is still 25.
+  const g = G.create({ size: 30 });
+  assert.equal(g.board.length, 25);
+  assert.equal(G.valid({ ...g, board: [...g.board, "Extra"] }, 2), false);
+});
+
+test("a pack is used up before a name comes back", () => {
+  for (const size of G.sizes) {
+    const pool = CodewordsThemes.themes.celebrities.words, seen = [];
+    let previous = [];
+    for (let match = 0; match < Math.floor(pool.length / size); match++) {
+      const { board } = G.create({ theme: "celebrities", pool, size, previous, seen });
+      assert.ok(!board.some(w => seen.includes(w)), `repeat in match ${match + 1}`);
+      seen.push(...board);
+      previous = board;
+    }
+    // The next one takes what is left, then older names, and none from the match before.
+    const { board } = G.create({ theme: "celebrities", pool, size, previous, seen });
+    assert.ok(pool.filter(w => !seen.includes(w)).every(w => board.includes(w)));
+    assert.ok(!board.some(w => previous.includes(w)));
+  }
+  // The linked modes still fill a board when nearly every word has been seen.
+  for (const theme of ["easy", "normal"]) assert.ok(G.valid(G.create({ theme, size: 36, seen: G.families.flat() }), 2));
 });

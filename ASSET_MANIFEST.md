@@ -9,6 +9,8 @@ No third-party game art or recorded music is included. src/vendor/qrcode.js is q
 
 The gameplay generator in src/vendor/doot-random.js adapts the Mulberry32 portion of makeRng from [Doot Games at 3aa132a](https://raw.githubusercontent.com/virgilvox/doot-games/3aa132adbfdd808a9ff0510b5e5d49fee125f7b3/packages/games/src/games/quiz-or-die/logic.ts). It stores the cursor directly on the save payload. Copyright 2026 the Doot contributors, MIT. The full notice is in src/vendor/doot-LICENSE.txt.
 
+The Codewords clue check uses `src/vendor/words/english.js`, the English, British and American lists of [SCOWL](http://wordlist.aspell.net/) as packaged in wordlist-english 1.2.1 (MIT), with accents and apostrophes removed. The full notice is in src/vendor/words/Copyright. Newer words are in `src/games/word-orbit/dictionary.js`.
+
 ## Icons & Fonts
 
 - The interface uses 15 inline SVG symbols selected from lucide-static 1.94.0. The upstream notice is in src/vendor/lucide-LICENSE.txt.

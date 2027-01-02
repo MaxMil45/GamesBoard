@@ -149,7 +149,7 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 }
 .rl-scene .rl-grid button { font-size: .8em; }
 .rl-shop:empty { display: none; }
-.rl-controls .rl-shop { grid-template-columns: repeat(auto-fit,minmax(5.6em,1fr)); }
+.rl-controls .rl-shop { grid-template-columns: repeat(auto-fit,minmax(4.6em,1fr)); }
 .rl-controls .rl-numbers { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .rl-scene .rl-numbers button { padding-inline: 0; text-align: center; font-size: 1.05em; font-weight: 800; }
 /* Money owed to the bank stands out on the team card and on the bank button. */
@@ -169,7 +169,9 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 /* When a turn has a lot to choose from, the log gives up its room and the buttons keep theirs. */
 .rl-action, .rl-camera { flex-shrink: 0; }
 .rl-action { max-height: 100%; box-sizing: border-box; }
-.rl-history { color: #c1d8de; font-size: .92em; flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.rl-history { color: #c1d8de; font-size: .92em; flex: 0 1 auto; min-height: 0; overflow: hidden; display: flex; flex-flow: column wrap; }
+/* A line that does not fit wraps out of sight whole, so the log never ends in half a line. */
+.rl-history > div { width: 100%; }
 .rl-history > div + div { margin-top: .7em; }
 .rl-history > div:nth-child(2) { color: #fff2d5; font-weight: 650; }
 .high-contrast .rl-panel { background: #000; border-color: white; }
