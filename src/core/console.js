@@ -243,7 +243,7 @@ function joinRoom() {
         const status = canCover && isCovered(idx)
           ? " (computer covering)"
           : playerEntry.online ? "" : " (offline)";
-        line.textContent = "T" + playerEntry.seat + " · " + playerEntry.name + status;
+        line.textContent = "T" + playerEntry.seat + " · " + (plainName(idx) || playerEntry.name) + status;
         if (canCover && idx < teams && !isBot(idx)) line.append(coverButton(idx));
         const release = document.createElement("button");
         release.textContent = "Release";
@@ -356,6 +356,7 @@ function validGameState(id, data, teams) {
   const range = n => x => Number.isInteger(x) && x >= 0 && x < n;
   const unique = a => Array.isArray(a) && new Set(a).size === a.length;
   if (data.localOrder !== undefined && !(Array.isArray(data.localOrder) && data.localOrder.length <= 12 && data.localOrder.every(range(12)))) return false;
+  if (data.seatLabels !== undefined && !(Array.isArray(data.seatLabels) && data.seatLabels.length <= 12 && data.seatLabels.every(x => x === null || (x && typeof x === "object" && typeof x.key === "string" && x.key.length <= 32 && typeof x.name === "string" && x.name.length <= 24)))) return false;
   const stats = a => list(a, teams, range(1000000));
   const question = line => typeof line === "string" && line.split("|").length >= 6;
   switch (id) {

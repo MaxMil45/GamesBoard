@@ -159,10 +159,12 @@ function words() {
   s.givers ||= {};
   function giverOf(team) {
     const giver = s.givers[team];
-    if (!giver || phoneNames[giver.seat] !== giver.name) return -1;
+    if (!giver || !phoneNames[giver.seat]) return -1;
     // If a seat changed hands after a release, a newcomer with the same name must not inherit the key.
     const claim = giverClaims.get(giver);
-    if (claim && seatClaims[giver.seat] && seatClaims[giver.seat] !== claim) return -1;
+    if (claim && seatClaims[giver.seat]) return seatClaims[giver.seat] === claim ? giver.seat : -1;
+    // Old saves stored the raw typed name before duplicate numbering.
+    if (phoneNames[giver.seat] !== giver.name && rawSeatName(giver.seat) !== giver.name) return -1;
     return giver.seat;
   }
   const phoneError = {}; // why a phone's clue was turned down, by seat
@@ -208,7 +210,7 @@ function words() {
         kind: "codewords", step: s.step, seat: i, busy, team, teams: g.teams, current: state.current, phase: state.phase, several: members(state.current).length > 1,
         turn: state.turnNumber, round: roundOf(state), maxTurns: state.maxTurns, theme: CodewordsThemes.of(g.theme).name,
         names: Array.from({ length: g.teams }, (_, t) => player(t)), mates: members(team).filter(k => k !== i).map(k => faced(phoneNames[k], k)),
-        giver: mine ? "me" : giver < 0 ? "" : faced(phoneNames[giver], giver), away: giver < 0 && s.givers[team] ? s.givers[team].name : "",
+        giver: mine ? "me" : giver < 0 ? "" : faced(phoneNames[giver], giver), away: giver < 0 && s.givers[team] ? plainName(s.givers[team].seat) || s.givers[team].name : "",
         rivalGiver: g.teams === 2 && giverOf(1 - team) >= 0 ? faced(phoneNames[giverOf(1 - team)], giverOf(1 - team)) : "",
         clue: state.clue ? { word: state.clue.word, number: G.numberText(state.clue.number), left: left(state) } : null,
         left: Array.from({ length: g.teams }, (_, t) => G.teamRemaining(state, t)),

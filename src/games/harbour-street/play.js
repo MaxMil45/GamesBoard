@@ -221,7 +221,12 @@ function oligopoly() {
     turnLines.push(...news);
     // Cards such as a birthday take money from everyone without naming them.
     const gain = i => g.players[i].cash - before.players[i].cash;
-    if (news.length) heard.add(mover, news, i => action.type === "roll" && gain(i) ? player(mover) + "’s card: you " + (gain(i) > 0 ? "collected " : "paid ") + money(Math.abs(gain(i))) + "." : "");
+    const tradeSeats = ["accept", "decline"].includes(action.type) && before.offer ? [H.proposer(before, before.offer), before.offer.to] : null;
+    if (tradeSeats) {
+      const [from, to] = tradeSeats, line = player(to) + (action.type === "accept" ? " accepted the trade with " : " declined the trade with ") + player(from);
+      heard.add(to, [line]);
+      if (from !== to) heard.add(from, [line]);
+    } else if (news.length) heard.add(mover, news, i => action.type === "roll" && gain(i) ? player(mover) + "’s card: you " + (gain(i) > 0 ? "collected " : "paid ") + money(Math.abs(gain(i))) + "." : "");
     if (g.phase === "over" || g.auction || g.offer || g.phase === "buy" && g.current === mover) return;
     const done = () => {
       if (takeover && takeover.kind !== "auction") takeover = null;

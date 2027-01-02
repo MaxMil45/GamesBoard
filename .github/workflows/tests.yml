@@ -78,6 +78,7 @@ jobs:
             controllers: npm run controllers
             game-night: npm run game-night
             seats: npm run seats
+            same-names: npm run same-names
             phone-news: npm run phone-news
             whose-moment: npm run whose-moment
             order: npm run order

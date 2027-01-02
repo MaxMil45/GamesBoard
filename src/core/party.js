@@ -242,7 +242,81 @@ const GamesBoardParty = (() => {
   }
 
   // The score for the evening, by name, across every game. A gap of six hours starts a new night.
-  const NIGHT = 6 * 3600 * 1000, MAX_LOG = 40;
+  const NIGHT = 6 * 3600 * 1000, MAX_LOG = 40, SEAT_NAME_MAX = 16;
+  const seatName = name => Array.from(String(name ?? "").replace(/[<>&"'`]/g, "").trim()).slice(0, SEAT_NAME_MAX).join("") || "Player";
+  const nameKey = name => String(name ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  const fitSeatName = (base, n) => {
+    const suffix = " (" + n + ")";
+    const keep = Array.from(base).slice(0, Math.max(0, SEAT_NAME_MAX - suffix.length)).join("").trimEnd();
+    return keep + suffix;
+  };
+  // Assign every seat a distinct shown name. First holder (by order, then seat) keeps it plain.
+  // `kept` optionally holds the labels saved with a live match so numbers never swap or vanish.
+  function assignNames(entries, kept = null) {
+    const list = (Array.isArray(entries) ? entries : [])
+      .filter(e => e && Number.isInteger(e.seat) && e.seat >= 0 && e.seat < 12)
+      .map(e => {
+        const base = seatName(e.name);
+        return {
+          seat: e.seat,
+          base,
+          baseKey: nameKey(base),
+          claim: typeof e.claim === "string" ? e.claim : "",
+          order: Number.isFinite(e.order) ? e.order : Infinity,
+        };
+      })
+      .sort((a, b) => a.order - b.order || a.seat - b.seat);
+    const shown = [], raw = [], labels = [], used = new Set(), claimedKept = new Set(), waiting = [];
+    const keptByClaim = new Map();
+    if (Array.isArray(kept)) {
+      for (let i = 0; i < kept.length; i++) {
+        const saved = kept[i];
+        if (saved && typeof saved.claim === "string" && saved.claim) keptByClaim.set(saved.claim, i);
+      }
+    }
+    for (const entry of list) {
+      raw[entry.seat] = entry.base;
+      const movedFrom = entry.claim && keptByClaim.has(entry.claim) ? keptByClaim.get(entry.claim) : -1;
+      const fromIndex = movedFrom >= 0 ? movedFrom : entry.seat;
+      const saved = kept?.[fromIndex];
+      if (saved && typeof saved.name === "string" && saved.key === entry.baseKey && !claimedKept.has(fromIndex)) {
+        const savedKey = nameKey(saved.name);
+        if (savedKey && !used.has(savedKey)) {
+          shown[entry.seat] = saved.name;
+          labels[entry.seat] = { key: entry.baseKey, name: saved.name };
+          used.add(savedKey);
+          claimedKept.add(fromIndex);
+          continue;
+        }
+      }
+      waiting.push(entry);
+    }
+    if (Array.isArray(kept)) {
+      for (let i = 0; i < kept.length; i++) {
+        if (claimedKept.has(i) || shown[i] !== undefined || raw[i] !== undefined) continue;
+        const saved = kept[i];
+        if (saved && typeof saved.name === "string") {
+          const savedKey = nameKey(saved.name);
+          if (savedKey) {
+            used.add(savedKey);
+            labels[i] = { key: saved.key, name: saved.name };
+          }
+        }
+      }
+    }
+    for (const entry of waiting) {
+      let label = entry.base;
+      if (used.has(nameKey(label))) {
+        let n = 2;
+        while (used.has(nameKey(fitSeatName(entry.base, n)))) n++;
+        label = fitSeatName(entry.base, n);
+      }
+      shown[entry.seat] = label;
+      labels[entry.seat] = { key: entry.baseKey, name: label };
+      used.add(nameKey(label));
+    }
+    return { shown, raw, labels };
+  }
   const cleanName = v => typeof v === "string" ? v.trim().slice(0, 40) : "";
   const cleanNames = a => Array.isArray(a) ? [...new Set(a.map(cleanName).filter(Boolean))].slice(0, 12) : [];
   const isAutoBot = name => /^Computer(?:\s+\d+)?$/.test(name);
@@ -609,5 +683,5 @@ const GamesBoardParty = (() => {
 
     return { games:n.games, players:playerCount, items:pickAwards(candidates, 5), note:"" };
   }
-  return { seats, rules, badges, steps, howTo, confetti, callout, hush, cheers, cheer, night, tally, standing, resetNight, awards };
+  return { seats, rules, badges, steps, howTo, confetti, callout, hush, cheers, cheer, seatName, assignNames, night, tally, standing, resetNight, awards };
 })();

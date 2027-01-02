@@ -213,6 +213,7 @@ function home() {
     '<div class="tools" data-tv>' + btn(symbol("settings") + " Settings", openSettings) +
     (host ? btn("✕ Close", () => hostRequest("close", "{}").catch(() => {}), "lobby-exit") : "") + "</div></section>",
   0);
+  refreshSeatLabels();
   mountShelf($.querySelector(".lobby-stage"));
   spotlight(selectedGame);
   paintSeats();
@@ -262,17 +263,24 @@ function joinCode() {
 
 // Phones at the table, shown on the start screen and in every game's header.
 const seatBadges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
-// The badge each person chose, by name, so that it stays with them while their phone is asleep.
+// The badge each person chose, by seat, so that two players with the same name never overwrite each other.
 const seatFaces = new Map();
-const seatFace = (name, i) => seatBadges[lobbyPlayers[i + 1] && seatName(lobbyPlayers[i + 1].name) === name ? lobbyPlayers[i + 1].badge : seatFaces.get(name)] || "";
+const seatFace = (name, i) => {
+  if (Number.isInteger(i)) {
+    if (lobbyPlayers[i + 1]) return seatBadges[lobbyPlayers[i + 1].badge] || "";
+    if (seatFaces.has(i)) return seatBadges[seatFaces.get(i)] || "";
+  }
+  return "";
+};
 // A name with its owner's badge in front, the way games show players on the TV and on the phones.
 const faced = (name, i) => name ? (seatFace(name, i) + " " + name).trim() : "";
-const seatName = name => String(name).replace(/[<>&"'`]/g, "").trim().slice(0, 16) || "Player";
+const seatName = name => GamesBoardParty.seatName(name);
+const rawSeatName = i => rawSeatNames[i] || "";
 function seatPills() {
   const pills = Object.entries(lobbyPlayers).map(([seat, p]) => {
     const idx = Number(seat) - 1, covered = game >= 0 && !s.completed && isCovered(idx);
     return '<span class="seat-pill' + (covered ? " covered" : "") + '" style="--team:' + GamesBoardParty.seats[idx % 10] + '">' +
-      "<i>" + seatBadges[p.badge] + "</i> " + seatName(p.name) + (covered ? " · Computer covering" : "") + "</span>";
+      "<i>" + seatBadges[p.badge] + "</i> " + (phoneNames[idx] || seatNames[idx] || seatName(p.name)) + (covered ? " · Computer covering" : "") + "</span>";
   });
   if (game >= 0 && !s.completed) {
     for (const idx of GamesBoardCover.covered()) {
@@ -321,28 +329,54 @@ function paintSeats() {
   header.append(strip);
 }
 // Everyone with a seat in the room, by seat. A phone that has gone to sleep keeps its seat.
-let seatNames = [], seatClaims = [], lastSeatSig = "{}";
+let seatNames = [], rawSeatNames = [], seatClaims = [], seatOrders = [], lastSeatEntries = null, lastSeatLabels = [], lastSeatSig = "{}";
 const roomNames = () => Array.from({ length:Math.max(phoneNames.length, seatNames.length) }, (_, k) => phoneNames[k] || seatNames[k] || "");
+const currentSeatLabels = () => Array.from(lastSeatLabels, x => x || null);
+function refreshSeatLabels() {
+  if (lastSeatEntries || Object.keys(lobbyPlayers).length) seatsChanged(lobbyPlayers, lastSeatEntries || undefined);
+}
 function seatsChanged(players, seats) {
-  const before = lastSeatSig, named = phoneNames.join();
+  const before = lastSeatSig, named = phoneNames.join(), prevSeats = seatNames.join(), prevClaims = [...seatClaims];
   lobbyPlayers = players;
   if (seats) {
-    seatNames = [];
+    lastSeatEntries = seats;
     seatClaims = [];
-    for (const { seat, name, claim } of seats) {
-      seatNames[seat - 1] = seatName(name);
+    seatOrders = [];
+    const present = new Set();
+    for (const { seat, claim, order } of seats) {
       seatClaims[seat - 1] = claim;
+      seatOrders[seat - 1] = order;
+      present.add(seat - 1);
     }
+    for (const k of [...seatFaces.keys()]) if (!present.has(k)) seatFaces.delete(k);
   }
-  const nowSig = lastSeatSig = JSON.stringify(players) + seatNames;
-  phoneNames = [];
+  const entryMap = new Map();
+  if (seats) {
+    for (const { seat, name, claim, order } of seats) entryMap.set(seat - 1, { seat:seat - 1, name, claim, order });
+  }
   for (const [seat, p] of Object.entries(players)) {
-    phoneNames[seat - 1] = seatName(p.name);
-    seatFaces.set(seatName(p.name), p.badge);
+    const idx = Number(seat) - 1;
+    if (!entryMap.has(idx)) entryMap.set(idx, { seat:idx, name:p.name, claim:seatClaims[idx], order:seatOrders[idx] });
+    seatFaces.set(idx, p.badge);
   }
-  // Teammates come and go while a match is on, and each phone lists them.
-  if (companion?.seats && companion.session === s && !s.completed && phoneNames.join() !== named) broadcast();
+  const inMatch = game >= 0 && Number.isInteger(s.step) && !s.completed;
+  const kept = inMatch && Array.isArray(s.seatLabels)
+    ? s.seatLabels.map((x, i) => x ? { ...x, ...(prevClaims[i] ? { claim:prevClaims[i] } : {}) } : null)
+    : null;
+  const assigned = GamesBoardParty.assignNames([...entryMap.values()], kept);
+  seatNames = assigned.shown;
+  rawSeatNames = assigned.raw;
+  lastSeatLabels = assigned.labels;
+  if (inMatch && assigned.labels.some(Boolean)) s.seatLabels = Array.from(assigned.labels, x => x || null);
+  phoneNames = [];
+  for (const [seat] of Object.entries(players)) {
+    const idx = Number(seat) - 1;
+    phoneNames[idx] = seatNames[idx];
+  }
+  const nowSig = lastSeatSig = JSON.stringify([players, seatNames, rawSeatNames, inMatch ? s.seatLabels : null]);
+  // Teammates and duplicate numbers can change while a match or lobby is open; keep phones in step.
   const same = nowSig === before;
+  if (companion?.seats && companion.session === s && !s.completed && phoneNames.join() !== named) broadcast();
   if (same && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
   if ($.querySelector(".lobby")) {
     markFits();
@@ -351,6 +385,7 @@ function seatsChanged(players, seats) {
   // A new player takes an open seat on the setup page at once.
   if ($.querySelector(".setup") && !same && !document.querySelector("dialog[open]")) return intro(game);
   paintSeats();
+  if (host && !same && (phoneNames.join() !== named || seatNames.join() !== prevSeats)) broadcast();
 }
 
 // Who plays. Oligopoly, You Know and Mafia seat people and computers side by side; the others offer their own line-ups.
@@ -414,6 +449,7 @@ function draftOrder(i, count, bots = [], empty = []) {
   const names = tableNames(i), room = roomNames(), sides = i === 0 && count === 2 && names.some(Boolean);
   const size = sides ? CODEWORDS_SEATS : Math.max(count, names.length);
   const claims = names.length === room.length ? seatClaims : seatClaims.filter((_, k) => room[k]);
+  const physical = names.length === room.length ? room.map((_, k) => k) : room.flatMap((name, k) => name ? [k] : []);
   const ids = Array.from({ length:size }, (_, k) => names[k] ? "phone:" + (claims[k] || names[k]) : sides || k >= count ? "" : "seat:" + k);
   const signature = JSON.stringify([i, count, ids, names, bots, empty]), before = orderDraft;
   if (before?.signature === signature) return;
@@ -440,7 +476,7 @@ function draftOrder(i, count, bots = [], empty = []) {
     }
   }
   orderDraft = { i, count, signature, ids, initial, order, sides, selected:-1,
-    phone:old => Boolean(names[old]), name:old => names[old] ? faced(names[old], old) :
+    phone:old => Boolean(names[old]), name:old => names[old] ? faced(names[old], physical[old] ?? old) :
       bots.includes(old) || empty.includes(old) ? "Computer" : (i > 6 ? "Player " : "Team ") + (old + 1) };
 }
 const orderChanged = () => orderDraft.order.some((old, k) => old !== orderDraft.initial[k]);
@@ -646,8 +682,9 @@ function lineUp(i) {
       else seatPlans[i] = plan.with(at, "person");
       intro(i);
     };
+    const room = roomNames(), physical = names.length === room.length ? room.map((_, idx) => idx) : room.flatMap((name, idx) => name ? [idx] : []);
     const words = open ? "<b>Add a seat</b><small>Up to " + ({ 4:"four", 6:"six", 10:"ten" })[mostSeats[i]] + "</small>" :
-      "<b>" + (phone ? faced(phone, at) : kind === "person" ? "Player " + (at + 1) : "Computer") + "</b><small>" +
+      "<b>" + (phone ? faced(phone, physical[at] ?? at) : kind === "person" ? "Player " + (at + 1) : "Computer") + "</b><small>" +
       (swapping ? orderDraft.selected === k ? "Moving" : orderDraft.selected < 0 ? "Move" : "Swap with" : phone ? "On their phone" : kind === "person" ? "Shares this screen" : last ? "Select to remove" : "Select to change") + "</small>";
     const face = "<i>" + (open ? "+" : piece) + "</i>" + words;
     return (open ? btn(face, next, "seat open") : placeCard(k, face, swapping || phone ? () => pickPlace(k) : next, "seat " + kind))
