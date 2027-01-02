@@ -51,11 +51,16 @@ const people = [2,6,4,4,4,1,1,4,8];
     await tv.waitForFunction(() => s.match.phase === "buy", null, { timeout:20000 });
     console.log("Lost Wi-Fi on the TV passed");
     // So does a phone, just before its owner presses something.
+    await hands[0].phone.locator("#pad").getByRole("button", { name:/^Buy/ }).waitFor({ timeout:30000 });
     await hands[0].context.setOffline(true);
     await hands[0].phone.waitForTimeout(3000);
+    // The press counts as soon as the network is back, even before the phone has caught up with the TV.
+    await hands[0].context.route(/\/state\?/, route => route.abort());
     await hands[0].context.setOffline(false);
+    await hands[0].phone.getByText("Reconnecting…").first().waitFor({ state:"attached" });
     await hands[0].phone.locator("#pad").getByRole("button", { name:/^Buy/ }).click({ timeout:30000 });
     await tv.waitForFunction(() => s.match.deeds[5].owner === 0, null, { timeout:20000 });
+    await hands[0].context.unroute(/\/state\?/);
     console.log("Lost Wi-Fi on a phone passed");
 
     // Asleep: the page is frozen and nothing in it runs. Awake: the phones are heard again.

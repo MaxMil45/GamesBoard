@@ -87,9 +87,12 @@ function sea() {
     }
   });
 
+  let cutShort = null; // finishes a shot whose picture stopped halfway
   function fallback() {
+    const ending = cutShort;
     table?.dispose();
     table = null;
+    if (ending) return ending();
     busy = false;
     GamesBoardCover.setBusy(false);
     if (s === session) render();
@@ -206,6 +209,7 @@ function sea() {
       render();
       const started = performance.now();
       const finish = () => {
+        cutShort = null;
         busy = false;
         GamesBoardCover.setBusy(false);
         if (s !== session) return;
@@ -224,13 +228,21 @@ function sea() {
         }
       };
       // A bomb lands square by square, quicker after the first.
+      let landed = 0;
+      // The result is still called out and told when the flat board takes over in the middle of it.
+      cutShort = () => {
+        const left = shots.slice(landed), best = left.find(shot => shot.result === "sunk") || left.find(shot => shot.result === "hit") || left[0];
+        if (best) land(best);
+        else if (!shots.length && !landed) ping();
+        finish();
+      };
       const next = k => {
-        if (s !== session) return;
+        if (s !== session || !cutShort) return;
         if (k >= shots.length) return finish();
-        table.playShot(shots[k], g, () => land(shots[k]), () => (k + 1 < shots.length ? setTimeout(next, 0, k + 1) : finish()), k > 0);
+        table.playShot(shots[k], g, () => { landed = k + 1; land(shots[k]); }, () => (k + 1 < shots.length ? setTimeout(next, 0, k + 1) : finish()), k > 0);
       };
       if (shots.length) next(0);
-      else table.playPing(special, ping, finish);
+      else table.playPing(special, () => { landed = 1; ping(); }, finish);
     } else {
       if (shots.length) land(shots.find(shot => shot.result === "sunk") || shots.find(shot => shot.result === "hit") || shots[0]);
       else if (special) ping();

@@ -9,6 +9,7 @@ const { join } = require("node:path");
   const browser = await chromium.launch({ channel:"msedge", args:["--enable-unsafe-swiftshader"] });
   try {
     const page = await browser.newPage({ viewport:{ width:1920, height:1080 } }), errors = [];
+    page.setDefaultTimeout(60000);   // Without a graphics chip, one drawing of a table can take seconds.
     page.on("pageerror", e => errors.push(e.message));
     const shot = name => process.env.GAMESBOARD_CAPTURES && page.screenshot({ path:join(process.env.GAMESBOARD_CAPTURES, name + ".png") });
     await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
@@ -101,8 +102,15 @@ const { join } = require("node:path");
       g = F.apply(g, { type:"shuffle", fleet:F.randomFleet(Math.random) }).state;
       s = { ...s, match:F.apply(g, { type:"ready" }).state };
       sea();
+      // Notes each big call as it appears, as a slow machine can show one and take it down between two looks.
+      window.called = [];
+      new MutationObserver(() => document.querySelectorAll(".callout").forEach(x => { if (called.at(-1) !== x.textContent) called.push(x.textContent); }))
+        .observe(document.body, { childList:true, subtree:true, characterData:true });
       return s.match.sides[1].ships[4].cells[0];
     });
+    const calls = text => page.waitForFunction(text => called.some(x => x.includes(text)), text);
+    const ready = () => page.waitForFunction(() => { const c = document.querySelector(".bf-scene canvas"); return c && !("warming" in c.dataset) && getComputedStyle(c).opacity === "1"; });
+    await ready();
     await page.waitForTimeout(300);
     // Click and look in one step, or a slow machine lands the shell in between.
     const [text, marks] = await page.evaluate(cell => {
@@ -111,16 +119,44 @@ const { join } = require("node:path");
     }, cell);
     assert.doesNotMatch(text, /Hit/);
     assert.equal(marks, 0);
-    await page.locator(".callout").getByText("Hit!").waitFor();
+    await calls("Hit!");
     await shot("hit");
     await page.locator('[data-cell="' + cell + '"].hit').waitFor();
     // Two shots later the ship goes down with its name called.
     await page.evaluate(() => { s.match = { ...s.match, current:0 }; sea(); });
+    await ready();
     await page.waitForTimeout(300);
     await page.locator('[data-cell="' + (await page.evaluate(() => s.match.sides[1].ships[4].cells[1])) + '"]').click();
-    await page.locator(".callout").getByText("You got the Destroyer").waitFor();
+    await calls("You got the Destroyer");
     await page.waitForTimeout(500);
     await shot("sunk");
+
+    // A screen that cannot keep up goes to the flat board, even with a shell in the air. The shot still counts out loud,
+    // and a winning one still brings up the result.
+    for (const winning of [false, true]) {
+      const target = await page.evaluate(winning => {
+        intro(6);
+        start(1);
+        const F = GamesBoardFleet;
+        let g = F.create({ mode:"ai", level:0, starter:0, random:Math.random });
+        g = F.apply(g, { type:"shuffle", fleet:F.randomFleet(Math.random) }).state;
+        g = F.apply(g, { type:"ready" }).state;
+        const cells = g.sides[1].ships.flatMap(ship => ship.cells);
+        if (winning) while (cells.length > 1) g = { ...F.apply(g, { type:"fire", cell:cells.shift() }).state, current:0 };
+        s = { ...s, match:g };
+        sea();
+        return cells[0];
+      }, winning);
+      await ready();
+      await page.waitForTimeout(300);
+      await page.evaluate(cell => {
+        called.length = 0;
+        document.querySelector('[data-cell="' + cell + '"]').click();
+        setTimeout(() => document.querySelector(".bf-scene canvas").dispatchEvent(new Event("webglcontextlost")), 300);
+      }, target);
+      await calls(winning ? "You got the" : "Hit!");
+      if (winning) await page.locator(".result").waitFor();
+    }
 
     // A settled table is redrawn in finer detail than a moving one, and then left alone.
     // Automatic leaves the finer detail out on a slow machine, such as one without a graphics chip, so ask for High.

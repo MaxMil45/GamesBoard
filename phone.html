@@ -332,7 +332,7 @@
   const buzz = pattern => { if (el("buzz").checked) navigator.vibrate?.(pattern); };
   let badge = Number(localStorage.getItem("gamesboard-badge") ?? Math.floor(Math.random() * 6)) || 0;
   let wanted = mySeat, taken = {}, shownNames = [], held = [], blocked = [], sides = [], lobbyLoaded = false, eager = false, chosen = false;
-  let joined = -1, last = "", busy = false, polling, queue = Promise.resolve(), seatSig = "", beating = false, beatAgain = false;
+  let joined = -1, last = "", drawn = "", busy = false, polling, queue = Promise.resolve(), seatSig = "", beating = false, beatAgain = false;
   const withTimeout = (ms = 6000) => typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
   const badges = ["🦊","🐼","🐸","🐯","🐳","🦉"];
   const myName = () => nameInput.value.trim() || "Player " + (wanted || mySeat || 1);
@@ -1176,7 +1176,7 @@
     drawWhose(data.headline ? null : whose);
     drawBeat(data.beat, data.age || 0, whose);
     if (last && data.seat === n && n && !data.dashboard?.sale && !["trivial","fleet","isles","know","faces","codewords","road","mafia","quiz"].includes(data.dashboard?.kind)) buzz(35);
-    last = data.id;
+    last = drawn = data.id;
     sides = Array.isArray(data.sides) ? data.sides : [];
     shownNames = Array.isArray(data.names) ? data.names : [];
     identity();
@@ -1331,13 +1331,14 @@
         }
       }
       const sendMove = async () => {
-        if (busy || joined !== n || data.id !== last) return;
+        // Checked against the page on show, as losing the network forgets `last` while these buttons are still there.
+        if (busy || joined !== n || data.id !== drawn) return;
         busy = true;
         try {
           const res = await request("moves", {id:data.id, i:c.i, seat:n});
-          if (!res.ok && last === data.id) msg.textContent = "Move unavailable · check the TV";
+          if (!res.ok && drawn === data.id) (msg.hidden ? statusNote : msg).textContent = "Move unavailable · check the TV";
         } catch {
-          msg.textContent = "Connection interrupted · check the TV";
+          (msg.hidden ? statusNote : msg).textContent = "Connection interrupted · check the TV";
         } finally {
           busy = false;
         }
