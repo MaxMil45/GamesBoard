@@ -80,7 +80,11 @@ server.stderr.pipe(process.stderr);
     await phone.locator(".road .life-card").filter({hasText:/£[\d,]+ every Pay Day/}).first().waitFor();
     await capture(phone, "classic-jobs");
     await phone.locator(".road .life-card").first().click();
-    await tv.waitForFunction(() => s.match.phase === "spin" && s.match.players[0].career !== null);
+    await tv.waitForFunction(() => s.match.phase === "spin" && s.match.players[0].career !== null).catch(async error => {
+      // This once stalled on a slow machine, so say what both screens showed.
+      console.error(await tv.evaluate(() => [s.match.phase, s.step, GamesBoardBeat.holding(s), isCovered(0)]), (await phone.locator("body").innerText()).slice(0, 300));
+      throw error;
+    });
 
     // Set out the middle of a match, with cash to spend.
     await tv.evaluate(() => {
@@ -127,8 +131,9 @@ server.stderr.pipe(process.stderr);
 
     // The busiest screens still show every button and every team: a house to buy, the whole shop, and four full cards.
     const middle = await tv.evaluate(() => structuredClone(s.match));
-    for (const [width, height] of [[1920,1080], [1366,768]]) {
+    for (const [width, height, level] of [[1920,1080,"Automatic"], [1366,768,"Automatic"], [1366,768,"TV"]]) {
       await tv.setViewportSize({width, height});
+      await tv.evaluate(level => GamesBoardQuality.choose(level), level);
       for (const scene of ["house", "shop", "lawsuit", "swap", "career", "wager", "night", "sell", "fork", "retire", "study", "game", "jobs", "good", "bad"]) {
         const cut = await tv.evaluate(scene => {
           const R = GamesBoardRoad, take = (deck, id) => m.decks[deck].splice(m.decks[deck].indexOf(id), 1)[0];
@@ -192,7 +197,7 @@ server.stderr.pipe(process.stderr);
           }
           return out;
         }, scene);
-        await capture(tv, "classic-full-" + scene + "-" + height);
+        await capture(tv, "classic-full-" + scene + "-" + height + "-" + level);
         // The phone shows the same choice, with nothing unfinished on it and nothing off the side.
         if (height === 1080) {
           const heading = {house:"Buy a house", shop:"Spin again!", lawsuit:"Who will you sue?", swap:"Swap jobs?", career:"Pick a career", wager:"Spin to win",
@@ -216,10 +221,11 @@ server.stderr.pipe(process.stderr);
           await screen.getByText(label, {exact:screen === phone}).first().click();
           await tv.waitForFunction(phase => s.match.phase !== phase, scene);
         }
-        if (cut.length) crowded.push(scene + " at " + height + ": " + cut.join(", "));
+        if (cut.length) crowded.push(scene + " at " + height + " " + level + ": " + cut.join(", "));
       }
     }
     assert.deepEqual(crowded, []);
+    await tv.evaluate(() => GamesBoardQuality.choose("Automatic"));
     await tv.setViewportSize({width:1920, height:1080});
     await tv.evaluate(m => { teams = 2; s = {match:m, step:30, randomState:5}; life(); }, middle);
 

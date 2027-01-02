@@ -508,7 +508,8 @@ function placeTools(changes = false) {
 // Dragging with a mouse or a finger. A press that hardly moves is still an ordinary press.
 let dragged = false;
 addEventListener("click", e => {
-  if (!dragged) return;
+  // A remote or keyboard press has no detail, and never ends a drag.
+  if (!dragged || !e.detail) return;
   dragged = false;
   if (e.target.closest?.(".setup")) {
     e.stopPropagation();

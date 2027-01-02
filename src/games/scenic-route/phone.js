@@ -280,6 +280,8 @@ const roadPhone = (() => {
       key = fresh;
       sent = false;
       d = next;
+      // Once the TV has this answer, or the game is over, forget it, so the next game starts unanswered.
+      if (d.game?.mine !== null) answered = null;
       R = GamesBoardRoads.use(d.edition);
       const mine = v => v && !v.busy && (v.game ? v.game.mine === null : v.current === v.seat);
       const had = before?.seat === d.seat ? before.players[d.seat].kids : d.players[d.seat].kids, now = d.players[d.seat].kids;

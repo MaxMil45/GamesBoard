@@ -604,7 +604,15 @@ async function testRoadOfLife(browser, run) {
     await room.resend(act);
     await room.resend(act);
     room.check("interrupted move still counted once after replay", (await samStepCount()) === 1, await samStepCount());
-    const finished = await playUntil(() => room.tv.evaluate(() => !!s.completed), [sam, ben], 480000);
+    // Slow machines need longer for a whole match, so a stuck game is one with no move for 90 seconds.
+    let moves = 0, movedAt = Date.now(), stuck = false;
+    await playUntil(async () => {
+      const now = await room.tv.evaluate(() => ({ moves: window.rlMoves.length, done: !!s.completed }));
+      if (now.moves !== moves) [moves, movedAt] = [now.moves, Date.now()];
+      stuck = !now.done && Date.now() - movedAt > 90000;
+      return now.done || stuck;
+    }, [sam, ben], 900000);
+    const finished = await room.tv.evaluate(() => !!s.completed);
     room.check("match played to retirement end", finished, await room.tv.evaluate(() => ({ round: s.match.round, phase: s.match.phase, moves: window.rlMoves.length })));
     await room.oneOwner("after match");
     await room.agree("Road of Life end");

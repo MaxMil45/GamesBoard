@@ -211,6 +211,13 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 .rl-left .rl-panel { overflow: visible; }
 .rl-player { font-size: .93em; }
 .rl-right { justify-content: flex-start; }
+/* With a TV's larger words, four teams need the whole side. What a loan costs is on the phones and in the rules. */
+.tv-level .rl-full { padding-block: .6em; }
+.tv-level .rl-full .rl-bank { display: none; }
+.tv-level .rl-full .rl-player { margin-top: .3em; padding-block: .25em; line-height: 1.22; }
+.tv-level .rl-full .rl-crew { margin-top: .2em; }
+.tv-level .rl-right { gap: .5em; }
+.tv-level .rl-right .rl-panel { padding-block: .6em; }
 
 /* The current place, and what the car meets on the way: numbers, places, wages, cards and big days. */
 .rl-place { display: inline-block; margin-top: .7em; padding: .3em .8em; border-radius: 2em; background: var(--place); color: #fff; font-weight: 800; font-size: .85em; }

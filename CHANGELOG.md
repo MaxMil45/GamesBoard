@@ -10,6 +10,7 @@
 - **Names in Codewords.** Switch Names on to deal people's names among the words and allow them as clues.
 - **Codewords checks clues against a dictionary**, comes in Easy, Normal and Hard, and can play with a timer or 36 words.
 - **A close-up view** makes boards and writing bigger on a TV across the room.
+- **The Road of Life fits four teams on a TV.** With the larger words a TV uses, the last team no longer runs off the bottom. A phone also forgets its last round game answer, so the next game never opens already answered.
 - **Tidier screens.** Long setup and How to play pages shrink until they fit, callouts stay off the Codewords scoreboard, and the busiest part of the Risky Isles map has more room.
 
 ## Real words and familiar faces

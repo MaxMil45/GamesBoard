@@ -520,7 +520,7 @@ function life() {
         </section>
       </aside>
       <aside class="rl-left">
-        <section class="rl-panel">
+        <section class="rl-panel${told.players.length > 3 ? " rl-full" : ""}">
           <div class="rl-label">Teams</div>
           ${told.players.map(ledger).join("")}
           <div class="rl-bank">Loans are ${money(R.loanUnit)} each and repaid at ${money(R.loanRepay)}.${classic ? " A job’s number is lucky: rivals who spin it pay its owner " + money(R.luckyPays) + "." : ""}${life ? " Every " + money(R.points.wealth) + " is 1 point." : ""}</div>
