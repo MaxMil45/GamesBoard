@@ -275,7 +275,7 @@ relay.stderr.pipe(process.stderr);
       await agree("the end", [sam, ben], await tv.evaluate(() => s.match.result.winner));
       await picture(tv, "cover-5-finished-tv");
       const views = onlyOwn("You Know", all, (mine, seat, state) => {
-        const extra = Object.keys(mine).filter(k => !["kind","seat","rules","pending","jumps","mayKeep","hit","tick","phase","current","dir","color","exposed","round","target","result","top","hand","drawn","canCall","called","news","count","event","shown","doubt","players"].includes(k));
+        const extra = Object.keys(mine).filter(k => !["kind","seat","rules","pending","jumps","mayKeep","hit","tick","phase","current","dir","color","exposed","round","target","result","top","hand","drawn","canCall","called","news","count","event","shown","doubt","players","whose"].includes(k));
         if (extra.length) return extra;
         if (state.covered.includes(seat + 1)) return "a covered seat's page";
         if (mine.drawn !== null && (mine.current !== seat || !mine.hand.includes(mine.drawn))) return "a drawn card";
@@ -378,7 +378,7 @@ relay.stderr.pipe(process.stderr);
       await oneOwner("after the match", claims);
       await picture(tv, "wait-5-finished-tv");
       const views = onlyOwn("Guess Which", all, (mine, seat) => {
-        const extra = Object.keys(mine).filter(k => !["kind","mark","busy","pack","solo","phase","seat","current","actor","names","round","bestOf","scores","secret","photos","flipped","left","asked","ideas","pending","last","hint","guess","reply","finish"].includes(k));
+        const extra = Object.keys(mine).filter(k => !["kind","mark","busy","pack","solo","phase","seat","current","actor","names","round","bestOf","scores","secret","photos","flipped","left","asked","ideas","pending","last","hint","guess","reply","finish","whose"].includes(k));
         if (extra.length) return extra;
         return mine.secret !== secrets[seat] && "a mystery face" || mine.guess && "the answer before the end";
       });

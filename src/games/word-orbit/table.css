@@ -70,6 +70,19 @@ main.has-cw-scene > footer {
   touch-action: auto;
 }
 
+/* The edge of the room glows in the colour of the team that is playing. */
+.cw-scene::after {
+  content: "";
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 1;
+  border-top: 0.4em solid var(--turn);
+  box-shadow: inset 0 0 9vw var(--turn);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.cw-round { padding: 0.15em 0.7em; border-radius: 99px; background: #ffe39c; color: #14272e; }
+
 /* Turn banner centered along the top of the stage */
 .cw-banner {
   position: absolute;
@@ -102,6 +115,8 @@ main.has-cw-scene > footer {
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
+.cw-clock { min-width: 3.6em; color: #ffe39c; font-variant-numeric: tabular-nums; text-align: right; }
+.cw-clock.soon { color: #ff8f86; }
 .cw-banner.cw-banner-peek {
   border-color: #ffcf5c;
   background: #33200ef2;
@@ -235,7 +250,7 @@ main.has-cw-scene > footer {
 }
 .cw-mini-key {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--cols, 5), 1fr);
   gap: 0.22em;
   padding: 0.35em;
   background: #081018;
@@ -352,7 +367,7 @@ main.has-cw-scene > footer {
 /* Compact 5x5 card picker inside right panel for D-pad, keyboard & phone broadcast */
 .cw-card-picker {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
   gap: 0.24em;
   margin-top: 0.55em;
 }
@@ -366,6 +381,11 @@ main.has-cw-scene > footer {
   line-height: 1.1;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.cw-scene .cw-card-picker.many button {
+  padding: 0.3em 0.08em;
+  min-height: 2.7em;
+  font-size: 0.54em;
 }
 .cw-scene .cw-card-picker button.cw-rev-0 {
   background: #7b221e;
@@ -457,7 +477,7 @@ main.has-cw-scene > footer {
 }
 .cw-result-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
   gap: 0.35em;
   margin-top: 0.65em;
 }
@@ -523,7 +543,7 @@ main.has-cw-scene > footer {
   }
 }
 
-.cw-themes.yk-house { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cw-themes.yk-house { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .setup .cw-themes button { font-size: 0.95em; }
 .cw-themes i { font-style: normal; margin-right: 0.35em; }
 .setup .cw-about { margin: 0.5em 0; font-size: 1em; }

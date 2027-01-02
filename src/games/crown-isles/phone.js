@@ -313,7 +313,7 @@ const islesPhone = (() => {
   function page() {
     if (d.out) return ["Your armies are gone", "Thanks for playing.", [], []];
     if (d.event) return [d.event.title, d.event.text, d.event.lands, []];
-    if (d.busy) return ["Dice are rolling", name(d.battle[0]) + " → " + name(d.battle[1]), d.battle, [duel(...d.battle)]];
+    if (d.busy && d.battle.length) return [d.attacked ? "You’re under attack!" : "Dice are rolling", name(d.battle[0]) + " → " + name(d.battle[1]), d.battle, [duel(...d.battle)]];
     if (!d.mine) return waiting();
     if (d.phase === "claim") {
       const open = C.open(g), near = i => lands[i].neighbours.filter(j => g.owners[j] === d.seat).length;
@@ -337,9 +337,11 @@ const islesPhone = (() => {
   }
   function waiting() {
     if (d.phase === "setup") return ["Armies placed", "Waiting for " + d.waiting.join(" and ") + ".", [], []];
-    const word = { claim:" is choosing a country", reinforce:" is placing armies", attack:" is attacking", defend:" is attacking", advance:" took " + (d.battle.length ? name(d.battle[1]) : "a land"), fortify:" may move armies" }[d.phase];
+    const me = d.seat === d.current;
+    if (me && d.phase === "defend") return ["You attack " + name(d.battle[1]), d.names[g.owners[d.battle[1]]] + " chooses how many dice to roll.", d.battle, [duel(...d.battle)]];
+    const word = { claim:" is choosing a country", reinforce:" is placing armies", attack:" is attacking", defend:" is attacking", advance:(d.battle.length ? " took " + name(d.battle[1]) : " is attacking"), fortify:" may move armies" }[d.phase];
     const shown = d.battle.length ? d.battle : d.aim;
-    return [d.names[d.current] + word, d.news, shown, [shown.length > 1 ? duel(...shown) : null, rolled()]];
+    return [d.names[d.current] + word, d.news, shown, [d.attacked ? make("p", "struck", "⚔ You were attacked") : null, shown.length > 1 ? duel(...shown) : null, rolled()]];
   }
   function placePage() {
     const left = budget(), last = draft.at(-1), set = d.phase === "setup";
@@ -389,7 +391,7 @@ const islesPhone = (() => {
         buzz(12);
         draw();
       }, !trading);
-      b.replaceChildren(make("b", "", icons[card.suit]), card.territory === undefined ? "Wild" : name(card.territory));
+      b.replaceChildren(make("b", "", icons[card.suit]), card.territory === undefined ? "Wild" : name(card.territory), ...(card.territory === undefined ? [] : [make("small", "", (C.continents.find(c => c.ids.includes(card.territory)) || {}).name || "")]));
       b.setAttribute("aria-pressed", cards.includes(i));
       return b;
     }));
@@ -399,6 +401,17 @@ const islesPhone = (() => {
     const help = !d.hand.length ? "Take a land on your turn to draw one." : !trading ? "Only you can see these." :
       C.sets(d.hand).length ? "You have a set: three alike, or one of each. Tap three to trade for " + d.tradeValue + " armies." : "No set yet. You need three alike, or one of each.";
     return [make("div", "label", "Your cards"), box, make("p", "hint", help), make("div", "orders", ...trades)];
+  }
+  // The secret mission stays covered until its owner asks, because people sit close together.
+  let told = false;
+  function missionBox() {
+    const m = d.mission;
+    if (!m || d.out) return [];
+    const show = button(told ? "Hide it" : "Show my mission", "", () => { told = !told; draw(); });
+    show.setAttribute("aria-expanded", told);
+    const bar = make("div", "chance", make("i"), make("b", "", m.progress));
+    bar.style.setProperty("--win", Math.round(m.done * 100) + "%");
+    return [make("div", "label", "Your secret mission"), make("div", "mission", ...(told ? [make("p", "", m.text), bar, ...(m.lands.length ? [button("See it on the map", "", () => { look(m.lands, "mission" + d.step); paint(); canvas.scrollIntoView({ block:"center" }); })] : [])] : []), show)];
   }
   function ledger() {
     return [make("div", "label", "Round " + d.round + (d.limit ? " of " + d.limit : "")), ...d.players.map((p, i) => {
@@ -411,7 +424,7 @@ const islesPhone = (() => {
   function draw() {
     const [title, hint, shown, controls] = page();
     root.classList.toggle("alarm", d.mine && d.phase === "defend");
-    const [phase, tint] = PHASES[d.phase] || [];
+    const [phase, tint] = d.phase === "defend" && !d.mine ? ["⚔ Attack", PHASES.attack[1]] : PHASES[d.phase] || [];
     root.style.setProperty("--tint", tint || "#fff");
     const who = d.mine ? "Your move" : d.phase === "setup" ? "Everyone" : d.names[d.current], at = STEPS.findIndex(list => list.includes(d.phase));
     const strip = at < 0 ? make("div", "phase", make("b", "", phase || ""), make("span", "", who)) :
@@ -420,11 +433,11 @@ const islesPhone = (() => {
         step.style.setProperty("--tint", PHASES[key][1]);
         if (n === at) step.setAttribute("aria-current", "step");
         return step;
-      })), make("div", "label", who));
+      })), d.mine ? make("div", "label", who) : "");
     head.replaceChildren(...(phase && !d.out ? [strip] : []), make("h2", "", title), make("p", "hint", hint));
     whole.disabled = false;
     orders.replaceChildren(...controls.filter(Boolean));
-    rest.replaceChildren(...handBox(), ...ledger());
+    rest.replaceChildren(...missionBox(), ...handBox(), ...ledger());
     look(shown, shown.join() || "world");
     paint();
   }

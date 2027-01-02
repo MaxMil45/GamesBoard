@@ -7,6 +7,8 @@ GamesBoardTable.createScene = function (onLost, framing = {}) {
   // Every game answers null with its flat board.
   if (GamesBoardQuality.flat()) return null;
   const T = TableThree, tv = GamesBoardQuality.tv();
+  // With "Close-up view" on, a game frames its table closer (framing.big) between slimmer panels: see big-board.css.
+  if (framing.big && document.body.classList.contains("big-board") && innerWidth > innerHeight * 4 / 3) framing = { ...framing, ...framing.big };
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { antialias: true, alpha: !!framing.alpha });
   if (!context) return null;

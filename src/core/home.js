@@ -321,14 +321,18 @@ function paintSeats() {
   header.append(strip);
 }
 // Everyone with a seat in the room, by seat. A phone that has gone to sleep keeps its seat.
-let seatNames = [];
+let seatNames = [], seatClaims = [];
 const roomNames = () => Array.from({ length:Math.max(phoneNames.length, seatNames.length) }, (_, k) => phoneNames[k] || seatNames[k] || "");
 function seatsChanged(players, seats) {
   const before = JSON.stringify(lobbyPlayers) + seatNames, named = phoneNames.join();
   lobbyPlayers = players;
   if (seats) {
     seatNames = [];
-    for (const { seat, name } of seats) seatNames[seat - 1] = seatName(name);
+    seatClaims = [];
+    for (const { seat, name, claim } of seats) {
+      seatNames[seat - 1] = seatName(name);
+      seatClaims[seat - 1] = claim;
+    }
   }
   phoneNames = [];
   for (const [seat, p] of Object.entries(players)) {
@@ -392,15 +396,197 @@ function roadSetup() {
     intro(3);
   }));
 }
-// Phones that can play at once. Codewords has six seats for its two teams.
-const phoneRoom = i => i === 0 ? 6 : seatPlans[i] ? mostSeats[i] : Math.max(...lineUps[i].map(([, n]) => n));
+// Phones that can play at once. Codewords has six seats for each of its two teams.
+const phoneRoom = i => i === 0 ? CODEWORDS_SEATS : seatPlans[i] ? mostSeats[i] : Math.max(...lineUps[i].map(([, n]) => n));
 // The players in seat order. Trivial Chase and Guess Which have no computer to play an empty seat, so there everyone
 // moves down to fill it. The other games do that only when a seat is beyond the last one they have.
 function tableNames(i, room = phoneRoom(i)) {
   const names = roomNames();
   return [1, 5].includes(i) || names.length > room ? names.filter(Boolean) : names;
 }
+// Who sits where, arranged on the setup page by dragging people between columns. The draft is local to setup: the relay and
+// existing saves stay untouched until Start. `order` holds, for every place, who sits there: an index into `ids`, or -1.
+// In Codewords with phones, the even places are Team 1 and the odd ones Team 2. Places from `count` on are only watching.
+const CODEWORDS_SEATS = 12;
+let orderDraft = null;
+function draftOrder(i, count, bots = [], empty = []) {
+  const names = tableNames(i), room = roomNames(), sides = i === 0 && count === 2 && names.some(Boolean);
+  const size = sides ? CODEWORDS_SEATS : Math.max(count, names.length);
+  const claims = names.length === room.length ? seatClaims : seatClaims.filter((_, k) => room[k]);
+  const ids = Array.from({ length:size }, (_, k) => names[k] ? "phone:" + (claims[k] || names[k]) : sides || k >= count ? "" : "seat:" + k);
+  const signature = JSON.stringify([i, count, ids, names, bots, empty]), before = orderDraft;
+  if (before?.signature === signature) return;
+  const initial = ids.map((id, k) => id ? k : -1);
+  let order = [...initial];
+  // Somebody joined, left or changed seat: everyone who was already placed stays where they were put.
+  if (before?.i === i && before.sides === sides && orderChanged()) {
+    const left = new Set(initial.filter(k => k >= 0));
+    order = Array(size).fill(-1);
+    before.order.forEach((old, k) => {
+      const now = old < 0 || k >= size ? -1 : ids.indexOf(before.ids[old]);
+      if (!left.has(now) || sides && now !== old) return;
+      order[k] = now;
+      left.delete(now);
+    });
+    for (const old of left) {
+      const free = sides && !before.ids.includes(ids[old]) ? smallerSide(order) : order[old] < 0 ? old : order.indexOf(-1);
+      order[free] = old;
+    }
+    // Nobody watches while a place in the match is empty.
+    if (!sides) for (let k = 0; k < count; k++) if (order[k] < 0) {
+      const from = order.findLastIndex(old => old >= 0);
+      [order[k], order[from]] = [order[from], -1];
+    }
+  }
+  orderDraft = { i, count, signature, ids, initial, order, sides, selected:-1,
+    phone:old => Boolean(names[old]), name:old => names[old] ? faced(names[old], old) :
+      bots.includes(old) || empty.includes(old) ? "Computer" : (i > 6 ? "Player " : "Team ") + (old + 1) };
+}
+const orderChanged = () => orderDraft.order.some((old, k) => old !== orderDraft.initial[k]);
+const sidePlaces = team => Array.from({ length:CODEWORDS_SEATS / 2 }, (_, k) => k * 2 + team);
+const smallerSide = order => {
+  const free = [0, 1].map(team => sidePlaces(team).filter(k => order[k] < 0));
+  return free[1].length > free[0].length ? free[1][0] : free[0][0];
+};
+function arrange(order) {
+  orderDraft.order = order;
+  orderDraft.selected = -1;
+  intro(orderDraft.i);
+}
+function swapPlaces(a, b) {
+  const order = [...orderDraft.order];
+  [order[a], order[b]] = [order[b], order[a]];
+  arrange(order);
+}
+// Moves a player to the end of the other team. Six phones fit in each.
+function joinSide(from, team) {
+  const free = sidePlaces(team).find(k => orderDraft.order[k] < 0);
+  if (from % 2 !== team && free !== undefined) swapPlaces(from, free);
+  else intro(orderDraft.i);
+}
+function mixPlaces() {
+  const { order, count, sides } = orderDraft, people = shuffle(order.filter(old => old >= 0));
+  if (!sides) return arrange(order.map((_, k) => people[k] ?? -1));
+  // Two even teams. With an odd number, the extra player lands on either one.
+  const first = Math.floor(gameRandom() * 2), mixed = Array(order.length).fill(-1);
+  people.forEach((old, k) => mixed[k - k % 2 + (k + first) % 2] = old);
+  arrange(mixed);
+}
+// With a remote or keyboard: choose one person, then whoever they swap with. In two teams one press moves them across.
+function pickPlace(k) {
+  const { sides, selected, i } = orderDraft;
+  if (sides) return joinSide(k, 1 - k % 2);
+  if (selected >= 0 && selected !== k) return swapPlaces(selected, k);
+  orderDraft.selected = selected === k ? -1 : k;
+  intro(i);
+}
+const placeCard = (k, label, go = () => pickPlace(k), kind = "") => btn(label, go, "place-card " + kind + (orderDraft.selected === k ? " picked" : ""))
+  .replace("<button", '<button data-place="' + k + '" aria-pressed="' + (orderDraft.selected === k) + '"');
+// The columns: one for each team, and one for anybody without a seat in this match.
+function teamColumns() {
+  const { order, count, sides, phone, name } = orderDraft, colors = GamesBoardParty.seats;
+  // With no phones in the room, everybody is on this screen and nobody needs telling.
+  const phones = order.some(old => old >= 0 && phone(old));
+  const who = k => "<b>" + name(order[k]) + "</b>" + (phone(order[k]) || !phones && name(order[k]) !== "Computer" ? "" : "<small>" + (name(order[k]) === "Computer" ? "No phone here" : "On this screen") + "</small>");
+  const column = (title, color, places, drop, none = "") => '<div class="team-column" data-drop="' + drop + '" style="--team:' + color + '"><h3>' + title + "</h3>" +
+    (places.map(k => placeCard(k, who(k))).join("") || "<p>" + none + "</p>") + "</div>";
+  const watching = order.flatMap((old, k) => !sides && k >= count && old >= 0 ? [k] : []);
+  const columns = sides ? CodewordsData.teams.map((team, t) => column(team.symbol + " Team " + (t + 1), team.color, sidePlaces(t).filter(k => order[k] >= 0), t,
+    "Team " + (t + 1) + " has no phone yet. Drag somebody here, or play this team on the TV.")) :
+    Array.from({ length:count }, (_, k) => column(k + 1, colors[k % 10], [k], k));
+  if (watching.length) columns.push(column("👀 Watching", "#7f979c", watching, watching[0]));
+  return '<div class="team-columns' + (sides || columns.length > 4 ? "" : " in-line") + '" style="--n:' + columns.length + '">' + columns.join("") + "</div>";
+}
+// Beside the heading above the places. Where a press on a place changes who plays there, moving needs a button of its own.
+function placeTools(changes = false) {
+  const { order, sides, selected } = orderDraft;
+  if (order.filter(old => old >= 0).length < 2) return "";
+  return '<div class="row place-tools">' + btn("🎲 Shuffle", mixPlaces, "place-mix") + (orderChanged() ? btn("Put back", () => arrange([...orderDraft.initial]), "place-reset") : "") +
+    (changes ? btn(selected !== -1 ? "Cancel" : "Swap seats", () => { orderDraft.selected = selected === -1 ? -2 : -1; intro(orderDraft.i); }, "place-swap") : "") +
+    "<small>" + (selected === -2 ? "Now select who to move." : selected >= 0 ? "Now select who to swap with." : sides ? "Drag people across, or select one to switch team." : "Drag one onto another to swap.") + "</small></div>";
+}
+// Dragging with a mouse or a finger. A press that hardly moves is still an ordinary press.
+let dragged = false;
+addEventListener("click", e => {
+  // A remote or keyboard press has no detail, and never ends a drag.
+  if (!dragged || !e.detail) return;
+  dragged = false;
+  if (e.target.closest?.(".setup")) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+}, true);
+addEventListener("pointerdown", e => {
+  const card = e.target.closest?.(".setup [data-place]"), draft = orderDraft;
+  dragged = false;
+  if (!card || e.button || !draft) return;
+  const signature = draft.signature, from = +card.dataset.place, { clientX:x, clientY:y, pointerId } = e, live = new AbortController();
+  let moving = false, target = null;
+  const aim = e => {
+    const over = document.elementFromPoint(e.clientX, e.clientY), next = over?.closest(".setup [data-place], .setup [data-drop]");
+    if (next === target) return;
+    target?.classList.remove("drop-here");
+    target = next && next !== card ? next : null;
+    target?.classList.add("drop-here");
+  };
+  const end = drop => e => {
+    if (e.pointerId !== pointerId) return;
+    live.abort();
+    if (!moving) return;
+    if (drop) aim(e);
+    dragged = drop;
+    setTimeout(() => { dragged = false; });
+    target?.classList.remove("drop-here");
+    card.classList.remove("dragging");
+    card.style.translate = "";
+    // Someone may have joined meanwhile, which draws the page again and can move people.
+    if (!drop || !target || !card.isConnected || orderDraft?.signature !== signature) return;
+    if (draft.sides) return joinSide(from, +(target.closest("[data-drop]").dataset.drop));
+    const to = +(target.dataset.place ?? target.dataset.drop);
+    if (to !== from) swapPlaces(from, to);
+  };
+  addEventListener("pointermove", e => {
+    if (e.pointerId !== pointerId || !moving && Math.hypot(e.clientX - x, e.clientY - y) < 8) return;
+    moving = true;
+    card.classList.add("dragging");
+    card.style.translate = e.clientX - x + "px " + (e.clientY - y) + "px";
+    aim(e);
+  }, { signal:live.signal });
+  addEventListener("pointerup", end(true), { signal:live.signal });
+  addEventListener("pointercancel", end(false), { signal:live.signal });
+});
+
 let closing = false;
+async function startOrdered(i, room, n, solo, bots = null, empty = []) {
+  if (closing) return;
+  const { order, sides } = orderDraft;
+  if (!orderChanged()) return begin(i, room, () => start(n, solo, bots, empty));
+  const names = roomNames();
+  const physical = names.map((name, k) => name ? k + 1 : 0);
+  const seats = tableNames(i).length === names.length ? physical : physical.filter(Boolean);
+  const arranged = order.map(old => seats[old] || 0);
+  if (host && names.some(Boolean)) {
+    closing = true;
+    try {
+      const response = await hostRequest("seats", JSON.stringify({ order:arranged, claims:seatClaims.filter(Boolean) }));
+      if (!response.ok) throw new Error("Line-up changed");
+      const [lobby, held] = await Promise.all([fetch("lobby", { cache:"no-store" }), hostRequest("seats")]);
+      seatsChanged((await lobby.json()).players, await held.json());
+    } catch {
+      orderDraft = null;
+      if (game === i && $.querySelector(".setup")) {
+        intro(i);
+        alert("Could not move everyone to their new places. Check the players and try again.");
+      }
+      return;
+    } finally {
+      closing = false;
+    }
+    if (game !== i || !$.querySelector(".setup")) return;
+  }
+  const moved = list => list && order.flatMap((old, k) => k < n && list.includes(old) ? [k] : []);
+  start(n, solo, moved(bots), moved(empty), sides ? null : order.slice(0, n));
+}
 async function begin(i, room, go) {
   if (closing) return;
   const names = roomNames(), gap = names.includes("");
@@ -428,16 +614,14 @@ function lineUp(i) {
     const seats = Math.min(Math.max(joined, 1), Math.max(...list.map(([, n]) => n)));
     const match = list.findIndex(([, n, solo]) => n === seats && (joined > 1 ? !solo : solo || n === 1 && i !== 0));
     const at = picked[i] ?? Math.max(0, match);
-    const [, n, solo] = list[at], room = i === 0 ? 6 : solo ? 1 : n;
+    const [, n, solo] = list[at], room = i === 0 ? CODEWORDS_SEATS : solo ? 1 : n;
     // Whoever picks a number of players is counting people who share this screen.
     const empty = picked[i] === undefined && GamesBoardCover.supported(i) ? [...names.keys()].filter(k => k < n && !names[k]) : [];
     const note = empty.length ? "<p>" + (empty.length > 1 ? "Seats " : "Seat ") + empty.map(k => k + 1).join(" and ") + (empty.length > 1 ? " are" : " is") +
       " empty, so the computer plays there. Somebody without a phone? Select " + list[at][0] + " and they play on this screen.</p>" : "";
-    const bare = i === 0 && n === 2 && names.some(Boolean) ? [0, 1].filter(team => !names.some((name, k) => name && k % 2 === team)) : [];
-    const warning = bare.length ? "<p>⚠️ Team " + (bare[0] + 1) + " has no phone yet. Seats " + (bare[0] ? "2, 4 and 6" : "1, 3 and 5") +
-      " are on Team " + (bare[0] + 1) + ". To change seat, tap Edit on your phone. Or play without a phone, on this screen.</p>" : "";
-    return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>" + note + warning,
-      begin:() => begin(i, room, () => start(n, !!solo, null, empty)) };
+    draftOrder(i, solo ? 1 : n, [], empty);
+    return { html:'<div class="choices">' + list.map(([label], k) => btn(label, () => { picked[i] = k; intro(i); }, k === at ? "on" : "")).join("") + "</div>" + (orderDraft.sides || orderDraft.ids.filter(Boolean).length > 1 && i !== 0 ? teamColumns() : "") + note,
+      begin:() => startOrdered(i, room, n, !!solo, null, empty) };
   }
   // Mafia is for people: once there are enough phones, the computers stay out unless somebody asks for them.
   const people = i === 8 && !picked[8] && joined >= fewestSeats[8];
@@ -445,26 +629,30 @@ function lineUp(i) {
   const plan = Array.from({ length: needed }, (_, k) => names[k] ? "person" : k < joined && !picked[i] ? "computer" : (seatPlans[i][k] || "person"));
   if (!plan.includes("person")) plan[0] = "person";
   const pieces = (i === 8 ? Array(10).fill("🏠") : ["✈️","⛵","🚂","🎈","🚲","🛹"]).slice(0, mostSeats[i]), colors = GamesBoardParty.seats;
+  const bots = plan.flatMap((kind, k) => kind === "computer" ? [k] : []);
+  draftOrder(i, plan.length, bots);
+  const swapping = orderDraft.selected !== -1;
+  // Each tile is a place at the table, and `at` is whoever has been put there.
   const tiles = pieces.map((piece, k) => {
     if (k > plan.length) return "";
-    const open = k === plan.length, phone = names[k], kind = plan[k];
-    const last = k === plan.length - 1 && k >= fewestSeats[i];
+    const open = k === plan.length, at = open ? k : orderDraft.order[k], phone = names[at], kind = at < plan.length ? plan[at] : "person";
+    const last = at === plan.length - 1 && at >= fewestSeats[i];
     const next = () => {
       picked[i] = true;
       if (open) seatPlans[i] = [...plan, "computer"];
-      else if (kind === "person" && !(plan.filter(x => x === "person").length === 1)) seatPlans[i] = plan.with(k, "computer");
+      else if (kind === "person" && !(plan.filter(x => x === "person").length === 1)) seatPlans[i] = plan.with(at, "computer");
       else if (kind === "computer" && last) seatPlans[i] = plan.slice(0, -1);
-      else seatPlans[i] = plan.with(k, "person");
+      else seatPlans[i] = plan.with(at, "person");
       intro(i);
     };
     const words = open ? "<b>Add a seat</b><small>Up to " + ({ 4:"four", 6:"six", 10:"ten" })[mostSeats[i]] + "</small>" :
-      "<b>" + (phone || (kind === "person" ? "Player " + (k + 1) : "Computer")) + "</b><small>" +
-      (phone ? "On their phone" : kind === "person" ? "Shares this screen" : last ? "Select to remove" : "Select to change") + "</small>";
-    return btn("<i>" + (open ? "+" : piece) + "</i>" + words, next, "seat " + (open ? "open" : kind), !!phone)
+      "<b>" + (phone ? faced(phone, at) : kind === "person" ? "Player " + (at + 1) : "Computer") + "</b><small>" +
+      (swapping ? orderDraft.selected === k ? "Moving" : orderDraft.selected < 0 ? "Move" : "Swap with" : phone ? "On their phone" : kind === "person" ? "Shares this screen" : last ? "Select to remove" : "Select to change") + "</small>";
+    const face = "<i>" + (open ? "+" : piece) + "</i>" + words;
+    return (open ? btn(face, next, "seat open") : placeCard(k, face, swapping || phone ? () => pickPlace(k) : next, "seat " + kind))
       .replace("<button", '<button style="--team:' + colors[k] + '"');
   }).join("");
-  const bots = plan.flatMap((kind, k) => kind === "computer" ? [k] : []);
-  return { html:'<div class="seats">' + tiles + "</div>", begin:() => begin(i, plan.length, () => start(plan.length, bots.length > 0, bots)) };
+  return { html:'<div class="seats">' + tiles + "</div>", changes:true, begin:() => startOrdered(i, plan.length, plan.length, bots.length > 0, bots) };
 }
 // The full cover. The Classic edition of The Road of Life has its own.
 const coverArt = i => GamesBoardBoxArt[i === 3 && globalThis.GamesBoardRoad?.edition === "classic" ? "3-classic" : i];
@@ -474,22 +662,33 @@ function intro(i) {
   // Changing an option redraws the page, so the remote stays on the button that was pressed.
   const buttons = () => [...$.querySelectorAll(".setup button")];
   const held = $.querySelector(".setup")?.dataset.game === String(i) ? buttons().indexOf(document.activeElement) : -1;
+  if (!$.querySelector(".setup")) orderDraft = null;
   selectedGame = game = i;
   s = {};
   actions = [];
-  const favourite = readData("favourites", []).includes(i), { html, begin } = lineUp(i);
+  const favourite = readData("favourites", []).includes(i), { html, begin, changes } = lineUp(i);
   const options = [() => orbitSettings(), () => quizSettings(), () => strategySetup(2), roadSetup, () => strategySetup(4), () => guessWhichSettings(), () => seaSetup(), () => knowSettings(), () => mafiaSettings()][i]();
   show('<section class="setup" data-game="' + i + '" style="--cover:url(' + coverArt(i) + ');--box:' + boxColors[i] + '"><div class="setup-card">' +
     '<div class="meta">' + playersLine(i) + "</div><h1>" + games[i][0] + "</h1><p>" + (typeof games[i][3] === "function" ? games[i][3]() : games[i][3]) + "</p>" +
-    "<h2>Who’s playing</h2>" + html + (options ? '<h2>Options</h2><div class="options">' + options + "</div>" : "") +
+    '<div class="setup-who"><h2>Who’s playing</h2>' + (html.includes("data-place") ? placeTools(changes) : "") + "</div>" + html + (options ? '<h2>Options</h2><div class="options">' + options + "</div>" : "") +
     '<div class="row setup-go">' + btn("Start game", begin, "primary setup-start") +
     btn(symbol("star") + (favourite ? " Favourite" : " Add favourite"), () => toggleFavourite(i)) + btn("⏱ Pace: " + GamesBoardBeat.names[GamesBoardBeat.pace()], () => {
       GamesBoardBeat.choose(GamesBoardBeat.pace() + 1);
       intro(i);
-    }, "setup-pace").replace("<button", '<button title="' + GamesBoardBeat.about[GamesBoardBeat.pace()] + '"') + "</div></div>" +
+    }, "setup-pace").replace("<button", '<button title="' + GamesBoardBeat.about[GamesBoardBeat.pace()] + '"') +
+    // Mafia and the quiz show fill the screen already.
+    (i === 8 || i === 1 && localStorage.getItem("gamesboard:quiz-style") !== "wheel" ? "" : btn("⤢ View: " + (document.body.classList.contains("big-board") ? "Close-up" : "Normal"), () => {
+      localStorage.setItem("gamesboard:big-board", document.body.classList.toggle("big-board") ? "1" : "0");
+      intro(i);
+    }, "setup-board")) +
+    "</div></div>" +
     '<aside class="setup-steps"><h2>How it works</h2></aside></section>', 1);
   $.querySelector(".setup-steps").append(GamesBoardParty.steps(games[i][0] + (i === 1 && localStorage.getItem("gamesboard:quiz-style") === "wheel" ? " wheel" : "") + (i === 3 && roadEdition() === "classic" && roadGoal() === "life" ? " for a full life" : "")));
   paintSeats();
+  // A remote cannot scroll, so on a big screen a long page is set closer together, then a little smaller, until it fits.
+  const card = $.querySelector(".setup-card");
+  if (innerWidth >= 1000) card.classList.toggle("tight", card.scrollHeight > card.clientHeight + 1);
+  if (innerWidth >= 1000) for (let size = parseFloat(getComputedStyle(card).fontSize), least = Math.max(11, size * .76); size > least && card.scrollHeight > card.clientHeight + 1; size -= .5) card.style.fontSize = size - .5 + "px";
   (buttons()[held] || $.querySelector(".setup-start")).focus();
   // Fetch the table while people choose, after this page has been drawn. The Road of Life also starts its pictures.
   const setup = $.querySelector(".setup");

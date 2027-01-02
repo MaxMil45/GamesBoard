@@ -5,11 +5,43 @@ function codewordsTheme() {
   const saved = localStorage.getItem("gamesboard:cw-theme");
   if (saved === "custom" && !localStorage.getItem("gamesboard:orbit-pack")) return "classic";
   if (!saved && localStorage.getItem("gamesboard:orbit-pack")) return "custom";
-  return saved === "custom" || saved === "surprise" || CodewordsThemes.ids.includes(saved) ? saved : "classic";
+  return saved === "custom" || saved === "surprise" || Object.hasOwn(CodewordsThemes.modes, saved) || CodewordsThemes.ids.includes(saved) ? saved : "classic";
+}
+
+// Seconds for each clue, and again for each set of guesses. 0 is no limit.
+const CODEWORDS_TIMES = [0, 60, 120, 180];
+function codewordsTimer() {
+  const saved = Number(localStorage.getItem("gamesboard:cw-timer"));
+  return CODEWORDS_TIMES.includes(saved) ? saved : 0;
+}
+
+// Names: "" for dictionary words only, "clues" to allow them as clues, or "cards" to deal some of them too.
+const CODEWORDS_NAMES = { "":"Off", clues:"As clues", cards:"Clues and cards" };
+function codewordsNames() {
+  const saved = localStorage.getItem("gamesboard:cw-names");
+  return Object.hasOwn(CODEWORDS_NAMES, saved) ? saved : "";
+}
+
+// How many word cards are on the table.
+function codewordsSize() {
+  const saved = Number(localStorage.getItem("gamesboard:cw-size"));
+  return GamesBoardOrbit.sizes.includes(saved) ? saved : GamesBoardOrbit.size;
+}
+
+// Every word dealt so far, oldest first. All the packs share it, so a word met in one does not turn up again in the next.
+function codewordsSeen() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("gamesboard:cw-seen"));
+    // It used to be one list for each pack.
+    const words = Array.isArray(saved) ? saved : Object.values(saved || {}).flat();
+    return words.filter(w => typeof w === "string");
+  } catch { return []; }
 }
 
 function orbitSettings() {
-  const mix = localStorage.getItem("gamesboard:cw-mix") === "yes";
+  const size = codewordsSize();
+  const timer = codewordsTimer(), G = GamesBoardOrbit;
+  const mix = localStorage.getItem("gamesboard:cw-mix") === "yes", names = codewordsNames();
   const now = codewordsTheme(), confirming = Boolean(localStorage.getItem("gamesboard:confirm"));
   const choose = id => () => {
     localStorage.setItem("gamesboard:cw-theme", id);
@@ -18,7 +50,7 @@ function orbitSettings() {
   const tile = (id, icon, name) => btn("<b><i>" + icon + "</i>" + name + "</b>", choose(id), now === id ? "on" : "");
   const writeOwn = () => {
     const text = prompt(
-      "Make your own pack. Type at least 25 words or names, with commas between them. Up to 22 characters each.",
+      "Make your own pack. Type at least 25 words or names (36 for the big board), with commas between them. Up to 22 characters each.",
       localStorage.getItem("gamesboard:orbit-pack") || ""
     );
     if (!text) return;
@@ -28,15 +60,25 @@ function orbitSettings() {
     choose("custom")();
   };
   const own = GamesBoardOrbit.parsePack(localStorage.getItem("gamesboard:orbit-pack") || "").length;
-  const about = now === "surprise" ? "A different theme every match." : now === "custom" ? "Your own words and names. Press again to change them." : CodewordsThemes.of(now).about;
+  const about = now === "surprise" ? "A different theme every match." : now === "custom" ? "Your own words and names. Press again to change them." + (own < size ? " Add " + (size - own) + " more to fill " + size + " cards." : "") : CodewordsThemes.of(now).about;
   return '<div class="yk-house cw-themes">' +
-    CodewordsThemes.ids.map(id => { const t = CodewordsThemes.themes[id]; return tile(id, t.icon, t.name); }).join("") +
+    ["classic", ...Object.keys(CodewordsThemes.modes), ...CodewordsThemes.ids.slice(1)].map(id => { const t = CodewordsThemes.of(id); return tile(id, t.icon, t.name); }).join("") +
     tile("surprise", "🎲", "Surprise me") +
     btn("<b><i>✏️</i>Your own" + (own ? " · " + own : "") + "</b>", writeOwn, "tv-only" + (now === "custom" ? " on" : "")) + "</div><p class=\"cw-about\">" + about + "</p>" +
-    row((now !== "classic" && now !== "custom" ? btn("Mix in classic words · " + (mix ? "On" : "Off"), () => {
+    row((now !== "classic" && now !== "custom" && !CodewordsThemes.modes[now] ? btn("Mix in classic · " + (mix ? "On" : "Off"), () => {
       localStorage.setItem("gamesboard:cw-mix", mix ? "no" : "yes");
       intro(0);
-    }) : "") + btn("Confirm guesses · " + (confirming ? "On" : "Off"), () => {
+    }) : "") + btn("Words · " + size, () => {
+      localStorage.setItem("gamesboard:cw-size", G.sizes[(G.sizes.indexOf(size) + 1) % G.sizes.length]);
+      intro(0);
+    }, size !== G.size ? "on" : "") + btn("Timer · " + (timer ? timer / 60 + " min" : "Off"), () => {
+      localStorage.setItem("gamesboard:cw-timer", CODEWORDS_TIMES[(CODEWORDS_TIMES.indexOf(timer) + 1) % CODEWORDS_TIMES.length]);
+      intro(0);
+    }, timer ? "on" : "") + btn("Names · " + CODEWORDS_NAMES[names], () => {
+      const kinds = Object.keys(CODEWORDS_NAMES);
+      localStorage.setItem("gamesboard:cw-names", kinds[(kinds.indexOf(names) + 1) % kinds.length]);
+      intro(0);
+    }, names ? "on" : "") + btn("Confirm · " + (confirming ? "On" : "Off"), () => {
       if (confirming) localStorage.removeItem("gamesboard:confirm");
       else localStorage.setItem("gamesboard:confirm", "yes");
       intro(0);
@@ -50,15 +92,18 @@ function words() {
 
   if (!s.match) {
     const choice = codewordsTheme(), ids = CodewordsThemes.ids;
-    const theme = choice === "surprise" ? ids[Math.floor(gameRandom() * ids.length)] : choice === "custom" ? "classic" : choice;
+    const fresh = ids.filter(id => id !== localStorage.getItem("gamesboard:cw-surprise"));
+    const theme = choice === "surprise" ? fresh[Math.floor(gameRandom() * fresh.length)] : choice === "custom" ? "classic" : choice;
     let pack = choice === "custom" ? G.parsePack(localStorage.getItem("gamesboard:orbit-pack")) : CodewordsThemes.of(theme).words || G.source;
+    // A pack of your own that is too short for the big board still fills the usual one.
+    const size = choice === "custom" && pack.length < codewordsSize() ? G.size : codewordsSize();
+    const seen = codewordsSeen();
     const previous = (localStorage.getItem("gamesboard:last-words") || "").split("|");
-    if (choice !== "custom" && theme !== "classic" && localStorage.getItem("gamesboard:cw-mix") === "yes") {
-      const old = new Set(previous.map(w => w.toLowerCase()));
-      const take = (pool,n) => shuffle(pool).sort((a,b) => Number(old.has(a.toLowerCase())) - Number(old.has(b.toLowerCase()))).slice(0,n);
-      const topic = take(pack,13);
+    const mixed = choice !== "custom" && theme !== "classic" && !CodewordsThemes.modes[theme] && localStorage.getItem("gamesboard:cw-mix") === "yes";
+    if (mixed) {
+      const topic = G.draw(pack, Math.ceil(size / 2), seen, previous, shuffle);
       const used = new Set(pack.map(w => w.toLowerCase()));
-      pack = topic.concat(take(G.source.filter(w => !used.has(w.toLowerCase())),12));
+      pack = topic.concat(G.draw(G.source.filter(w => !used.has(w.toLowerCase())), size - topic.length, seen, previous, shuffle));
     }
     let starter = 0;
     if (teams === 2) {
@@ -68,20 +113,30 @@ function words() {
       } catch {}
     }
     s.confirm = Boolean(localStorage.getItem("gamesboard:confirm"));
+    s.timer = codewordsTimer();
     s.match = G.create({
       teams,
       starter,
       theme,
-      pool: pack.length >= G.size ? pack : G.source,
+      size,
+      pool: pack.length >= size ? pack : G.source,
+      // Your own pack stays your own.
+      names: codewordsNames() === "cards" && choice !== "custom" ? CodewordsNames.cards : undefined,
+      nameClues: Boolean(codewordsNames()),
       randomise: shuffle,
       previous,
+      seen,
     });
     try {
       localStorage.setItem("gamesboard:last-words", s.match.board.join("|"));
+      if (choice === "surprise") localStorage.setItem("gamesboard:cw-surprise", theme);
+      const board = new Set(s.match.board);
+      localStorage.setItem("gamesboard:cw-seen", JSON.stringify([...seen.filter(w => !board.has(w)), ...board].slice(-8000)));
     } catch {}
   }
 
   let g = s.match, past = g;
+  const shape = G.layout(g.board.length);
   let table = null;
   let busy = false;
   let endTimer = 0;
@@ -90,9 +145,13 @@ function words() {
   if (s.peekStep === undefined) s.peekStep = 0; // 0 = hidden, 1 = confirm, 2 = visible
   if (s.pendingIndex === undefined) s.pendingIndex = -1;
 
-  // Seats 1, 3 and 5 are the first team and seats 2, 4 and 6 the second. A co-op team takes every seat.
+  // The time left is saved with the match, so a reload carries on from the same place.
+  const limit = CODEWORDS_TIMES.includes(s.timer) ? s.timer * 1000 : 0;
+  if (!(s.clockLeft > 0 && s.clockLeft <= limit)) s.clockLeft = limit;
+
+  // Odd seats are the first team and even seats the second. A co-op team takes every seat.
   // One player on each team takes the clues, and only that phone is ever sent the key.
-  const SEATS = 6;
+  const SEATS = CODEWORDS_SEATS;
   const teamOf = seat => g.teams === 1 ? 0 : seat % 2;
   const members = team => Array.from({ length: SEATS }, (_, i) => i).filter(i => teamOf(i) === team && phoneNames[i]);
   s.givers ||= {};
@@ -131,7 +190,7 @@ function words() {
         hideKey();
         return act({ type: "giveClue", word: check.word, number: check.number });
       }
-      if (kind === "guess" && (value[1] >= G.size || g.revealed[value[1]])) return broadcast();
+      if (kind === "guess" && (value[1] >= g.board.length || g.revealed[value[1]])) return broadcast();
       hideKey();
       act(kind === "guess" ? { type: "guess", index: value[1] } : { type: "endGuessing" });
     },
@@ -139,7 +198,7 @@ function words() {
       const state = busy ? past : g, team = teamOf(i), giver = giverOf(team), mine = giver === i;
       return {
         kind: "codewords", step: s.step, seat: i, busy, team, teams: g.teams, current: state.current, phase: state.phase, several: members(state.current).length > 1,
-        turn: state.turnNumber, maxTurns: state.maxTurns, theme: CodewordsThemes.of(g.theme).name,
+        turn: state.turnNumber, round: roundOf(state), maxTurns: state.maxTurns, theme: CodewordsThemes.of(g.theme).name,
         names: Array.from({ length: g.teams }, (_, t) => player(t)), mates: members(team).filter(k => k !== i).map(k => faced(phoneNames[k], k)),
         giver: mine ? "me" : giver < 0 ? "" : faced(phoneNames[giver], giver), away: giver < 0 && s.givers[team] ? s.givers[team].name : "",
         rivalGiver: g.teams === 2 && giverOf(1 - team) >= 0 ? faced(phoneNames[giverOf(1 - team)], giverOf(1 - team)) : "",
@@ -148,12 +207,59 @@ function words() {
         board: state.board, revealed: state.revealed, roles: state.key.map((role, n) => mine || state.revealed[n] ? role : null),
         last: state.lastReveal ? { word: state.lastReveal.word, role: state.lastReveal.role, team: state.lastReveal.team } : null,
         error: phoneError[i] || "", moves: this.open(i),
+        ...(limit && !busy && g.phase !== "over" ? { clock: { left: Math.round(s.clockLeft), total: limit, paused: clockStopped() } } : {}),
       };
     },
   };
   function hideKey() {
     s.peekStep = 0;
     s.peek = false;
+  }
+
+  // The clock waits for the news, a turning card, an open window, and a clue-giver whose phone has dropped out.
+  function clockStopped() {
+    return busy || GamesBoardBeat.holding(s) || Boolean(document.querySelector("dialog[open]")) ||
+      g.phase === "clue" && !s.clueHere && GamesBoardCover.missing(SEATS).includes(giverOf(g.current));
+  }
+  // A round is one turn for each team. Each turn opens with big words in that team's colour.
+  const roundOf = state => state.teams === 2 ? Math.ceil(state.turnNumber / 2) : state.turnNumber;
+  function announce() {
+    if (GamesBoardBeat.off() || s !== session || g.phase !== "clue") return;
+    const team = D.teams[g.current], opens = g.teams === 1 || g.turnNumber % 2 === 1;
+    GamesBoardParty.callout(opens ? "Round " + roundOf(g) : team.symbol + " " + team.name + "’s turn", (g.teams === 2 ? team.symbol + " " + player(g.current) + ", give" : "Give") + " a clue", team.light, { ms: 1900 });
+  }
+  const clockText = () => {
+    const secs = Math.ceil(s.clockLeft / 1000);
+    return Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
+  };
+  if (limit) {
+    const screen = companion;
+    let before = performance.now(), stopped = true, last = 99;
+    const ticking = setInterval(() => {
+      if (s !== session || companion !== screen || s.completed || g.phase === "over") return clearInterval(ticking);
+      // A laptop that slept or a hidden tab does not use up the turn.
+      const now = performance.now(), gap = Math.min(2000, now - before), still = clockStopped();
+      before = now;
+      if (still !== stopped) {
+        stopped = still;
+        if (!busy) broadcast();
+      }
+      if (still) return;
+      s.clockLeft = Math.max(0, s.clockLeft - gap);
+      const secs = Math.ceil(s.clockLeft / 1000), clock = $.querySelector(".cw-clock");
+      if (clock) {
+        clock.textContent = "⏱ " + clockText();
+        clock.classList.toggle("soon", secs <= 10);
+      }
+      if (secs <= 5 && secs < last && secs > 0) sfx("hop");
+      last = secs;
+      if (!s.clockLeft) {
+        hideKey();
+        s.draftClue = "";
+        sfx("wrong");
+        act({ type: "timeUp" });
+      }
+    }, 200);
   }
 
   const lifetime = new MutationObserver(() => {
@@ -176,7 +282,7 @@ function words() {
   }
 
   try {
-    table = codewordsTable(onCardPick, fallback, g.theme);
+    table = codewordsTable(onCardPick, fallback, g.theme, g.board.length);
     if (table) lifetime.observe($, { childList: true });
   } catch (error) {
     console.warn("Codewords is using the flat board", error);
@@ -224,8 +330,11 @@ function words() {
   function act(action) {
     if (busy || GamesBoardBeat.holding(s) || s !== session) return;
     const res = G.apply(g, action);
+    GamesBoardParty.hush();
     past = g;
     g = s.match = res.state;
+    // A fresh clock for every clue and every set of guesses, but not for each card.
+    if (g.phase !== past.phase || g.turnNumber !== past.turnNumber) s.clockLeft = limit;
     s.step++;
     s.pendingIndex = -1;
     s.clueError = "";
@@ -273,11 +382,14 @@ function words() {
   // The clue, the card or the stop, in words, before anyone carries on.
   function tell(events) {
     if (g.phase === "over") return;
-    const team = past.current, card = events.find(e => e.type === "reveal"), clue = events.find(e => e.type === "clue"), turned = g.phase === "clue", to = G.teamRemaining(g, team);
-    const lines = clue ? ["The clue is " + clue.word + ", " + G.numberText(clue.number) + "."] : !card ? ["They stop there. " + to + " still to find."] :
+    const team = past.current, card = events.find(e => e.type === "reveal"), clue = events.find(e => e.type === "clue"), late = events.find(e => e.type === "timeUp"), turned = g.phase === "clue", to = G.teamRemaining(g, team);
+    const lines = late ? ["Time’s up!", late.during === "clue" ? "No clue this turn." : to + " still to find."] : clue ? ["The clue is " + clue.word + ", " + G.numberText(clue.number) + "."] : !card ? ["They stop there. " + to + " still to find."] :
       [player(team) + " picked " + card.word + ".", card.outcome === "own" ? "That’s one of theirs! " + to + " to go." : card.outcome === "opponent" ? "It belongs to " + player(1 - team) + ". A free point!" : "Nobody’s agent. The turn is over."];
-    GamesBoardBeat.play({ session, size:card && card.outcome !== "own" ? "turn" : "short", who:player(team), color:D.teams[team].light, icon:clue ? "💬" : !card ? "✋" : { own:"✅", opponent:"🎁" }[card.outcome] || "🤷", lines,
-      next:clue ? player(team) + ", start guessing!" : turned ? g.teams === 1 ? "On to the next clue!" : player(g.current) + ", give a clue!" : "", nextColor:D.teams[g.current].light, done:render });
+    GamesBoardBeat.play({ session, size:turned ? "turn" : "short", who:player(team), color:D.teams[team].light, icon:late ? "⏱️" : clue ? "💬" : !card ? "✋" : { own:"✅", opponent:"🎁" }[card.outcome] || "🤷", lines,
+      next:clue ? player(team) + ", start guessing!" : turned ? g.teams === 1 ? "On to the next clue!" : player(g.current) + ", give a clue!" : "", nextColor:D.teams[g.current].light, done() {
+        render();
+        if (turned) announce();
+      } });
   }
 
   function teamScoreCard(teamId) {
@@ -286,10 +398,9 @@ function words() {
     const left = G.teamRemaining(g, teamId);
     const found = total - left;
     const pips = Array.from({ length: total }, (_, k) => `<i class="${k < found ? "found" : ""}"></i>`).join("");
-    const starterBadge = g.teams === 2 && g.starter === teamId ? " · 9" : "";
     return `<div class="cw-team ${g.current === teamId ? "cw-active" : ""}" style="--team:${team.color};--light:${team.light}">
       <div class="cw-team-head">
-        <span class="cw-team-name">${team.symbol} ${safeText(player(teamId))} · ${team.name}${starterBadge}</span>
+        <span class="cw-team-name">${team.symbol} ${safeText(player(teamId))} · ${team.name}</span>
         <span class="cw-team-count">${left}<small>left</small></span>
       </div>
       <div class="cw-pips" aria-label="${safeText(player(teamId))}: ${left} of ${total} remaining">${pips}</div>
@@ -319,7 +430,7 @@ function words() {
         .join("");
       return `<section class="cw-panel cw-key-panel" data-tv>
         <div class="cw-label"><span>Secret Key Visible</span><span>Clue-giver only</span></div>
-        <div class="cw-mini-key" style="--starter:${starterColor}">${cells}</div>
+        <div class="cw-mini-key" style="--starter:${starterColor};--cols:${shape.cols}">${cells}</div>
         <div class="cw-key-note">◆ Team 1 · ▲ Team 2 · ○ Neutral · ✕ Blackout</div>
         ${btn("Hide key", () => setPeek(0), "primary")}
       </section>`;
@@ -367,7 +478,7 @@ function words() {
         .join("");
       return `<section class="cw-panel cw-action" style="--team:${activeTeam.color};--ink:${activeTeam.ink}">
         <div class="cw-label"><span>${activeTeam.symbol} ${safeText(player(g.current))}</span><span>Clue phase</span></div>
-        <div class="cw-prompt">Clue-giver: enter <b>one word</b> (not a visible board word) and choose a number. 0 and ∞ let your team guess as often as they like.</div>
+        <div class="cw-prompt">Clue-giver: enter <b>one dictionary word${g.names ? " or name" : ""}</b> (not a visible board word) and choose a number. 0 and ∞ let your team guess as often as they like.</div>
         <div class="cw-clue-form">
           <input id="cw-clue-word" class="cw-clue-input" type="text" maxlength="20" autocomplete="off"
             placeholder="One-word clue" aria-label="One-word clue" value="${safeText(s.draftClue || "")}">
@@ -412,7 +523,7 @@ function words() {
       ${confirmControls}
       ${onPhones ? `${found ? `<div class="cw-found cw-rev-${found.role}"><small>Last card</small><b>${safeText(found.word)}</b><span>${found.role === "neutral" ? "Nobody’s agent" : found.role === "loss" ? "Blackout!" : safeText(player(+found.role)) + "’s agent"}</span></div>` : ""}
         <div class="cw-controls">${btn("Pick words here instead", () => { s.pickHere = true; render(); })}</div>` :
-      `<div class="cw-card-picker" aria-label="Word cards">${cardButtons}</div>`}
+      `<div class="cw-card-picker${shape.cols > 5 ? " many" : ""}" style="--cols:${shape.cols}" aria-label="Word cards">${cardButtons}</div>`}
     </section>`;
   }
 
@@ -429,7 +540,7 @@ function words() {
 
     if (g.teams === 1) {
       if (g.winner === 0) {
-        headline = "Mission complete! All 9 agents found";
+        headline = "Mission complete! All " + total0 + " agents found";
         detail = `Completed in ${g.turnNumber} ${g.turnNumber === 1 ? "turn" : "turns"}.`;
       } else if (g.lossReason === "lossCard") {
         headline = `Blackout! ${safeText(g.lastReveal?.word || "")} ended the mission`;
@@ -470,7 +581,7 @@ function words() {
     } catch {}
 
     end(
-      `${headline}</h2><div class="cw-result-summary"><p>${detail}</p><p><b>${scoreLine}</b></p><div class="cw-result-grid">${keyGridHtml}</div></div><h2>`,
+      `${headline}</h2><div class="cw-result-summary"><p>${detail}</p><p><b>${scoreLine}</b></p><div class="cw-result-grid" style="--cols:${shape.cols}">${keyGridHtml}</div></div><h2>`,
       undefined,
       g.teams === 2 ? [g.winner] : undefined
     );
@@ -506,12 +617,12 @@ function words() {
       .map(line => `<div>${safeText(line)}</div>`)
       .join("");
 
-    draw(`<section class="cw-scene">
+    draw(`<section class="cw-scene" style="--turn:${activeTeam.color}">
       <div class="cw-stage"></div>
-      <div class="cw-banner ${s.peek ? "cw-banner-peek" : ""}" style="--team:${activeTeam.color};--ink:${activeTeam.ink}" aria-live="polite">${bannerText}</div>
+      <div class="cw-banner ${s.peek ? "cw-banner-peek" : ""}" style="--team:${activeTeam.color};--ink:${activeTeam.ink}" aria-live="polite">${bannerText}${limit ? `<span class="cw-clock ${s.clockLeft <= 10000 ? "soon" : ""}" role="timer" aria-live="off">⏱ ${clockText()}</span>` : ""}</div>
       <aside class="cw-left">
         <section class="cw-panel">
-          <div class="cw-label"><span>${CodewordsThemes.of(g.theme).icon} ${CodewordsThemes.of(g.theme).name}</span><span>Turn ${g.turnNumber}${g.maxTurns ? "/" + g.maxTurns : ""}</span></div>
+          <div class="cw-label"><span>${CodewordsThemes.of(g.theme).icon} ${CodewordsThemes.of(g.theme).name}</span><span class="cw-round">Round ${roundOf(g)}${g.maxTurns ? "/" + g.maxTurns : ""}</span></div>
           <div class="cw-scores">
             ${Array.from({ length: g.teams }, (_, i) => teamScoreCard(i)).join("")}
           </div>
@@ -546,7 +657,7 @@ function words() {
 
     const stage = $.querySelector(".cw-stage");
     if (table) {
-      table.canvas.setAttribute("aria-label", "Codewords 5 by 5 briefing table. Select a word card to reveal it.");
+      table.canvas.setAttribute("aria-label", `Codewords ${shape.rows} by ${shape.cols} briefing table. Select a word card to reveal it.`);
       stage.append(table.canvas);
       if (!busy) {
         table.update({ state: g, peek: Boolean(s.peek), pendingIndex: s.pendingIndex });
@@ -571,15 +682,15 @@ function words() {
   }
 
   render();
+  announce();
 }
 
 function codewordsFlat(state, peek, pendingIndex, onPick) {
-  const D = CodewordsData;
-  const cols = ["A", "B", "C", "D", "E"];
+  const { rows, cols } = GamesBoardOrbit.layout(state.board.length);
   const canvas = document.createElement("canvas");
   canvas.width = 1800;
   canvas.height = 1320;
-  canvas.setAttribute("aria-label", "Codewords flat 5 by 5 board. Select a word card to reveal it.");
+  canvas.setAttribute("aria-label", `Codewords flat ${rows} by ${cols} board. Select a word card to reveal it.`);
   const ctx = canvas.getContext("2d");
 
   codewordsMatSurface(ctx, state.theme);
@@ -589,7 +700,7 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
   ctx.translate(105, 58);
   ctx.scale(210 / 320, 210 / 320);
   if (peek) codewordsKeyGrid(ctx, state, 320, 320);
-  else codewordsKeyCover(ctx, state.starter, state.teams, 320, 320);
+  else codewordsKeyCover(ctx, state, 320, 320);
   ctx.restore();
 
   ctx.save();
@@ -597,14 +708,14 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
   codewordsPlacardFace(ctx, state, 1080, 194);
   ctx.restore();
 
-  // Draw the 5x5 word cards using the exact shared card artwork.
+  // Draw the word cards using the exact shared card artwork.
   const gridLeft = 105, gridTop = 304, gapX = 22, gapY = 22;
-  const cardW = (1800 - gridLeft * 2 - gapX * 4) / 5;
-  const cardH = (1320 - gridTop - 88 - gapY * 4) / 5;
+  const cardW = (1800 - gridLeft * 2 - gapX * (cols - 1)) / cols;
+  const cardH = (1320 - gridTop - 88 - gapY * (rows - 1)) / rows;
 
   // Artwork shares the 3D textures' coordinate system, including fixed-size portraits.
   function paintCard(i, highlighted) {
-    const r = Math.floor(i / 5), c = i % 5;
+    const r = Math.floor(i / cols), c = i % cols;
     const x = gridLeft + c * (cardW + gapX);
     const y = gridTop + r * (cardH + gapY);
     ctx.save();
@@ -616,7 +727,7 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
     if (state.revealed[i]) {
       codewordsRevealedCard(ctx, state.board[i], state.key[i], 512, 300);
     } else {
-      codewordsWordCard(ctx, state.board[i], cols[c] + (r + 1), 512, 300, {
+      codewordsWordCard(ctx, state.board[i], "ABCDEF"[c] + (r + 1), 512, 300, {
         peekRole: peek ? state.key[i] : null,
         pending: highlighted || pendingIndex === i,
         theme: state.theme,
@@ -625,7 +736,7 @@ function codewordsFlat(state, peek, pendingIndex, onPick) {
     ctx.restore();
     return { x, y, w: cardW, h: cardH };
   }
-  const rects = Array.from({length:D.size}, (_,i) => paintCard(i, false));
+  const rects = Array.from({length:state.board.length}, (_,i) => paintCard(i, false));
   let marked = -1;
   canvas.highlight = i => {
     if (marked === i) return;

@@ -304,7 +304,7 @@ function harbourTable(colors, onPick, onLost, onDice, { onEvent, pace } = {}) {
     },
     size:SIZE, closeZoom:3.5, points, diceScale:CENTRE,
     surround:oligopolyMetropolis, dice:{ body:"#10131c", pips:"#f3ead2", one:"#ff5a4d", roughness:.22, metalness:.1 },
-    framing:{ haze:"#0a0d18", mood:{ sun:0xffd9b0, power:1.7, sky:0xb9c8ff, ground:0x4a4668, fill:1.15, room:.34, exposure:1.08 }, yaw:0, elevation:.95, zoom:1, maxZoom:9, height:32, width:37, bounds:SIZE/2-.05, margin:.185 },
+    framing:{ haze:"#0a0d18", mood:{ sun:0xffd9b0, power:1.7, sky:0xb9c8ff, ground:0x4a4668, fill:1.15, room:.34, exposure:1.08 }, yaw:0, elevation:.95, zoom:1, maxZoom:9, height:32, width:37, bounds:SIZE/2-.05, margin:.185, big:{ height:28, width:32.4, margin:.155 } },
     surface:({print}) => {
       const sharp = document.body.classList.contains("low-power") ? 1 : 2;
       return lit(print(1536 * sharp,1536 * sharp,ctx => {

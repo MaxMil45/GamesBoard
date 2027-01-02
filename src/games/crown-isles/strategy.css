@@ -240,6 +240,9 @@ main.has-ri-game > .row + .row, main.has-ri-game > footer { display: none; }
 .ri-adjust b { min-width: 1.8em; font-size: 1.25em; text-align: center; }
 .ri-adjust button { flex: 1; font-size: .86em; }
 .ri-adjust button.ri-selected { background: #ffdf961a; color: #ffe2a7; box-shadow: inset 0 0 0 2px #edc17a; }
+.ri-mission p { margin: .35em 0 .5em; font-weight: 700; line-height: 1.3; }
+.ri-told { border-left: .3em solid var(--team); }
+.ri-told small { display: block; font-weight: 500; }
 .ri-result > div + div { margin-top: .48em; font-size: .88em; }
 .ri-result span { min-width: 5em; }
 .ri-result b {
@@ -384,6 +387,12 @@ main.has-ri-game > .row + .row, main.has-ri-game > footer { display: none; }
   .ri-rail { overflow: visible; }
 }
 
+/* A laptop screen has less height for the rail, so its boxes sit closer and the latest news stays in view. */
+@media (min-aspect-ratio: 4/3) and (max-height: 820px) {
+  .ri-rail { gap: .5em; padding: .65em .8em; }
+  .ri-controls:not(:empty) { margin-top: .5em; }
+  .ri-list { max-height: 19vh; }
+}
 /* Choosing a map before a match */
 .ri-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5em; max-width: 48em; margin-bottom: .5em; }
 .setup .ri-maps button { display: grid; grid-template-columns: 6em 1fr; column-gap: .7em; align-content: center; padding: .45em .65em; text-align: left; font-size: .8em; line-height: 1.25; }
@@ -398,7 +407,7 @@ main.has-ri-game > .row + .row, main.has-ri-game > footer { display: none; }
 .setup[data-game="4"] h1 { font-size: 3.6em; }
 .setup[data-game="4"] h2 { margin-top: .5em; margin-bottom: .25em; }
 .setup[data-game="4"] .setup-go { margin-top: .8em !important; }
-.setup[data-game="4"] .yk-house.four { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 34em; }
+@media (min-width: 701px) { .setup[data-game="4"] .yk-house { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 54em; } .setup[data-game="4"] .yk-house.four { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 46em; } }
 
 /* A surprise: its name goes right across the map, and the lands it hits stay in view below. */
 .ri-event {

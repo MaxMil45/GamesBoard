@@ -229,7 +229,7 @@ function roadTakeFaces(sheet) {
 function roadTable(colors, onPick, onLost, onSpin) {
   const R = GamesBoardRoad, { spaces } = R, plan = R.layout(), land = roadLand(plan), layout = plan.map((p, i) => ({ ...p, y:land.rise[i], slope:land.slope[i] })), T = TableThree, { x:halfX, z:halfZ } = roadWorldSize;
   const CLOSE = 3.45;
-  const kit = GamesBoardTable.createScene(onLost, { width:69, height:28, yaw:0, elevation:.92, zoom:1.03, bounds:22.5, margin:.19, maxZoom:6, ...roadLight() });
+  const kit = GamesBoardTable.createScene(onLost, { width:69, height:28, yaw:0, elevation:.92, zoom:1.03, bounds:22.5, margin:.19, maxZoom:6, big:{ width:60, height:24.4, margin:.16 }, ...roadLight() });
   if (!kit) return null;
   try {
     return build();

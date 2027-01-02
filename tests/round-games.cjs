@@ -82,7 +82,8 @@ server.stderr.pipe(process.stderr);
     await play("taps");
     await own.getByRole("button", {name:"Start"}).click();
     await ask.getByRole("button", {name:"Start"}).click();
-    for (let i = 0; i < 6; i++) await own.locator(".big").click();
+    // All at once: the race lasts five seconds, which a slow machine can spend on a single click.
+    await own.locator(".big").evaluate(horn => { for (let i = 0; i < 6; i++) horn.click(); });
     await ask.locator(".rl-horn").click();
     await ask.locator(".rl-horn").click();
     await capture(phone, "round-phone-taps");

@@ -411,6 +411,20 @@ class RelayTests(unittest.TestCase):
         self.post("lobby", dict(self.join, seat=1, name="Ana"), self.player)
         self.post("lobby", dict(self.join, seat=2, name="Ben"), self.other)
 
+    def test_host_orders_phones_atomically(self):
+        self.post("lobby", dict(self.join, seat=1, name="Amy"), self.player)
+        self.post("lobby", dict(self.join, seat=2, name="Ben"), self.other)
+        seats = lambda: self.get("seats", self.host)[1]
+        claims = [s["claim"] for s in seats()]
+        order = dict(order=[2, 0, 1], claims=claims)
+        self.rejected(403, self.post, "seats", order, self.player)
+        self.rejected(409, self.post, "seats", dict(order, order=[1, 1]), self.host)
+        self.post("seats", order, self.host)
+        self.assertEqual([(s["seat"], s["name"]) for s in seats()], [(1, "Ben"), (3, "Amy")])
+        self.rejected(409, self.get, "state?seat=1", self.player)
+        self.rejected(409, self.get, "state?seat=2", self.other)
+        self.rejected(409, self.post, "seats", order, self.host)
+
     def test_closing_the_gaps_moves_phones_down(self):
         third = {"X-Player": "c" * 32}
         self.post("lobby", dict(self.join, seat=2, name="Ben"), self.player)

@@ -719,6 +719,46 @@ created the bagless Dual Cyclone vacuum cleaner|James Dyson|0
 invented the cat’s-eye road reflector|Percy Shaw|3
 designed the Analytical Engine|Charles Babbage|2
 invented a raised-dot alphabet for blind readers|Louis Braille|0`],
+    ["Words", "Which word can follow both # to make two single words?", "Both take the ending “@”.", `rain and cross|bow|0|Rainbow and crossbow both end in bow.
+foot and basket|ball|0|Football and basketball are both sports.
+sun and moon|light|0|Sunlight and moonlight both end in light.
+tooth and paint|brush|0|Toothbrush and paintbrush are both tools.
+news and wall|paper|1|Newspaper and wallpaper both end in paper.
+book and stair|case|1|Bookcase and staircase both end in case.
+pan and cup|cake|1|Pancake and cupcake both end in cake.
+star and shell|fish|1|Starfish and shellfish both end in fish.
+key and skate|board|1|Keyboard and skateboard both end in board.
+hand and year|book|2|Handbook and yearbook both end in book.`],
+    ["Numbers", "What is # in ordinary numbers?", "The Roman numeral # stands for @.", `IV|4|0
+IX|9|0
+XII|12|0
+XIX|19|1
+XL|40|1
+LXIV|64|1
+XCIX|99|2
+CDXL|440|2
+CMXC|990|3
+MMCDIX|2409|3`],
+    ["Geography", "Which river flows through #?", "The @ flows through #.", `London|Thames|0
+Paris and Rouen|Seine|1
+Rome|Tiber|1
+Vienna|Danube|1
+Dublin|Liffey|1
+Prague|Vltava|2
+Warsaw|Vistula|2
+Lisbon|Tagus|2
+Florence|Arno|2
+Avignon|Rhône|3`],
+    ["Food", "Which ingredient forms the base of #?", "The key ingredient in # is @.", `guacamole|Avocado|0
+traditional hummus|Chickpeas|0
+traditional marzipan|Almonds|1
+traditional tahini|Sesame seeds|1
+traditional polenta|Maize|1
+traditional tofu|Soya beans|1
+traditional sauerkraut|Cabbage|1
+traditional dhal made from masoor|Red lentils|2
+traditional Japanese mochi|Sticky rice|2
+traditional seitan|Wheat gluten|2`],
   ];
 
   // Part two: written questions. Category|Question|Right|Wrong|Wrong|Wrong|Fact

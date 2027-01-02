@@ -149,7 +149,7 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 }
 .rl-scene .rl-grid button { font-size: .8em; }
 .rl-shop:empty { display: none; }
-.rl-controls .rl-shop { grid-template-columns: repeat(auto-fit,minmax(5.6em,1fr)); }
+.rl-controls .rl-shop { grid-template-columns: repeat(auto-fit,minmax(4.6em,1fr)); }
 .rl-controls .rl-numbers { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .rl-scene .rl-numbers button { padding-inline: 0; text-align: center; font-size: 1.05em; font-weight: 800; }
 /* Money owed to the bank stands out on the team card and on the bank button. */
@@ -169,7 +169,9 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 /* When a turn has a lot to choose from, the log gives up its room and the buttons keep theirs. */
 .rl-action, .rl-camera { flex-shrink: 0; }
 .rl-action { max-height: 100%; box-sizing: border-box; }
-.rl-history { color: #c1d8de; font-size: .92em; flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.rl-history { color: #c1d8de; font-size: .92em; flex: 0 1 auto; min-height: 0; overflow: hidden; display: flex; flex-flow: column wrap; }
+/* A line that does not fit wraps out of sight whole, so the log never ends in half a line. */
+.rl-history > div { width: 100%; }
 .rl-history > div + div { margin-top: .7em; }
 .rl-history > div:nth-child(2) { color: #fff2d5; font-weight: 650; }
 .high-contrast .rl-panel { background: #000; border-color: white; }
@@ -209,6 +211,13 @@ main.has-rl-scene > .row + .row, main.has-rl-scene > footer { display: none; }
 .rl-left .rl-panel { overflow: visible; }
 .rl-player { font-size: .93em; }
 .rl-right { justify-content: flex-start; }
+/* With a TV's larger words, four teams need the whole side. What a loan costs is on the phones and in the rules. */
+.tv-level .rl-full { padding-block: .6em; }
+.tv-level .rl-full .rl-bank { display: none; }
+.tv-level .rl-full .rl-player { margin-top: .3em; padding-block: .25em; line-height: 1.22; }
+.tv-level .rl-full .rl-crew { margin-top: .2em; }
+.tv-level .rl-right { gap: .5em; }
+.tv-level .rl-right .rl-panel { padding-block: .6em; }
 
 /* The current place, and what the car meets on the way: numbers, places, wages, cards and big days. */
 .rl-place { display: inline-block; margin-top: .7em; padding: .3em .8em; border-radius: 2em; background: var(--place); color: #fff; font-weight: 800; font-size: .85em; }

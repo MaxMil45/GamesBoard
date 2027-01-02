@@ -174,7 +174,7 @@ const roadPhone = (() => {
   function page(me, place) {
     if (d.busy) return ["Watch the TV!", []];
     if (d.game) return roundGame();
-    if (d.current !== d.seat) return [d.players[d.current].name + (d.phase === "spin" ? " is about to spin" : " is choosing"), [make("p", "", d.news || "The journey is about to begin."), make("p", "soft", "Your turn is " + wait() + ".")]];
+    if (d.current !== d.seat) return [d.players[d.current].name + (d.phase === "spin" ? " is about to spin" : " is choosing"), [...(d.news ? [make("p", "", d.news)] : []), make("p", "soft", "Your turn is " + wait() + ".")]];
     const homes = R.retirement, others = d.players.map((p, i) => [p, i]).filter(([p, i]) => i !== d.seat && !p.home);
     switch (d.phase) {
       case "fork": return ["Choose your start", [make("div", "life-cards",
@@ -199,8 +199,8 @@ const roadPhone = (() => {
       case "house": return ["Buy a house", [make("p", "", "You must buy one. The bank lends whatever you are short."), make("div", "life-cards", ...d.offer.map(c =>
         choice(c, Art.house(c), R.houses[c].name, "Pay " + cash(R.houses[c].price) + " · sells for " + (R.edition ? cash(R.houses[c].sells[0]) + " to " + cash(R.houses[c].sells[2]) : cash(R.houses[c].sale)) +
           (me.cash < R.houses[c].price ? " · needs " + Math.ceil((R.houses[c].price - me.cash) / R.loanUnit) + (Math.ceil((R.houses[c].price - me.cash) / R.loanUnit) === 1 ? " more loan" : " more loans") : ""), "#4cb86a")))]];
-      case "lawsuit": return ["Who will you sue?", [make("p", "", "They pay you " + cash(R.lawsuit) + "."), make("div", "life-cards list", ...others.map(([p, i]) => choice(i, "⚖️", p.name, cash(p.cash) + " in cash", p.color)))]];
-      case "swap": return ["Swap jobs?", [make("p", "", "They get your job in return." + (R.edition ? " The lucky number goes with the job." : "") + (me.raise ? " Your pay rises stay with you." : "")), make("div", "life-cards", ...others.filter(([p]) => p.career !== null).map(([p, i]) =>
+      case "lawsuit": return ["Who will you sue?", [make("p", "", "They pay you " + cash(R.lawsuit) + "."), make("div", "life-cards list", choice(98, "🎲", "Random player", "Draw a name", me.color), ...others.map(([p, i]) => choice(i, "⚖️", p.name, cash(p.cash) + " in cash", p.color)))]];
+      case "swap": return ["Swap jobs?", [make("p", "", "They get your job in return." + (R.edition ? " The lucky number goes with the job." : "") + (me.raise ? " Your pay rises stay with you." : "")), make("div", "life-cards", choice(98, "🎲", "Random swap", "Draw a player with a job", me.color), ...others.filter(([p]) => p.career !== null).map(([p, i]) =>
         choice(i, Art.job(R.careers[p.career]), "Take " + p.name + "’s job", R.careers[p.career].name + " · " + cash(R.careers[p.career].salary + (me.raise || 0)), p.color)),
         choice(99, Art.job(R.careers[me.career]), "Keep my job", R.careers[me.career].name + " · " + cash(R.salary(me))))]];
       case "retire": return ["Time to retire", [make("div", "life-cards", choice(0, Art.place("meadow"), homes[0].name, homes[0].note, R.places.meadow.color), choice(1, Art.place("summit"), homes[1].name, homes[1].note, R.places.summit.color))]];
@@ -240,7 +240,8 @@ const roadPhone = (() => {
       ...(offer ? [make("details", "shares", make("summary", "", "📈 Buy a share · " + cash(R.share.price)),
         make("p", "", "Tap a number to buy it. Each time anyone spins it, even after you retire, you get " + cash(R.share.pays) + ". You need " + Math.ceil(R.share.price / R.share.pays) + " hits to recover the cost. A slump can take it away."),
         numbers(free, 30))] : []), bank(me, true));
-    shop.open = !!root.querySelector(".shop[open]") && root.dataset.owner === String(d.seat);
+    // A redraw leaves open what this player had open.
+    for (const box of [shop, shop.querySelector(".shares")]) if (box) box.open = !!root.querySelector("." + box.className + "[open]") && root.dataset.owner === String(d.seat);
     root.dataset.owner = d.seat;
     return [shop];
   }
@@ -279,6 +280,8 @@ const roadPhone = (() => {
       key = fresh;
       sent = false;
       d = next;
+      // Once the TV has this answer, or the game is over, forget it, so the next game starts unanswered.
+      if (d.game?.mine !== null) answered = null;
       R = GamesBoardRoads.use(d.edition);
       const mine = v => v && !v.busy && (v.game ? v.game.mine === null : v.current === v.seat);
       const had = before?.seat === d.seat ? before.players[d.seat].kids : d.players[d.seat].kids, now = d.players[d.seat].kids;

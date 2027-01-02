@@ -22,6 +22,7 @@ function strategySetup(i) {
       ["deploy", "Starting armies · ", ["Place them yourself", "Auto-deploy"], ["You decide where your first armies stand.", "The first armies are placed for everyone. Straight to the action."]],
       ["defence", "Defence dice · ", ["Automatic", "You choose"], ["Defenders always roll all they can, so attacks never wait.", "The defending team picks its dice every time."]],
       ["even", "Fair start · ", ["Off", "On"], ["Every team starts with the same number of armies.", "Teams that move later get a few extra armies to make up for it."]],
+      ["missions", "Secret missions · ", ["Off", "On"], ["Win by taking over the world, or by holding the most.", "Every team gets a secret goal. The first to finish its own wins."]],
       ["wild", "Surprises · ", ["Off", "On"], ["Nothing happens unless a team makes it happen.", "Storms, uprisings and lucky breaks can strike at any time."]],
     ].map(([key, label, names, about]) => btn("<b>" + label + names[prefs[key]] + "</b><small>" + about[prefs[key]] + "</small>",
       () => cycle(key, 2), prefs[key] ? "on" : "")).join("") + "</div>";
@@ -39,5 +40,5 @@ function strategyPreferences(i) {
   const length = read("length", i === 2 ? 0 : 1);
   return { length, skill:read("skill"), pace:read("pace", 0), rounds:(i === 2 ? [12,0,24,6] : [6,0,15])[length],
     ...(i === 2 && { quick:read("quick", 0) ? 1 : 0, cash:read("cash",0), doubleStart:read("doubleStart",0), bonus:read("bonus",0), fair:read("fair") ? 1 : 0 }),
-    ...(i === 4 && { map:read("map", 0) === 2 ? 2 : read("map", 0) ? 1 : 0, routes:read("routes", 0) ? 1 : 0, draft:read("draft", 0), deploy:read("deploy", 0), defence:read("defence", 0), wild:read("wild", 0) ? 1 : 0, even:read("even") ? 1 : 0 }) };
+    ...(i === 4 && { map:read("map", 0) === 2 ? 2 : read("map", 0) ? 1 : 0, routes:read("routes", 0) ? 1 : 0, draft:read("draft", 0), deploy:read("deploy", 0), defence:read("defence", 0), wild:read("wild", 0) ? 1 : 0, missions:read("missions", 0) ? 1 : 0, even:read("even") ? 1 : 0 }) };
 }

@@ -156,6 +156,9 @@ http.serve_forever()`], { windowsHide: true });
     const finalRight = await tv.evaluate(() => s.match.question.line.split("|")[2]);
     // Everyone else can guess too. A guess shows on the TV and changes nothing in the match.
     const before = await tv.evaluate(() => JSON.stringify(s.match));
+    // The question stays off a phone it is not for until its player asks to join in.
+    assert.equal(await phones[1].locator(".choices").count(), 0);
+    await phones[1].locator("#along").click({ timeout: WAIT });
     await phones[1].locator(".choices button", { hasText: finalRight }).click({ timeout: WAIT });
     await tv.locator(".tq-player em", { hasText: "Locked in" }).waitFor({ timeout: WAIT });
     assert.equal(await tv.evaluate(() => JSON.stringify(s.match)), before);

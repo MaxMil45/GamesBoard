@@ -49,6 +49,8 @@ header .help-open + .help-open { margin-left: 0; }
 /* A big call on the TV. It keeps to the upper part and dims only what is right behind the words. */
 .callout { position: fixed; top: 13vh; right: 0; bottom: auto; left: 0; z-index: 19; display: grid; justify-items: center; gap: .1em; pointer-events: none; text-align: center; animation: callout-in var(--ms) both; }
 .callout::before { content: ""; position: absolute; top: -45%; right: 12%; bottom: -45%; left: 12%; background: radial-gradient(closest-side, #030b14d0 35%, transparent); }
+/* Codewords keeps its scoreboard at the top, so its callouts sit over the cards. */
+.has-cw-scene ~ .callout { top: 40vh; }
 .callout.minor::before { top: -45%; right: 30%; bottom: -45%; left: 30%; }
 .callout.minor strong { font-size: clamp(2.2rem, 5vw, 6rem); }
 .callout.minor span { font-size: clamp(1rem, 1.6vw, 2rem); }
@@ -121,6 +123,10 @@ header .help-open + .help-open { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .beat-card, .beat-bar { animation: none; } }
 /* On a phone the news lies over the buttons that are not in use yet. */
 #beat { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
+/* An offer or a lot needs its buttons, and says what is going on itself. */
+#deal:not([hidden]) ~ #beat, #sale:not([hidden]) ~ #beat { display: none; }
 #beat .beat-card { flex-direction: column; align-items: stretch; margin: auto; min-width: 0; max-width: 600px; font-size: 17px; }
 #beat .beat-told { flex: none; }
 #beat .beat-next { opacity: 1; }
+/* Start game and its four smaller buttons share one line. */
+@media (min-width: 1000px) { .setup .setup-go { gap: .5em; flex-wrap: nowrap; } .setup .setup-go button { white-space: nowrap; } .setup .setup-go button:not(.primary) { font-size: .82em; padding-left: .7em; padding-right: .7em; } }

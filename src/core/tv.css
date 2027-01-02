@@ -22,7 +22,8 @@
 .tv-level .ri-log, .tv-level .ri-hand small, .tv-level .ri-team, .tv-level .ri-team span, .tv-level .rb-side small,
 .tv-level .gw-panel button, .tv-level .gw-plate small, .tv-level .yk-gallery li, .tv-level .mf-cast,
 .tv-level main > header button,
-.tv-level .options button, .tv-level .setup button b, .tv-level .setup button small, .tv-level .setup .seat small, .tv-level .setup .cw-themes button { font-size: var(--sofa); }
+.tv-level .options button, .tv-level .setup button b, .tv-level .setup button small, .tv-level .setup .seat small, .tv-level .setup .cw-themes button,
+.tv-level .setup .meta, .tv-level .setup .yk-house b, .tv-level .setup .in-line h3, .tv-level .setup small, .tv-level .setup .choices button, .tv-level .setup .place-tools button, .tv-level .setup-go button:not(.primary) { font-size: var(--sofa); }
 .tv-level .cw-team-count small, .tv-level .ri-banner strong small { font-size: calc(var(--sofa) * .92); }
 .tv-level .bf-pad .bf-axis { font-size: calc(var(--sofa) * .9); }
 /* The rules fit on one screen, because a remote cannot scroll a page it is not on. */

@@ -594,10 +594,23 @@ class Relay(BaseHTTPRequestHandler):
             for token in allowed:
                 del blocks[token]
         elif self.path == ROOM + "seats":
-            # Close the gaps: everyone moves down to the first free seat, in the same order.
-            for new, old in enumerate(sorted(lobby), 1):
+            # Snapshot first: a permutation may include cycles. Reject stale line-ups.
+            original = dict(lobby)
+            if "order" in data:
+                order = data["order"]
+                if (not isinstance(order, list) or len(order) > 12 or
+                        any(type(n) is not int or not 0 <= n <= 12 for n in order) or
+                        sorted(n for n in order if n) != sorted(original) or
+                        data.get("claims") != [original[n]["claim"] for n in sorted(original)]):
+                    return 409, False
+            else:
+                order = sorted(original)
+            lobby.clear()
+            for new, old in enumerate(order, 1):
+                if not old:
+                    continue
+                lobby[new] = original[old]
                 if new != old:
-                    lobby[new] = lobby.pop(old)
                     token = lobby[new]["token"]
                     moved.setdefault(token, set()).add(old)
                     moved[token].discard(new)

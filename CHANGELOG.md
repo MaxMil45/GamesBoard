@@ -1,5 +1,18 @@
 # Changelog
 
+## Your phone, your news
+
+- **Phones keep to what touches you.** A phone tells you about rent you are paid, lands you lose and cards played on you, and leaves out everybody else's news. A bar at the top says whether it is your turn, your team's turn or not your turn.
+- **Teams in columns.** The setup page has one column for each team. Drag people across, or select one with the remote. Shuffle mixes everyone up, and Swap seats moves people and computers in You Know, Oligopoly and Mafia.
+- **Risky Isles has secret missions.** Switch them on and every team gets its own goal on its phone: two whole continents, lots of land, or a rival to knock out.
+- **More surprises in Risky Isles.** Hard winters, rallies and peace treaties join the storms and uprisings, and every kind has several stories.
+- **Twice as many cards in Oligopoly.** All 32 Fortune and Treasury cards have a second telling, and every place has a fact on its deed.
+- **Names in Codewords.** Switch Names on to deal people's names among the words and allow them as clues.
+- **Codewords checks clues against a dictionary**, comes in Easy, Normal and Hard, and can play with a timer or 36 words.
+- **A close-up view** makes boards and writing bigger on a TV across the room.
+- **The Road of Life fits four teams on a TV.** With the larger words a TV uses, the last team no longer runs off the bottom. A phone also forgets its last round game answer, so the next game never opens already answered.
+- **Tidier screens.** Long setup and How to play pages shrink until they fit, callouts stay off the Codewords scoreboard, and the busiest part of the Risky Isles map has more room.
+
 ## Real words and familiar faces
 
 - **Codewords deals only real dictionary words**, in the theme packs too.

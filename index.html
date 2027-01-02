@@ -219,6 +219,7 @@
   <link rel="stylesheet" href="src/games/sonar-sweep/table.css" />
   <link rel="stylesheet" href="src/games/last-card/table.css" />
   <link rel="stylesheet" href="src/games/mafia/table.css" />
+  <link rel="stylesheet" href="src/core/big-board.css" />
   <link rel="stylesheet" href="src/core/tv.css" />
   <main></main>
   <script src="src/core/compat.js"></script>
@@ -295,14 +296,14 @@
       seatsBefore = (n) => Array.from({ length: n }, (_, k) => k).filter(isBot).length,
       player = (i = turn) => isBot(i)
         ? "Computer" + (seatsBefore(teams) > 1 ? " " + seatsBefore(i + 1) : "")
-        : sharedName(i) || faced(plainName(i), i) || (game > 6 ? "Player " : "Team ") + (i + 1),
+        : sharedName(i) || faced(plainName(i), i) || (game > 6 ? "Player " : "Team ") + ((Number.isInteger(s.localOrder?.[i]) ? s.localOrder[i] : i) + 1),
       next = () => (turn = (turn + 1) % teams);
     const games = [
       [
         "Codewords",
         "Word spy · 2 teams",
         "#bba5ff",
-        "25 words, and a spy hides behind most of them. Your clue-giver knows which are yours and gives one word and a number. Find all your agents first, and never touch the Blackout. Every card is a real dictionary word. Play it classic or with a theme: movies, food, animals and more.",
+        "25 or 36 words, and a spy hides behind most of them. Your clue-giver knows which are yours and gives one word and a number. Find all your agents first, and never touch the Blackout. Play it classic or with movies, celebrities, music and more.",
       ],
       [
         "Trivial Chase",
@@ -563,7 +564,7 @@
               "</h2>" +
               (night ? tonight(night) : "") +
               '<div class="row again">' +
-              btn("Play again", () => start(again.n, again.solo, again.bots, again.seats.filter((i) => i < again.n && !roomNames()[i])), "primary") +
+              btn("Play again", () => start(again.n, again.solo, again.bots, again.seats.filter((i) => i < again.n && !roomNames()[i]), s.localOrder), "primary") +
               btn("Change players or options", () => intro(game)) +
               (night && night.games >= 1 ? btn("End night", () => showAwards("result")) : "") +
               "</div>",
@@ -824,7 +825,7 @@
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-    ["large-text", "high-contrast", "reduced-motion", "low-power"].forEach(
+    ["large-text", "high-contrast", "reduced-motion", "low-power", "big-board"].forEach(
       (cls) => {
         if (localStorage.getItem("gamesboard:" + cls) === "1")
           document.body.classList.add(cls);
@@ -832,9 +833,9 @@
     );
     GamesBoardQuality.apply();
     // `empty` lists seats that nobody sits in, for the computer to play.
-    function start(n, solo = false, bots = null, empty = []) {
+    function start(n, solo = false, bots = null, empty = [], localOrder = null) {
       if (!GamesBoardLoader.ready(game, true))
-        return GamesBoardLoader.open(game, true, () => start(n, solo, bots, empty));
+        return GamesBoardLoader.open(game, true, () => start(n, solo, bots, empty, localOrder));
       localStorage.setItem(
         "gamesboard:recents",
         JSON.stringify(
@@ -852,6 +853,7 @@
         log: "",
         solo,
         ...(bots && { bots }),
+        ...(localOrder && { localOrder }),
         ...(game === 3 && { settings: { skill: roadSkill() } }),
       };
       actions = [];
@@ -1014,6 +1016,66 @@
       const bar = saveWarningKind && document.querySelector(".save-warning");
       if (bar) document.documentElement.style.setProperty("--save-bar-h", bar.offsetHeight + "px");
     });
+    // Does this text name the team in seat i?
+    function names(text, i) {
+      const called = (k) => [player(k), plainName(k)].filter(Boolean), mine = called(i);
+      const word = (name) => new RegExp("(?<![\\p{L}\\p{N}])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "gu");
+      // "Sam B" is not news about Sam.
+      for (let k = 0; k < teams; k++) if (k !== i) for (const other of called(k)) if (mine.some((name) => other.length > name.length && word(name).test(other))) text = text.replace(word(other), "·");
+      return mine.some((name) => word(name).test(text));
+    }
+    // The last thing that touched each team, for its own phone: what it did itself, or what somebody else did to it.
+    // News about other teams is left out, and the team's next move clears the old news.
+    function tidings() {
+      // Kept with the match, so a phone still has its news after the TV reloads.
+      const told = (s.heard = Array.from({ length: teams }, (_, i) => (typeof s.heard?.[i] === "string" ? s.heard[i] : ""))), full = (line) => (/[.!?]$/.test(line) ? line : line + ".");
+      return {
+        add(mover, lines, other = () => "") {
+          for (let i = 0; i < teams; i++) {
+            const mine = i === mover ? lines : lines.filter((line) => names(line, i)).map((line) => (names(line, mover) ? line : player(mover) + ": " + line));
+            const text = mine.slice(-2).map(full).join(" ") || other(i);
+            if (text || i === mover) told[i] = text.replace(/[<>]/g, "");
+          }
+        },
+        of: (i) => told[i] || "",
+      };
+    }
+    // Who the news on the table is about: { all, told:[seats], next:[seats] }.
+    function newsAbout(views) {
+      const beat = GamesBoardBeat.view(s), seats = Object.keys(views).map((n) => n - 1), people = Array.from({ length: teams }, (_, i) => i);
+      const told = [beat.who, ...beat.lines].join("\n"), team = (i) => (companion.seats ? views[i + 1].team : i);
+      // A duel, a team against the board and Mafia's news belong to everybody, and so does news that names nobody.
+      const all = [5, 6, 8].includes(game) || teams < 2 || /\bevery(one|body)?\b/i.test(told) || !people.some((i) => names(told, i));
+      return {
+        all,
+        told: seats.filter((i) => all || names(told, team(i))),
+        next: seats.filter((i) => beat.next && (!people.some((j) => names(beat.next, j)) || names(beat.next, team(i)))),
+      };
+    }
+    // What every phone says at the top: is this moment about the person holding it, or somebody else?
+    function whoseMoment(views, seat) {
+      const held = GamesBoardBeat.holding(s), news = held && newsAbout(views), seats = Object.keys(views).map((n) => n - 1);
+      const extras = ["trade", "withdraw", "jump", "call", "catch"];
+      const must = (i) => held || isCovered(i) ? [] : companion.open(i).filter((kind) => !extras.includes(kind) &&
+        !(kind === "guess" && views[i + 1].kind === "trivial") && !(kind === "lead" && views[i + 1].team !== views[i + 1].current));
+      const busy = seats.filter((i) => must(i).length), named = (i) => phoneNames[i] || player(companion.seats ? views[i + 1].team : i);
+      return (i) => {
+        const view = views[i + 1], others = busy.filter((j) => j !== i), mine = busy.includes(i);
+        const there = others.filter((j) => phoneNames[j]);
+        // A seat nobody has taken has no name of its own, so then it is the team that plays.
+        const who = others.length ? others.length > 2 && there.length !== 1 && there.length !== 2 ? [] : [...new Set((there.length ? there : others).map(named))] : seat && seat !== i + 1 ? [player(seat - 1)] : [];
+        const moment = (is) => ({ is, who, ...(held ? { all: news.all, told: news.told.includes(i), next: news.next.includes(i) } : {}) });
+        // In Mafia only who is alive may show. Anything else could give a secret away.
+        if (view.kind === "mafia") return { ...moment(view.alive[i] ? "all" : "ghost"), who: [] };
+        if (held) return moment(news.next.includes(i) ? "next" : !GamesBoardBeat.view(s).next && seat === i + 1 ? "you" : "wait");
+        if (view.sale) return moment(view.sale.passed || view.out ? "wait" : "all");
+        if (mine && view.kind === "codewords") return moment(others.length ? "team" : "you");
+        if (view.kind === "codewords" && view.team === view.current) return moment("team");
+        if (mine) return moment(others.length ? "all" : "you");
+        if (seat === i + 1 && !others.length) return moment("you");
+        return moment(companion.open(i).some((kind) => ["jump", "call"].includes(kind)) ? "chance" : "wait");
+      };
+    }
     function broadcast() {
       if (!host) return;
       let id = (rev = Math.max(Date.now() * 1000, rev + 1));
@@ -1057,8 +1119,10 @@
         if (companion.together()) state.seat = 0;
         // Teammates act through their own screens, so no phone may press the TV's buttons.
         if (companion.seats) Object.assign(state, { seat: 0, seats: companion.seats, controls: [] });
+        const moment = whoseMoment(state.dashboards, state.seat);
+        for (const n in state.dashboards) state.dashboards[n] = { ...state.dashboards[n], whose: moment(n - 1) };
       }
-      if (game === 0 && !s.completed && codewordsTeams() === 2) state.sides = Array.from({ length: 6 }, (_, i) => "Team " + (i % 2 + 1));
+      if (game === 0 && !s.completed && codewordsTeams() === 2) state.sides = Array.from({ length: CODEWORDS_SEATS }, (_, i) => "Team " + (i % 2 + 1));
       const night = GamesBoardParty.night();
       if (night.games) state.night = GamesBoardParty.standing(night).slice(0, 8).map(([name, wins]) => [name.slice(0, 40), Math.floor(wins)]);
       const now = JSON.stringify([game, s.step, state.seat, state.controls]);
