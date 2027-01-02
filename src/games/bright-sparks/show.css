@@ -86,6 +86,12 @@ main[data-table="sparks"].has-tc-scene > header { position: relative; border-bot
 .qs-out .qs-answer, .qs-out .qs-tile, .qs-out .qs-heart, .qs-out .qs-picture, .qs-out .qs-ask { animation: none !important; }
 .qs-answer.right > b, .qs-answer.wrong > b { background: #fff; color: #142038; }
 
+/* A long answer at the side has no room for names beside it, so they go underneath. */
+.tc-scene .qs-answers:not(.pair, .pictured) button.qs-answer:is(:nth-child(2), :nth-child(3)):has(.qs-picks) { flex-wrap: wrap; align-content: center; gap: .1em .6em; padding-top: .1em; padding-bottom: .1em; font-size: 1.6em; }
+.qs-answers:not(.pair, .pictured) .qs-answer:is(:nth-child(2), :nth-child(3)):has(.qs-picks) > span:not(.qs-picks) { flex: 1 1 70%; }
+.qs-answers:not(.pair, .pictured) .qs-answer:is(:nth-child(2), :nth-child(3)) > .qs-picks { flex-wrap: nowrap; min-width: 0; max-width: 100%; margin-left: auto; }
+.qs-answers:not(.pair, .pictured) .qs-answer:is(:nth-child(2), :nth-child(3)) .qs-tag { min-width: 0; }
+
 /* The final: this or that. */
 .qs-answers.pair { grid-template-rows: minmax(0, 1fr); max-height: 15em; width: min(80em, 100%); }
 .tc-scene .pair button.qs-answer { grid-row: 1; width: auto; justify-self: stretch; flex-direction: column; justify-content: center; font-size: 2.5em; text-align: center; }

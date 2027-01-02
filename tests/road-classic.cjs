@@ -15,6 +15,13 @@ server.stderr.pipe(process.stderr);
 (async () => {
   let browser;
   const errors = [], crowded = [];
+  // A phone's move has twice gone missing on a slow machine, so say what both screens showed and what was sent.
+  const sent = [];
+  const explain = (tv, phone) => async error => {
+    console.error(await tv.evaluate(() => ({ phase:s.match.phase, step:s.step, cash:s.match.players[0].cash, loans:s.match.players[0].loans, holding:GamesBoardBeat.holding(s), covered:isCovered(0), open:companion.open(0) })),
+      sent.slice(-4), (await phone.locator("body").innerText()).slice(0, 300));
+    throw error;
+  };
   try {
     const url = (await new Promise(done => server.stdout.once("data", done))).toString().trim();
     browser = await chromium.launch({channel:"msedge", args:["--enable-unsafe-swiftshader"]});
@@ -24,6 +31,7 @@ server.stderr.pipe(process.stderr);
       page.setDefaultTimeout(20000);
       page.on("pageerror", error => errors.push(error.message));
     }
+    phone.on("response", reply => { if (reply.url().endsWith("/acts")) sent.push(reply.status() + " " + reply.request().postData()); });
     await tv.goto(url);
     await tv.evaluate(() => GamesBoardLoader.all());
     await phone.goto(new URL("./", url).href);
@@ -80,11 +88,7 @@ server.stderr.pipe(process.stderr);
     await phone.locator(".road .life-card").filter({hasText:/£[\d,]+ every Pay Day/}).first().waitFor();
     await capture(phone, "classic-jobs");
     await phone.locator(".road .life-card").first().click();
-    await tv.waitForFunction(() => s.match.phase === "spin" && s.match.players[0].career !== null).catch(async error => {
-      // This once stalled on a slow machine, so say what both screens showed.
-      console.error(await tv.evaluate(() => [s.match.phase, s.step, GamesBoardBeat.holding(s), isCovered(0)]), (await phone.locator("body").innerText()).slice(0, 300));
-      throw error;
-    });
+    await tv.waitForFunction(() => s.match.phase === "spin" && s.match.players[0].career !== null).catch(explain(tv, phone));
 
     // Set out the middle of a match, with cash to spend.
     await tv.evaluate(() => {
@@ -111,7 +115,7 @@ server.stderr.pipe(process.stderr);
     await own.locator(".shop > summary").filter({hasText:"£90,000 cash"}).click();
     await own.locator(".bank.owing").filter({hasText:"You owe £50,000"}).waitFor();
     await own.getByRole("button", {name:/Repay £25,000/}).click();
-    await tv.waitForFunction(() => s.match.players[0].loans === 1 && s.match.players[0].cash === 65000);
+    await tv.waitForFunction(() => s.match.players[0].loans === 1 && s.match.players[0].cash === 65000).catch(explain(tv, phone));
     await own.locator(".bank.owing").filter({hasText:"You owe £25,000"}).waitFor();
     await own.getByRole("button", {name:/Borrow £20,000/}).click();
     await tv.waitForFunction(() => s.match.players[0].loans === 2 && s.match.players[0].cash === 85000);

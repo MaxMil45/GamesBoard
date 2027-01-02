@@ -84,8 +84,7 @@ server.stderr.pipe(process.stderr);
     await ask.getByRole("button", {name:"Start"}).click();
     // All at once: the race lasts five seconds, which a slow machine can spend on a single click.
     await own.locator(".big").evaluate(horn => { for (let i = 0; i < 6; i++) horn.click(); });
-    await ask.locator(".rl-horn").click();
-    await ask.locator(".rl-horn").click();
+    await ask.locator(".rl-horn").evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector(".rl-horn").click(); });
     await capture(phone, "round-phone-taps");
     await capture(tv, "round-taps");
     assert.deepEqual(await cash(), [5000, 0], "most honks wins");

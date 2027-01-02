@@ -332,11 +332,14 @@ function paintSeats() {
 let seatNames = [], rawSeatNames = [], seatClaims = [], seatOrders = [], lastSeatEntries = null, lastSeatLabels = [], lastSeatSig = "{}";
 const roomNames = () => Array.from({ length:Math.max(phoneNames.length, seatNames.length) }, (_, k) => phoneNames[k] || seatNames[k] || "");
 const currentSeatLabels = () => Array.from(lastSeatLabels, x => x || null);
+// Work out the names again without drawing anything, as a match may be half opened.
 function refreshSeatLabels() {
-  if (lastSeatEntries || Object.keys(lobbyPlayers).length) seatsChanged(lobbyPlayers, lastSeatEntries || undefined);
+  if (lastSeatEntries || Object.keys(lobbyPlayers).length) nameSeats(lobbyPlayers, lastSeatEntries || undefined);
 }
-function seatsChanged(players, seats) {
-  const before = lastSeatSig, named = phoneNames.join(), prevSeats = seatNames.join(), prevClaims = [...seatClaims];
+function nameSeats(players, seats) {
+  const prevClaims = [...seatClaims];
+  // The seats are asked for after the phones, so a phone that changed seats in between is still listed in its old one.
+  if (seats) players = Object.fromEntries(Object.entries(players).filter(([n]) => seats.some(({ seat }) => seat === +n)));
   lobbyPlayers = players;
   if (seats) {
     lastSeatEntries = seats;
@@ -372,9 +375,13 @@ function seatsChanged(players, seats) {
     const idx = Number(seat) - 1;
     phoneNames[idx] = seatNames[idx];
   }
-  const nowSig = lastSeatSig = JSON.stringify([players, seatNames, rawSeatNames, inMatch ? s.seatLabels : null]);
+  lastSeatSig = JSON.stringify([players, seatNames, rawSeatNames, inMatch ? s.seatLabels : null]);
+}
+function seatsChanged(players, seats) {
+  const before = lastSeatSig, named = phoneNames.join(), prevSeats = seatNames.join();
+  nameSeats(players, seats);
   // Teammates and duplicate numbers can change while a match or lobby is open; keep phones in step.
-  const same = nowSig === before;
+  const same = lastSeatSig === before;
   if (companion?.seats && companion.session === s && !s.completed && phoneNames.join() !== named) broadcast();
   if (same && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
   if ($.querySelector(".lobby")) {

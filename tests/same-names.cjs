@@ -175,6 +175,28 @@ server.stderr.pipe(process.stderr);
     await tv.waitForFunction(() => game === 2 && Number.isInteger(s.step) && player(0).includes("Sam") && player(1).includes("Sam (2)"));
     assert.ok(!await tv.evaluate(() => player(0).includes("Sam (2)")));
 
+    // Opening a match from the setup page must not draw that page again halfway through.
+    assert.deepEqual(await tv.evaluate(() => {
+      const snap = matchSnapshot(), draw = intro;
+      let drawn = 0;
+      intro(2);
+      seatsChanged(lobbyPlayers, lastSeatEntries); // As the setup page does every second.
+      intro = i => { drawn++; return draw(i); };
+      try { resumeMatchSnapshot(snap); } finally { intro = draw; }
+      return [drawn, game, Number.isInteger(s.step), player(1).includes("Sam (2)")];
+    }), [0, 2, true, true]);
+
+    // A phone heard in its old seat and its new one is one person, not "Sam" and "Sam (2)".
+    assert.deepEqual(await tv.evaluate(() => {
+      const players = lobbyPlayers, seats = lastSeatEntries, view = s;
+      s = {};
+      seatsChanged({ 1:{ name:"Ana", badge:0 }, 2:{ name:"Ben", badge:1 } }, [{ seat:2, name:"Ben", claim:"b", order:1 }, { seat:6, name:"Ana", claim:"a", order:2 }]);
+      const names = roomNames();
+      s = view;
+      seatsChanged(players, seats);
+      return Array.from(names, name => name || "");
+    }), ["", "Ben", "", "", "", "Ana"]);
+
     // 7. Rejoin keeps raw saved name on phone (never "Sam (2) (2)").
     await phones[1].reload();
     await phones[1].locator("#identity", { hasText:/^Sam \(2\)$/ }).waitFor();
