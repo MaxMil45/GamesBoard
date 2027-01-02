@@ -958,7 +958,7 @@
     };
 
     // `since` is the oldest view whose buttons are the same as now, so a tap made on it still counts.
-    let since = 0, buttonsNow = "", handled = 0;
+    let since = 0, buttonsNow = "", handled = 0, lastRoomSave = "";
     let rev = Date.now(),
       pending = Promise.resolve(),
       host = location.pathname.endsWith("/tv");
@@ -1132,10 +1132,10 @@
       }
       state.since = since;
       state.ack = handled;
-      let save =
-        game >= 0 && Number.isInteger(s.step) && !s.completed
-          ? JSON.stringify({ payload: matchSnapshot() })
-          : null;
+      const snap = game >= 0 && Number.isInteger(s.step) && !s.completed ? matchSnapshot() : null;
+      const saveKey = snap ? JSON.stringify({ ...snap, savedAt: undefined }) : "";
+      const save = snap && saveKey !== lastRoomSave ? JSON.stringify({ payload: snap }) : null;
+      if (state.completed || !snap) lastRoomSave = "";
       paintSeats();
       pending = pending.then(async () => {
         // A finished match is always reported, or the room would keep offering its save.
@@ -1146,11 +1146,18 @@
               const stateSave = res.headers.get("X-Save-Ok");
               if (stateSave === "0") setSaveWarning("clear");
               else if (stateSave === "1") setSaveWarning("");
-              if (save) {
+              if (save && saveKey !== lastRoomSave) {
                 const saveRes = await hostRequest("save", save);
                 const diskSave = saveRes.headers.get("X-Save-Ok");
-                if (diskSave === "0") setSaveWarning("save");
-                else if (diskSave === "1") setSaveWarning("");
+                if (diskSave === "0") {
+                  lastRoomSave = "";
+                  setSaveWarning("save");
+                } else if (diskSave === "1") {
+                  lastRoomSave = saveKey;
+                  setSaveWarning("");
+                } else if (saveRes.ok) {
+                  lastRoomSave = saveKey;
+                }
               }
               return;
             }

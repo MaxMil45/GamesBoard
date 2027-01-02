@@ -157,7 +157,10 @@ function words() {
   s.givers ||= {};
   function giverOf(team) {
     const giver = s.givers[team];
-    return giver && phoneNames[giver.seat] === giver.name ? giver.seat : -1;
+    if (!giver || phoneNames[giver.seat] !== giver.name) return -1;
+    // If a seat changed hands after a release, a newcomer with the same name must not inherit the key.
+    if (giver.claim && seatClaims[giver.seat] && seatClaims[giver.seat] !== giver.claim) return -1;
+    return giver.seat;
   }
   const phoneError = {}; // why a phone's clue was turned down, by seat
   const left = state => G.noLimit(state.clue.number) ? "no limit" : G.guessesLeft(state) + (G.guessesLeft(state) === 1 ? " guess left" : " guesses left");
@@ -179,7 +182,7 @@ function words() {
       const mine = Array.isArray(value) && this.open(i).includes(kind) && value[0] === s.step;
       if (!mine) return broadcast();
       if (kind === "lead") {
-        s.givers = { ...s.givers, [teamOf(i)]: { seat: i, name: phoneNames[i] } };
+        s.givers = { ...s.givers, [teamOf(i)]: { seat: i, name: phoneNames[i], ...(seatClaims[i] ? { claim: seatClaims[i] } : {}) } };
         return render();
       }
       if (kind === "clue") {
@@ -190,7 +193,7 @@ function words() {
         hideKey();
         return act({ type: "giveClue", word: check.word, number: check.number });
       }
-      if (kind === "guess" && (value[1] >= g.board.length || g.revealed[value[1]])) return broadcast();
+      if (kind === "guess" && (!Number.isInteger(value[1]) || value[1] < 0 || value[1] >= g.board.length || g.revealed[value[1]])) return broadcast();
       hideKey();
       act(kind === "guess" ? { type: "guess", index: value[1] } : { type: "endGuessing" });
     },

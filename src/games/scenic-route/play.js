@@ -542,7 +542,7 @@ function life() {
       const left = unanswered(), people = left.filter(i => !playsAsBot(i));
       gameBy ||= performance.now() + 30000;
       const waitFor = people.length ? starter() === undefined ? Math.max(0, gameBy - performance.now()) : 0 : GamesBoardBeat.think(500);
-      if (waitFor || !people.length) timeout = setTimeout(() => {
+      if (starter() === undefined || !people.length) timeout = setTimeout(() => {
         if (s !== session) return;
         if (people.length) skipGame();
         else answer(left[0], R.gamePick(g, left[0], s.settings?.skill ?? 1));

@@ -821,6 +821,22 @@ class RelayTests(unittest.TestCase):
         finally:
             first.server_close()
 
+    def test_phone_routes_reject_oversized_bodies_and_bad_open_map(self):
+        self.post("lobby", self.join, self.player)
+        big = {"seat": 1, "name": "A" * 5000, "ready": True}
+        self.rejected(400, self.post, "lobby", big, self.player)
+        self.rejected(400, self.post, "moves", {"pad": "x" * 5000}, self.player)
+        self.rejected(400, self.post, "acts", {"pad": "x" * 5000}, self.player)
+        view = dict(id=1, title="Test", seat=0, controls=[])
+        for bad_open in (
+            {str(i): ["a"] for i in range(1, 14)},
+            {"bad": ["a"]},
+            {"1": ["a"] * 17},
+            {"1": ["a" * 25]},
+        ):
+            self.rejected(400, self.post, "state", dict(view, open=bad_open), self.host)
+        self.assertEqual(self.post("state", dict(view, open={"1": ["go"]}), self.host), 204)
+
 
 if __name__ == "__main__":
     unittest.main()

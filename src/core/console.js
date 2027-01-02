@@ -355,6 +355,7 @@ function validGameState(id, data, teams) {
   const list = (a, n, check) => Array.isArray(a) && a.length === n && a.every(check);
   const range = n => x => Number.isInteger(x) && x >= 0 && x < n;
   const unique = a => Array.isArray(a) && new Set(a).size === a.length;
+  if (data.localOrder !== undefined && !(Array.isArray(data.localOrder) && data.localOrder.length <= 12 && data.localOrder.every(range(12)))) return false;
   const stats = a => list(a, teams, range(1000000));
   const question = line => typeof line === "string" && line.split("|").length >= 6;
   switch (id) {

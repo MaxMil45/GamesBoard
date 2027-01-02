@@ -321,10 +321,10 @@ function paintSeats() {
   header.append(strip);
 }
 // Everyone with a seat in the room, by seat. A phone that has gone to sleep keeps its seat.
-let seatNames = [], seatClaims = [];
+let seatNames = [], seatClaims = [], lastSeatSig = "";
 const roomNames = () => Array.from({ length:Math.max(phoneNames.length, seatNames.length) }, (_, k) => phoneNames[k] || seatNames[k] || "");
 function seatsChanged(players, seats) {
-  const before = JSON.stringify(lobbyPlayers) + seatNames, named = phoneNames.join();
+  const before = lastSeatSig, named = phoneNames.join();
   lobbyPlayers = players;
   if (seats) {
     seatNames = [];
@@ -334,6 +334,7 @@ function seatsChanged(players, seats) {
       seatClaims[seat - 1] = claim;
     }
   }
+  const nowSig = lastSeatSig = JSON.stringify(players) + seatNames;
   phoneNames = [];
   for (const [seat, p] of Object.entries(players)) {
     phoneNames[seat - 1] = seatName(p.name);
@@ -341,7 +342,7 @@ function seatsChanged(players, seats) {
   }
   // Teammates come and go while a match is on, and each phone lists them.
   if (companion?.seats && companion.session === s && !s.completed && phoneNames.join() !== named) broadcast();
-  const same = JSON.stringify(players) + seatNames === before;
+  const same = nowSig === before;
   if (same && ($.querySelector(".lobby-status") || $.querySelector(".lobby-seats"))) return;
   if ($.querySelector(".lobby")) {
     markFits();
