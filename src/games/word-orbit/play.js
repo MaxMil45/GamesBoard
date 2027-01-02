@@ -85,6 +85,8 @@ function orbitSettings() {
     }));
 }
 
+// Which phone took the clues. Kept out of the save, as every phone gets a new claim when the room restarts.
+const giverClaims = new WeakMap();
 function words() {
   const G = GamesBoardOrbit;
   const D = CodewordsData;
@@ -159,7 +161,8 @@ function words() {
     const giver = s.givers[team];
     if (!giver || phoneNames[giver.seat] !== giver.name) return -1;
     // If a seat changed hands after a release, a newcomer with the same name must not inherit the key.
-    if (giver.claim && seatClaims[giver.seat] && seatClaims[giver.seat] !== giver.claim) return -1;
+    const claim = giverClaims.get(giver);
+    if (claim && seatClaims[giver.seat] && seatClaims[giver.seat] !== claim) return -1;
     return giver.seat;
   }
   const phoneError = {}; // why a phone's clue was turned down, by seat
@@ -182,7 +185,9 @@ function words() {
       const mine = Array.isArray(value) && this.open(i).includes(kind) && value[0] === s.step;
       if (!mine) return broadcast();
       if (kind === "lead") {
-        s.givers = { ...s.givers, [teamOf(i)]: { seat: i, name: phoneNames[i], ...(seatClaims[i] ? { claim: seatClaims[i] } : {}) } };
+        const giver = { seat: i, name: phoneNames[i] };
+        giverClaims.set(giver, seatClaims[i]);
+        s.givers = { ...s.givers, [teamOf(i)]: giver };
         return render();
       }
       if (kind === "clue") {

@@ -38,8 +38,21 @@ const shot = (page, name) => process.env.GAMESBOARD_CAPTURES && page.screenshot(
     await tv.locator(".callout").getByText("Round 1").waitFor();
     await shot(tv, "round-1");
     const clock = tv.locator(".cw-clock"), small = phone.locator(".codewords .timer");
+    await tv.waitForFunction(() => seatClaims[0]);
     await phone.getByRole("button", { name:/give the clues/i }).click();
     await small.filter({ hasText:/0:5\d/ }).waitFor();
+
+    // Another phone with the same name in the same seat must not get the key. After a restart every phone has a new claim,
+    // so the saved clue-giver goes by name and keeps the job.
+    assert.deepEqual(await tv.evaluate(() => {
+      const claim = seatClaims[0], givers = s.givers, role = () => companion.view(0).giver, seen = [role()];
+      seatClaims[0] = "another";
+      seen.push(role());
+      s.givers = JSON.parse(JSON.stringify(givers));
+      seen.push(role());
+      [seatClaims[0], s.givers] = [claim, givers];
+      return seen;
+    }), ["me", "", "me"]);
     await phone.locator(".codewords form input").fill("ZEP");
 
     // The notepad is this phone's own: the TV never hears of it, news does not interrupt it, and a reload keeps it.

@@ -321,7 +321,7 @@ function paintSeats() {
   header.append(strip);
 }
 // Everyone with a seat in the room, by seat. A phone that has gone to sleep keeps its seat.
-let seatNames = [], seatClaims = [], lastSeatSig = "";
+let seatNames = [], seatClaims = [], lastSeatSig = "{}";
 const roomNames = () => Array.from({ length:Math.max(phoneNames.length, seatNames.length) }, (_, k) => phoneNames[k] || seatNames[k] || "");
 function seatsChanged(players, seats) {
   const before = lastSeatSig, named = phoneNames.join();

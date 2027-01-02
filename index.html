@@ -1134,7 +1134,8 @@
       state.ack = handled;
       const snap = game >= 0 && Number.isInteger(s.step) && !s.completed ? matchSnapshot() : null;
       const saveKey = snap ? JSON.stringify({ ...snap, savedAt: undefined }) : "";
-      const save = snap && saveKey !== lastRoomSave ? JSON.stringify({ payload: snap }) : null;
+      // Compared with the last save only when its turn comes, as an older save may still be on its way.
+      const save = snap ? JSON.stringify({ payload: snap }) : null;
       if (state.completed || !snap) lastRoomSave = "";
       paintSeats();
       pending = pending.then(async () => {
